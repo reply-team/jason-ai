@@ -5,11 +5,12 @@ wrong — an approval, a question, a reply, work that failed, a block, an email 
 were not read, an item held at a daily limit — a pointer arrives in the inbox you chose. The pointer says how many, and
 where to look; [the notifications page](../../docs/notifications.md) lists what it is sent for.
 
-**Proven against Resend's documentation only, not yet against the real service.** Its tests run the package in Jason's
-plugin host against a stand-in that answers as Resend's published reference says Resend answers
+**Proven against Resend itself for its one job: a notification sent through it and received in the inbox.** The answers
+to a wrong API key and the other refusals follow Resend's published reference
 ([Send Email](https://resend.com/docs/api-reference/emails/send-email), the
 [error codes](https://resend.com/docs/api-reference/errors) and the
-[rate limits](https://resend.com/docs/api-reference/rate-limit)); no email has been sent through Resend itself.
+[rate limits](https://resend.com/docs/api-reference/rate-limit)), and are tested in Jason's plugin host against a
+stand-in that answers as that reference says Resend answers.
 
 One shape the tests give is not from that reference. Its errors page gives each error as a status, a name and a message, with no
 example of the body, so the field names the plugin reads an error by (`name`, beside `statusCode` and `message`) are the

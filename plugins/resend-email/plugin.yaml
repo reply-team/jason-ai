@@ -1,6 +1,6 @@
 manifest_version: 1
 id: resend-email
-version: 1.1.2
+version: 1.1.3
 kind: notification
 name: Resend email
 description: Delivers Jason's notifications as an email sent through Resend - the pointer the runtime composes, and nothing else.

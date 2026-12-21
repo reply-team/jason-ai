@@ -22,8 +22,8 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// <summary>
 /// The Pipedrive subscriber, through the real plugin host and the real Runtime API, against <see cref="FakePipedrive"/>, a
 /// stand-in shaped from Pipedrive's published reference (each exchange names its source there). The package is copied with
-/// its one host and its API's base replaced by the stand-in's, so the copy is a package of a different identity. Proven
-/// against the documentation only: no row has met a real Pipedrive account.
+/// its one host and its API's base replaced by the stand-in's, so the copy is a package of a different identity. Every
+/// row runs against the stand-in; what a real Pipedrive account has proven is the README's to say.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
 public sealed class PipedrivePackageTests
@@ -1474,7 +1474,7 @@ public sealed class PipedrivePackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.1.2", plugin.Manifest.Version);
+        Assert.Equal("1.1.3", plugin.Manifest.Version);
         Assert.Equal(["api.pipedrive.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -1528,7 +1528,7 @@ public sealed class PipedrivePackageTests
     }
 
     /// <summary>
-    /// The package's README says first that it is proven against Pipedrive's documentation only, installs it from the
+    /// The package's README says first what a real Pipedrive account has proven, installs it from the
     /// release by <c>jason plugin install pipedrive</c>, says that the address is sent to Pipedrive in the search, which
     /// person a note goes to where several hold the address and while that holds, that two sends to one new address can make
     /// two persons only where neither the search nor the list shows the person just made, and both refusals of a grant; names every failure code and
@@ -1543,7 +1543,7 @@ public sealed class PipedrivePackageTests
         var flat = Regex.Replace(readme, "\\s+", " ");
 
         var opening = readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)];
-        Assert.Contains("**Proven against Pipedrive's documentation only, not yet against a real Pipedrive account.**", opening, StringComparison.Ordinal);
+        Assert.Contains("**Proven against a real Pipedrive account for its main path: notes written to real persons.**", opening, StringComparison.Ordinal);
         Assert.Contains("jason plugin install pipedrive", readme, StringComparison.Ordinal);
         Assert.Contains("The person's email address is sent to Pipedrive in the query of the search request, as Pipedrive's own API asks", flat, StringComparison.Ordinal);
         Assert.Contains("the note goes to the one with the lowest id, every time", flat, StringComparison.Ordinal);
@@ -1575,7 +1575,7 @@ public sealed class PipedrivePackageTests
         Assert.All(codes.Concat(reasons), word => Assert.Contains($"`{word}`", readme, StringComparison.Ordinal));
         var unproven = readme[readme.IndexOf("\n## Not yet proven against a real Pipedrive account\n", StringComparison.Ordinal)..];
         var items = Regex.Matches(unproven, "\n[0-9]+\\. \\*\\*").Count;
-        Assert.True(items >= 13, unproven);
+        Assert.True(items >= 11, unproven);
         Assert.Equal(items, Regex.Matches(unproven, "Step: ").Count);
     }
 

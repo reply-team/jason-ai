@@ -22,8 +22,8 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// <summary>
 /// The HubSpot subscriber, through the real plugin host and the real Runtime API, against <see cref="FakeHubSpot"/>, a
 /// stand-in shaped from HubSpot's published reference (each exchange names its source there). The package is copied with
-/// its one host and its API's base replaced by the stand-in's, so the copy is a package of a different identity. Proven
-/// against the documentation only: no row has met a real HubSpot account.
+/// its one host and its API's base replaced by the stand-in's, so the copy is a package of a different identity. Every
+/// row runs against the stand-in; what a real HubSpot account has proven is the README's to say.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
 public sealed class HubSpotPackageTests
@@ -1027,7 +1027,7 @@ public sealed class HubSpotPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.1.2", plugin.Manifest.Version);
+        Assert.Equal("1.1.3", plugin.Manifest.Version);
         Assert.Equal(["api.hubapi.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -1071,7 +1071,7 @@ public sealed class HubSpotPackageTests
 
 
     /// <summary>
-    /// The package's README says first that it is proven against HubSpot's documentation only, installs it from the release
+    /// The package's README says first what a real HubSpot account has proven, installs it from the release
     /// by <c>jason plugin install hubspot</c>, names every failure code and every skip reason <c>main.js</c> can give, and
     /// keeps the list of what is not yet proven against a real account, each item with its step.
     /// </summary>
@@ -1082,7 +1082,7 @@ public sealed class HubSpotPackageTests
         var code = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "main.js"));
 
         var opening = readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)];
-        Assert.Contains("**Proven against HubSpot's published documentation only, not yet against a real HubSpot account.**", opening, StringComparison.Ordinal);
+        Assert.Contains("**Proven against a real HubSpot account for its main path: notes written to real contacts.**", opening, StringComparison.Ordinal);
         Assert.Contains("jason plugin install hubspot", readme, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(hubspot_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();

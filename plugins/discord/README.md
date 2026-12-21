@@ -5,11 +5,12 @@ for you or went wrong — an approval, a question, a reply, work that failed, a 
 whose events were not read, an item held at a daily limit — a pointer arrives in the channel you chose. The pointer says
 how many, and where to look; [the notifications page](../../docs/notifications.md) lists what it is sent for.
 
-**Proven against Discord's documentation only, not yet against the real service.** Its tests run the package in Jason's
-plugin host against a stand-in that answers as Discord's published reference says Discord answers
+**Proven against Discord itself for its one job: a notification sent through it and received in the channel.** The
+answers to a wrong webhook token and the other refusals follow Discord's published reference
 ([Execute Webhook](https://docs.discord.com/developers/resources/webhook#execute-webhook), the
 [status and error codes](https://docs.discord.com/developers/topics/opcodes-and-status-codes) and the
-[rate limits](https://docs.discord.com/developers/topics/rate-limits)); no message has been sent to Discord itself.
+[rate limits](https://docs.discord.com/developers/topics/rate-limits)), and are tested in Jason's plugin host against a
+stand-in that answers as that reference says Discord answers.
 
 ## What it does
 

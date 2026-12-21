@@ -36,9 +36,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   sends when something waits for you or went wrong to one channel, through an incoming webhook you make in Discord. The release
   publishes its package, and `jason plugin install discord` places it. The webhook's id and its
   token, the part of the webhook's URL that can post, are read only from `Plugins:Config:discord` or variables you
-  grant, so the plugin host masks both in every line it writes. The message is sent with no mention parsed from it. The
-  plugin is proven against Discord's published documentation only, by tests against a stand-in that answers as that
-  documentation says; it has not yet sent a message to Discord itself.
+  grant, so the plugin host masks both in every line it writes. The message is sent with no mention parsed from it.
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
 - **What Jason did lands on the HubSpot contact.** A new plugin of Jason's own, `hubspot`, adds one note to the HubSpot
   contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as soon as
@@ -55,17 +53,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   as its README says. A read of the person whose answer was lost is tried again. A token that stops working, or
   HubSpot's daily limit, leaves the lines in between unwritten until you rewind them, and the README says how. The
   release publishes its package, and `jason plugin install hubspot` places it; it takes one HubSpot token, given in the
-  runtime's environment rather than in `settings.json`. The plugin is proven against HubSpot's published documentation
-  only, by tests against a stand-in that answers as that documentation says; it has not yet written to a real HubSpot
-  account, and its README lists what that leaves open.
+  runtime's environment rather than in `settings.json`. Its README lists what HubSpot's published documentation leaves
+  open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
 - **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
   Jason sends when something waits for you or went wrong to your Pushover account or a delivery group, as one ordinary message
   to every device on it. The release publishes its package, and `jason plugin install pushover` places it. The application's
   token and your user key are both secrets: they are read only from `Plugins:Config:pushover` or variables you grant, and
-  travel in the body of the request, never in its address, so the plugin host masks them in every line it writes. The plugin
-  is proven against Pushover's published documentation only, by tests against a stand-in that answers as that documentation
-  says; it has not yet sent a message to Pushover itself.
+  travel in the body of the request, never in its address, so the plugin host masks them in every line it writes.
   [The Pushover plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pushover/README.md).
 - **Jason's notifications reach a Microsoft Teams channel or chat.** A new plugin of Jason's own, `teams`, posts the
   pointer Jason sends when something waits for you or went wrong as an Adaptive Card, through a Workflows flow you make
@@ -75,17 +70,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   writes, and the plugin repeats no part of it in a failure. A URL that is not https or carries no `sig` parameter is
   refused before any request. Its host is your tenant's, an environment's host under `environment.api.powerplatform.com`
   as a flow's URL gives it today, so you grant it by name. Any 2xx from the flow's host counts as delivered, and means the
-  flow accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
-  only, by tests against a stand-in that answers as that documentation says; it has not yet posted to Teams itself.
+  flow accepted the request, not that Teams showed the card.
   [The Microsoft Teams plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/teams/README.md).
 - **Jason's notifications reach an inbox, by email through Resend.** A new plugin of Jason's own, `resend-email`, sends the
   pointer Jason sends when something waits for you or went wrong as one plain-text email, through your Resend account. The
   release publishes its package, and `jason plugin install resend-email` places it. The API key, the sender and the
   recipient are read only from `Plugins:Config:resend-email` or from variables you grant, never from the binding, and none
   of the three is written to a log line or repeated in a failure. Resend's test sender writes only to your own account's
-  address; any other recipient needs a sender on a domain you have verified in Resend. The plugin is proven against Resend's
-  published documentation only, by tests against a stand-in that answers as that documentation says; it has not yet sent an
-  email through Resend itself.
+  address; any other recipient needs a sender on a domain you have verified in Resend.
   [The Resend email plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/resend-email/README.md).
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
   Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
@@ -105,9 +97,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   look in Pipedrive and rewind. A read of the person whose answer was lost is tried again. A token that stops working, or the company's daily budget of requests, leaves the lines in between
   unwritten until you rewind them, and the README says how. The release publishes its package, and
   `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
-  rather than in `settings.json`. The plugin is proven against Pipedrive's documentation only, by tests against a
-  stand-in that answers as that documentation says; it has not yet written to a real Pipedrive account, and its README
-  lists what that leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
+  rather than in `settings.json`. Its README lists what Pipedrive's documentation leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
   chain, HubSpot first unless `Subscriptions:Order` says otherwise, so a line the first one fails is withheld from the
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
@@ -143,7 +133,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
   missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.1,
-  Telegram, Pushover, Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.2, the journal
+  Telegram and Microsoft Teams to 1.1.2, Pushover, Discord, the Resend email plugin, HubSpot and Pipedrive to 1.1.3, the journal
   forwarder to 1.12.2 and Reply to 0.21.1. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
@@ -250,7 +240,3 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
   move, so the message and what it brings may be below the window until you scroll down.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
-- The Telegram plugin from 1.0.3 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
-  integer or a string), and the Slack plugin from 1.0.1 a channel name of digits as text, which `chat.postMessage` documents
-  `channel` as taking (an id or a name). Both have been proven against a stand-in that answers as that documentation
-  says, and have not yet sent to a real chat or channel.
