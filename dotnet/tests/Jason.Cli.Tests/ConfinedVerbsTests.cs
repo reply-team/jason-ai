@@ -56,6 +56,8 @@ public class ConfinedVerbsTests
         ["role set-profile"] = ["role", "set-profile", "researcher", "--execution-profile", "local-claude"],
         ["notification enable"] = ["notification", "enable", "toast"],
         ["notification disable"] = ["notification", "disable", "toast"],
+        ["notification name"] = ["notification", "name", "ntfy", "--binding", "{\"topic\":\"jason\"}"],
+        ["notification test"] = ["notification", "test", "toast"],
         ["role add"] = ["role", "add", "researcher", "--execution-profile", "local-claude"],
         ["project link"] = ["project", "link", "prj_A", "--path", "."],
         ["campaign start"] = ["campaign", "start", "cmp_A"],

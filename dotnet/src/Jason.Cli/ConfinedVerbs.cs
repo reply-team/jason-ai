@@ -85,6 +85,8 @@ public static class ConfinedVerbs
         (Kind.Acts, "role set-profile"),
         (Kind.Acts, "notification enable"),
         (Kind.Acts, "notification disable"),
+        (Kind.Acts, "notification name"),
+        (Kind.Acts, "notification test"),
         (Kind.ChatsOwn, "role add"),
         (Kind.ChatsOwn, "project link"),
         (Kind.ChatsOwn, "campaign start"),
