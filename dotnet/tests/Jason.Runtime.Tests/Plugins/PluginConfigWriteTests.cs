@@ -137,11 +137,12 @@ public sealed class PluginConfigWriteTests
     }
 
     /// <summary>
-    /// A key is read for its setting as a configuration key is, without regard to case, and written as the manifest spells
-    /// it, in place of a member the file spells otherwise, so the file never holds the key twice.
+    /// A key is read for its setting as a configuration key is, without regard to case. A member the file already holds for
+    /// it keeps the file's spelling and takes the value in place, and a key the file does not hold is written as the
+    /// manifest spells it, so the file never holds the key twice.
     /// </summary>
     [Fact]
-    public async Task A_key_is_read_without_regard_to_case_and_replaces_the_member_the_file_spells_otherwise()
+    public async Task A_key_is_read_without_regard_to_case_and_a_member_the_file_holds_keeps_the_files_spelling()
     {
         await using var api = await StartAsync(Original.Replace("\"region\"", "\"Region\"", StringComparison.Ordinal));
 

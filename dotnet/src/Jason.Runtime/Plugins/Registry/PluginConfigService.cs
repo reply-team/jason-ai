@@ -23,8 +23,9 @@ namespace Jason.Runtime.Plugins.Registry;
 /// <b>Stricter than the file.</b> A key written into the file by hand that the manifest does not declare still reaches the
 /// plugin; these verbs refuse one (<c>config_key_undeclared</c>), for a set and an unset alike, since a verb that writes
 /// what no declared setting reads misleads whoever ran it. A key is read as <see cref="ConfigKeys.Resolve"/> reads it, a
-/// setting's own or the one its template makes for a destination the plugin's binding admits, and written as the manifest
-/// spells it, in place of a member the file spells otherwise, so the file never holds the key twice.
+/// setting's own or the one its template makes for a destination the plugin's binding admits. A member the file already
+/// holds for that key keeps the file's spelling and takes the value in place; a key the file does not hold is written as
+/// the manifest spells it. The file never holds the key twice.
 /// </para>
 /// <para>
 /// <b>The state asked for.</b> A set the file already holds and an unset of a key it does not hold write nothing and
