@@ -743,7 +743,9 @@ installation. `jason plugin list` says which kinds each plugin declares and whic
 it, with the keys under `Plugins:Grants:<id>` that would grant it — `reply is granted nothing it asks for under Exec.`
 It quotes a plugin's id and those keys and never what the manifest asks for, and it never decides `ready`: such a
 plugin runs without what it is not granted, and nothing else stops. `jason plugin list --human` says what each asks
-for and the `jason plugin grant` command that grants it, in force at once.
+for and the `jason plugin grant` command that grants it, in force at once. A variable the manifest declares as the
+stand-in of a setting is not asked for by either while that setting holds a value, from the settings file or a
+`JASON_` variable: the plugin reads the setting first, so the grant would add nothing.
 
 To check a provider's own CLI as well, name it — this build knows no vendor's command by heart:
 

@@ -3,6 +3,13 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
+## 1.12.1
+
+Words only. A new paragraph of the README, "Beside another subscriber", says that every plugin granted a kind shares that
+kind's one chain and one position, in plugin-id order unless `Subscriptions:Order:<kind>` says otherwise, so that with
+the HubSpot and Pipedrive plugins granted the same kind a failure of this plugin withholds the line from the Pipedrive
+plugin, and a failure of the HubSpot plugin withholds it from this one, until the kind is rewound.
+
 ## 1.12.0
 
 The manifest declares `plugin_config_updated`, which Jason 0.52.5 writes when `jason plugin set-config` gives a setting a

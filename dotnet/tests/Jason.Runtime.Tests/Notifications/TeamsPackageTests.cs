@@ -648,7 +648,7 @@ public sealed class TeamsPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.1.0", plugin.Manifest.Version);
+        Assert.Equal("1.1.1", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.True(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
         Assert.Equal(["default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com"], plugin.Manifest.Capabilities.Http.Hosts);

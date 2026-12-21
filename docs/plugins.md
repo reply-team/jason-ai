@@ -332,7 +332,10 @@ types: every value is text, a switch is the text
 `true` or `false`, and `values` lists the texts a setting accepts, for a page to offer and for `jason plugin list` to
 say which one is in force, written quoted, `["true", "false"]`, because YAML reads a bare `true` as a boolean. A setting
 your code also reads from a variable of the environment names it as `variable`, so a person who keeps the secret there
-is not told it is missing.
+is not told it is missing. For the same reason `jason plugin list --human`, `jason plugin install --human` and the
+`plugin_grants` check of `jason status` do not ask a person to grant an `Env` capability for that variable while the
+setting holds a value, from the settings file or a `JASON_` variable: the plugin reads the setting first, so the grant
+would add nothing.
 
 A notification plugin that delivers to more than one place reads a key of its own for each. Its binding names the
 place in a `destination` property held to a pattern, and a setting's `destination_key` is the key read instead of its
@@ -429,7 +432,9 @@ its `problems` with the runtime's messages, its `capabilities` as the reload ans
 capability — and `settings_file`, the settings file this CLI uses; with `--human` the verb prints each problem's code
 with its message and, for each capability the plugin asks for and is granted nothing of, one sentence naming what it
 asks for and the `jason plugin grant` command that grants it, in force at once; `plugin list` and `plugin reload` say the
-same sentence under their tables. Where the manifest says `any_granted_host`, the sentence asks for the host of the address
+same sentence under their tables. A variable that stands in for a setting holding a value is left out of it, since the
+plugin reads the setting first and the grant would add nothing, and an `Env` capability left with no variable gets no
+sentence. Where the manifest says `any_granted_host`, the sentence asks for the host of the address
 the plugin sends to, the one the person set or, where they set none, the plugin's default, with its port where that is
 not the scheme's default, since a grant is matched on host and port; it names the host the manifest declares only as
 its default or an example, which may not be that host, and never offers it as the host to grant: the CLI cannot tell

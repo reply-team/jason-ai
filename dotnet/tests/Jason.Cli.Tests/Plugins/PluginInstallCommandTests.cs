@@ -411,6 +411,46 @@ public sealed class PluginInstallCommandTests : IDisposable
     }
 
     /// <summary>
+    /// A variable the manifest declares as the stand-in of a setting is not asked for while that setting holds a value, the
+    /// same rule <c>plugin list</c> and <c>plugin reload</c> follow: install reads it from the plugin as the reload answered
+    /// it, so a plugin whose only ask is that variable is said to be granted nothing of nothing. One whose setting holds
+    /// nothing is still asked for by name.
+    /// </summary>
+    [Theory]
+    [InlineData("token", false)]
+    [InlineData("region", true)]
+    public async Task Install_does_not_ask_for_a_variable_whose_setting_holds_a_value(string setKey, bool asked)
+    {
+        var (release, _) = Release();
+        _paths.WriteDescriptor(Live);
+        var capabilities = new PluginCapabilitiesDto(null, null, new ListCapabilityDto(["FAKE_TOKEN"], []));
+        var config = new PluginConfigDto(
+            [new PluginConfigEntryDto("token", "Token", Secret: true, Required: true, null, "FAKE_TOKEN", null, null)],
+            [setKey],
+            [],
+            []);
+        _reload = () => Answered(PluginStatus.Valid, [], capabilities: capabilities, config: config);
+
+        var exit = await RunAsync(release, "plugin", "install", "example", "--human");
+
+        Assert.True(exit == ExitCodes.Success, _out.ToString() + _error.ToString());
+        var lines = _out.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        if (asked)
+        {
+            Assert.Equal(2, lines.Length);
+            Assert.Equal(
+                "example is loaded and granted nothing. It asks to read: FAKE_TOKEN. Grant it with `jason plugin grant example --env <name> --actor human:<Name>`, in force at once.",
+                lines[1]);
+        }
+        else
+        {
+            Assert.Single(lines);
+            Assert.DoesNotContain("FAKE_TOKEN", _out.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("granted nothing", _out.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the address it sends to — a Teams flow's, an
     /// ntfy server's, a receiver's: the person's own, or the plugin's default where the person set none — so the next step
     /// asks for that host, with its port where that is not the scheme's default, since a grant is matched on both. The host
@@ -509,7 +549,7 @@ public sealed class PluginInstallCommandTests : IDisposable
     /// The registry an activated reload answers with the placed package in it, <c>example</c> asking to run <c>vendor</c>
     /// unless the test names another id and other capabilities.
     /// </summary>
-    private static HttpResponseMessage Answered(PluginStatus status, IReadOnlyList<PluginProblemDto> problems, string id = "example", PluginCapabilitiesDto? capabilities = null)
+    private static HttpResponseMessage Answered(PluginStatus status, IReadOnlyList<PluginProblemDto> problems, string id = "example", PluginCapabilitiesDto? capabilities = null, PluginConfigDto? config = null)
     {
         var registry = new PluginRegistryDto(
             new SnapshotDto("snp_A", DateTimeOffset.UnixEpoch, SnapshotSource.Reload, 1),
@@ -531,7 +571,7 @@ public sealed class PluginInstallCommandTests : IDisposable
                     new PluginLimitsDto(60000, 64),
                     null,
                     status,
-                    problems),
+                    problems) with { Config = config ?? PluginConfigDto.None },
             ],
             null,
             Activated: true);

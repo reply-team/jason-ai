@@ -2,6 +2,13 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.1
+
+Words only. The README's check step says that `plugin_grants` does not name `Env` for `pushover` while the keys `token`
+and `user` hold the token and the user key, in the settings file or `JASON_` variables: from Jason 0.52.5,
+`jason plugin list --human` and `jason status` ask for no variable that stands in for a setting holding a value, since
+the plugin reads the setting first. It said `Env` may be named then, and that this was expected.
+
 ## 1.1.0
 
 The manifest declares the settings the plugin reads, under `config`: `token`, the application's token, and `user`, the

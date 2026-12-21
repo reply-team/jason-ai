@@ -125,9 +125,10 @@ jason status
 
 It prints JSON; read two checks in it. Under `notifications`, `discord` must not be named as a channel that cannot deliver: a
 binding that fails the package's schema shows there as "discord is on but cannot deliver: binding_invalid" with the reason, and a
-plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `discord`. `Env` may be named when you keep
-the id and the token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
-plugin asks for and is not granted, and it never decides whether Jason is ready.
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `discord`. `Env` is not named for `discord`
+while the keys `webhook_id` and `token` hold the id and the token, in the settings file or `JASON_` variables: the plugin
+reads each key first, so its variable needs no grant then. It is named while a key holds nothing and neither variable is
+granted, and the check never decides whether Jason is ready. For a channel named with a destination, `jason plugin list` and `jason status` still name the stand-in variable; it is expected, and granting it is needed only where the token is kept in the variable.
 
 What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
 shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is

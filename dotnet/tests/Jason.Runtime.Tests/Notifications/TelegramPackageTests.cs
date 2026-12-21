@@ -457,7 +457,7 @@ public sealed class TelegramPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.1.0", plugin.Manifest.Version);
+        Assert.Equal("1.1.1", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["api.telegram.org"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
