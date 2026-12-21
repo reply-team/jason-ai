@@ -3,6 +3,14 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
+## 1.10.0
+
+The manifest declares `notification_channel_named` and `notification_tested`, which Jason 0.52.5 writes when a
+notification plugin is named as a channel by `jason notification name` and when one channel is sent a test by
+`jason notification test`, so a person can grant them. Nothing else changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over a kind it does not write.
+
 ## 1.9.0
 
 The manifest declares `message_unsent_observed`, which Jason 0.51.0 writes when a read of a send the provider took for a

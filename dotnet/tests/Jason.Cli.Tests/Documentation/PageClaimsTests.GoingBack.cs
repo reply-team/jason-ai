@@ -102,6 +102,7 @@ public partial class PageClaimsTests
         ("telegram", "1.0.3 sha256:e9146d9361583ffb2af30a6c7c5f4a10bdecfa76c0c45299faed929421ac793a"),
         ("ntfy", "1.0.6 sha256:95948f60aa683503c0eeab9e22efd86929aa96ff9c1dd98769a94d5db7e1cc84"),
         ("resend-email", "1.0.2 sha256:6f2bfedc7e065aaf89e43e11808043b42f52c825b533b22ed80823f75696aa5c"),
+        ("journal-forwarder", "1.10.0 sha256:5d31056df65b03bd0c08e5c1b458117302485891761135c35611e40e67db9dc4"),
     ];
 
     /// <summary>
