@@ -2,6 +2,22 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the settings the plugin reads, under `config`: `webhook_id` and `token`, the secret one, both
+needed to post, for which `DISCORD_WEBHOOK_ID` and `DISCORD_WEBHOOK_TOKEN` stand in, and each read for a named
+destination as `{destination}_webhook_id` and `{destination}_token`. `jason plugin list` says which are set and which are
+missing, for the destination the channel is named with, and `jason plugin set-config discord <key>` writes one.
+
+A destination whose id or token is not set fails naming the setting, `webhook_id` or `token`, as the destination's, and
+saying that `jason plugin list` names it. 1.0.4 named the key built from the destination's name, which put the name in
+the line every subscriber of the kind reads. The `User-Agent` carries the new version. The README names `jason plugin
+set-config` beside the settings file, `jason notification name` for the channel, and `jason notification test` where it
+said that no verb sends a test.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.4
 
 Words only, and the `User-Agent`'s version with them. The README names the channel with `"Enabled": true`, as the

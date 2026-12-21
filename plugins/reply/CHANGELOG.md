@@ -3,6 +3,13 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.21.0
+
+- The manifest says the package reads no setting, `config: []`: the account is a reply-cli profile's own sign-in, which
+  a route's binding names. `jason plugin list` names none as missing. Jason 0.52.5 or newer: an earlier runtime rejects
+  the reload, as every package problem does, over the manifest's new section (`unknown_field`). Needs reply-cli 0.25.0
+  or newer, as 0.20.1 did. Nothing the package does changes.
+
 ## 0.20.1
 
 - Needs reply-cli 0.25.0 or newer, the release whose browser sign-in, `reply auth login`, asks who signs in every time,

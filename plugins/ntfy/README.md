@@ -25,8 +25,9 @@ The topic travels in the body rather than in the path, so the line the plugin ho
   Choose a name nobody would guess — `jason-` followed by a long random string, not your name — or run your own server
   with an access token.
 - **The ntfy app, or anything else that follows the topic**, on the device you want the pointer on.
-- **Jason 0.31.0 or newer for this version**; an older runtime takes the package from its own release's tree, and every
-  release carries the copy that works with it. **Jason 0.32.0 or newer for the install verb.**
+- **Jason 0.52.5 or newer for this version**, 1.1.0, whose manifest says it reads no setting (`config: []`), a section
+  an older runtime refuses; an older runtime takes the package from its own release's tree, and every release carries
+  the copy that works with it. **Jason 0.32.0 or newer for the install verb.**
 
 ## Installing it
 
@@ -100,8 +101,12 @@ plugin asks for and is not granted, and it never decides whether Jason is ready.
 
 What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
 that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+check does not prove a delivery. To try one now, send the channel a test, which says what it did, delivered, or failed
+with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test ntfy --actor human:<Your name>
+```
 
 ## A server that needs a token
 
@@ -144,8 +149,10 @@ Every outcome is a line in the journal (`jason journal list --kind notification_
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
 
-A server that did not answer is named by its address in the line's `detail`: the binding's `server`, in the operating
-system's wording. That is no secret, but the line reaches every subscriber of the kind `notification_sent`.
+A server that did not answer is said as such in the line's `detail`, with the operating system's reason and without the
+address it names, the binding's `server`: the line reaches every subscriber of its kind, and a failure's message names
+no value of the binding. The plugin host's own refusal `http_host_not_allowed` is the host's words, not the plugin's,
+and names the host it refused.
 
 ## What it cannot do
 

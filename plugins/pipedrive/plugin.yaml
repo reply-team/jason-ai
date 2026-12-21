@@ -1,6 +1,6 @@
 manifest_version: 1
 id: pipedrive
-version: 1.0.3
+version: 1.1.0
 kind: subscriber
 name: Pipedrive
 description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a person only for a message Jason sent, where you turn that on.
@@ -34,3 +34,16 @@ limits:
   # default, ends the check on a first page of a hundred notes of 15,000 characters, and eight pages near the host's 4 MiB
   # cap on an answer fit in 384 MiB, not in 256. 512 is the most a default installation allows (Plugins:Limits:MaxMemoryMb).
   memory_mb: 512
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:pipedrive or in the granted variable, never in this file.
+config:
+  - key: token
+    label: API token
+    help: A user's personal API token, from Company settings, Personal preferences, API, of a user who sees every person.
+    secret: true
+    required: true
+    variable: PIPEDRIVE_API_TOKEN
+  - key: create_persons
+    label: Create missing persons
+    help: When true, a message Jason sent to an address Pipedrive holds no person for creates the person. Off when unset.
+    values: ["true", "false"]

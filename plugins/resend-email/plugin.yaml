@@ -1,6 +1,6 @@
 manifest_version: 1
 id: resend-email
-version: 1.0.2
+version: 1.1.0
 kind: notification
 name: Resend email
 description: Delivers Jason's notifications as an email sent through Resend - the pointer the runtime composes, and nothing else.
@@ -30,3 +30,25 @@ binding:
       type: string
       pattern: "^[a-z][a-z0-9_-]{0,39}$"
   additionalProperties: false
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:resend-email or in the granted variable, never in this file. A destination the
+# binding names reads its own recipient, <name>_to, and no variable stands in for it; the key and the sender are the
+# account's.
+config:
+  - key: api_key
+    label: API key
+    help: A key from Resend's API Keys page that may send emails.
+    secret: true
+    required: true
+    variable: RESEND_API_KEY
+  - key: from
+    label: Sender
+    help: An address on a domain verified at Resend, or a name and the address as Name <address>.
+    required: true
+    variable: RESEND_FROM
+  - key: to
+    label: Recipient
+    help: The one address the notification is sent to.
+    required: true
+    variable: RESEND_TO
+    destination_key: "{destination}_to"

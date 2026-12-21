@@ -2,6 +2,17 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the settings the plugin reads, under `config`: `token`, the application's token, and `user`, the
+user or group key, two secrets it cannot send without, for which `PUSHOVER_TOKEN` and `PUSHOVER_USER` stand in. `jason
+plugin list` says which are set and which are missing, and `jason plugin set-config pushover <key>` writes one. The
+README names that verb beside the settings file, `jason notification name` for the channel, and `jason notification
+test` where it said that no verb sends a test. Nothing the plugin does changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.3
 
 Words only. The README says that an answer lost after Pushover queued the message is tried once more and may send the

@@ -1,6 +1,6 @@
 manifest_version: 1
 id: teams
-version: 1.0.3
+version: 1.1.0
 kind: notification
 name: Microsoft Teams
 description: Delivers Jason's notifications to a Microsoft Teams channel or chat through a Workflows webhook - the pointer the runtime composes, and nothing else.
@@ -32,3 +32,14 @@ binding:
       type: string
       pattern: "^[a-z][a-z0-9_-]{0,39}$"
   additionalProperties: false
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:teams or in the granted variable, never in this file. A destination the binding
+# names is read by its own name as the key, and no variable stands in for it.
+config:
+  - key: url
+    label: Workflow URL
+    help: The whole URL the Workflows flow gave, pasted as it was copied. Whoever has it can post to the channel.
+    secret: true
+    required: true
+    variable: TEAMS_WEBHOOK_URL
+    destination_key: "{destination}"
