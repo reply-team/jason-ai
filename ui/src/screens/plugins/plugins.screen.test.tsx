@@ -22,7 +22,9 @@ import { agentHeads } from '../../test/agent-head';
 // it says each plugin's settings (`config`) and writes a channel's tests, so the page draws the settings and the check
 // it offers; neither stand-in declares a setting yet. One story answers as a runtime from before them, without `config`,
 // which draws a placeholder in their place. The desktop's package acts and catalog reads are the stand-in's members of
-// its seam (`setup.installPlugin` and the rest), answered as a test names in `pluginAnswers`, else as the CLI would.
+// its seam (`setup.installPlugin` and the rest), answered as a test names in `pluginAnswers`, else as the CLI would. A
+// second story is an installation Jason Desktop's old setup cards set up (DesktopCardSettingsTests): the four packages
+// the release ships, read from the settings file those cards wrote.
 
 const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -43,18 +45,21 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-function inDesktop(desktop: StubDesktop = chatDesktop()): { fake: FakeApi; desktop: StubDesktop } {
+function inDesktop(
+    desktop: StubDesktop = chatDesktop(),
+    story: 'plugins-page' | 'desktop-cards' = 'plugins-page',
+): { fake: FakeApi; desktop: StubDesktop } {
     mode.value = 'live';
     const fake = new FakeApi()
-        .answer('system.info', 'system.info/plugins-page')
+        .answer('system.info', `system.info/${story}`)
         .answer('approval.list', 'approval.list/empty')
         .answer('decision.list', 'decision.list/empty')
         .answer('campaign.list', 'campaign.list/screen')
         .answer('campaign.summary', 'campaign.summary/all')
-        .answer('plugin.list', 'plugin.list/plugins-page')
+        .answer('plugin.list', `plugin.list/${story}`)
         .answer('route.list', 'route.list/empty')
-        .answer('subscription.list', 'subscription.list/plugins-page')
-        .answer('journal.list', 'journal.list/plugins-page-tested')
+        .answer('subscription.list', `subscription.list/${story}`)
+        .answer('journal.list', `journal.list/${story}-tested`)
         .answer('ui.tokens', 'ui.tokens/two');
     watch(agentHeads(fake));
     activatePlugins(browserPlugins);
@@ -447,6 +452,34 @@ describe('a runtime from before a plugin’s settings', () => {
         expect(within(section('Options')).getByText(/does not yet list the options Team chat offers/)).toBeTruthy();
         expect(within(section('Check')).queryByRole('button', { name: 'Send a test' })).toBeNull();
         expect(fake.calls.filter((each) => each.operation === 'journal.list')).toEqual([]);
+    });
+});
+
+describe('an installation the old desktop cards set up', () => {
+    // Up to 0.52 Jason Desktop's Connect cards wrote Slack's, Telegram's and ntfy's token, channel and host, and the journal
+    // forwarder's receiver and its host, into the settings file; they never granted the forwarder a journal kind. The page
+    // reads that file's installation as the runtime answers it: the three channels as working, the forwarder as waiting on
+    // its kinds alone.
+    it('reads Slack, Telegram and ntfy as working, and the journal forwarder as needing only its journal kinds', async () => {
+        inDesktop(chatDesktop(), 'desktop-cards');
+        await waitFor(() => expect(pluginsRow().querySelector('.count')?.textContent).toBe('1'));
+        fireEvent.click(pluginsRow());
+        await waitFor(() => expect(row('Journal forwarder')).toBeTruthy());
+        const items = within(page())
+            .getAllByRole('listitem')
+            .map((each) => each.querySelector('.pl-name')?.textContent);
+        expect(items).toEqual(['Journal forwarder', 'ntfy', 'Slack', 'Telegram']);
+        for (const name of ['ntfy', 'Slack', 'Telegram']) {
+            expect(within(row(name)).getByText('Working'), name).toBeTruthy();
+            expect(words(row(name)), name).not.toContain('Left to do');
+        }
+        const forwarder = row('Journal forwarder');
+        expect(within(forwarder).getByText('Needs setup')).toBeTruthy();
+        // One thing left to do, and only that: no setting, no host and no channel.
+        expect(words(forwarder)).toMatch(
+            / Left to do: allow it to be told the \d+ kinds of facts it asks for\. Set up$/,
+        );
+        expect(words(page())).toContain('1 needs you');
     });
 });
 

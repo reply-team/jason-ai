@@ -5,17 +5,22 @@ using Jason.Contracts.Discovery;
 using Jason.Contracts.Json;
 using Jason.Contracts.Notifications;
 using Jason.Contracts.Plugins;
+using Jason.Runtime.Notifications;
+using Jason.Runtime.Plugins.Registry;
 using Jason.Runtime.Tests.Documentation;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Jason.Runtime.Tests.Plugins;
 
 /// <summary>
-/// An installation that Jason Desktop's old Connect cards set up reads as set up once those cards are gone. Up to 0.52 the
-/// desktop configured Slack, Telegram, ntfy and the journal forwarder itself, by writing the settings file: each plugin's
-/// token and the forwarder's receiver under <c>Plugins:Config:&lt;id&gt;</c>, a notification plugin's target (and ntfy's own
-/// server) as its binding under <c>Notifications:Plugins:&lt;id&gt;:Binding</c>, and the hosts it reaches under
+/// An installation that Jason Desktop's old Connect cards set up keeps what they wrote once those cards are gone. Up to 0.52
+/// the desktop configured Slack, Telegram, ntfy and the journal forwarder itself, by writing the settings file: each
+/// plugin's token and the forwarder's receiver under <c>Plugins:Config:&lt;id&gt;</c>, a notification plugin's target (and
+/// ntfy's own server) as its binding under <c>Notifications:Plugins:&lt;id&gt;:Binding</c>, and the hosts it reaches under
 /// <c>Plugins:Grants:&lt;id&gt;:Http</c>. The page that replaces the cards reads only what the runtime answers, so the
-/// runtime has to answer that file as set up.
+/// runtime has to answer that file as set up; the journal forwarder's journal kinds, which no card granted, are the one
+/// thing the page still asks for. What the page reads of the file is recorded here (the "desktop-cards" exchanges), and
+/// the page's own screen test reads it.
 /// </summary>
 /// <remarks>
 /// <c>dotnet/tests/fixtures/settings/desktop-0.52-cards.json</c> is that file, frozen before the cards' code was removed: the
@@ -31,6 +36,8 @@ public sealed class DesktopCardSettingsTests
     private static readonly string[] Channels = ["slack", "telegram", "ntfy"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static readonly DateTimeOffset Nine = new(2026, 12, 21, 9, 0, 0, TimeSpan.Zero);
 
     private static string Fixture => Path.Combine(RepositoryTree.Root(), "dotnet", "tests", "fixtures", "settings", "desktop-0.52-cards.json");
 
@@ -91,11 +98,70 @@ public sealed class DesktopCardSettingsTests
     }
 
     /// <summary>
+    /// ntfy set up on its card with the public server, the card's default: the binding holds the topic alone and the grant
+    /// is the manifest's own host, <c>ntfy.sh</c>, as the card wrote it. ntfy reads as set up and its channel as ready.
+    /// </summary>
+    [Fact]
+    public async Task The_file_the_card_wrote_for_ntfy_s_public_server_reads_ntfy_as_set_up()
+    {
+        var written = Written();
+        Assert.True(written["Notifications"]!["Plugins"]!["ntfy"]!["Binding"]!.AsObject().Remove("server"));
+        written["Plugins"]!["Grants"]!["ntfy"]!["Http"] = new JsonArray("ntfy.sh");
+        await using var api = await StartAsync(written);
+
+        var ntfy = (await api.PostOkAsync<PluginRegistryDto>(Operations.PluginList, null, Ct)).Plugins.Single(plugin => plugin.Id == "ntfy");
+        Assert.Equal(PluginStatus.Valid, ntfy.Status);
+        Assert.Empty(ntfy.Config.Missing!);
+        Assert.Equal(["ntfy.sh"], ntfy.Capabilities.Http!.Granted);
+
+        var info = await api.PostOkAsync<SystemInfoResponse>(Operations.SystemInfo, new { }, Ct);
+        var channel = info.Notifications!.Channels.Single(each => each.Channel == "ntfy");
+        Assert.Equal((ChannelReadiness.Ready, (string?)null), (channel.Readiness, channel.ReadinessDetail));
+    }
+
+    /// <summary>
+    /// What the console's Plugins page reads of that file, recorded for its screen test: the plugins, the runtime's report,
+    /// the subscribed kinds and the channels' tests. Notifications are on, as they are on an installation the cards set up,
+    /// where no card turned them off; the dispatcher is off, so nothing is sent. The release publishes no package here, so
+    /// the page's catalog offers none. The forwarder asks for journal kinds and is granted none of them.
+    /// </summary>
+    [Fact]
+    public async Task What_the_plugins_page_reads_of_that_file_is_recorded()
+    {
+        await using var api = await StartAsync(
+            Written(),
+            clock: new FixedClock(Nine),
+            configureServices: services =>
+            {
+                services.PostConfigure<NotificationsOptions>(notifications => notifications.Enabled = true);
+                services.AddSingleton(_ => ReleasedPlugins.Of());
+            });
+
+        var listed = await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "desktop-cards", new { }, Ct);
+        Assert.Equal(Cards.Order(StringComparer.Ordinal), listed.Plugins.Select(plugin => plugin.Id).Order(StringComparer.Ordinal));
+        var forwarder = listed.Plugins.Single(plugin => plugin.Id == "journal-forwarder");
+        Assert.NotEmpty(forwarder.Capabilities.Subscriptions!.Requested);
+        Assert.Empty(forwarder.Capabilities.Subscriptions.Granted);
+
+        var info = await api.RecordAsync<SystemInfoResponse>(Operations.SystemInfo, "desktop-cards", new { }, Ct);
+        Assert.True(info.Notifications!.Enabled);
+        Assert.All(Channels, id => Assert.True(info.Notifications.Channels.Single(each => each.Channel == id) is { On: true, Readiness: ChannelReadiness.Ready }));
+        Assert.Empty(info.ReleasedPlugins!);
+
+        var kinds = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "desktop-cards", new { }, Ct);
+        Assert.DoesNotContain(kinds.Items, each => each.Chain.Contains("journal-forwarder"));
+
+        var tested = await api.RecordAsync<Page<JsonObject>>(
+            Operations.JournalList, "desktop-cards-tested", new { kind = "notification_tested", limit = 50 }, Ct);
+        Assert.Empty(tested.Items);
+    }
+
+    /// <summary>
     /// A runtime whose plugins are the four packages the release ships, copied as they are, and whose settings file is the
     /// one given, with only the dispatcher turned off, which no card wrote and every test runtime turns off.
     /// </summary>
-    private static Task<RuntimeApiFixture> StartAsync(JsonObject settings) =>
-        RuntimeApiFixture.StartAsync(Ct, prepare: paths =>
+    private static Task<RuntimeApiFixture> StartAsync(JsonObject settings, TimeProvider? clock = null, Action<IServiceCollection>? configureServices = null) =>
+        RuntimeApiFixture.StartAsync(Ct, clock: clock, configureServices: configureServices, prepare: paths =>
         {
             foreach (var id in Cards)
             {

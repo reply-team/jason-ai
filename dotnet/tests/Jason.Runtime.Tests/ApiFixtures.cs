@@ -106,6 +106,13 @@ public static class ApiFixtures
     // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
     // the plugins read again, with the last reload's reasons).
     //
+    // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
+    // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
+    // frozen under dotnet/tests/fixtures/settings/, beside the four packages the release ships, with notifications on and
+    // a release that publishes no package. plugin.list|system.info|subscription.list desktop-cards and journal.list
+    // desktop-cards-tested (the channels' tests, none). The packages are the real ones, so these files move with their
+    // manifests, which is what they are for: a manifest that no longer takes what the cards wrote shows here.
+    //
     // The "settings" files are a person giving a plugin's settings their values, recorded as one story
     // (PluginSettingsExchangesTests): two stand-in packages, crm-sync (a subscriber that declares a secret token, a region
     // and a switch, its region already in the settings file) and team-room (a notification plugin whose one setting is
@@ -540,6 +547,7 @@ public static class ApiFixtures
         "journal.list/by-work-item",
         "journal.list/card-choice-acts",
         "journal.list/card-choice-acts-none",
+        "journal.list/desktop-cards-tested",
         "journal.list/oli",
         "journal.list/panel-doubted",
         "journal.list/panel-doubted-approved",
@@ -584,6 +592,7 @@ public static class ApiFixtures
         "plugin.list/card-accounts",
         "plugin.list/card-accounts-reply",
         "plugin.list/card-accounts-routes",
+        "plugin.list/desktop-cards",
         "plugin.list/none",
         "plugin.list/plugins-page",
         "plugin.list/plugins-page-refused",
@@ -690,6 +699,7 @@ public static class ApiFixtures
         "sender.list/card-sender-other",
         "sender.list/card-sender-unnamed",
         "sender.list/card-sender-unread",
+        "subscription.list/desktop-cards",
         "subscription.list/one-kind",
         "subscription.list/plugins-page",
         "subscription.rewind/not-human",
@@ -713,6 +723,7 @@ public static class ApiFixtures
         "suppression.list/person-second-email-clear",
         "suppression.remove/person-email",
         "suppression.remove/person-linkedin",
+        "system.info/desktop-cards",
         "system.info/plugins-page",
         "system.info/released-plugin-behind",
         "system.info/released-plugin-current",
