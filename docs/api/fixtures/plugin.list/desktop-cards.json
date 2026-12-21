@@ -14,7 +14,7 @@
     "plugins": [
       {
         "id": "journal-forwarder",
-        "version": "1.12.0",
+        "version": "1.12.1",
         "kind": "subscriber",
         "name": "Journal forwarder",
         "description": "Pushes each journal line of a kind it was granted, as JSON, to one URL the person names, a file in a directory they grant, or both - the smallest complete subscriber.",
@@ -371,7 +371,7 @@
       },
       {
         "id": "telegram",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "kind": "notification",
         "name": "Telegram",
         "description": "Delivers Jason's notifications to a Telegram chat - the pointer the runtime composes, and nothing else.",
