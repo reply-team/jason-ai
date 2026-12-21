@@ -427,6 +427,71 @@ public class PluginCommandsTests
             Lines(cli.Text)[^1]);
     }
 
+    /// <summary>
+    /// A variable the manifest declares as the stand-in of a setting is not asked for while that setting holds a value,
+    /// whether the settings file or a <c>JASON_</c> variable gave it: the plugin reads the key first and the variable only
+    /// where the key says nothing, so the grant would add nothing. The key is matched without regard to case, as the
+    /// settings are. A variable that stands in for no setting that holds a value is still asked for, by name.
+    /// </summary>
+    [Theory]
+    [InlineData("list")]
+    [InlineData("reload")]
+    public async Task Human_mode_does_not_ask_for_a_variable_whose_setting_holds_a_value(string verb)
+    {
+        var standsIn = OnePlugin(PluginStatus.Valid, new PluginCapabilitiesDto(null, null, new ListCapabilityDto(["FAKE_TOKEN"], [])));
+        standsIn = standsIn with { Plugins = [standsIn.Plugins[0] with { Config = StoodIn(set: ["Token"]) }] };
+        using var cli = new CliRun(Serialize(standsIn));
+
+        await cli.RunAsync("plugin", verb, "--human");
+
+        Assert.DoesNotContain("FAKE_TOKEN", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("granted nothing", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("granted only part", cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Of two variables, the one whose setting holds a value is not asked for, and the other still is.</summary>
+    [Fact]
+    public async Task Human_mode_asks_only_for_the_variables_no_set_setting_stands_behind()
+    {
+        var registry = OnePlugin(PluginStatus.Valid, new PluginCapabilitiesDto(null, null, new ListCapabilityDto(["FAKE_TOKEN", "FAKE_FROM"], [])));
+        registry = registry with { Plugins = [registry.Plugins[0] with { Config = StoodIn(set: ["token"]) }] };
+        using var cli = new CliRun(Serialize(registry));
+
+        await cli.RunAsync("plugin", "list", "--human");
+
+        Assert.Contains(
+            "reply is loaded and granted nothing. It asks to read: FAKE_FROM. Grant it with `jason plugin grant reply --env <name> --actor human:<Name>`, in force at once.",
+            Lines(cli.Text));
+    }
+
+    /// <summary>A variable whose setting holds nothing is asked for as before: nothing else gives the plugin its value.</summary>
+    [Fact]
+    public async Task Human_mode_asks_for_a_variable_whose_setting_holds_nothing()
+    {
+        var registry = OnePlugin(PluginStatus.Valid, new PluginCapabilitiesDto(null, null, new ListCapabilityDto(["FAKE_TOKEN"], [])));
+        registry = registry with { Plugins = [registry.Plugins[0] with { Config = StoodIn(set: ["region"]) }] };
+        using var cli = new CliRun(Serialize(registry));
+
+        await cli.RunAsync("plugin", "list", "--human");
+
+        Assert.Contains(
+            "reply is loaded and granted nothing. It asks to read: FAKE_TOKEN. Grant it with `jason plugin grant reply --env <name> --actor human:<Name>`, in force at once.",
+            Lines(cli.Text));
+    }
+
+    /// <summary>
+    /// Settings that declare <c>token</c> with <c>FAKE_TOKEN</c> as its stand-in and <c>from</c> with <c>FAKE_FROM</c>,
+    /// with the keys <paramref name="set"/> holding a value.
+    /// </summary>
+    private static PluginConfigDto StoodIn(string[] set) => new(
+        [
+            new PluginConfigEntryDto("token", "Token", Secret: true, Required: true, null, "FAKE_TOKEN", null, null),
+            new PluginConfigEntryDto("from", "From", Secret: false, Required: false, null, "FAKE_FROM", null, null),
+        ],
+        set,
+        [],
+        []);
+
     /// <summary>A plugin granted all it asks for has nothing said under the table.</summary>
     [Fact]
     public async Task Human_mode_says_nothing_more_of_a_plugin_granted_what_it_asks()
@@ -548,7 +613,8 @@ public class PluginCommandsTests
         await cli.RunAsync("plugin", verb, "--help");
 
         Assert.Contains(
-            "With --human, each unavailable plugin's problems are named with the runtime's words, and each capability a plugin asks for and is granted nothing of is named with the jason plugin grant command that grants it, in force at once.",
+            "With --human, each unavailable plugin's problems are named with the runtime's words, and each capability a plugin asks for and is granted nothing of is named with the jason plugin grant command that grants it, in force at once."
+            + " A variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the plugin reads the setting first.",
             System.Text.RegularExpressions.Regex.Replace(cli.Text, @"\s+", " "),
             StringComparison.Ordinal);
     }

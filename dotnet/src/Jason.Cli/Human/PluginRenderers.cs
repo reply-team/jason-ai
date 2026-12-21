@@ -239,8 +239,8 @@ public static class PluginRenderers
         plugins
             .SelectMany(plugin => plugin.Status switch
             {
-                PluginStatus.Unavailable => new[] { Problems(plugin), Ungranted(plugin.Id, plugin.Capabilities) },
-                PluginStatus.Valid => new[] { Ungranted(plugin.Id, plugin.Capabilities) },
+                PluginStatus.Unavailable => new[] { Problems(plugin), Ungranted(plugin.Id, plugin.Capabilities, plugin.Config) },
+                PluginStatus.Valid => new[] { Ungranted(plugin.Id, plugin.Capabilities, plugin.Config) },
                 _ => Array.Empty<string?>(),
             })
             .OfType<string>();
@@ -307,14 +307,15 @@ public static class PluginRenderers
     /// </summary>
     /// <param name="id">The plugin's id.</param>
     /// <param name="capabilities">Its capabilities, as the runtime answered them.</param>
-    public static string? Ungranted(string id, PluginCapabilitiesDto? capabilities)
+    /// <param name="config">Its settings, as the runtime answered them: a variable that stands in for one that holds a value is not asked for (<see cref="StoodIn"/>).</param>
+    public static string? Ungranted(string id, PluginCapabilitiesDto? capabilities, PluginConfigDto? config)
     {
         if (capabilities is null)
         {
             return null;
         }
 
-        var asked = Asked(capabilities);
+        var asked = Asked(capabilities, config);
         if (asked.Count == 0)
         {
             return null;
@@ -355,10 +356,13 @@ public static class PluginRenderers
     /// <summary>
     /// Each capability a plugin asks for and is granted nothing of, in the manifest's order: its key under
     /// <c>Plugins:Grants:&lt;id&gt;</c>, the verb that says it, and what it asks for. A capability granted part of what it
-    /// asks for is not one of them. <c>Files</c> names nothing requested, since a manifest names no directory.
+    /// asks for is not one of them. <c>Files</c> names nothing requested, since a manifest names no directory. A variable
+    /// that stands in for a setting holding a value is not asked for (<see cref="StoodIn"/>): <c>plugin list --human</c>,
+    /// <c>plugin install --human</c> and the status check <c>plugin_grants</c> all read this one list.
     /// </summary>
-    internal static IReadOnlyList<(string Key, string? Verb, IReadOnlyList<string> Names)> Asked(PluginCapabilitiesDto capabilities)
+    internal static IReadOnlyList<(string Key, string? Verb, IReadOnlyList<string> Names)> Asked(PluginCapabilitiesDto capabilities, PluginConfigDto? config)
     {
+        var stoodIn = StoodIn(config);
         var asked = new List<(string Key, string? Verb, IReadOnlyList<string> Names)>();
         void Ask(string key, string verb, IReadOnlyList<string>? requested, IReadOnlyList<string>? granted)
         {
@@ -370,7 +374,7 @@ public static class PluginRenderers
 
         Ask("Exec", "run", capabilities.Exec?.Requested?.Select(executable => executable.Name).ToList(), capabilities.Exec?.Granted);
         Ask("Http", "reach", capabilities.Http?.Requested, capabilities.Http?.Granted);
-        Ask("Env", "read", capabilities.Env?.Requested, capabilities.Env?.Granted);
+        Ask("Env", "read", capabilities.Env?.Requested?.Where(variable => !stoodIn.Contains(variable)).ToList(), capabilities.Env?.Granted);
         Ask("Api", "call", capabilities.Api?.Requested, capabilities.Api?.Granted);
         Ask("Subscriptions", "be told of", capabilities.Subscriptions?.Requested, capabilities.Subscriptions?.Granted);
 
@@ -382,6 +386,19 @@ public static class PluginRenderers
 
         return asked;
     }
+
+    /// <summary>
+    /// The variables a plugin does not need granted because the setting each stands in for holds a value: the
+    /// <c>variable</c> of every setting the manifest declares whose key is among those set under
+    /// <c>Plugins:Config:&lt;id&gt;</c>, by the settings file or a <c>JASON_</c> variable alike, the key matched without regard to
+    /// case as the settings are. The plugin reads the key first and the variable only where the key says nothing, so a
+    /// grant of it would add nothing, and asking for it sends a person who has done the set-up to do one more step.
+    /// </summary>
+    internal static IReadOnlySet<string> StoodIn(PluginConfigDto? config) =>
+        (config?.Declared ?? [])
+            .Where(entry => entry?.Variable is { Length: > 0 } && config!.Set is { } set && set.Contains(entry.Key, StringComparer.OrdinalIgnoreCase))
+            .Select(entry => entry.Variable!)
+            .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The operations the plugin implements, two of them at most — the full list is in the JSON — and whether it reads

@@ -2,6 +2,13 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.1
+
+Words only. The README's check step says that `plugin_grants` does not name `Env` for `teams` while the key `url` holds
+the flow's URL, in the settings file or a `JASON_` variable: from Jason 0.52.5, `jason plugin list --human` and
+`jason status` ask for no variable that stands in for a setting holding a value, since the plugin reads the setting
+first. It said `Env` may be named then, and that this was expected. For a channel named with a destination, `jason plugin list` and `jason status` still name the stand-in variable; the README says that is expected, and that granting it is needed only where the flow's URL is kept in the variable.
+
 ## 1.1.0
 
 The manifest declares the setting the plugin reads, under `config`: `url`, the whole URL the flow gave, a secret it

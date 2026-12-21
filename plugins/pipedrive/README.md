@@ -39,7 +39,8 @@ holding the address do not change. Where someone later adds the address to an ol
 see one it could not, new facts go to that person, and a rewind writes the earlier facts again there.
 
 **What it never does.** It never reads or writes a reply's text: no kind it takes carries one, and the one Runtime API
-operation it calls is `contact.get`, for the address; the operations that read a conversation are never granted to any
+operation it calls is `contact.get`, for the address of the person a line names, which every kind but `suppression_added`
+needs (that line carries the address itself); the operations that read a conversation are never granted to any
 plugin. It changes no field a person set and deletes nothing in Pipedrive: every request is a `GET` that searches or
 lists, or a `POST` that adds, and a person Pipedrive already holds is used as it stands; the fields Pipedrive computes on
 the person itself move as they do for any note. It creates no deal, no organization and no activity. It
@@ -102,11 +103,18 @@ jason plugin grant pipedrive --subscription '*' --actor human:<Your name>
 ```
 
 `--subscription '*'` admits the six kinds; name one kind at a time instead to take fewer. Add
-`jason plugin grant pipedrive --env PIPEDRIVE_API_TOKEN --actor human:<Your name>` where the token is in
-`PIPEDRIVE_API_TOKEN`. A run that ends `capability_not_granted` was not granted the host at all, or a host other than
-`api.pipedrive.com` was granted (the plugin asks for that one host, so another is dropped when the plugin loads). A run
-without the read family, which `contact.get` needs, ends `plugin_exception`, the host's code: with that family not
-granted the run has no `host.call` to make. `jason status` names the missing grant: run the grant above.
+`jason plugin grant pipedrive --env PIPEDRIVE_API_TOKEN --actor human:<Your name>` only where the token is in
+`PIPEDRIVE_API_TOKEN`. While the key `token` holds it, from the settings file or the `JASON_` variable of step 2, the
+plugin never reads the variable, and neither `jason plugin list --human` nor `jason status` asks you to grant it.
+
+A run that ends `capability_not_granted` was not granted the host at all, or a host other than `api.pipedrive.com` was
+granted (the plugin asks for that one host, so another is dropped when the plugin loads). The read family is what
+`contact.get` needs, and five kinds call it to find the address of the person their line names: `message_sent_observed`,
+`provider_send_observed`, `message_bounce_observed`, `inbound_reply_observed` and `reply_classified`. Without that family a
+line of those five that names a contact ends `plugin_exception`, the host's code, since the run has no `host.call` to
+make. A `suppression_added` line carries the address itself and needs no read: it is written with the family or without
+it. The optional `plugin_grants` check of `jason status` names a plugin granted nothing of a capability it asks for, by
+the capability's key (`Api` for this family), and `jason plugin list --human` gives the grant that mends it.
 
 **4. From then on**, each new line of a granted kind becomes a note. A kind starts after the journal's last line, never at
 its beginning. Older facts come only when you ask for them, by `jason subscription rewind`, which is safe: a fact already
@@ -232,6 +240,15 @@ A transient failure is tried again later, by the subscription's wait, by default
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
 chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the step and the
 status only, never the token, an address or Pipedrive's own words.
+
+**Beside another subscriber.** Every plugin granted a kind shares that kind's one chain and its one position in the
+journal: each line goes to the plugins one after another, in plugin-id order (of Jason's own, `hubspot`, then
+`journal-forwarder`, then `pipedrive`) unless `Subscriptions:Order:<kind>` says otherwise
+([docs/plugins.md](../../docs/plugins.md), section 16). A failure ends the chain for that line at the plugin that
+failed: a line the HubSpot plugin failed is withheld from this one, and one this plugin failed from every plugin after
+it, until the kind is rewound to that line, which hands it to the whole chain again from the first plugin.
+`jason subscription runs --kind <kind>` shows only the plugins that ran, so a line withheld from this plugin shows no
+`pipedrive` envelope; a line whose note was already written is found and not written twice.
 
 **The daily budget is the company's.** Pipedrive gives each company a daily budget of request tokens, "30,000 base tokens
 × subscription plan multiplier × number of seats", shared by every user and every integration of the company and reset

@@ -29,7 +29,8 @@ The note's moment on the timeline is the fact's own (when the message went, boun
 marker such as `jason:line:jrn_01K…` that the plugin finds the note by when the same line comes again.
 
 **What it never does.** It never reads or writes a reply's text: no kind it takes carries one, and the one Runtime API
-operation it calls is `contact.get`, for the address; the operations that read a conversation are never granted to any
+operation it calls is `contact.get`, for the address of the person a line names, which every kind but `suppression_added`
+needs (that line carries the address itself); the operations that read a conversation are never granted to any
 plugin. It changes no field a person set and deletes nothing in HubSpot: every request is a `POST` that searches, reads or
 creates, and a contact HubSpot already holds is used as it stands; the activity fields HubSpot computes on the contact
 itself move as they do for any note. It writes nothing into Jason. It creates a contact only where you turn that on, and
@@ -90,7 +91,17 @@ jason plugin grant hubspot --subscription '*' --actor human:<Your name>
 ```
 
 `--subscription '*'` admits the six kinds; name one kind at a time instead to take fewer. Add
-`jason plugin grant hubspot --env HUBSPOT_TOKEN --actor human:<Your name>` where the token is in `HUBSPOT_TOKEN`.
+`jason plugin grant hubspot --env HUBSPOT_TOKEN --actor human:<Your name>` only where the token is in `HUBSPOT_TOKEN`.
+While the key `token` holds it, from the settings file or the `JASON_` variable of step 2, the plugin never reads the
+variable, and neither `jason plugin list --human` nor `jason status` asks you to grant it.
+
+The read family is what `contact.get` needs, and five kinds call it to find the address of the person their line names:
+`message_sent_observed`, `provider_send_observed`, `message_bounce_observed`, `inbound_reply_observed` and
+`reply_classified`. Without that family a line of those five that names a contact ends `plugin_exception`, the host's
+code, since the run has no `host.call` to make. A `suppression_added` line carries the address itself and needs no read:
+it is written with the family or without it. The optional `plugin_grants` check of `jason status` names a plugin granted
+nothing of a capability it asks for, by the capability's key (`Api` for this family), and `jason plugin list --human`
+gives the grant that mends it.
 
 **4. From then on**, each new line of a granted kind becomes a note. A kind starts after the journal's last line, never at
 its beginning. Older facts come only when you ask for them, by `jason subscription rewind`, which is safe: a fact already
@@ -197,6 +208,16 @@ A transient failure is tried again later, by the subscription's wait, by default
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
 chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the status and the
 step only, never the token, an address or HubSpot's own words.
+
+**Beside another subscriber.** Every plugin granted a kind shares that kind's one chain and its one position in the
+journal: each line goes to the plugins one after another, in plugin-id order (of Jason's own, `hubspot`, then
+`journal-forwarder`, then `pipedrive`) unless `Subscriptions:Order:<kind>` says otherwise
+([docs/plugins.md](../../docs/plugins.md), section 16). A failure ends the chain for that line at the plugin that
+failed: a line this plugin failed is withheld from every plugin after it, the Pipedrive plugin among them, and a line a
+plugin before it failed, under an order that puts one first, is withheld from this one, until the kind is rewound to
+that line, which hands it to the whole chain again from the first plugin.
+`jason subscription runs --kind <kind>` shows only the plugins that ran, so a line withheld from this plugin shows no `hubspot`
+envelope; a line whose note was already written is found and not written twice.
 
 **A token that stops working loses the lines until you mend it.** While the token is missing (`hubspot_token_missing`),
 refused (`hubspot_unauthorized`, after it expired or was rotated) or short of a scope (`hubspot_forbidden`), and while

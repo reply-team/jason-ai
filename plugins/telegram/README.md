@@ -28,8 +28,8 @@ What leaves the machine is that text, the chat it goes to and the bot's token, t
   the bot and press Start; in a group or channel, add the bot, and make it an administrator of a channel).
 - **The chat's id** (below).
 - **Jason 0.32.0 or newer**, which publishes this package for the install verb. A chat id, the number below, needs the
-  package's 1.0.1 or later, which Jason 0.52.5 and later publish; an `@name` works with every version. This version,
-  1.1.0, declares its setting in its manifest (`config`), which a runtime older than 0.52.5 refuses; every release
+  package's 1.0.1 or later, which Jason 0.52.5 and later publish; an `@name` works with every version. Its versions
+  from 1.1.0 declare its setting in its manifest (`config`), which a runtime older than 0.52.5 refuses; every release
   installs the version its own runtime reads.
 
 ## Finding the chat id
@@ -61,8 +61,8 @@ chat `100000` and `-0` the chat `0`; a spelling that is not a whole number, such
 **Before the package's 1.0.1, a number did not work in `settings.json`.** That file is read through a string store that
 turns `"-1001234567890"` back into the number `-1001234567890`, and the schema of 1.0.0 took text only, so every
 notification ended `not_attempted` `binding_invalid` with the detail `/chat type`, and `jason runtime status` said
-`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.1.0
-(`jason update apply` says `plugins: telegram 1.0.0 -> 1.1.0`), and so does `jason plugin update telegram` from such a
+`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.1.1
+(`jason update apply` says `plugins: telegram 1.0.0 -> 1.1.1`), and so does `jason plugin update telegram` from such a
 Jason; the binding stays as you wrote it.
 
 ## Installing it
@@ -133,9 +133,10 @@ jason status
 
 It prints JSON; read two checks in it. Under `notifications`, `telegram` must not be named as a channel that cannot deliver: a
 binding that fails the package's schema shows there as "telegram is on but cannot deliver: binding_invalid" with the reason, and a
-plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `telegram`. `Env` may be named when you keep
-the token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
-plugin asks for and is not granted, and it never decides whether Jason is ready.
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `telegram`. `Env` is not named for `telegram`
+while the key `token` holds the token, in the settings file or a `JASON_` variable: the plugin reads the key first, so
+`TELEGRAM_BOT_TOKEN` needs no grant then. It is named while the key holds nothing and the variable is not granted, and
+the check never decides whether Jason is ready.
 
 What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
 shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is

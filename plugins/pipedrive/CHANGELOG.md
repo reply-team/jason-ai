@@ -2,6 +2,18 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.1
+
+Words only. The README says that five of the six kinds read the person's address with `contact.get`, and that without
+the read family a line of those five ends `plugin_exception`, while a `suppression_added` line carries the address and
+is written without it, where it said that every run without the family ends that way. It says that
+`--env PIPEDRIVE_API_TOKEN` is needed only where the token is in that variable, and that from Jason 0.52.5 neither
+`jason plugin list --human` nor `jason status` asks for it while the key `token` holds the token; it said that
+`jason status` names the missing grant, which read as the variable. A new paragraph, "Beside another subscriber", says
+that every plugin granted a kind shares one chain and one position, in plugin-id order unless
+`Subscriptions:Order:<kind>` says otherwise, and that a failure of an earlier plugin withholds that line from the later
+ones until the kind is rewound.
+
 ## 1.1.0
 
 The manifest declares the settings the plugin reads, under `config`: `token`, a secret it cannot work without, for which

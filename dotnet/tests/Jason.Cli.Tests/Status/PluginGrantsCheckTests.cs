@@ -76,6 +76,31 @@ public class PluginGrantsCheckTests
         Assert.Equal("reply is granted nothing it asks for under Exec." + Tail, check.Fact);
     }
 
+    /// <summary>
+    /// A variable the manifest declares as the stand-in of a setting that holds a value is not asked for, the rule
+    /// <c>plugin list --human</c> keeps: the token kept in the settings, or in a <c>JASON_</c> variable, needs no grant of
+    /// the variable. A variable no set setting stands behind is still named under <c>Env</c>.
+    /// </summary>
+    [Fact]
+    public async Task A_variable_whose_setting_holds_a_value_is_not_named()
+    {
+        var settled = Plugin("pipedrive") with
+        {
+            Capabilities = new PluginCapabilitiesDto(null, null, new ListCapabilityDto(["PIPEDRIVE_API_TOKEN"], [])),
+            Config = Token(set: ["Token"]),
+        };
+        var unsettled = settled with { Id = "hubspot", Config = Token(set: []) };
+
+        Assert.Equal(CheckState.Ok, (await CheckAsync(Registry(settled))).State);
+        Assert.Equal("hubspot is granted nothing it asks for under Env." + Tail, (await CheckAsync(Registry(settled, unsettled))).Fact);
+    }
+
+    private static PluginConfigDto Token(string[] set) => new(
+        [new PluginConfigEntryDto("token", "API token", Secret: true, Required: true, null, "PIPEDRIVE_API_TOKEN", null, null)],
+        set,
+        [],
+        set.Length > 0 ? [] : ["token"]);
+
     [Fact]
     public async Task Plugins_granted_something_of_each_capability_are_ok()
     {
@@ -168,6 +193,10 @@ public class PluginGrantsCheckTests
         Assert.True(text.IndexOf("every plugin is granted something of each capability it asks for", StringComparison.Ordinal) > optional, text);
         Assert.Contains(
             "The grants check names each plugin that asks for a capability and is granted nothing of it, by its id and the capability's key under Plugins:Grants",
+            text,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "A variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the plugin reads the setting first.",
             text,
             StringComparison.Ordinal);
     }

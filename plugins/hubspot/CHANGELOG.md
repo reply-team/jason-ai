@@ -2,6 +2,17 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.1
+
+Words only. The README says that five of the six kinds read the person's address with `contact.get`, and that without
+the read family a line of those five ends `plugin_exception`, while a `suppression_added` line carries the address and
+is written without it. It says that `--env HUBSPOT_TOKEN` is needed only where the token is in that variable, and that
+from Jason 0.52.5 neither `jason plugin list --human` nor `jason status` asks for it while the key `token` holds the
+token. A new paragraph, "Beside another subscriber", says that every plugin granted a kind shares one chain and one
+position, in plugin-id order unless `Subscriptions:Order:<kind>` says otherwise, and that a failure withholds that line
+from every plugin after the one that failed until the kind is rewound: in the default order a line this plugin failed is
+withheld from the Pipedrive plugin, and not the other way round.
+
 ## 1.1.0
 
 The manifest declares the settings the plugin reads, under `config`: `token`, a secret it cannot work without, for which
