@@ -139,7 +139,7 @@ public static class PluginCommands
                 {
                     $"{Said(placed)} {Said(load)}",
                     loaded is null ? null : PluginRenderers.Problems(loaded),
-                    loaded is null ? null : PluginRenderers.Ungranted(loaded.Id, loaded.Capabilities),
+                    loaded is null ? null : PluginRenderers.Ungranted(loaded.Id, loaded.Capabilities, loaded.Config),
                 }.OfType<string>())
             : JsonSerializer.Serialize(
                 new PluginInstallResponse(placed.Id, placed.Version.ToString(), placed.Directory, placed.Digest, placed.FileCount, placed.Placement, load, refusal)
@@ -197,7 +197,9 @@ public static class PluginCommands
     /// <summary>What <c>--human</c> says under what <c>list</c> and <c>reload</c> always said: what each plugin still needs.</summary>
     private const string HumanNeeds =
         "With --human, each unavailable plugin's problems are named with the runtime's words, and each capability a plugin "
-        + "asks for and is granted nothing of is named with the jason plugin grant command that grants it, in force at once.";
+        + "asks for and is granted nothing of is named with the jason plugin grant command that grants it, in force at once. "
+        + "A variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the plugin reads "
+        + "the setting first.";
 
     private static Command List(CliEnvironment env, Option<string?> actor)
     {

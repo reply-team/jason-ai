@@ -1686,7 +1686,7 @@ internal static partial class StatusChecks
 
         var waiting = plugins
             .Where(plugin => plugin.Capabilities is not null)
-            .Select(plugin => (Plugin: plugin, Keys: PluginRenderers.Asked(plugin.Capabilities!).Select(ask => ask.Key).ToList()))
+            .Select(plugin => (Plugin: plugin, Keys: PluginRenderers.Asked(plugin.Capabilities!, plugin.Config).Select(ask => ask.Key).ToList()))
             .Where(entry => entry.Keys.Count > 0)
             .ToList();
         if (waiting.Count == 0)
