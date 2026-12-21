@@ -50,6 +50,13 @@ public static class PluginRenderers
             lines.AddRange(needs);
         }
 
+        var settings = registry.Plugins.Select(Settings).OfType<string>().ToList();
+        if (settings.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.AddRange(settings);
+        }
+
         if (registry.LastReload is { Activated: false } rejected)
         {
             lines.Add(string.Empty);
@@ -197,6 +204,36 @@ public static class PluginRenderers
                 _ => Array.Empty<string?>(),
             })
             .OfType<string>();
+
+    /// <summary>
+    /// One line of a plugin's settings, by key and never by value: the keys set, the variables of the environment that
+    /// stand in, and the keys of required settings the plugin will miss, or that nothing is missing; where the manifest
+    /// declares no setting, nobody can say what is missing, so the line stops at what is set. Null for a plugin that
+    /// declares none and has none set. A key is the settings' text, which anybody may have written, so the line is shown
+    /// inert.
+    /// </summary>
+    private static string? Settings(PluginDto plugin)
+    {
+        var config = plugin.Config;
+        if (config is null || ((config.Declared is null or { Count: 0 }) && (config.Set is null or { Count: 0 })))
+        {
+            return null;
+        }
+
+        var set = config.Set is { Count: > 0 } keys ? $"{string.Join(", ", keys)} set" : "nothing set";
+        if (config.Variables is { Count: > 0 } variables)
+        {
+            set += $", {string.Join(", ", variables)} in the environment";
+        }
+
+        var missing = config.Missing switch
+        {
+            null => string.Empty,
+            { Count: 0 } => "; nothing missing",
+            var names => $"; {string.Join(", ", names)} missing",
+        };
+        return RenderText.Shown($"{plugin.Id} settings: {set}{missing}.");
+    }
 
     /// <summary>
     /// Each problem that makes a plugin unavailable, by its code and the runtime's message, never the code alone: the

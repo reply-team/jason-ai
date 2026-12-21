@@ -77,6 +77,76 @@ public class PluginCommandsTests
             cli.Text);
     }
 
+    /// <summary>
+    /// Under the table, one line for each plugin that declares a setting or has one set: the keys set, the variables that
+    /// stand in, and the keys missing, or that nothing is.
+    /// </summary>
+    [Fact]
+    public async Task Human_mode_says_which_settings_are_set_and_which_are_missing()
+    {
+        var registry = TwoPlugins();
+        var provider = registry.Plugins[0] with
+        {
+            Config = new PluginConfigDto(
+                [
+                    new PluginConfigEntryDto("token", "API token", true, true, null, "FAKE_TOKEN", null, null),
+                    new PluginConfigEntryDto("region", "Region", false, true, null, null, null, null),
+                ],
+                ["Legacy", "region"],
+                [],
+                ["token"]),
+        };
+        var notifier = registry.Plugins[1] with
+        {
+            Config = new PluginConfigDto([new PluginConfigEntryDto("token", "Token", true, true, null, "NOTIFY_TOKEN", null, null)], [], ["NOTIFY_TOKEN"], []),
+        };
+        using var cli = new CliRun(Serialize(registry with { Plugins = [provider, notifier] }));
+
+        await cli.RunAsync("plugin", "list", "--human");
+
+        Assert.Contains("fake-provider settings: Legacy, region set; token missing." + Environment.NewLine, cli.Text, StringComparison.Ordinal);
+        Assert.Contains("notifier settings: nothing set, NOTIFY_TOKEN in the environment; nothing missing." + Environment.NewLine, cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A plugin whose manifest declares no setting misses nothing anybody can name: its line says the keys set and stops.</summary>
+    [Fact]
+    public async Task Human_mode_names_the_keys_set_of_a_plugin_that_declares_none()
+    {
+        var registry = TwoPlugins();
+        var provider = registry.Plugins[0] with { Config = new PluginConfigDto(null, ["url"], [], null) };
+        using var cli = new CliRun(Serialize(registry with { Plugins = [provider] }));
+
+        await cli.RunAsync("plugin", "list", "--human");
+
+        Assert.Contains("fake-provider settings: url set." + Environment.NewLine, cli.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Human_mode_says_nothing_of_settings_for_a_plugin_that_reads_none_and_has_none_set()
+    {
+        var registry = TwoPlugins();
+        var reader = registry.Plugins[0] with { Config = new PluginConfigDto([], [], [], []) };
+        using var cli = new CliRun(Serialize(registry with { Plugins = [reader] }));
+
+        await cli.RunAsync("plugin", "list", "--human");
+
+        Assert.DoesNotContain("settings:", cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A key is the settings' text, which anybody may have written: it is printed inert, as every person's text is.</summary>
+    [Fact]
+    public async Task Human_mode_prints_a_key_written_by_hand_inert()
+    {
+        var registry = TwoPlugins();
+        var provider = registry.Plugins[0] with { Config = new PluginConfigDto(null, ["a\u001b[2Jkey"], [], null) };
+        using var cli = new CliRun(Serialize(registry with { Plugins = [provider] }));
+
+        await cli.RunAsync("plugin", "list", "--human");
+
+        Assert.DoesNotContain("\u001b", cli.Text, StringComparison.Ordinal);
+        Assert.Contains("fake-provider settings: a�[2Jkey set.", cli.Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Human_mode_says_which_plugins_read_their_accounts_events()
     {

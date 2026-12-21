@@ -203,7 +203,9 @@ public static class PluginCommands
     {
         var command = new Command(
             "list",
-            "List the active snapshot: every plugin with its digest, capabilities and problems. " + HumanNeeds);
+            "List the active snapshot: every plugin with its digest, capabilities, settings and problems. " + HumanNeeds
+            + " With --human, each plugin that declares a setting or has one set also has a line naming the keys set, the "
+            + "variables that stand in for one and the keys it will miss, never a value.");
         var human = VerbOptions.Human();
         command.Options.Add(human);
 
