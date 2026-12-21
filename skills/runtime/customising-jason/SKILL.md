@@ -48,6 +48,7 @@ while plugin secrets are kept in the settings file, whether or not any is set ye
 | an operation sent to another plugin | `jason route set --global` | at once |
 | a plugin to be given a host, a program, a variable, an API family, a folder or a subscription | `jason plugin grant` | at once |
 | a setting for a plugin, a region or a switch | `jason plugin set-config` | at once |
+| a notification plugin to be one of the places Jason tells them | `jason notification name`, then `jason notification test` | at once |
 | a secret for a plugin | they type it themselves, with `jason plugin set-config` in a terminal of their own | at once with the verb; at the next reload if written in the settings file by hand; after a runtime restart if set as an environment variable |
 
 ### A role's instruction

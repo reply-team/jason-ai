@@ -447,7 +447,9 @@ copying its directory in.
 **From nothing to a working plugin.** A person installs it (`jason plugin install <id>`), gives it the settings its
 manifest declares (`jason plugin set-config`, below), allows it what it asks for (`jason plugin grant`), and, for a
 notification plugin, names it as a channel and checks it with a test ([notifications.md](notifications.md) §8 walks the
-five steps); `jason plugin list --human` says what is still missing at each. In Jason Desktop the plugin's page under
+five steps); `jason plugin list --human` says what is still missing of the settings and the grants, and a channel that
+names the plugin, or a test of it, is said by the plugin's page and by `jason notification test <id>`, which refuses a
+channel it cannot try and says what is missing. In Jason Desktop the plugin's page under
 Plugins does the same, step by step, with the same commands underneath ([ui.md](ui.md#plugins),
 [desktop.md](desktop.md#plugins)), and the settings file stays a way to every one of them.
 

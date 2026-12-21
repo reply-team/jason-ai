@@ -464,7 +464,7 @@ binding it takes:
 3. **Allow it what it asks for:** `jason plugin grant <id> ...`, or **Allow** under **Access**; `jason plugin install
    --human` prints the grants it still lacks, each as a command.
 4. **Name it as a channel:** `jason notification name <id> --binding <json>`, or **Name it as a channel** with the
-   binding's fields filled in (§9). It is on once it is named.
+   binding's fields filled in (§9). A plugin named for the first time is on; naming one again leaves its switch as it stands.
 5. **Check it:** `jason notification test <id>`, or **Send a test**. A test is tried now, once, and says what the channel
    did, so a refusal of the service shows here before anything real is sent (§9).
 

@@ -616,7 +616,7 @@ here: they are the **Notifications** section of Settings.
 wait on you. Its list shows every installed plugin by its manifest's name, its kind in a person's words (**Outreach** for
 a provider, **Notifications**, **CRM and data** for a subscriber) and its version, with one state word, the first that
 applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
-**Cannot deliver** (its channel's last notification failed, its channel's binding is refused, or a run of a kind it is
+**Cannot deliver** (its channel's last notification or last test failed, the newer of the two, its channel's binding is refused, or a run of a kind it is
 told about failed in it and is tried again), **Unavailable** (the runtime's own word, with its repair), **Off** (its
 channel is switched off, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
 not yet allowed makes it wait on you, with four exceptions, each of which it works without: an environment variable,
@@ -638,8 +638,9 @@ description, and ends with the first few names of what is coming soon and **See 
 rest, and the catalog's ready packages this version of Jason does not publish.
 
 A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide (an `https` address
-its manifest gives, opened outside the window), then its sections, numbered as steps while it needs setup, in the order a
-person does them. **Settings** lists what the manifest declares under `config` ([plugins.md](plugins.md) §3), each with its
+its manifest gives, opened outside the window), then its sections, numbered as steps while it needs setup, in the order its
+kind draws them: a provider's are Settings, Options and Access; a notification plugin's are Settings, Options, Access,
+Notifications to and Check; a subscriber's are What it writes, Options, Settings and Access. **Settings** lists what the manifest declares under `config` ([plugins.md](plugins.md) §3), each with its
 label and help, whether it is required, and whether it is set: **Save** or **Replace** gives it the text typed in its
 field and **Clear** takes it out, as `jason plugin set-config` and `unset-config` do (`plugin.set_config`,
 `plugin.unset_config`), in the paired person's name. A secret's field hides what is typed, and no value is shown back,

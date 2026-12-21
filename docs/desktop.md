@@ -910,25 +910,28 @@ first, and offers what the release publishes and is not installed yet. A plugin'
 **Settings**, the **Access** it asks for, for a notification plugin its channel and a **Check** with a test
 notification, and for a subscriber what it writes.
 
-Every act on it is a command a person or an agent could type, and none is the desktop's own:
+Every act on it is a command a person or an agent could type, and none is the desktop's own; the table maps the main
+ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
 
 | On the page | The command |
 |---|---|
 | **Install**, **Update**, **Update all**, **Remove** | `jason plugin install <id>`, `jason plugin update [<id>]`, `jason plugin remove <id>` |
 | the catalog below the list | `jason plugin search` and `jason plugin info <id>` |
 | **Save**, **Replace**, **Clear** on a setting | `jason plugin set-config <id> <key>` and `jason plugin unset-config <id> <key>` |
-| **Allow**, **Take back** | `jason plugin grant` and `jason plugin revoke` |
+| **Allow**, **Take back**, **Allow all**, **Take back all** | `jason plugin grant` and `jason plugin revoke`, the last two for `*` and for each kind allowed by itself |
+| **History**, **Send earlier facts** on a subscriber | `jason subscription runs` and `jason subscription rewind --since` |
 | **Reload** | `jason plugin reload` |
 | **Name it as a channel**, the channel's switch, **Send a test** | `jason notification name`, `enable` or `disable`, and `test` |
 
 Only the package acts and the catalog reads are run by the desktop, since placing a package is the command line's and no
-operation of the runtime's: the page asks it to run its own `jason`, from the release feed its settings name, one at a
-time with every other change it makes to the installation. Every other act is the runtime's, asked over the Runtime API
+operation of the runtime's: the page asks it to run its own `jason` for them, install and update from the release feed its settings name, and
+install, update and remove one at a time with every other change it makes to the installation; the catalog reads wait
+on nothing. Every other act is the runtime's, asked over the Runtime API
 in the paired person's name, as the command names who acts. Only a package the release publishes is offered to install,
 and a refusal is said in the command's own words. Removing asks first, and the package's settings, grants and channel
 stay in the settings file, as the command leaves them.
 
-The window writes no plugin's setting itself: a value you type reaches the settings file only through the runtime, which
+The window writes no plugin's setting itself (the Reply account's card writes one grant, above): a value you type reaches the settings file only through the runtime, which
 writes it and loads the plugins again in the same act, and a secret is never shown again once saved. What you did by
 hand keeps working, since the page and the commands read and write the same file.
 
