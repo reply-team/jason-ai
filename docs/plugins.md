@@ -617,7 +617,10 @@ is answered without a reload, a value written by hand or a variable given is sai
 value, and `jason plugin unset-config <id> <key>` takes it out, the sections it leaves empty with it. The value is read
 from standard input, the whole of it less one final line break, and never from the command line, where a shell's
 history and the machine's list of processes would keep it; at a terminal the verb asks for it and reads it without
-showing it:
+showing it. In a terminal whose input is not the console, such as mintty without a pseudo console or `ssh` without `-t`,
+the verb cannot hide what is typed and asks nothing: pipe the value in, as the second line below does, or use another
+terminal. A word after the key is refused as a usage error before anything is asked or sent, and the refusal repeats no
+word of the command line, since that word may be the value:
 
 ```sh
 jason plugin set-config fake-provider token --actor human:<Name>

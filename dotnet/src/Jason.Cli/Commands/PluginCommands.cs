@@ -635,7 +635,7 @@ public static class PluginCommands
             unset ? "unset-config" : "set-config",
             (unset
                 ? "Take a setting a plugin's manifest declares out of the settings file. Written and in force at once; work already running keeps what it was started with. "
-                : "Give a setting a plugin's manifest declares its value. The value is read from standard input, the whole of it less one final line break, and never from the command line; at a terminal it is asked for and not shown as it is typed. Written to the settings file and in force at once; a key the manifest does not declare is refused, and the value is never printed, logged or journaled. ")
+                : "Give a setting a plugin's manifest declares its value. The value is read from standard input, the whole of it less one final line break, and never from the command line; at a terminal it is asked for and not shown as it is typed, and in a terminal whose input is not the console (mintty, ssh without -t), pipe the value in. Written to the settings file and in force at once; a key the manifest does not declare is refused, and the value is never printed, logged or journaled. ")
             + ActorOption.NoDefaultForAnAct + " " + ActorOption.ChangesJasonInsideARun);
         var id = new Argument<string>("id") { Description = "The plugin's id." };
         var key = new Argument<string>("key")

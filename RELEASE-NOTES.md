@@ -132,7 +132,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **A plugin's settings are given from the command line.** `jason plugin set-config <id> <key> --actor human:<Name>`
   gives one setting the plugin's manifest declares its value, and `jason plugin unset-config` takes it out, in force at
   once with no reload to run. The value is read from standard input and never from the command line, and at a terminal
-  it is asked for and not shown as you type, so a token stays out of your shell's history and off the screen. A key the
+  it is asked for and not shown as you type, so a token stays out of your shell's history and off the screen; in a
+  terminal whose input is not the console, such as mintty or `ssh` without `-t`, pipe the value in. A key the
   manifest does not declare is refused with nothing written, and so are a value with a line break or white space at an
   end, a text a switch does not list and a setting a `JASON_` variable gives. `jason plugin list` says which settings are
   set and which are missing, never a value. The journal records each change as `plugin_config_updated`, by the setting
