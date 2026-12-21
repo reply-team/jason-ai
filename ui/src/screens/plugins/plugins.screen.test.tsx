@@ -16,11 +16,13 @@ import type { DesktopPluginCatalog } from '../../platform/desktop';
 import { callsBeyondStart, FakeApi, watch } from '../../test/fake-api';
 import { agentHeads } from '../../test/agent-head';
 
-// The Plugins page against one recorded story (PluginsPageExchangesTests): team-chat, a notification plugin named as a
+// The Plugins page against one recorded story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a
 // channel and granted nothing yet, beside crm-notes, a subscriber granted what it asks for, which the release publishes
-// newer, and pager-push, which the release publishes and this installation has not installed. The desktop's package acts
-// and catalog reads are the stand-in's members of its seam (`setup.installPlugin` and the rest), answered as a test names
-// in `pluginAnswers`, else as the CLI would.
+// newer, and pager-push, which the release publishes and this installation has not installed. The runtime that recorded
+// it says each plugin's settings (`config`) and writes a channel's tests, so the page draws the settings and the check
+// it offers; neither stand-in declares a setting yet. One story answers as a runtime from before them, without `config`,
+// which draws a placeholder in their place. The desktop's package acts and catalog reads are the stand-in's members of
+// its seam (`setup.installPlugin` and the rest), answered as a test names in `pluginAnswers`, else as the CLI would.
 
 const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -52,6 +54,7 @@ function inDesktop(desktop: StubDesktop = chatDesktop()): { fake: FakeApi; deskt
         .answer('plugin.list', 'plugin.list/plugins-page')
         .answer('route.list', 'route.list/empty')
         .answer('subscription.list', 'subscription.list/plugins-page')
+        .answer('journal.list', 'journal.list/plugins-page-tested')
         .answer('ui.tokens', 'ui.tokens/two');
     watch(agentHeads(fake));
     activatePlugins(browserPlugins);
@@ -404,7 +407,7 @@ describe('a plugin that needs setup', () => {
         expect(desktop.calls.filter((each) => each.name === 'setup.pluginCatalog')).toHaveLength(1);
     });
 
-    it('switches its notifications off and on, and says what its settings, options and check wait for', async () => {
+    it('switches its notifications off and on, says it lists no settings, and offers a test nothing has sent yet', async () => {
         const { fake } = inDesktop();
         fake.answer('notification.disable', 'notification.disable/plugins-page-chat').answer(
             'notification.enable',
@@ -420,10 +423,30 @@ describe('a plugin that needs setup', () => {
         fireEvent.click(flip());
         await waitFor(() => expect(fake.sent('notification.enable')).toEqual({ channel: 'team-chat' }));
         await waitFor(() => expect(flip().getAttribute('aria-checked')).toBe('true'));
+        expect(fake.sent('journal.list')).toEqual({ kind: 'notification_tested', limit: 50 });
+        expect(words(section('Check'))).toContain('Nothing sent yet.');
+        expect(within(section('Check')).getByRole('button', { name: 'Send a test' }).hasAttribute('disabled')).toBe(
+            false,
+        );
+        expect(words(section('Settings'))).toContain(
+            'Team chat does not list its settings. Its guide says which to write in Jason’s settings file.',
+        );
+        expect(within(page()).queryByRole('region', { name: 'Options' })).toBeNull();
+        expect(page().querySelector('[data-placeholder]')).toBeNull();
+    });
+});
+
+describe('a runtime from before a plugin’s settings', () => {
+    it('draws a placeholder where the settings, the options and the test stand, and reads no test', async () => {
+        const { fake } = inDesktop();
+        fake.answerWithout('plugin.list', 'plugin.list/plugins-page', 'config');
+        await openPlugin('Team chat');
         expect(words(section('Check'))).toContain('Nothing sent yet.');
         expect(page().querySelector('[data-placeholder="test-message"]')).not.toBeNull();
         expect(page().querySelector('[data-placeholder="settings"]')).not.toBeNull();
         expect(within(section('Options')).getByText(/does not yet list the options Team chat offers/)).toBeTruthy();
+        expect(within(section('Check')).queryByRole('button', { name: 'Send a test' })).toBeNull();
+        expect(fake.calls.filter((each) => each.operation === 'journal.list')).toEqual([]);
     });
 });
 

@@ -5,6 +5,7 @@ using Jason.Contracts.Plugins;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Harness;
+using Jason.Runtime.Notifications;
 using Jason.Runtime.Plugins.Manifest;
 using Microsoft.Extensions.Options;
 
@@ -38,7 +39,7 @@ namespace Jason.Runtime.Plugins.Registry;
 /// <see cref="MaxManifestBytes"/>.
 /// </para>
 /// </remarks>
-public sealed class PluginValidation(PluginLoader loader, JasonPaths paths, HarnessFolders folders)
+public sealed class PluginValidation(PluginLoader loader, JasonPaths paths, HarnessFolders folders, LiveSettings<NotificationsOptions> notifications)
 {
     /// <summary>The most bytes a validated <c>plugin.yaml</c> may hold; a larger one is refused by its size before it is read.</summary>
     public const long MaxManifestBytes = 1024 * 1024;
@@ -69,7 +70,9 @@ public sealed class PluginValidation(PluginLoader loader, JasonPaths paths, Harn
             throw DomainErrors.PluginInvalid(PluginMapper.ToDetails(new ReloadReport(default, SnapshotSource.Reload, Activated: false, [report with { Status = CandidateStatus.Invalid }], [])));
         }
 
-        return PluginMapper.ToDto(plugin);
+        // Answered as the registry would show it: what the plugin will miss, and which of a setting's texts it holds, are
+        // read against the channel its id is named as.
+        return PluginMapper.ToDto(plugin, PluginService.ChannelBindings(notifications)(plugin.Manifest.Id));
     }
 
     /// <summary>The folder a request names, full and without a device prefix, or the refusal of the field.</summary>

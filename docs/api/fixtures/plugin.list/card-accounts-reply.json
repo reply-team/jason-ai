@@ -504,6 +504,12 @@
               "side": "person"
             }
           }
+        },
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
         }
       }
     ],

@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Plugins.Manifest;
 
@@ -13,18 +15,32 @@ public static class PluginMapper
     /// <summary>The prefix a problem's path carries when it is about the file rather than a field in it.</summary>
     public const string ManifestPrefix = "plugin.yaml#";
 
-    public static PluginRegistryDto ToDto(PluginSnapshot snapshot, string routingSnapshotId, ReloadReport? lastReload, bool activated)
+    /// <summary>The bindings of an installation where no plugin is named as a notification channel.</summary>
+    public static Func<string, JsonNode?> Unnamed { get; } = _ => null;
+
+    /// <param name="channelBinding">
+    /// The binding each plugin is named with as a notification channel, by its id, as the settings hold it now; null for
+    /// one that is not named. What a plugin will miss, and which of a setting's texts it holds, are read against it at each
+    /// answer, so naming a channel again needs no reload to be said.
+    /// </param>
+    public static PluginRegistryDto ToDto(PluginSnapshot snapshot, string routingSnapshotId, ReloadReport? lastReload, bool activated, Func<string, JsonNode?> channelBinding)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(channelBinding);
         return new PluginRegistryDto(
             new SnapshotDto(snapshot.Id, Utc(snapshot.LoadedAt), snapshot.Source, snapshot.Plugins.Count),
             routingSnapshotId,
-            [.. snapshot.Plugins.Select(ToDto)],
+            [.. snapshot.Plugins.Select(plugin => ToDto(plugin, channelBinding(plugin.Manifest.Id)))],
             lastReload is null ? null : ToDto(lastReload),
             activated);
     }
 
-    public static PluginDto ToDto(LoadedPlugin plugin)
+    /// <summary>A plugin as the registry answers for it where it is not named as a notification channel.</summary>
+    public static PluginDto ToDto(LoadedPlugin plugin) => ToDto(plugin, channelBinding: null);
+
+    /// <param name="plugin">The plugin as its load left it.</param>
+    /// <param name="channelBinding">The binding it is named with as a notification channel; null where it is not named.</param>
+    public static PluginDto ToDto(LoadedPlugin plugin, JsonNode? channelBinding)
     {
         ArgumentNullException.ThrowIfNull(plugin);
         var manifest = plugin.Manifest;
@@ -68,8 +84,33 @@ public static class PluginMapper
             [.. plugin.Problems.Select(ToDto)])
         {
             AudienceDefinition = manifest.AudienceDefinition?.ToJson(),
+            Config = ToDto(plugin.DeclaredConfig, plugin.Config, plugin.ConfigVariables, ConfigKeys.NamedDestination(manifest, channelBinding, PatternTiming.Default)),
         };
     }
+
+    /// <summary>
+    /// A plugin's settings as names: what the manifest declares, with the one of a setting's own texts in force, the keys
+    /// that hold text, the variables that stand in, and the keys of required settings the plugin will read and that nothing
+    /// gives it, read for the destination the channel is named with where the check a key is resolved by admits it. No
+    /// text a person typed passes through here as a value.
+    /// </summary>
+    private static PluginConfigDto ToDto(IReadOnlyList<ConfigEntry>? declared, IReadOnlyDictionary<string, string> config, IReadOnlyList<string> variables, string? destination) =>
+        new(
+            declared?.Select(entry => new PluginConfigEntryDto(
+                entry.Key,
+                entry.Label,
+                entry.Secret,
+                entry.Required,
+                entry.Help,
+                entry.Variable,
+                entry.DestinationKey,
+                entry.Values)
+            {
+                Value = ConfigKeys.Chosen(entry, config, destination),
+            }).ToList(),
+            ConfigKeys.Set(config),
+            variables,
+            ConfigKeys.Missing(declared, config, variables, destination));
 
     public static ReloadReportDto ToDto(ReloadReport report)
     {

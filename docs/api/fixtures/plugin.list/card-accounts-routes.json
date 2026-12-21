@@ -53,7 +53,13 @@
         "binding_schema": null,
         "status": "valid",
         "problems": [],
-        "audience_definition": null
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
       },
       {
         "id": "records-tool",
@@ -94,7 +100,13 @@
         "binding_schema": null,
         "status": "valid",
         "problems": [],
-        "audience_definition": null
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
       },
       {
         "id": "reply",
@@ -588,6 +600,12 @@
               "side": "person"
             }
           }
+        },
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
         }
       }
     ],

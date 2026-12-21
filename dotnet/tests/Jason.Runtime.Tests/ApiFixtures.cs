@@ -99,7 +99,8 @@ public static class ApiFixtures
     // The "plugins-page" files are the console's Plugins page, recorded as one story (PluginsScreenExchangesTests): two
     // stand-in packages, team-chat (a notification plugin named as a channel and granted nothing) and crm-notes (a
     // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
-    // plugin.list|system.info|subscription.list plugins-page, subscription.runs|rewind plugins-page-sent (one kind's runs,
+    // plugin.list|system.info|subscription.list plugins-page, journal.list plugins-page-tested (the channels' tests, none
+    // yet), subscription.runs|rewind plugins-page-sent (one kind's runs,
     // then its lines since a day sent again), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
     // back), plugin.reload plugins-page, notification.disable|enable plugins-page-chat (its channel off, then on), and
     // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
@@ -535,6 +536,7 @@ public static class ApiFixtures
         "journal.list/panel-moved",
         "journal.list/panel-moved-edited",
         "journal.list/person-sent-from-the-account",
+        "journal.list/plugins-page-tested",
         "journal.list/search-first",
         "journal.list/summer",
         "launches.lift/already-lifted",

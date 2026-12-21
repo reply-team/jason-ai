@@ -1,0 +1,13 @@
+{
+  "operation": "journal.list",
+  "case": "plugins-page-tested",
+  "request": {
+    "kind": "notification_tested",
+    "limit": 50
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}
