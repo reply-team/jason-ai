@@ -25,7 +25,7 @@ The topic travels in the body rather than in the path, so the line the plugin ho
   Choose a name nobody would guess — `jason-` followed by a long random string, not your name — or run your own server
   with an access token.
 - **The ntfy app, or anything else that follows the topic**, on the device you want the pointer on.
-- **Jason 0.52.5 or newer for this version**, 1.1.0, whose manifest says it reads no setting (`config: []`), a section
+- **Jason 0.52.5 or newer for this version**, 1.1.1, whose manifest says it reads no setting (`config: []`), a section
   an older runtime refuses; an older runtime takes the package from its own release's tree, and every release carries
   the copy that works with it. **Jason 0.32.0 or newer for the install verb.**
 
@@ -45,7 +45,19 @@ It checks the package against its line in `checksums.txt` and, unpacked, against
 manifest gives, and places it as `~/.jason/plugins/ntfy` only once both hold. A copy of the directory from the release
 you run works too, on any release since 0.2.0; the directory name is the plugin id, so it has to be `ntfy`.
 
-**2. Name it and grant it**, in `~/.jason/config/settings.json`:
+**2. Name it and grant it.** The commands come first, because each changes only its own entry of the settings file and
+so cannot damage the rest of it, and each reloads the plugins in the same act. The second checks the binding as a
+notification would before it writes the `Notifications` entry:
+
+```sh
+jason plugin grant ntfy --http ntfy.sh --actor human:<Your name>
+jason notification name ntfy --binding '{"topic":"jason-7c1f9a2e5b40d613"}' --actor human:<Your name>
+```
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. The block below shows only the keys to
+**add**: put them inside the `Notifications` and `Plugins` objects the file already has, beside what is there, and make
+either object only where the file has none. Never paste the block in place of the file, which may hold `Routes`, `Roles`
+and grants for other plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -65,13 +77,6 @@ you run works too, on any release since 0.2.0; the directory name is the plugin 
 Naming it under `Notifications:Plugins` is what makes it a channel; a plugin not named there is never invoked. The
 binding takes `topic` and, for another server, `server` (`https://your.host`). The grant gives the package the host
 its manifest asks for; declaring is not permission.
-
-**The binding can be written from the command line instead**, which checks it as a notification would before it writes
-the `Notifications` entry:
-
-```sh
-jason notification name ntfy --binding '{"topic":"jason-7c1f9a2e5b40d613"}' --actor human:<Your name>
-```
 
 **A topic of digits only works from 1.0.4.** `settings.json` is read through a string store that turns `"1234567890"`
 back into the number `1234567890`, and the schema of every earlier version took text only, so every notification to
@@ -93,6 +98,12 @@ jason plugin list --human
 
 `ntfy` is listed `valid`, of kind `notification`. The next burst of waiting things is sent to your topic as well as
 shown as a toast.
+
+**When the first one comes.** Not at once: nothing is sent in the first minute after the runtime starts, and a burst of
+waiting things is sent only after about 60 quiet seconds (`Notifications:QuietSeconds`). After a notification that
+reached anybody, the toast included, the next waits `Notifications:MinIntervalMinutes`, 30 by default.
+`jason notification test ntfy` checks the channel at once, without waiting. [The notifications
+page](../../docs/notifications.md#2-when) has the rule.
 
 **4. Check:**
 

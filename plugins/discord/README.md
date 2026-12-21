@@ -59,7 +59,25 @@ that release's `checksums.txt`, and the Jason you run installs the one its own r
 jason plugin install discord
 ```
 
-**2. Name it, grant it and give it the id and the token**, in `~/.jason/config/settings.json`:
+**2. Name it, grant it and give it the id and the token.** The commands come first, because each changes only its own
+entry of the settings file and so cannot damage the rest of it, and each reloads the plugins in the same act:
+
+```sh
+jason plugin grant discord --http discord.com --actor human:<Your name>
+jason plugin set-config discord webhook_id --actor human:<Your name>
+jason plugin set-config discord token --actor human:<Your name>
+jason notification name discord --actor human:<Your name>
+```
+
+Each `set-config` asks for the value without showing it, or reads it from standard input, and never takes it as an
+argument, so it stays out of your shell's history. `jason notification name discord` names the channel as the
+`Notifications` entry does, with no binding. `jason plugin list --human` says which of the two settings are set and which
+are missing.
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. The block below shows only the keys to
+**add**: put them inside the `Notifications` and `Plugins` objects the file already has, beside what is there, and make
+either object only where the file has none. Never paste the block in place of the file, which may hold `Routes`, `Roles`
+and grants for other plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -88,19 +106,6 @@ the package the one host its manifest asks for; declaring is not permission. `Pl
 token, which the plugin reads with `host.config`. An id that is not 17 to 20 digits, or a token that is not the last part
 of the URL alone, is refused before any request, and what was written is not repeated in the failure.
 
-**The id and the token can be set from the command line instead**, which writes the same two keys under
-`Plugins:Config:discord` and reloads the plugins in the same act:
-
-```sh
-jason plugin set-config discord webhook_id --actor human:<Your name>
-jason plugin set-config discord token --actor human:<Your name>
-```
-
-Each asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so it
-stays out of your shell's history. `jason notification name discord --actor human:<Your name>` names the channel as the
-`Notifications` entry does, with no binding. `jason plugin list --human` says which of the two settings are set and which
-are missing.
-
 **The id and the token can instead come from the environment.** Grant the variables as well —
 `"discord": { "Http": ["discord.com"], "Env": ["DISCORD_WEBHOOK_ID", "DISCORD_WEBHOOK_TOKEN"] }` — and put both in the
 environment of the runtime, not of your shell. A runtime started at logon, by a logon task, a LaunchAgent or a
@@ -116,6 +121,12 @@ jason plugin list --human
 
 `discord` is listed `valid`, of kind `notification`. The next burst of waiting things is posted to your channel as well
 as shown as a toast.
+
+**When the first one comes.** Not at once: nothing is sent in the first minute after the runtime starts, and a burst of
+waiting things is sent only after about 60 quiet seconds (`Notifications:QuietSeconds`). After a notification that
+reached anybody, the toast included, the next waits `Notifications:MinIntervalMinutes`, 30 by default.
+`jason notification test discord` checks the channel at once, without waiting. [The notifications
+page](../../docs/notifications.md#2-when) has the rule.
 
 **4. Check:**
 

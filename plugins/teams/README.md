@@ -51,7 +51,24 @@ refuse the post, probably with a 401 (Microsoft does not document what that sett
 jason plugin install teams
 ```
 
-**3. Name it, grant its host and give it the URL**, in `~/.jason/config/settings.json`:
+**3. Name it, grant its host and give it the URL.** The commands come first, because each changes only its own entry of
+the settings file and so cannot damage the rest of it, and each reloads the plugins in the same act. The host in the
+grant line is a made-up example: write the one in your URL, as the paragraph below the block says.
+
+```sh
+jason plugin grant teams --http default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com --actor human:you@example.com
+jason plugin set-config teams url --actor human:you@example.com
+jason notification name teams --actor human:you@example.com
+```
+
+`set-config` asks for the value without showing it, or reads it from standard input, and never takes it as an argument,
+so the URL stays out of your shell's history. `jason notification name teams` names the channel as the `Notifications`
+entry does, with no binding, and `jason plugin list --human` says whether the URL is set.
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. The block below shows only the keys to
+**add**: put them inside the `Notifications` and `Plugins` objects the file already has, beside what is there, and make
+either object only where the file has none. Never paste the block in place of the file, which may hold `Routes`, `Roles`
+and grants for other plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -78,26 +95,11 @@ the environment variable `TEAMS_WEBHOOK_URL`: to keep it out of the settings fil
 `"teams": { "Http": ["…"], "Env": ["TEAMS_WEBHOOK_URL"] }` — and put it in the environment of the runtime, not of your
 shell. A runtime started at logon has the account's logon environment, so set it as a user environment variable there.
 
-**The URL can be set from the command line instead**, which writes the same key and reloads the plugins in the same
-act; it asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so
-the URL stays out of your shell's history:
-
-```sh
-jason plugin set-config teams url --actor human:you@example.com
-```
-
-`jason notification name teams --actor human:you@example.com` names the channel as the `Notifications` entry does, with
-no binding, and `jason plugin list --human` says whether the URL is set.
-
 **The grant names your flow's host**: the part of the URL between `https://` and the next `/` or `:`, an environment's
 host under `environment.api.powerplatform.com`, without the `:443` the URL writes after it. The host above is a made-up
 example of that shape; yours is in the URL you copied. It is your tenant's, so the manifest says `any_granted_host` and
-names only that made-up example; the star in a grant means that example alone, so your host is named. From the command
-line:
-
-```sh
-jason plugin grant teams --http default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com --actor human:you@example.com
-```
+names only that made-up example; the star in a grant means that example alone, so your host is named, in the `grant`
+command above as in the block.
 
 **4. Reload:**
 
@@ -108,6 +110,12 @@ jason plugin list --human
 
 `teams` is listed `valid`, of kind `notification`. The next burst of waiting things is posted to your channel as well as
 shown as a toast.
+
+**When the first one comes.** Not at once: nothing is sent in the first minute after the runtime starts, and a burst of
+waiting things is sent only after about 60 quiet seconds (`Notifications:QuietSeconds`). After a notification that
+reached anybody, the toast included, the next waits `Notifications:MinIntervalMinutes`, 30 by default.
+`jason notification test teams` checks the channel at once, without waiting. [The notifications
+page](../../docs/notifications.md#2-when) has the rule.
 
 **5. Check:**
 

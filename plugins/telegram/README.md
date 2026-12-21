@@ -61,8 +61,8 @@ chat `100000` and `-0` the chat `0`; a spelling that is not a whole number, such
 **Before the package's 1.0.1, a number did not work in `settings.json`.** That file is read through a string store that
 turns `"-1001234567890"` back into the number `-1001234567890`, and the schema of 1.0.0 took text only, so every
 notification ended `not_attempted` `binding_invalid` with the detail `/chat type`, and `jason runtime status` said
-`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.1.1
-(`jason update apply` says `plugins: telegram 1.0.0 -> 1.1.1`), and so does `jason plugin update telegram` from such a
+`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.1.2
+(`jason update apply` says `plugins: telegram 1.0.0 -> 1.1.2`), and so does `jason plugin update telegram` from such a
 Jason; the binding stays as you wrote it.
 
 ## Installing it
@@ -74,7 +74,24 @@ that release's `checksums.txt`, and the Jason you run installs the one its own r
 jason plugin install telegram
 ```
 
-**2. Name it, grant it and give it the token**, in `~/.jason/config/settings.json`:
+**2. Name it, grant it and give it the token.** The commands come first, because each changes only its own entry of the
+settings file and so cannot damage the rest of it, and each reloads the plugins in the same act:
+
+```sh
+jason plugin grant telegram --http api.telegram.org --actor human:<Your name>
+jason plugin set-config telegram token --actor human:<Your name>
+jason notification name telegram --binding '{"chat":"-1001234567890"}' --actor human:<Your name>
+```
+
+`set-config` asks for the value without showing it, or reads it from standard input, and never takes it as an argument,
+so the token stays out of your shell's history. The last line names the channel with its binding, as the `Notifications`
+entry does, after checking the binding as a notification would. `jason plugin list --human` says whether the token is
+set.
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. The block below shows only the keys to
+**add**: put them inside the `Notifications` and `Plugins` objects the file already has, beside what is there, and make
+either object only where the file has none. Never paste the block in place of the file, which may hold `Routes`, `Roles`
+and grants for other plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -103,18 +120,6 @@ never invoked. `Plugins:Grants:telegram` gives the package the one host its mani
 LaunchAgent or a `systemd --user` unit, has the account's logon environment, not your shell's profile, so set it as a user
 environment variable there. When both are present the setting wins.
 
-**The token can be set from the command line instead**, which writes the same key and reloads the plugins in the same
-act; it asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so
-the token stays out of your shell's history:
-
-```sh
-jason plugin set-config telegram token --actor human:<Your name>
-jason notification name telegram --binding '{"chat":"-1001234567890"}' --actor human:<Your name>
-```
-
-The second line names the channel with its binding, as the `Notifications` entry does, after checking the binding as a
-notification would. `jason plugin list --human` says whether the token is set.
-
 **3. Reload:**
 
 ```sh
@@ -124,6 +129,12 @@ jason plugin list --human
 
 `telegram` is listed `valid`, of kind `notification`. The next burst of waiting things is sent to your chat as well as shown
 as a toast.
+
+**When the first one comes.** Not at once: nothing is sent in the first minute after the runtime starts, and a burst of
+waiting things is sent only after about 60 quiet seconds (`Notifications:QuietSeconds`). After a notification that
+reached anybody, the toast included, the next waits `Notifications:MinIntervalMinutes`, 30 by default.
+`jason notification test telegram` checks the channel at once, without waiting. [The notifications
+page](../../docs/notifications.md#2-when) has the rule.
 
 **4. Check:**
 

@@ -46,7 +46,7 @@ plugin may subscribe to.
   grant ([below](#a-file-instead-of-a-receiver-or-beside-one)), or both.
 - **Jason 0.52.5 or newer** for this version of the package, whose manifest declares kinds an earlier runtime does not
   write, and its settings (`config`), both of which an earlier runtime refuses. A release publishes the package its own
-  runtime reads; 0.52.5 publishes 1.12.1, 0.51.0 to 0.52.4
+  runtime reads; 0.52.5 publishes 1.12.2, 0.51.0 to 0.52.4
   published 1.9.0, 0.50.0 published 1.8.0, 0.48.5 and the 0.49 releases published 1.7.0, 0.47.0 to 0.48.4 published 1.6.0, 0.46.0 published 1.5.0, 0.43.0
   to 0.45.0 published 1.4.0, 0.36.0 to 0.42.0 published 1.3.0, 0.32.0 to 0.35.0 published 1.2.0, 0.31.0 published 1.1.0
   and 0.30.0 published 1.0.1. Subscriptions arrived in 0.29.0, which published none.
@@ -66,7 +66,21 @@ manifest gives, and places it as `~/.jason/plugins/journal-forwarder` only once 
 there is kept unless `--replace` says otherwise. When the runtime answers, the verb asks it to reload; the reload of
 step 4 is then the one that picks up the grant.
 
-**2. Grant it**, in `~/.jason/config/settings.json`:
+**2. Grant it.** The commands come first, because each changes only its own list of the settings file and so cannot damage
+the rest of it, and each reloads the plugins in the same act. One grant to a command:
+
+```sh
+jason plugin grant journal-forwarder --http localhost:8787 --actor human:<Your name>
+jason plugin grant journal-forwarder --env JOURNAL_FORWARDER_URL --actor human:<Your name>
+jason plugin grant journal-forwarder --env JOURNAL_FORWARDER_TOKEN --actor human:<Your name>
+jason plugin grant journal-forwarder --subscription workitem_failed --actor human:<Your name>
+jason plugin grant journal-forwarder --subscription approval_requested --actor human:<Your name>
+```
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. Every block of this page shows only the keys to
+**add**: put them inside the `Plugins` object the file already has, beside what is there, and make it only where the file
+has none. Never paste a block in place of the file, which may hold `Routes`, `Roles` and grants for other plugins, and
+never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -119,7 +133,12 @@ package changes. Two entries of `~/.jason/config/settings.json` say it, beside w
 
 ### The grant
 
-`Plugins:Grants:journal-forwarder:Http` names the receiver's host, with `:port` when it is not 443:
+`Plugins:Grants:journal-forwarder:Http` names the receiver's host, with `:port` when it is not 443. The command comes
+first, and the entry follows it, to add to the file as step 2 says:
+
+```sh
+jason plugin grant journal-forwarder --http receiver.example.com --actor human:<Your name>
+```
 
 ```json
 {
@@ -141,7 +160,16 @@ the grant does not name ends the invocation as `http_host_not_allowed`, and noth
 
 ### The configuration
 
-`Plugins:Config:journal-forwarder` holds the URL and, where the receiver wants one, the token:
+`Plugins:Config:journal-forwarder` holds the URL and, where the receiver wants one, the token. The command line writes the
+same keys and reloads the plugins in the same act; it asks for the value without showing it, or reads it from standard
+input, and never takes it as an argument, so a token stays out of your shell's history:
+
+```sh
+jason plugin set-config journal-forwarder url --actor human:<Your name>
+jason plugin set-config journal-forwarder token --actor human:<Your name>
+```
+
+Or add the entry to the file by hand, as step 2 says:
 
 ```json
 {
@@ -163,16 +191,8 @@ bundle. A receiver other than on the loopback interface is reached over `https`;
 
 Run `jason plugin reload` after changing either entry: a load freezes both, as it freezes every grant.
 
-The two keys, and `file` ([below](#a-file-instead-of-a-receiver-or-beside-one)), can be set from the command line
-instead, which writes the same key and reloads the plugins in the same act; it asks for the value without showing it,
-or reads it from standard input, and never takes it as an argument, so a token stays out of your shell's history:
-
-```sh
-jason plugin set-config journal-forwarder url --actor human:<Your name>
-jason plugin set-config journal-forwarder token --actor human:<Your name>
-```
-
-`jason plugin list --human` names the keys that are set; none is required alone, since a receiver or a file will do.
+`file` ([below](#a-file-instead-of-a-receiver-or-beside-one)) is set the same way, with `set-config journal-forwarder
+file`. `jason plugin list --human` names the keys that are set; none is required alone, since a receiver or a file will do.
 
 The package stays the one the release published, with the digest `jason plugin list` shows, so `jason update` moves it to
 the next version and both entries stand, since neither is in the package.
@@ -182,6 +202,12 @@ the next version and both entries stand, since neither is in the package.
 The plugin adds each line to a file when you name one. What it adds is the body of the POST above, one JSON object per
 line, in UTF-8 with no byte order mark, so anything that reads JSON Lines reads the file. The manifest names no place:
 where it may write is yours to say, in two entries of `~/.jason/config/settings.json`, beside what step 2 wrote there.
+The commands come first, and the entries follow them, to add to the file as step 2 says:
+
+```sh
+jason plugin grant journal-forwarder --files /srv/jason-lines --actor human:<Your name>
+jason plugin set-config journal-forwarder file --actor human:<Your name>
+```
 
 ```json
 {

@@ -1,6 +1,6 @@
 manifest_version: 1
 id: slack
-version: 1.1.0
+version: 1.1.1
 kind: notification
 name: Slack
 description: Delivers Jason's notifications to a Slack channel - the pointer the runtime composes, and nothing else.
