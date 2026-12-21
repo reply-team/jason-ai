@@ -295,6 +295,15 @@ export const nameOf = (plugin: { id: string; name: string | null }): string => p
 export const notInstalled = (released: readonly ReleasedPlugin[] | null): ReleasedPlugin[] =>
     (released ?? []).filter((each) => each.state === 'not_installed');
 
+/**
+ * The names the catalog says are coming soon, without any whose id the page already lists as installed or offers to
+ * install: a package that is here is not coming, whatever the catalog's own file still says of it.
+ */
+export const comingSoon = (
+    entries: readonly { id: string; name: string; state: string }[],
+    held: ReadonlySet<string>,
+): string[] => entries.filter((each) => each.state === 'coming_soon' && !held.has(each.id)).map((each) => each.name);
+
 /** How many installed plugins wait on the person, as the sidebar says it. */
 export const waitingOnPerson = (all: readonly PluginFacts[]): number =>
     all.filter((facts) => needsPerson(standingOf(facts).state)).length;
