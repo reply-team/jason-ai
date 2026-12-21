@@ -31,6 +31,7 @@ import type {
 import { JournalStream, type StreamSocket } from '../platform/journal-stream';
 import { unseen } from '../console/chat-model';
 import { fixtures } from './fixtures';
+import pluginCatalogSource from '../../../dotnet/src/Jason.Cli/Plugins/PluginCatalog.cs?raw';
 
 // A stand-in for Jason Desktop's seam, and for the journal stream, as the console's screen tests want them: every call
 // recorded, every event the test's to send. Its conversations behave as the desktop's do: one per campaign, kept from
@@ -379,9 +380,15 @@ export type PluginAnswer =
     | DesktopPluginInfo
     | DesktopCliRefusal;
 
+/**
+ * The catalog's address as the CLI says it read the catalog from: taken from the CLI's one constant, the one place the
+ * code writes it (ProductAddressTests), so no second copy could name another.
+ */
+const catalogAddress = /Uri Default \{ get; \} = new\("([^"]+)"\)/.exec(pluginCatalogSource)![1]!;
+
 /** The catalog the stand-in answers unless a test names another: one ready entry and one coming soon. */
 export const stubCatalog: DesktopPluginCatalog = {
-    catalog: 'https://plugins.jasonharness.ai/catalog.json',
+    catalog: catalogAddress,
     generated_at: '2026-12-20T10:00:00Z',
     plugins: [
         { id: 'hubspot', name: 'HubSpot', state: 'ready', kind: 'crm', tags: ['crm'] },

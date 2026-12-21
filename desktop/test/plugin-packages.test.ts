@@ -3,6 +3,7 @@
 // answers the CLI's own JSON as it printed it.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Cli, CliResult } from '../src/cli.ts';
 import { loggedCli } from '../src/installation.ts';
@@ -66,8 +67,15 @@ const installed = {
 };
 const updated = { release: '0.52.5', plugins: [{ id: 'slack', installed: '1.0.1', published: '1.0.2', state: 'updated', reason: null }], load: 'activated' };
 const removed = { id: 'slack', directory: '/home/person/.jason/plugins/slack', removed: true, load: 'activated', settings_kept: ['Plugins:Config:slack'], settings_file: '/home/person/.jason/config/settings.json' };
+/**
+ * The catalog's address as the CLI says it read the catalog from: taken from the CLI's one constant, the one place the
+ * code writes it (ProductAddressTests), so no second copy could name another.
+ */
+const catalogAddress = /Uri Default \{ get; \} = new\("([^"]+)"\)/.exec(
+    readFileSync(new URL('../../dotnet/src/Jason.Cli/Plugins/PluginCatalog.cs', import.meta.url), 'utf8'),
+)![1]!;
 const catalog = {
-    catalog: 'https://plugins.jasonharness.ai/catalog.json',
+    catalog: catalogAddress,
     generated_at: '2026-12-20T10:00:00Z',
     plugins: [
         { id: 'hubspot', name: 'HubSpot', state: 'ready', kind: 'crm', tags: ['crm'] },
@@ -76,7 +84,7 @@ const catalog = {
     skipped: 0,
 };
 const info = {
-    catalog: 'https://plugins.jasonharness.ai/catalog.json',
+    catalog: catalogAddress,
     id: 'hubspot',
     name: 'HubSpot',
     description: 'Contacts and deals in HubSpot.',
