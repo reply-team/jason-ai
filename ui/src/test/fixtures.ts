@@ -657,7 +657,7 @@ import launchesListLimits from '../../../docs/api/fixtures/launches.list/limits.
 import launchesListLifted from '../../../docs/api/fixtures/launches.list/lifted.json';
 import launchesLiftFromNeedsYou from '../../../docs/api/fixtures/launches.lift/from-needs-you.json';
 import launchesLiftNotHuman from '../../../docs/api/fixtures/launches.lift/not-human.json';
-// The Plugins page's story (PluginsPageExchangesTests): team-chat, a notification plugin named as a channel and granted
+// The Plugins page's story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a channel and granted
 // nothing, beside crm-notes, a subscriber granted what it asks for; its host allowed and taken back, a reload, its channel
 // switched off and on, and one of crm-notes's kinds sent again since a day.
 import pluginListPluginsPage from '../../../docs/api/fixtures/plugin.list/plugins-page.json';

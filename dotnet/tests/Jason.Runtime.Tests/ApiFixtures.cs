@@ -96,7 +96,7 @@ public static class ApiFixtures
     // search-top-up) and what waits read again (approval.list search-after-top-up). Its plugin is a stand-in named reply
     // whose definition takes the Reply package's shape.
     //
-    // The "plugins-page" files are the console's Plugins page, recorded as one story (PluginsPageExchangesTests): two
+    // The "plugins-page" files are the console's Plugins page, recorded as one story (PluginsScreenExchangesTests): two
     // stand-in packages, team-chat (a notification plugin named as a channel and granted nothing) and crm-notes (a
     // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
     // plugin.list|system.info|subscription.list plugins-page, subscription.runs|rewind plugins-page-sent (one kind's runs,

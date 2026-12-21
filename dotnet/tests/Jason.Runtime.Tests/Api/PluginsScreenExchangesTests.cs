@@ -17,7 +17,7 @@ namespace Jason.Runtime.Tests.Api;
 /// plugin its host and takes it back, reloads, and switches its channel off and on. Both packages are stand-ins whose
 /// manifests take the shape of the shipped channel and CRM packages, so the files never move with those packages.
 /// </summary>
-public class PluginsPageExchangesTests
+public class PluginsScreenExchangesTests
 {
     private const string Chat = "team-chat";
     private const string Crm = "crm-notes";
