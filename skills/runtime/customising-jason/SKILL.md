@@ -209,7 +209,10 @@ jason plugin unset-config my-crm <key> --actor human:<Name>
 
 Both are written to the settings file by the runtime and are in force at once. The verb refuses a key the plugin's
 manifest does not declare, a value with a line break or white space at an end, and a text a switch does not list; the
-refusal says which rule, and the fix is the value or the manifest, never an edit of the settings file.
+refusal says which rule, and the fix is the value or the manifest, never an edit of the settings file. Where the
+manifest is not the person's to change, a package by an outside author that reads a key it does not declare, the person
+may write that key under `Plugins:Config:<id>` in the settings file themselves, which still reaches the plugin at the
+next `jason plugin reload`, as `docs/plugins.md` §4 says; it stays their edit, never yours.
 
 **A secret is the person's own to type.** Tell the person to run `jason plugin set-config <id> <key> --actor human:<Name>`
 in a terminal of their own: it asks for the value and does not show it as they type. A plugin's guide may name a
