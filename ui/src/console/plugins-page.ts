@@ -34,6 +34,7 @@ import {
 } from './plugins-contract';
 import {
     askedOf,
+    comingSoon,
     failerOf,
     leftToDo,
     nameOf,
@@ -838,7 +839,7 @@ function catalogView(): Html | null {
         ...shown.map((each) => each.id),
         ...(pluginRegistry.value?.plugins.map((each) => each.id) ?? []),
     ]);
-    const soon = read?.plugins.filter((each) => each.state === 'coming_soon').map((each) => each.name) ?? [];
+    const soon = comingSoon(read?.plugins ?? [], ids);
     const others =
         read?.plugins.filter((each) => each.state === 'ready' && !ids.has(each.id)).map((each) => each.name) ?? [];
     if (shown.length === 0 && soon.length === 0 && others.length === 0) return null;

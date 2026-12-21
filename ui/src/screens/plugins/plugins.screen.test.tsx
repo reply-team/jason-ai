@@ -268,6 +268,25 @@ describe('the package acts and the catalog, by the desktop', () => {
         expect(within(page()).getByRole('button', { name: 'Update all (1)' })).toBeTruthy();
     });
 
+    it('does not say coming soon of a package the page lists as installed or offers to install', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            ...catalogOf,
+            plugins: [
+                ...catalogOf.plugins.filter((each) => each.state === 'ready'),
+                { id: 'crm-notes', name: 'CRM notes', state: 'coming_soon', kind: 'crm', tags: [] },
+                { id: 'pager-push', name: 'Pager push', state: 'coming_soon', kind: 'notification', tags: [] },
+                { id: 'salesforce', name: 'Salesforce', state: 'coming_soon', kind: 'crm', tags: [] },
+            ],
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        const catalog = () => section('From the catalog');
+        await waitFor(() => expect(words(catalog())).toContain('Coming soon: Salesforce.'));
+        expect(words(catalog())).not.toContain('Coming soon: CRM notes');
+        expect(words(catalog())).not.toContain('Coming soon: Pager push');
+    });
+
     it('draws the list with a quiet line where the catalog cannot be read', async () => {
         const desktop = chatDesktop();
         desktop.pluginAnswers.set('setup.pluginCatalog', {

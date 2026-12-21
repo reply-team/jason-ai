@@ -8,6 +8,7 @@ import type {
 } from '../api/types';
 import {
     askedOf,
+    comingSoon,
     factsOf,
     failerOf,
     leftToDo,
@@ -375,5 +376,23 @@ describe('what is left to do, said in one line', () => {
             grant('http', host),
         );
         expect(leftToDo(many)).toEqual([...many.slice(0, 3), { what: 'more', count: 2 }]);
+    });
+});
+
+describe('the names the catalog says are coming soon', () => {
+    const entry = (id: string, state: 'ready' | 'coming_soon') => ({ id, name: id.toUpperCase(), state });
+
+    it('leaves out an id the page already lists as installed or offers to install, and keeps the rest', () => {
+        const read = [
+            entry('discord', 'coming_soon'),
+            entry('pushover', 'coming_soon'),
+            entry('salesforce', 'coming_soon'),
+            entry('crm-notes', 'ready'),
+        ];
+        const installed = new Set(['discord']);
+        const offered = new Set(['pushover']);
+        expect(comingSoon(read, new Set([...installed, ...offered]))).toEqual(['SALESFORCE']);
+        expect(comingSoon(read, new Set())).toEqual(['DISCORD', 'PUSHOVER', 'SALESFORCE']);
+        expect(comingSoon([], new Set(['discord']))).toEqual([]);
     });
 });
