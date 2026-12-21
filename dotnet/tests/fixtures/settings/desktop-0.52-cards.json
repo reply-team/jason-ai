@@ -1,0 +1,58 @@
+{
+  "Plugins": {
+    "Config": {
+      "slack": {
+        "token": "xoxb-1"
+      },
+      "telegram": {
+        "token": "t"
+      },
+      "journal-forwarder": {
+        "token": "b",
+        "url": "https://hooks.example.com:8443/in"
+      }
+    },
+    "Grants": {
+      "slack": {
+        "Http": [
+          "slack.com"
+        ]
+      },
+      "telegram": {
+        "Http": [
+          "api.telegram.org"
+        ]
+      },
+      "ntfy": {
+        "Http": [
+          "ntfy.example.com:8443"
+        ]
+      },
+      "journal-forwarder": {
+        "Http": [
+          "hooks.example.com:8443"
+        ]
+      }
+    }
+  },
+  "Notifications": {
+    "Plugins": {
+      "slack": {
+        "Binding": {
+          "channel": "C0123ABCD"
+        }
+      },
+      "telegram": {
+        "Binding": {
+          "chat": "@team_room"
+        }
+      },
+      "ntfy": {
+        "Binding": {
+          "topic": "alerts",
+          "server": "https://ntfy.example.com:8443"
+        }
+      }
+    }
+  }
+}
