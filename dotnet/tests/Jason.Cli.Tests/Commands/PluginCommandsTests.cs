@@ -809,7 +809,31 @@ public class PluginCommandsTests
             Assert.Equal(ExitCodes.Usage, exit);
             Assert.Equal(0, asked);
             Assert.Null(cli.Url);
+            Assert.Contains(PluginCommands.ValueNeverOnTheCommandLine, cli.Error.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("eu-west", cli.Error.ToString(), StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// A word given where none belongs is refused for either verb by the rule, never by the word: a habitual
+    /// <c>set key value</c> would otherwise repeat the value on standard error, into an agent host's tool output or a job's
+    /// log, beside the shell's history that already holds it.
+    /// </summary>
+    [Theory]
+    [InlineData("set-config", "made-up-token-7")]
+    [InlineData("set-config", "--value=made-up-token-7")]
+    [InlineData("unset-config", "made-up-token-7")]
+    [InlineData("unset-config", "--value=made-up-token-7")]
+    public async Task A_word_where_none_belongs_is_refused_by_the_rule_and_never_repeated(string verb, string word)
+    {
+        using var cli = new CliRun(hiddenLine: () => "unused");
+
+        var exit = await cli.RunAsync("plugin", verb, "fake-provider", "token", word, "--actor", "human:ada");
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Null(cli.Url);
+        Assert.Contains(PluginCommands.ValueNeverOnTheCommandLine, cli.Error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("made-up-token-7", cli.Error.ToString() + cli.Text, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -614,6 +614,16 @@ public static class PluginCommands
     internal static string ValuePrompt(string id, string key) => $"Value of {id} {key} (not shown): ";
 
     /// <summary>
+    /// What <c>set-config</c> and <c>unset-config</c> say of a command line that holds a word where none belongs, in place of
+    /// the parser's own message, which repeats the word: the word may be the value, given there by habit.
+    /// </summary>
+    internal const string ValueNeverOnTheCommandLine =
+        "takes a plugin's id and one key, and nothing more: a value is read from standard input, never from the command line. The words given are not repeated here, since one of them may be the value.";
+
+    /// <summary>Whether <paramref name="verb"/>, as <c>CliApp</c> names a parsed one, is <c>plugin set-config</c> or <c>plugin unset-config</c>.</summary>
+    internal static bool TakesItsValueOnStandardInput(string verb) => verb is "plugin set-config" or "plugin unset-config";
+
+    /// <summary>
     /// <c>set-config</c> and <c>unset-config</c>: one setting the plugin's manifest declares, written to the settings file by
     /// the runtime and in force when it answers. The value travels on standard input and never in the command line, where a
     /// shell's history and the machine's list of processes would keep it; at a terminal it is asked for and read without

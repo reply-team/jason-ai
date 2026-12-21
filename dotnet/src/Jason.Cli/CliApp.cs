@@ -176,6 +176,15 @@ public static class CliApp
         var unknown = UnknownOptions(parseResult);
         if (unknown.Count > 0 || parseResult.Errors.Count > 0)
         {
+            // The two verbs whose value travels on standard input: the parser's message would repeat a word given where none
+            // belongs, and that word may be the value, typed there by habit. The rule is said instead, and no word of it.
+            if (PluginCommands.TakesItsValueOnStandardInput(Verb(parseResult)))
+            {
+                env.Error.WriteLine($"'jason {Verb(parseResult)}' {PluginCommands.ValueNeverOnTheCommandLine}");
+                env.Error.WriteLine($"Run 'jason {Verb(parseResult)} --help' for usage.");
+                return ExitCodes.Usage;
+            }
+
             foreach (var option in unknown)
             {
                 env.Error.WriteLine($"'{option}' is not an option of 'jason {Verb(parseResult)}', or give it after -- to use it as a value.");
