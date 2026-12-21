@@ -6,6 +6,7 @@ using Jason.Contracts.Plugins;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Journal;
+using Jason.Runtime.Notifications;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Plugins.Subscriptions;
 using Jason.Runtime.Routing;
@@ -29,7 +30,8 @@ public sealed class PluginService(
     ReloadGate gate,
     SettingsFile settingsFile,
     TimeProvider clock,
-    ILogger<PluginService> logger)
+    ILogger<PluginService> logger,
+    LiveSettings<NotificationsOptions> notifications)
 {
     public const int MaxReasonLength = 2000;
 
@@ -46,7 +48,15 @@ public sealed class PluginService(
         "Plugin reload rejected with {Problems} problems; the previous snapshot stays active");
 
     public PluginRegistryDto List() =>
-        PluginMapper.ToDto(registry.Snapshot, routes.Snapshot.Id, registry.LastReload, registry.LastReload?.Activated ?? true);
+        PluginMapper.ToDto(registry.Snapshot, routes.Snapshot.Id, registry.LastReload, registry.LastReload?.Activated ?? true, ChannelBindings(notifications));
+
+    /// <summary>
+    /// The binding each plugin is named with as a notification channel, as the settings in force hold it, for what a plugin
+    /// will miss and which of a setting's texts it holds to be read against. A section the validator refuses with nothing
+    /// to fall back to names no channel.
+    /// </summary>
+    internal static Func<string, JsonNode?> ChannelBindings(LiveSettings<NotificationsOptions> notifications) =>
+        notifications.TryCurrent(out var options) ? options.BindingOf : PluginMapper.Unnamed;
 
     public async Task<PluginRegistryDto> ReloadAsync(PluginReloadRequest request, CancellationToken cancellationToken)
     {
@@ -147,7 +157,7 @@ public sealed class PluginService(
         registry.Replace(snapshot, load.Report);
         activator.Activate(candidate.Snapshot);
         Activated(logger, snapshot.Id, snapshot.Plugins.Count, null);
-        return (PluginMapper.ToDto(snapshot, candidate.Snapshot.Id, load.Report, activated: true), candidate.Snapshot);
+        return (PluginMapper.ToDto(snapshot, candidate.Snapshot.Id, load.Report, activated: true, ChannelBindings(notifications)), candidate.Snapshot);
     }
 
     /// <summary>

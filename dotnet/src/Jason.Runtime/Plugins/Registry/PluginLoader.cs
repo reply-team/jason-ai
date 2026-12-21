@@ -396,6 +396,10 @@ public sealed class PluginLoader(
             problems)
         {
             Config = FrozenConfig(settings.Config.GetValueOrDefault(manifest.Id)),
+
+            // Whether a stand-in variable holds text is read here, once, as the grants it rests on are: the names are
+            // kept, never the text.
+            ConfigVariables = ConfigKeys.PresentVariables(manifest.Config, grants.Env, environment),
         };
 
         var candidateStatus = status == PluginStatus.Valid ? CandidateStatus.Valid : CandidateStatus.Unavailable;

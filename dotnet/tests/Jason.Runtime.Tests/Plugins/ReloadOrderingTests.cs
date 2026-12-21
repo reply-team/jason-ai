@@ -1,6 +1,7 @@
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Journal;
+using Jason.Runtime.Notifications;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Plugins.Registry;
 using Jason.Runtime.Plugins.Subscriptions;
@@ -58,7 +59,11 @@ public class ReloadOrderingTests
             new ReloadGate(),
             new SettingsFile(new ConfigurationBuilder().Build()),
             TimeProvider.System,
-            NullLogger<PluginService>.Instance);
+            NullLogger<PluginService>.Instance,
+            new LiveSettings<NotificationsOptions>(
+                new TestOptionsMonitor<NotificationsOptions>(new NotificationsOptions()),
+                NullLogger<LiveSettings<NotificationsOptions>>.Instance,
+                NotificationsOptions.Section));
 
         await Assert.ThrowsAsync<RefusedSaveException>(() => service.ReloadAsync(new PluginReloadRequest(null, null), Ct));
 

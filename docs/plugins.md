@@ -128,6 +128,13 @@ binding:                         # optional; a schema, in the published dialect,
   properties:
     workspace: { type: string }
 subscriptions: [workitem_failed] # optional; required for a subscriber: the journal kinds the plugin handles
+config:                          # optional; the settings host.config reads, in the order a page shows them
+  - key: token                   # the name host.config reads its value by
+    label: API token             # what a page and jason plugin list call it
+    help: Settings, then API, then a new token.
+    secret: true                 # a page masks it; required where the key reads like a credential
+    required: true               # the plugin cannot do its work without it
+    variable: FAKE_TOKEN         # optional; a variable capabilities.env requests, read where the settings say nothing
 ```
 
 | Field | Rule | Problem code |
@@ -167,6 +174,13 @@ subscriptions: [workitem_failed] # optional; required for a subscriber: the jour
 | `templates` | optional, and only on a provider; a mapping of operations to the channels the plugin writes that operation's message on as a template, each a non-empty list without duplicates. An operation the plugin does not implement or this build publishes no document for, one whose document names no channel under `channel_templates`, and a channel the document does not name there are refused | `field_invalid`, `template_invalid` |
 | `audience_definition` | optional, and only on a provider; required where `operations` lists `audience.search` or `audience.preview`, and refused where it lists neither. A mapping of `schema` and an optional `keys`. `schema` is a schema of `type: object` in the dialect of `docs/contracts/`, at most 64 KiB, and every property under its `properties` carries a `description` of 1 to 500 characters; a problem inside it is located as `audience_definition#/schema<json pointer>`, a pattern that cannot finish its probe included, as for `binding`. `keys` maps a property `schema.properties` declares to its annotations, `side` (`person` or `company`) and `typeahead` (`^[a-z][a-z0-9_-]{0,63}$`), both optional; any other member is an unknown key | `field_required`, `field_invalid` |
 | `subscriptions` | optional on a provider and a notification plugin, required on a subscriber; a non-empty list of the journal kinds the plugin handles, each named once. A kind the runtime does not write to its journal, and one it writes that no plugin may subscribe to, are refused. Declaring a kind is not being given it: the grant decides (§9) | `field_required`, `field_invalid`, `subscription_kind_unknown`, `subscription_kind_not_subscribable` |
+| `config` | optional, on any kind of plugin; a list of at most 64 settings, each a mapping of the fields below and no other; `config: []` declares that the plugin reads none. A problem is located at its setting, `config[i].<field>` | `config_invalid` |
+| `config[i].key` | required; `^[a-z][a-z0-9_-]{0,63}$` and never `__`, which a variable of the environment reads as a separator; unique without regard to case, as a configuration key is read | `config_invalid`, `config_key_duplicate` |
+| `config[i].label`, `config[i].help` | `label` required, 1 to 64 characters; `help` optional, 1 to 400; neither holds a control character | `config_invalid` |
+| `config[i].secret`, `config[i].required` | optional; `true` or `false`, and `false` when absent. `secret` is `true` wherever the key, or the fixed text of its `destination_key`, is named like a credential, by the same fragments `binding` refuses | `config_invalid`, `config_secret_undeclared` |
+| `config[i].variable` | optional; one of the variables `capabilities.env.variables` requests, named by one setting only | `config_invalid`, `config_variable_undeclared` |
+| `config[i].destination_key` | optional, and only on a notification plugin whose `binding` declares `destination` as a string held to a `pattern`; `{destination}` followed by nothing or by `[_-][a-z0-9_-]{0,47}`. No two settings' suffixes end alike, and a bare `{destination}` stands alone | `config_invalid`, `config_destination_invalid` |
+| `config[i].values` | optional; 2 to 16 distinct texts, each 1 to 64 characters with no control character, and never on a `secret` | `config_invalid` |
 
 `binding` says what an installation has to tell this plugin before it can act — which account, which
 workspace, which mailbox. It never carries the credential: the plugin reaches that through the
@@ -302,6 +316,26 @@ never created. Like `arguments` the key asks for nothing a person grants, is opt
 `manifest_version` at `1`: a runtime too old to read it rejects the reload with `unknown_field`, and publishes no audience
 operation either. `plugin.list` shows it as `audience_definition`, beside `binding_schema`, and null where the plugin
 declares none.
+
+`config` says which settings your code reads with `host.config` (§6), so that `jason plugin list` can say which are set
+and which are missing before anything runs (§4). It is your word about your own code: it grants nothing, gives no
+setting a value, and a value stays the person's, under `Plugins:Config:<id>`, never in the package. `config: []` says
+the plugin reads no setting, and a manifest without the key says nothing either way. A key written by hand that no
+setting declares still reaches the plugin. There are no defaults and no types: every value is text, a switch is the text
+`true` or `false`, and `values` lists the texts a setting accepts, for a page to offer and for `jason plugin list` to
+say which one is in force, written quoted, `["true", "false"]`, because YAML reads a bare `true` as a boolean. A setting
+your code also reads from a variable of the environment names it as `variable`, so a person who keeps the secret there
+is not told it is missing.
+
+A notification plugin that delivers to more than one place reads a key of its own for each. Its binding names the
+place in a `destination` property held to a pattern, and a setting's `destination_key` is the key read instead of its
+own when a channel is named with one: under `{destination}_token`, a channel whose binding is `{"destination":"sales"}`
+reads `sales_token`, and no variable stands in for it, since the variable is the account's. A key is read as a setting
+in two steps: first the setting whose own key it is, without regard to case; then the setting whose template's suffix
+ends it, where the name before the suffix is one the binding's `destination` admits. The first step wins, so a Teams
+destination named `url` reads the key `url`, which is the address of the account's own flow. A key neither step reads
+belongs to no setting. Like `arguments` the key asks for nothing a person grants, is optional and additive, and leaves
+`manifest_version` at `1`: a runtime too old to read it rejects the reload with `unknown_field`.
 
 An invocation's effective timeout and memory are `min(what the manifest asks for, the installation's
 ceiling)`, and a caller's own budget may lower the timeout further, never raise it. A manifest with
@@ -494,12 +528,17 @@ jason plugin list --human
 ID             VERSION  KIND      STATUS  OPERATIONS              GRANTS                                           DIGEST
 -------------  -------  --------  ------  ----------------------  -----------------------------------------------  ------------
 fake-provider  1.0.0    provider  valid   echo.run, exec.run ...  exec 1/1 | http 0/2 | env 1/2 | subscriptions -  3f2a9c1b4d5e
+
+fake-provider settings: create_contacts, url set, FAKE_TOKEN in the environment; nothing missing.
 ```
 
 `GRANTS` is granted-over-requested per capability, the journal kinds a plugin subscribes to among them (§16), `-` where
 the manifest requested nothing, and `files` and a count of the directories granted where it asks to write, since a
 manifest names no place to count them against; `DIGEST`
-is the first 12 hex characters. Without `--human` the verb prints the API body, which carries all of
+is the first 12 hex characters. Under the table, after what each plugin still needs to be granted, one line for each
+plugin that declares a setting or has one set says the keys set, the variables of the environment that stand in for a
+setting, and the keys missing, or that nothing is; a plugin whose manifest declares no setting is said by its keys set
+alone, since nobody can say what it misses. Without `--human` the verb prints the API body, which carries all of
 it in full:
 
 ```json
@@ -518,7 +557,17 @@ it in full:
         "api": null,
         "subscriptions": null },
       "limits": { "timeout_ms": 20000, "memory_mb": 64 }, "binding_schema": null, "status": "valid", "problems": [],
-      "audience_definition": null } ],
+      "audience_definition": null,
+      "config": {
+        "declared": [ { "key": "token", "label": "API token", "secret": true, "required": true,
+                        "help": "Settings, then API, then a new token.", "variable": "FAKE_TOKEN",
+                        "destination_key": null, "values": null, "value": null },
+                      { "key": "url", "label": "API address", "secret": false, "required": false, "help": null,
+                        "variable": null, "destination_key": null, "values": null, "value": null },
+                      { "key": "create_contacts", "label": "Create missing contacts", "secret": false,
+                        "required": false, "help": null, "variable": null, "destination_key": null,
+                        "values": ["true", "false"], "value": "true" } ],
+        "set": ["create_contacts", "url"], "variables": ["FAKE_TOKEN"], "missing": [] } } ],
   "last_reload": { "at": "2026-09-14T12:00:00.000Z", "source": "reload", "activated": true,
                    "candidates": [ { "directory": "fake-provider", "id": "fake-provider", "status": "valid", "problems": [] } ],
                    "routes": [], "subscriptions": [] },
@@ -536,6 +585,23 @@ names the snapshot they are in, and the activation journals them in `plugins_rel
 its setting, `Subscriptions:Order:<kind>[<index>]`, with its code and message. `capabilities.subscriptions` is the kinds
 a plugin declares against the kinds it is granted, `null` when it declares none. `capabilities.files`, there only where
 the manifest asks to write, is `{ "append": true, "granted": ["<directory>"] }`, each directory as the person wrote it.
+
+`config` says the plugin's settings by name, and a value only as one of the manifest's own words. `declared` is the
+manifest's `config` (§3) in its order, each setting as written, and null where the manifest has no section. A setting
+that lists `values` says in `value` which of them the key the plugin will read holds, spelled as the manifest spells it;
+a text that equals none of them exactly, whoever wrote it, is said as none, so the key is in `set` and `value` is null.
+A setting that lists no `values`, a secret among them, always has a null `value`. `set` names every key under
+`Plugins:Config:<id>` that held text at the load, declared or written by hand, as the settings in force spell it and
+sorted without regard to case; a key a `JASON_Plugins__Config__<id>__<key>` variable gives is in force, so it is set.
+`variables` names the settings' variables that the plugin is granted, `*` included, and that held text in the runtime's
+environment at the load; only that each is there is said. `missing` names the keys of the required settings that the
+plugin will read and that neither gives it, in the manifest's order, and is null where `declared` is. A plugin named as
+a notification channel with a binding whose `destination` is text reads a setting that has a `destination_key` by its
+template with that name in place, and nothing stands in for that key; every other setting is read by its own key, which
+its variable in `variables` also gives; a setting's `value` is read from that same key. What a plugin misses and which
+text it holds are worked out at each answer from the load and the channel's binding in force, so a channel named again
+is answered without a reload, and a value set or a variable given is said after the next one. `plugin.reload`,
+`plugin.grant`, `plugin.revoke` and `plugin.validate` answer the same `config`.
 
 Your own AI can write, load and grant a plugin for you: choose Open in › Change Jason itself in the desktop, or run `jason session open --setup`; [Changing Jason](customising.md) says what it does and when each change takes effect.
 
@@ -844,9 +910,11 @@ froze it:
 { "Plugins": { "Config": { "fake-provider": { "url": "https://api.example.com/v2", "token": "a-token-of-yours" } } } }
 ```
 
-No manifest declares it and no grant admits it: it is a value channel and opens nothing. A host, a program or a variable
-it names is reached only by a grant (§9). There are no defaults and no schema: a key the section does not hold is `null`,
-an optional setting's ordinary answer, so nothing is recorded for it, and a default is your own code's.
+No grant admits it: it is a value channel and opens nothing. A host, a program or a variable it names is reached only by
+a grant (§9). Your manifest declares the keys your code reads under `config` (§3), so that `jason plugin list` says which
+are set and which are missing; declaring a key gives it no value, and a key the person writes that no setting declares
+still reaches your code. There are no defaults and no types: a key the section does not hold is `null`, an optional
+setting's ordinary answer, so nothing is recorded for it, and a default is your own code's.
 
 **A value is text.** A section is a flat map from a key to a string. `host.config` hands back what the settings hold,
 so a token of digits arrives as written, a number as its text, and a boolean as the text the settings keep for it: `true`
@@ -866,8 +934,8 @@ is what a person states about the client ([`docs/projects.md`](projects.md) §7)
 **A value is a secret of the invocation.** It reaches the child on stdin and nowhere else: never its environment, its
 argv or a file of its working directory. The host masks each value wherever it writes, a failure's message and details
 included, and the runtime masks them in the stderr it copies. No value is in the log, the journal, an attempt, the
-provenance, `jason plugin list` or the `plugins_reloaded` line, and a `jason doctor` bundle withholds the whole section,
-keys and values, with a mark that says so. Two limits are yours to know. A value under 8 characters is not masked, since
+provenance, `jason plugin list`, which names the keys that hold one, or the `plugins_reloaded` line, and a `jason doctor`
+bundle withholds the whole section, keys and values, with a mark that says so. Two limits are yours to know. A value under 8 characters is not masked, since
 masking text that short would mangle ordinary words. And a successful result is not masked at all: what you return is
 yours to keep clean, so returning a configured value is a conformance failure of your plugin, not something the host
 catches.
@@ -2053,7 +2121,8 @@ once more, thirty seconds later), `notification_refused` and `notification_unaut
 anything starts, as `binding_invalid`, and so is a binding the manifest's own `binding` schema refuses. A secret is
 read with `host.env` from a variable the manifest declares under `capabilities.env` and the operator grants, or with
 `host.config` from what the operator wrote under `Plugins:Config:<id>`; it is sent
-in a header, and never logged or returned.
+in a header, and never logged or returned. A channel that delivers to more than one place names the place in its
+binding's `destination` and reads a key of its own for each, which its manifest declares with `destination_key` (§3).
 
 **A self-hosted service.** `capabilities.http.hosts` names the hosts the package may reach, and a grant can only
 narrow it unless the manifest says `any_granted_host` (§9). A plugin for a service people also run themselves names the

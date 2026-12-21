@@ -26,5 +26,16 @@ public sealed record LoadedPlugin(
     /// <summary>What the settings said under <c>Plugins:Config:&lt;id&gt;</c> at this load: a key to its text, matched as a configuration key is.</summary>
     public IReadOnlyDictionary<string, string> Config { get; init; } = FrozenDictionary<string, string>.Empty;
 
+    /// <summary>
+    /// The settings the manifest declares under <c>config</c>, beside <see cref="Config"/>: null where it has no section.
+    /// </summary>
+    public IReadOnlyList<ConfigEntry>? DeclaredConfig => Manifest.Config;
+
+    /// <summary>
+    /// The variables that stand in for declared settings which this load granted and found holding text in the runtime's
+    /// environment (<see cref="ConfigKeys.PresentVariables"/>): names only, never what they hold.
+    /// </summary>
+    public IReadOnlyList<string> ConfigVariables { get; init; } = [];
+
     public bool Supports(string operation) => Manifest.Operations.Contains(operation, StringComparer.Ordinal);
 }

@@ -58,6 +58,35 @@ public static class ProblemCodes
 
     /// <summary>A notification plugin declares the events contract: it delivers pointers and reads no account.</summary>
     public const string EventsNotAllowed = "events_not_allowed";
+
+    /// <summary>
+    /// The <c>config</c> section is not a list of at most 64 mappings, or an entry is malformed: a <c>key</c> or a
+    /// <c>label</c> missing, a field of the wrong type or outside its bounds, a key outside its grammar, a list of
+    /// <c>values</c> that is not 2 to 16 distinct texts, or <c>values</c> on a secret.
+    /// </summary>
+    public const string ConfigInvalid = "config_invalid";
+
+    /// <summary>Two entries of <c>config</c> declare one key, compared without regard to case as a configuration key is.</summary>
+    public const string ConfigKeyDuplicate = "config_key_duplicate";
+
+    /// <summary>
+    /// An entry of <c>config</c> whose key, or the fixed text of whose <c>destination_key</c>, reads like a credential is
+    /// not declared <c>secret: true</c>: a page would show its value again.
+    /// </summary>
+    public const string ConfigSecretUndeclared = "config_secret_undeclared";
+
+    /// <summary>
+    /// An entry's <c>variable</c> is not one the manifest requests under <c>capabilities.env.variables</c>, so no grant could
+    /// ever hand it to the plugin, or two entries name the same one.
+    /// </summary>
+    public const string ConfigVariableUndeclared = "config_variable_undeclared";
+
+    /// <summary>
+    /// An entry's <c>destination_key</c> cannot be read against a destination: the plugin is no notification plugin, its
+    /// binding declares no <c>destination</c> text with a <c>pattern</c>, the template is outside its grammar, one
+    /// template's suffix ends another's, or a bare <c>{destination}</c> stands beside another template.
+    /// </summary>
+    public const string ConfigDestinationInvalid = "config_destination_invalid";
     public const string EntryModuleMissing = "entry_module_missing";
     public const string EntryModuleOutsidePackage = "entry_module_outside_package";
     public const string EntryFunctionInvalid = "entry_function_invalid";
