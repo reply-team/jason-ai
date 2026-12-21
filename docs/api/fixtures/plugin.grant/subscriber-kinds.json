@@ -1,0 +1,148 @@
+{
+  "operation": "plugin.grant",
+  "case": "subscriber-kinds",
+  "request": {
+    "plugin_id": "hubspot",
+    "capability": "subscriptions",
+    "entry": "*",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "snapshot": {
+      "id": "snp_4",
+      "loaded_at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "plugin_count": 1
+    },
+    "routing_snapshot_id": "rts_4",
+    "plugins": [
+      {
+        "id": "hubspot",
+        "version": "1.1.1",
+        "kind": "subscriber",
+        "name": "HubSpot",
+        "description": "Adds a note to the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a contact only for a message Jason sent, where you turn that on.",
+        "homepage": "https://github.com/reply-team/jason-ai/tree/main/plugins/hubspot",
+        "root": "<data>/plugins/hubspot",
+        "digest": "sha256:recorded-1",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "127.0.0.1:52766"
+            ],
+            "granted": [
+              "127.0.0.1:52766"
+            ]
+          },
+          "env": {
+            "requested": [
+              "HUBSPOT_TOKEN"
+            ],
+            "granted": []
+          },
+          "api": {
+            "requested": [
+              "read"
+            ],
+            "granted": [
+              "read"
+            ]
+          },
+          "subscriptions": {
+            "requested": [
+              "message_sent_observed",
+              "provider_send_observed",
+              "message_bounce_observed",
+              "inbound_reply_observed",
+              "reply_classified",
+              "suppression_added"
+            ],
+            "granted": [
+              "message_sent_observed",
+              "provider_send_observed",
+              "message_bounce_observed",
+              "inbound_reply_observed",
+              "reply_classified",
+              "suppression_added"
+            ]
+          }
+        },
+        "limits": {
+          "timeout_ms": 120000,
+          "memory_mb": 512
+        },
+        "binding_schema": null,
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": [
+            {
+              "key": "token",
+              "label": "Token",
+              "secret": true,
+              "required": true,
+              "help": "A service key, or an app's static token, with the scopes crm.objects.contacts.read and crm.objects.contacts.write.",
+              "variable": "HUBSPOT_TOKEN",
+              "destination_key": null,
+              "values": null,
+              "value": null
+            },
+            {
+              "key": "create_contacts",
+              "label": "Create missing contacts",
+              "secret": false,
+              "required": false,
+              "help": "When true, a message Jason sent to an address HubSpot holds no contact for creates the contact. Off when unset.",
+              "variable": null,
+              "destination_key": null,
+              "values": [
+                "true",
+                "false"
+              ],
+              "value": null
+            }
+          ],
+          "set": [
+            "token"
+          ],
+          "variables": [],
+          "missing": []
+        }
+      }
+    ],
+    "last_reload": {
+      "at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "activated": true,
+      "candidates": [
+        {
+          "directory": "hubspot",
+          "id": "hubspot",
+          "status": "valid",
+          "problems": []
+        }
+      ],
+      "routes": [],
+      "subscriptions": []
+    },
+    "activated": true
+  }
+}

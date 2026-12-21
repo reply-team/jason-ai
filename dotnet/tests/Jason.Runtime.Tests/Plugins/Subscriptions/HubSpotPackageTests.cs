@@ -51,19 +51,7 @@ public sealed class HubSpotPackageTests
     /// </summary>
     private static void Install(JasonPaths paths, string? host, string? token = Token, string? createContacts = null, string? doorFails = null)
     {
-        var root = paths.PluginPackageDirectory(Id);
-        Directory.CreateDirectory(root);
-        foreach (var file in Directory.EnumerateFiles(Shipped))
-        {
-            File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
-        }
-
-        if (host is not null)
-        {
-            Replace(Path.Combine(root, "plugin.yaml"), "hosts: [api.hubapi.com]", $"hosts: [{host}]");
-            Replace(Path.Combine(root, "main.js"), "https://api.hubapi.com/crm/v3", $"http://{host}/crm/v3");
-        }
-
+        var root = Place(paths, host);
         if (doorFails is not null)
         {
             Replace(Path.Combine(root, "main.js"), "host.call(\"contact.get\", { contact_id: contactId })", AmbiguousDoor(doorFails));
@@ -85,14 +73,36 @@ public sealed class HubSpotPackageTests
 
         settings["Plugins"]!["Config"] = new JsonObject { [Id] = configuration };
         File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+    }
 
-        static void Replace(string file, string from, string to)
+    /// <summary>
+    /// The shipped package copied into a data directory, granted nothing, with its one host and its API's base replaced by
+    /// the stand-in's where one is given; the package's directory.
+    /// </summary>
+    internal static string Place(JasonPaths paths, string? host)
+    {
+        var root = paths.PluginPackageDirectory(Id);
+        Directory.CreateDirectory(root);
+        foreach (var file in Directory.EnumerateFiles(Shipped))
         {
-            var text = File.ReadAllText(file);
-            var edited = text.Replace(from, to, StringComparison.Ordinal);
-            Assert.NotEqual(text, edited);
-            File.WriteAllText(file, edited);
+            File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
         }
+
+        if (host is not null)
+        {
+            Replace(Path.Combine(root, "plugin.yaml"), "hosts: [api.hubapi.com]", $"hosts: [{host}]");
+            Replace(Path.Combine(root, "main.js"), "https://api.hubapi.com/crm/v3", $"http://{host}/crm/v3");
+        }
+
+        return root;
+    }
+
+    private static void Replace(string file, string from, string to)
+    {
+        var text = File.ReadAllText(file);
+        var edited = text.Replace(from, to, StringComparison.Ordinal);
+        Assert.NotEqual(text, edited);
+        File.WriteAllText(file, edited);
     }
 
     /// <summary>

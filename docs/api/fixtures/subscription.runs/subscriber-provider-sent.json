@@ -1,0 +1,12 @@
+{
+  "operation": "subscription.runs",
+  "case": "subscriber-provider-sent",
+  "request": {
+    "kind": "provider_send_observed"
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "operation": "subscription.runs",
+  "case": "subscriber-suppression",
+  "request": {
+    "kind": "suppression_added"
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

@@ -101,10 +101,21 @@ public static class ApiFixtures
     // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
     // plugin.list|system.info|subscription.list plugins-page, journal.list plugins-page-tested (the channels' tests, none
     // yet), subscription.runs|rewind plugins-page-sent (one kind's runs,
-    // then its lines since a day sent again), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
+    // then its lines since a day sent again), subscription.runs plugins-page-reply|-suppression (the other two kinds' runs,
+    // which the subscriber's own page reads beside the first), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
     // back), plugin.reload plugins-page, notification.disable|enable plugins-page-chat (its channel off, then on), and
     // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
     // the plugins read again, with the last reload's reasons).
+    //
+    // The "subscriber-" files are a subscriber's own page on the Plugins page while a person sets up a shipped subscriber,
+    // recorded as one story (SubscriberPageExchangesTests): the HubSpot package, its token given and nothing granted,
+    // pointed at a stand-in of HubSpot on the loopback interface (its port written as 52766), with a release that publishes
+    // no package. plugin.list subscriber-before, system.info subscriber and subscription.list subscriber-before (no kind),
+    // then plugin.grant and subscription.list subscriber-host|-read|-kinds (the stand-in's host, the read family and every
+    // kind, the kinds read after each), subscription.runs subscriber-sent|-provider-sent|-bounce|-reply|-verdict|
+    // -suppression (each kind's runs, none), subscription.list|runs subscriber-written (a person put on the do-not-contact
+    // list, a note written for it), subscription.list|runs subscriber-failed (the stand-in refusing the token, the next
+    // address's run failed), and plugin.list subscriber-granted (the plugins as they stand then).
     //
     // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
     // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
@@ -589,6 +600,9 @@ public static class ApiFixtures
         "operation.describe/on-a-channel",
         "operation.describe/unknown-channel",
         "plugin.grant/plugins-page-chat-host",
+        "plugin.grant/subscriber-host",
+        "plugin.grant/subscriber-kinds",
+        "plugin.grant/subscriber-read",
         "plugin.list/card-accounts",
         "plugin.list/card-accounts-reply",
         "plugin.list/card-accounts-routes",
@@ -598,6 +612,8 @@ public static class ApiFixtures
         "plugin.list/plugins-page-refused",
         "plugin.list/reply-unavailable",
         "plugin.list/settings",
+        "plugin.list/subscriber-before",
+        "plugin.list/subscriber-granted",
         "plugin.reload/plugins-page",
         "plugin.reload/plugins-page-refused",
         "plugin.revoke/plugins-page-chat-host",
@@ -702,11 +718,27 @@ public static class ApiFixtures
         "subscription.list/desktop-cards",
         "subscription.list/one-kind",
         "subscription.list/plugins-page",
+        "subscription.list/subscriber-before",
+        "subscription.list/subscriber-failed",
+        "subscription.list/subscriber-host",
+        "subscription.list/subscriber-kinds",
+        "subscription.list/subscriber-read",
+        "subscription.list/subscriber-written",
         "subscription.rewind/not-human",
         "subscription.rewind/plugins-page-sent",
         "subscription.rewind/since-without-offset",
         "subscription.rewind/to-a-line",
+        "subscription.runs/plugins-page-reply",
         "subscription.runs/plugins-page-sent",
+        "subscription.runs/plugins-page-suppression",
+        "subscription.runs/subscriber-bounce",
+        "subscription.runs/subscriber-failed",
+        "subscription.runs/subscriber-provider-sent",
+        "subscription.runs/subscriber-reply",
+        "subscription.runs/subscriber-sent",
+        "subscription.runs/subscriber-suppression",
+        "subscription.runs/subscriber-verdict",
+        "subscription.runs/subscriber-written",
         "subscription.runs/succeeded",
         "suppression.add/person-email",
         "suppression.add/person-linkedin",
@@ -730,6 +762,7 @@ public static class ApiFixtures
         "system.info/released-plugin-differs",
         "system.info/released-plugin-not-installed",
         "system.info/send-modes-set",
+        "system.info/subscriber",
         "system.info/with-ui",
         "system.info/without-ui",
         "ui.revoke/never-used",
@@ -941,11 +974,15 @@ public sealed class CursorNotScrubbableException(string cursor)
 /// reads as it would on a person's machine, <c>~/Jason/projects/…</c> — and the values the clock does not control by
 /// fixed ones. A page's cursor is the base64 of the id of the row it stopped at, so where the ids are the runtime's own
 /// and not fixed by the test (<paramref name="cursors"/>) a cursor is decoded, its ids numbered like any other, and
-/// written again; a test that fixes its ids leaves it off, and its files keep the cursor as the runtime wrote it.
+/// written again; a test that fixes its ids leaves it off, and its files keep the cursor as the runtime wrote it. Where
+/// handlers ran as real children (<paramref name="durations"/>), what each took is written as <see cref="FixedDuration"/>.
 /// </summary>
-public sealed partial class FixtureScrubber(string dataDir, string? home = null, bool cursors = false)
+public sealed partial class FixtureScrubber(string dataDir, string? home = null, bool cursors = false, bool durations = false)
 {
     public const string FixedMoment = "2026-10-16T09:00:00.000Z";
+
+    /// <summary>What a measured <c>duration_ms</c> is written as where the recording asks for it (<c>durations</c>).</summary>
+    public const int FixedDuration = 250;
 
     private static readonly string[] MomentKeys = ["started_at", "loaded_at", "activated_at", "checked_at"];
 
@@ -986,6 +1023,8 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
                 return JsonValue.Create(4242);
             case JsonValue value when key is "port" or "configured_port" && value.TryGetValue<int>(out _):
                 return JsonValue.Create(52766);
+            case JsonValue value when durations && key == "duration_ms" && value.GetValueKind() == JsonValueKind.Number:
+                return JsonValue.Create(FixedDuration);
             default:
                 return node?.DeepClone();
         }
@@ -1042,6 +1081,10 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
             return "<bin>/" + Path.GetFileNameWithoutExtension(text);
         }
 
+        // A stand-in on the loopback interface listens on a port the run chose, which a package pointed at it names in its
+        // host: the port is one fixed number, the one a runtime's own port is written as.
+        text = LoopbackPort().Replace(text, "127.0.0.1:52766");
+
         // An id inside a longer text, such as a URL or a message, is mapped the same way.
         return Ulid().Replace(text, match => Id(match.Value));
     }
@@ -1096,6 +1139,9 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
 
     [GeneratedRegex("\\b([a-z]{2,8})_[0-9A-HJKMNP-TV-Z]{26}\\b")]
     private static partial Regex Ulid();
+
+    [GeneratedRegex(@"\b127\.0\.0\.1:\d+\b")]
+    private static partial Regex LoopbackPort();
 
     [GeneratedRegex("^sha256:[0-9a-f]{64}$")]
     private static partial Regex Digest();
