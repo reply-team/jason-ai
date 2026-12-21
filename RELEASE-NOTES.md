@@ -114,8 +114,17 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `jason notification test <channel> --actor human:<Name>` sends one channel, the toast or a named plugin, a test now
   and says what it did: delivered, or failed with the code and the detail. A test counts toward nothing. The journal records
   each act by a kind of its own, `notification_channel_named`, by the names of the binding's properties the plugin
-  declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder 1.10.0 declares both, so a person can grant them.
+  declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder 1.11.0 declares both, so a person can grant them.
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
+- **A plugin's settings are given from the command line.** `jason plugin set-config <id> <key> --actor human:<Name>`
+  gives one setting the plugin's manifest declares its value, and `jason plugin unset-config` takes it out, in force at
+  once with no reload to run. The value is read from standard input and never from the command line, and at a terminal
+  it is asked for and not shown as you type, so a token stays out of your shell's history and off the screen. A key the
+  manifest does not declare is refused with nothing written, and so are a value with a line break or white space at an
+  end, a text a switch does not list and a setting a `JASON_` variable gives. `jason plugin list` says which settings are
+  set and which are missing, never a value. The journal records each change as `plugin_config_updated`, by the setting
+  the manifest declares and never its value, and the journal forwarder 1.11.0 declares it, so a person can grant it.
+  [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md#4-installing-reloading-and-listing).
 
 ## Fixed since 0.52.4
 
