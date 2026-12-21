@@ -12,10 +12,13 @@ import type {
     DecisionSummary,
     ErrorEnvelope,
     NotificationSwitchRequest,
+    NotificationTestRequest,
+    NotificationTestResponse,
     NotificationsInfo,
     Page,
     PluginGrantRequest,
     PluginRegistry,
+    PluginSetConfigRequest,
     SubscriptionKind,
     SubscriptionRun,
     Project,
@@ -681,9 +684,11 @@ import pluginListDesktopCards from '../../../docs/api/fixtures/plugin.list/deskt
 import systemInfoDesktopCards from '../../../docs/api/fixtures/system.info/desktop-cards.json';
 import subscriptionListDesktopCards from '../../../docs/api/fixtures/subscription.list/desktop-cards.json';
 import journalListDesktopCardsTested from '../../../docs/api/fixtures/journal.list/desktop-cards-tested.json';
-// A subscriber's own page while a person sets up a shipped one (SubscriberPageExchangesTests): HubSpot, its token given
+// The Plugins page while a person sets up two shipped plugins (SubscriberPageExchangesTests): HubSpot, its token given
 // and nothing granted, pointed at a stand-in on the loopback; its host, the read family and every kind allowed, the kinds
-// read after each, a note written for a person put on the do-not-contact list, and the next run failed on the token.
+// read after each, a note written for a person put on the do-not-contact list, a phone number skipped, and the next run
+// failed on the token. Beside it Microsoft Teams, named as a channel: its URL saved, a whole URL refused where a host
+// goes, the URL's host allowed as one of the person's own, and a test its stand-in flow refused.
 import pluginListSubscriberBefore from '../../../docs/api/fixtures/plugin.list/subscriber-before.json';
 import systemInfoSubscriber from '../../../docs/api/fixtures/system.info/subscriber.json';
 import subscriptionListSubscriberBefore from '../../../docs/api/fixtures/subscription.list/subscriber-before.json';
@@ -704,6 +709,15 @@ import subscriptionRunsSubscriberSuppression from '../../../docs/api/fixtures/su
 import subscriptionRunsSubscriberWritten from '../../../docs/api/fixtures/subscription.runs/subscriber-written.json';
 import subscriptionRunsSubscriberFailed from '../../../docs/api/fixtures/subscription.runs/subscriber-failed.json';
 import pluginListSubscriberGranted from '../../../docs/api/fixtures/plugin.list/subscriber-granted.json';
+import systemInfoSubscriberGranted from '../../../docs/api/fixtures/system.info/subscriber-granted.json';
+import subscriptionListSubscriberSkipped from '../../../docs/api/fixtures/subscription.list/subscriber-skipped.json';
+import subscriptionRunsSubscriberSkipped from '../../../docs/api/fixtures/subscription.runs/subscriber-skipped.json';
+import journalListSubscriberUntested from '../../../docs/api/fixtures/journal.list/subscriber-untested.json';
+import journalListSubscriberTested from '../../../docs/api/fixtures/journal.list/subscriber-tested.json';
+import pluginSetConfigSubscriberTeamsUrl from '../../../docs/api/fixtures/plugin.set_config/subscriber-teams-url.json';
+import pluginGrantSubscriberTeamsBadHost from '../../../docs/api/fixtures/plugin.grant/subscriber-teams-bad-host.json';
+import pluginGrantSubscriberTeamsHost from '../../../docs/api/fixtures/plugin.grant/subscriber-teams-host.json';
+import notificationTestSubscriberTeams from '../../../docs/api/fixtures/notification.test/subscriber-teams.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -2402,6 +2416,39 @@ export const fixtures = {
         Page<SubscriptionRun>
     >,
     'plugin.list/subscriber-granted': pluginListSubscriberGranted satisfies Exchange<object, PluginRegistry>,
+    'system.info/subscriber-granted': systemInfoSubscriberGranted satisfies Exchange<object, SystemInfo>,
+    'subscription.list/subscriber-skipped': subscriptionListSubscriberSkipped satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/subscriber-skipped': subscriptionRunsSubscriberSkipped satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'journal.list/subscriber-untested': journalListSubscriberUntested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'journal.list/subscriber-tested': journalListSubscriberTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.set_config/subscriber-teams-url': pluginSetConfigSubscriberTeamsUrl satisfies Exchange<
+        PluginSetConfigRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/subscriber-teams-bad-host': pluginGrantSubscriberTeamsBadHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        ErrorEnvelope
+    >,
+    'plugin.grant/subscriber-teams-host': pluginGrantSubscriberTeamsHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'notification.test/subscriber-teams': notificationTestSubscriberTeams satisfies Exchange<
+        NotificationTestRequest & { actor: ActorRef },
+        NotificationTestResponse
+    >,
 } as const;
 
 export type FixtureName = keyof typeof fixtures;

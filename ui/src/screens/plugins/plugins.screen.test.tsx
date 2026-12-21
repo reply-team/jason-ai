@@ -15,6 +15,7 @@ import {
     chatDesktop,
     journalLine,
     stubCatalog,
+    stubDesktop,
     stubStream,
     type StubDesktop,
     type StubStream,
@@ -517,6 +518,24 @@ describe('an installation the old desktop cards set up', () => {
         );
         expect(words(page())).toContain('1 needs you');
     });
+
+    it('links a plugin that takes no settings to its guide, in that step as in the header', async () => {
+        inDesktop(chatDesktop(), 'desktop-cards');
+        await waitFor(() => expect(pluginsRow().querySelector('.count')?.textContent).toBe('1'));
+        fireEvent.click(pluginsRow());
+        await waitFor(() => expect(row('ntfy')).toBeTruthy());
+        fireEvent.click(within(row('ntfy')).getByRole('button', { name: 'Open' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'ntfy', level: 1 })).toBeTruthy());
+        const settings = section('Settings');
+        expect(words(settings)).toContain('ntfy takes no settings.');
+        const guide = 'https://github.com/reply-team/jason-ai/tree/main/plugins/ntfy';
+        expect(within(settings).getByRole('link', { name: 'Read the guide' }).getAttribute('href')).toBe(guide);
+        expect(
+            within(page().querySelector<HTMLElement>('.pl-head')!)
+                .getByRole('link', { name: 'Read the guide' })
+                .getAttribute('href'),
+        ).toBe(guide);
+    });
 });
 
 describe('a plugin that writes facts', () => {
@@ -584,9 +603,11 @@ describe('a plugin that writes facts', () => {
 
 describe('a shipped subscriber set up from its own page', () => {
     // A third story (SubscriberPageExchangesTests): HubSpot, its token given and nothing granted, pointed at a stand-in on
-    // the loopback. The fake answers the kinds and their runs as the runtime stood after the acts it was sent: before the
-    // grants, after each of the three, and, once the test says so, after the run that wrote a note and the one that failed.
-    type Ran = 'written' | 'failed' | null;
+    // the loopback, beside Microsoft Teams, named as a channel with nothing set or granted, whose stand-in flow refuses
+    // every post. The fake answers the kinds and their runs as the runtime stood after the acts it was sent: before the
+    // grants, after each of the three, and, once the test says so, after the run that wrote a note, the one that skipped a
+    // phone number and the one that failed; the channels' tests as none until a test was sent, or the grants were made.
+    type Ran = 'written' | 'skipped' | 'failed' | null;
     const before = ['before', 'host', 'read', 'kinds'] as const;
     const kindCases: Readonly<Record<string, string>> = {
         message_sent_observed: 'sent',
@@ -605,10 +626,13 @@ describe('a shipped subscriber set up from its own page', () => {
     function inSubscriberStory(
         ran: () => Ran,
         elsewhere: () => boolean = () => false,
+        start: { at?: string; before?: (fake: FakeApi) => void } = {},
     ): { fake: FakeApi; stream: StubStream } {
         mode.value = 'live';
         const fake = new FakeApi()
-            .answer('system.info', 'system.info/subscriber')
+            .answerAnyRequest('system.info', () =>
+                elsewhere() ? 'system.info/subscriber-granted' : 'system.info/subscriber',
+            )
             .answer('approval.list', 'approval.list/empty')
             .answer('decision.list', 'decision.list/empty')
             .answer('campaign.list', 'campaign.list/screen')
@@ -619,14 +643,21 @@ describe('a shipped subscriber set up from its own page', () => {
                 'plugin.grant/subscriber-host',
                 'plugin.grant/subscriber-read',
                 'plugin.grant/subscriber-kinds',
+                'plugin.grant/subscriber-teams-bad-host',
+                'plugin.grant/subscriber-teams-host',
             )
+            .answer('plugin.set_config', 'plugin.set_config/subscriber-teams-url')
+            .answer('notification.test', 'notification.test/subscriber-teams')
             .answer('ui.tokens', 'ui.tokens/two')
             .answerAnyRequest('plugin.list', () =>
                 elsewhere() ? 'plugin.list/subscriber-granted' : 'plugin.list/subscriber-before',
             );
-        const stage = () =>
-            ran() ??
-            (elsewhere() ? 'kinds' : before[fake.calls.filter((each) => each.operation === 'plugin.grant').length]!);
+        const granted = () =>
+            fake.calls.filter(
+                (each) =>
+                    each.operation === 'plugin.grant' && (each.body as { plugin_id?: string }).plugin_id === 'hubspot',
+            ).length;
+        const stage = () => ran() ?? (elsewhere() ? 'kinds' : before[granted()]!);
         const recorded = (name: string, body: object): FixtureName | undefined =>
             name in fixtures && matches(fixtures[name as FixtureName].request as object, body)
                 ? (name as FixtureName)
@@ -636,21 +667,30 @@ describe('a shipped subscriber set up from its own page', () => {
             const kind = (body as { kind?: string }).kind ?? '';
             const now = stage();
             const which =
-                kind === 'suppression_added' && (now === 'written' || now === 'failed') ? now : kindCases[kind];
+                kind === 'suppression_added' && (now === 'written' || now === 'skipped' || now === 'failed')
+                    ? now
+                    : kindCases[kind];
             return recorded(`subscription.runs/subscriber-${which}`, body);
         });
+        const tested = () => elsewhere() || fake.calls.some((each) => each.operation === 'notification.test');
+        fake.answerAnyRequest('journal.list', (body) =>
+            recorded(`journal.list/subscriber-${tested() ? 'tested' : 'untested'}`, body),
+        );
+        start.before?.(fake);
         watch(agentHeads(fake));
         activatePlugins(browserPlugins);
         localStorage.clear();
-        location.hash = '';
-        route.value = { screen: 'attention' };
+        location.hash = start.at === undefined ? '' : `#/plugins/${start.at}`;
+        route.value = start.at === undefined ? { screen: 'attention' } : { screen: 'plugins', id: start.at };
         session.clear();
         localStorage.setItem(
             'jason.ui.session',
             JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
         );
         const stream = stubStream();
-        render(<Console api={fake} desktop={chatDesktop()} stream={stream.stream} />);
+        // A window that opens on a page of its own is the desktop's, which keeps it; a new chat is not opened over it.
+        const desktop = start.at === undefined ? chatDesktop() : stubDesktop();
+        render(<Console api={fake} desktop={desktop} stream={stream.stream} />);
         return { fake, stream };
     }
 
@@ -665,21 +705,37 @@ describe('a shipped subscriber set up from its own page', () => {
         Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
 
-    async function openHubSpot(): Promise<void> {
-        await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
-        fireEvent.click(pluginsRow());
-        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
-        fireEvent.click(within(row('HubSpot')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
-        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+    /** The list, from the sidebar; its row is drawn again as the plugins are read, so it is pressed until the list shows. */
+    async function toList(name: string): Promise<void> {
+        await waitFor(() => {
+            fireEvent.click(pluginsRow());
+            expect(row(name)).toBeTruthy();
+        });
     }
 
-    /** Back to the list by the page's own link, and HubSpot's page again by its row's Open. */
-    async function leaveAndOpenAgain(): Promise<void> {
-        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
-        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
-        fireEvent.click(within(row('HubSpot')).getByRole('button', { name: 'Open' }));
-        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+    async function openFromList(name: string): Promise<void> {
+        await toList(name);
+        fireEvent.click(within(row(name)).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
     }
+    const openHubSpot = () => openFromList('HubSpot');
+
+    /** Back to the list by the page's own link, and a plugin's page again by its row's one act. */
+    async function leaveAndOpenAgain(name = 'HubSpot'): Promise<void> {
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row(name)).toBeTruthy());
+        fireEvent.click(within(row(name)).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
+    }
+
+    /** A row of Access, by the words it starts with. */
+    const ask = (start: string) =>
+        within(section('Access'))
+            .getAllByRole('group')
+            .find((each) => words(each).startsWith(start))!;
+    const teamsHost = 'default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com';
+    /** The URL the stand-in flow was saved with, as recorded; its signature is made up. */
+    const flowUrl = (fixtures['plugin.set_config/subscriber-teams-url'].request as { value: string }).value;
 
     it('reads what it writes after the grants made after the page was drawn, and the run that wrote a note and the one that failed', async () => {
         let ran: Ran = null;
@@ -688,12 +744,8 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(words(section('What it writes'))).toContain(
             'It is told about nothing yet: allow it the facts it asks for under Access.',
         );
-        const ask = (start: string) =>
-            within(section('Access'))
-                .getAllByRole('group')
-                .find((each) => words(each).startsWith(start))!;
-        fireEvent.click(within(ask('Reach the site 127.0.0.1:52766')).getByRole('button', { name: 'Allow' }));
-        await waitFor(() => expect(within(ask('Reach the site 127.0.0.1:52766')).getByText('Allowed')).toBeTruthy());
+        fireEvent.click(within(ask('Reach the site 127.0.0.1:61001')).getByRole('button', { name: 'Allow' }));
+        await waitFor(() => expect(within(ask('Reach the site 127.0.0.1:61001')).getByText('Allowed')).toBeTruthy());
         fireEvent.click(within(ask('Read contacts and campaigns from Jason')).getByRole('button', { name: 'Allow' }));
         await waitFor(() =>
             expect(within(ask('Read contacts and campaigns from Jason')).getByText('Allowed')).toBeTruthy(),
@@ -740,7 +792,8 @@ describe('a shipped subscriber set up from its own page', () => {
         await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
         expect(words(within(section('What it writes')).getByRole('listitem'))).toBe(`${recordedAt} · written`);
 
-        // The next run fails on the token: the row says so, with the code, and History holds both runs.
+        // A phone number is skipped, and the next run fails on the token: the row says so, with the code, and History
+        // holds every run.
         ran = 'failed';
         await leaveAndOpenAgain();
         await waitFor(() =>
@@ -752,7 +805,11 @@ describe('a shipped subscriber set up from its own page', () => {
                 within(section('What it writes'))
                     .getAllByRole('listitem')
                     .map((each) => words(each)),
-            ).toEqual([`${recordedAt} · failed · hubspot_unauthorized`, `${recordedAt} · written`]),
+            ).toEqual([
+                `${recordedAt} · failed · hubspot_unauthorized`,
+                `${recordedAt} · skipped · channel_not_email`,
+                `${recordedAt} · written`,
+            ]),
         );
     });
 
@@ -773,5 +830,165 @@ describe('a shipped subscriber set up from its own page', () => {
         });
         await waitFor(() => expect(kindRow('Someone was put on do-not-contact')).toBeTruthy());
         await waitFor(() => expect(cells('Someone was put on do-not-contact').slice(2, 4)).toEqual(['Not yet', '']));
+    });
+
+    it('reads Cannot deliver, with the failure’s code, on its row and its page once its last run failed', async () => {
+        inSubscriberStory(
+            () => 'failed',
+            () => true,
+        );
+        await toList('HubSpot');
+        // The list reads each kind's runs too, so the row says it without the page being opened.
+        await waitFor(() => expect(within(row('HubSpot')).getByText('Cannot deliver')).toBeTruthy());
+        expect(words(row('HubSpot'))).toContain(
+            `The last run on “Someone was put on do-not-contact” failed ${recordedAt}: hubspot_unauthorized`,
+        );
+        fireEvent.click(within(row('HubSpot')).getByRole('button', { name: 'Fix' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+        expect(words(within(page()).getByRole('alert'))).toBe(
+            `The last run on “Someone was put on do-not-contact” failed ${recordedAt}: hubspot_unauthorized`,
+        );
+    });
+
+    it('says a run that wrote nothing as the plugin said it, never as written', async () => {
+        inSubscriberStory(
+            () => 'skipped',
+            () => true,
+        );
+        await openHubSpot();
+        await waitFor(() => expect(cells('Someone was put on do-not-contact')[3]).toBe('skipped · channel_not_email'));
+        fireEvent.click(within(kindRow('Someone was put on do-not-contact')!).getByRole('button', { name: 'History' }));
+        await waitFor(() =>
+            expect(
+                within(section('What it writes'))
+                    .getAllByRole('listitem')
+                    .map((each) => words(each)),
+            ).toEqual([`${recordedAt} · skipped · channel_not_email`, `${recordedAt} · written`]),
+        );
+    });
+
+    it('reads the tests, the kinds and the runs on a window opened afresh whose first read of the plugins failed', async () => {
+        let reach = () => {};
+        const { stream } = inSubscriberStory(
+            () => 'failed',
+            () => true,
+            { at: 'teams', before: (fake) => (reach = fake.unreachable('plugin.list')) },
+        );
+        await waitFor(() => expect(within(page()).getByText('Reading the plugins…')).toBeTruthy());
+        // The runtime answers again; the console reads the plugins when its stream opens.
+        reach();
+        flush(() => stream.open());
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Microsoft Teams', level: 1 })).toBeTruthy(),
+        );
+        await waitFor(() =>
+            expect(words(section('Check'))).toContain(
+                `The test sent ${recordedAt} did not arrive: notification_unauthorized`,
+            ),
+        );
+        expect(within(page()).getByText('Cannot deliver')).toBeTruthy();
+        route.value = { screen: 'plugins', id: 'hubspot' };
+        await waitFor(() =>
+            expect(cells('Someone was put on do-not-contact')[3]).toBe('failed · hubspot_unauthorized'),
+        );
+        expect(cells('A message was sent').slice(2, 4)).toEqual(['Not yet', '']);
+    });
+
+    it('sets Teams up from its own page: the URL, then the host of that URL as one of the person’s own, then a test', async () => {
+        const { fake } = inSubscriberStory(() => null);
+        await toList('Microsoft Teams');
+        expect(words(row('Microsoft Teams'))).toContain(
+            'Left to do: set Workflow URL and allow it to reach the host it posts to.',
+        );
+        fireEvent.click(within(row('Microsoft Teams')).getByRole('button', { name: 'Set up' }));
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Microsoft Teams', level: 1 })).toBeTruthy(),
+        );
+        // The declared host is a made-up example: optional, and the step points at a host of the person's own.
+        expect(within(ask(`Reach the site ${teamsHost}`)).getByText('Not allowed')).toBeTruthy();
+        expect(
+            within(ask(`Reach the site ${teamsHost}`)).getByRole('button', { name: 'Allow' }).className,
+        ).not.toContain(' p');
+        const own = () => within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        const field = () => within(own()).getByLabelText<HTMLInputElement>('Host');
+        expect(words(own())).toContain('Type the host of the address you saved');
+        expect(field().value).toBe('');
+
+        const url = within(section('Settings')).getByRole('group', { name: 'Workflow URL' });
+        fireEvent.input(within(url).getByLabelText('Workflow URL'), { target: { value: flowUrl } });
+        fireEvent.click(within(url).getByRole('button', { name: 'Save' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.set_config')).toEqual({ plugin_id: 'teams', key: 'url', value: flowUrl }),
+        );
+        // The host of what was typed in this visit stands in the field; the URL itself is kept nowhere.
+        await waitFor(() => expect(field().value).toBe('127.0.0.1:61002'));
+        fireEvent.click(within(own()).getByRole('button', { name: 'Allow' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.grant')).toEqual({
+                plugin_id: 'teams',
+                capability: 'http',
+                entry: '127.0.0.1:61002',
+            }),
+        );
+        await waitFor(() =>
+            expect(
+                within(ask('Reach the site 127.0.0.1:61002')).getByRole('button', { name: 'Take back' }),
+            ).toBeTruthy(),
+        );
+        expect(within(page()).getByText('Working')).toBeTruthy();
+        expect(words(section('Access'))).toContain('Complete');
+
+        fireEvent.click(within(section('Check')).getByRole('button', { name: 'Send a test' }));
+        await waitFor(() => expect(fake.sent('notification.test')).toEqual({ channel: 'teams' }));
+        await waitFor(() => expect(within(page()).getByText('Cannot deliver')).toBeTruthy());
+
+        // A later visit starts with the field empty: the page never reads a saved URL back.
+        await leaveAndOpenAgain('Microsoft Teams');
+        expect(field().value).toBe('');
+    });
+
+    it('shows a host of the person’s own refused as the runtime refused it, adding no rule of its own', async () => {
+        const { fake } = inSubscriberStory(() => null);
+        await openFromList('Microsoft Teams');
+        const own = within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        fireEvent.input(within(own).getByLabelText('Host'), { target: { value: 'https://not a host/' } });
+        fireEvent.click(within(own).getByRole('button', { name: 'Allow' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.grant')).toEqual({
+                plugin_id: 'teams',
+                capability: 'http',
+                entry: 'https://not a host/',
+            }),
+        );
+        const refusal = (fixtures['plugin.grant/subscriber-teams-bad-host'].response as { error: { message: string } })
+            .error;
+        await waitFor(() => expect(words(within(page()).getByRole('alert'))).toContain(refusal.message));
+    });
+
+    it('forgets what the last act said once another plugin’s page is shown', async () => {
+        inSubscriberStory(() => null);
+        await openFromList('Microsoft Teams');
+        const url = within(section('Settings')).getByRole('group', { name: 'Workflow URL' });
+        fireEvent.input(within(url).getByLabelText('Workflow URL'), { target: { value: flowUrl } });
+        fireEvent.click(within(url).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(words(page())).toContain('Workflow URL is saved. Jason never shows it again.'));
+        await leaveAndOpenAgain('HubSpot');
+        expect(words(page())).not.toContain('is saved');
+    });
+
+    it('lets a long host wrap in its cell, on the list and on a plugin’s page, never under the row’s button', async () => {
+        // A layout is not drawn by the screen tests' DOM: what is checked is that the cells carry the class whose rule wraps
+        // a word anywhere (plugins.css); a browser draws it.
+        inSubscriberStory(() => null);
+        await openFromList('Microsoft Teams');
+        expect(teamsHost.length).toBeGreaterThanOrEqual(70);
+        const declared = ask(`Reach the site ${teamsHost}`);
+        expect(declared.firstElementChild!.classList.contains('pl-wrap')).toBe(true);
+        const own = within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        expect(own.firstElementChild!.classList.contains('pl-wrap')).toBe(true);
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('Microsoft Teams')).toBeTruthy());
+        for (const name of ['HubSpot', 'Microsoft Teams'])
+            expect(row(name).querySelector('.pl-what')!.classList.contains('pl-wrap'), name).toBe(true);
     });
 });

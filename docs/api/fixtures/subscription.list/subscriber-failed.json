@@ -70,8 +70,8 @@
         "chain": [
           "hubspot"
         ],
-        "cursor": "jrn_3",
-        "head": "jrn_3",
+        "cursor": "jrn_4",
+        "head": "jrn_4",
         "lag": 0,
         "waiting_on": [],
         "in_flight": null,

@@ -5,12 +5,12 @@
   "status": 200,
   "response": {
     "snapshot": {
-      "id": "snp_4",
+      "id": "snp_6",
       "loaded_at": "2026-10-16T09:00:00.000Z",
       "source": "reload",
-      "plugin_count": 1
+      "plugin_count": 2
     },
-    "routing_snapshot_id": "rts_4",
+    "routing_snapshot_id": "rts_6",
     "plugins": [
       {
         "id": "hubspot",
@@ -37,10 +37,10 @@
           "exec": null,
           "http": {
             "requested": [
-              "127.0.0.1:52766"
+              "127.0.0.1:61001"
             ],
             "granted": [
-              "127.0.0.1:52766"
+              "127.0.0.1:61001"
             ]
           },
           "env": {
@@ -118,6 +118,87 @@
           "variables": [],
           "missing": []
         }
+      },
+      {
+        "id": "teams",
+        "version": "1.1.1",
+        "kind": "notification",
+        "name": "Microsoft Teams",
+        "description": "Delivers Jason's notifications to a Microsoft Teams channel or chat through a Workflows webhook - the pointer the runtime composes, and nothing else.",
+        "homepage": "https://github.com/reply-team/jason-ai/tree/main/plugins/teams",
+        "root": "<data>/plugins/teams",
+        "digest": "sha256:recorded-2",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [
+            1
+          ],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com"
+            ],
+            "granted": [
+              "127.0.0.1:61002"
+            ]
+          },
+          "env": {
+            "requested": [
+              "TEAMS_WEBHOOK_URL"
+            ],
+            "granted": []
+          },
+          "api": null,
+          "subscriptions": null,
+          "any_granted_host": true
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": {
+          "type": "object",
+          "properties": {
+            "destination": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": [
+            {
+              "key": "url",
+              "label": "Workflow URL",
+              "secret": true,
+              "required": true,
+              "help": "The whole URL the Workflows flow gave, pasted as it was copied. Whoever has it can post to the channel.",
+              "variable": "TEAMS_WEBHOOK_URL",
+              "destination_key": "{destination}",
+              "values": null,
+              "value": null
+            }
+          ],
+          "set": [
+            "url"
+          ],
+          "variables": [],
+          "missing": []
+        }
       }
     ],
     "last_reload": {
@@ -128,6 +209,12 @@
         {
           "directory": "hubspot",
           "id": "hubspot",
+          "status": "valid",
+          "problems": []
+        },
+        {
+          "directory": "teams",
+          "id": "teams",
           "status": "valid",
           "problems": []
         }

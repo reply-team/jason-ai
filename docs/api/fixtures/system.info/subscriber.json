@@ -121,7 +121,7 @@
       "summons": 0
     },
     "plugins": {
-      "active_count": 1,
+      "active_count": 2,
       "snapshot_id": "snp_1",
       "loaded_at": "2026-10-16T09:00:00.000Z",
       "last_reload_activated": true
@@ -144,12 +144,12 @@
       "problem_exception": null
     },
     "notifications": {
-      "enabled": false,
+      "enabled": true,
       "channels": [
         {
           "channel": "toast",
           "kind": "toast",
-          "on": false,
+          "on": true,
           "outcome": null,
           "reason": null,
           "code": null,
@@ -159,6 +159,21 @@
           "presence": "available",
           "presence_detail": null,
           "readiness": null,
+          "readiness_detail": null
+        },
+        {
+          "channel": "teams",
+          "kind": "plugin",
+          "on": true,
+          "outcome": null,
+          "reason": null,
+          "code": null,
+          "class": null,
+          "detail": null,
+          "at": null,
+          "presence": null,
+          "presence_detail": null,
+          "readiness": "ready",
           "readiness_detail": null
         }
       ],

@@ -45,6 +45,11 @@ export interface Asked {
     beyond?: boolean;
     /** The hosts of the person's own that stand in for this declared one, while it is not granted itself. */
     instead?: string[];
+    /**
+     * The field for a host of the person's own, where the manifest says `any_granted_host` (`entry` is empty): granted
+     * once any host is, declared or the person's own, and the one need of reaching a host while none is.
+     */
+    own?: boolean;
     /** The kinds row: every kind the manifest declares, those allowed, whether by a star, and those allowed one by one. */
     kinds?: { requested: string[]; granted: string[]; star: boolean; own: string[] };
 }
@@ -52,11 +57,15 @@ export interface Asked {
 /** What still keeps a plugin from working, said in the page's words by the view. */
 export type Missing = { what: 'grant'; asked: Asked } | { what: 'channel' } | { what: 'setting'; label: string };
 
-/** Why a plugin cannot deliver: the last delivery failed, the channel's binding is refused, or its run is tried again. */
+/**
+ * Why a plugin cannot deliver: the last delivery failed, the channel's binding is refused, its run is tried again, or
+ * the last run of a kind it is told about ended failed at its handler, with that failure's code.
+ */
 export type Undelivered =
     | { what: 'failed'; reason: string | null; at: string | null }
     | { what: 'binding'; detail: string | null }
-    | { what: 'retrying'; kind: string; at: string | null };
+    | { what: 'retrying'; kind: string; at: string | null }
+    | { what: 'run_failed'; kind: string; reason: string; at: string | null };
 
 export interface Standing {
     state: PluginState;
@@ -91,6 +100,8 @@ export interface PluginFacts {
     settingsMissing: string[];
     /** The channel's newest test, where the page read one: the newer of it and the last real notification decides. */
     tested?: Delivery | null;
+    /** The runs of each kind it is told about, newest first, by the kind, where they were read. */
+    runs?: Readonly<Record<string, readonly SubscriptionRun[]>>;
 }
 
 const sameEntry = (capability: Capability, a: string, b: string): boolean =>
@@ -109,7 +120,7 @@ function grantOf(list: CapabilityGrant | null, capability: Capability, anyHost =
             entry,
             granted,
             grantedBy: own ? entry : star ? '*' : null,
-            optional: capability === 'env' || (!granted && beyond.length > 0),
+            optional: capability === 'env' || (anyHost && capability === 'http') || (!granted && beyond.length > 0),
             grantable: true,
             ...(granted || beyond.length === 0 ? {} : { instead: beyond }),
         };
@@ -127,7 +138,20 @@ function grantOf(list: CapabilityGrant | null, capability: Capability, anyHost =
         star && !list.requested.includes('*')
             ? [{ capability, entry: '*', granted: true, grantedBy: '*', optional: true, grantable: true }]
             : [];
-    return [...rows, ...beyondRows, ...starRow];
+    const ownRow: Asked[] = anyHost
+        ? [
+              {
+                  capability,
+                  entry: '',
+                  granted: list.granted.length > 0,
+                  grantedBy: null,
+                  optional: false,
+                  grantable: true,
+                  own: true,
+              },
+          ]
+        : [];
+    return [...rows, ...beyondRows, ...starRow, ...ownRow];
 }
 
 /** The kinds a plugin is told about, as one row: allowed while every one is, and a need only while none is. */
@@ -222,6 +246,7 @@ export function standingOf(facts: PluginFacts): Standing {
     const mine = retrying.find((kind) => failerOfKind(kind, facts.failers) === plugin.id);
     const other = mine === undefined ? retrying[0] : undefined;
     const last = channel === null ? null : deliveryOf(channel, facts.tested ?? null);
+    const lastFailed = runFailedOf(facts);
     const undelivered: Undelivered | null =
         channel?.readiness === 'binding_invalid'
             ? { what: 'binding', detail: channel.readiness_detail ?? null }
@@ -229,7 +254,7 @@ export function standingOf(facts: PluginFacts): Standing {
               ? { what: 'failed', reason: last.reason ?? last.code, at: last.at }
               : mine !== undefined
                 ? { what: 'retrying', kind: mine.kind, at: mine.in_flight?.retry_at ?? null }
-                : null;
+                : lastFailed;
     const shared =
         other === undefined
             ? null
@@ -249,6 +274,19 @@ export function standingOf(facts: PluginFacts): Standing {
     return { state, missing, undelivered, shared, notificationsOff, problems, update: newerOf(facts.released) };
 }
 
+/**
+ * The first kind it is told about whose last run that ended, ended failed at this plugin's handler: a run still running
+ * leaves it so, and only a later run that succeeded ends it.
+ */
+function runFailedOf(facts: PluginFacts): Undelivered | null {
+    for (const kind of facts.kinds) {
+        const ended = facts.runs?.[kind.kind]?.find((each) => each.status === 'succeeded' || each.status === 'failed');
+        if (ended?.status === 'failed' && ended.failure?.plugin_id === facts.plugin.id)
+            return { what: 'run_failed', kind: kind.kind, reason: ended.failure.code, at: ended.ended_at };
+    }
+    return null;
+}
+
 /** Whether a state is one that waits on the person: the sidebar counts these. */
 export const needsPerson = (state: PluginState): boolean =>
     state === 'needs_setup' || state === 'cannot_deliver' || state === 'unavailable';
@@ -261,6 +299,7 @@ export function factsOf(
     kinds: readonly SubscriptionKind[],
     failers: Readonly<Record<string, string>>,
     settingsMissing: (plugin: ListedPlugin) => string[] = () => [],
+    runs: Readonly<Record<string, readonly SubscriptionRun[]>> = {},
 ): PluginFacts[] {
     if (registry === null) return [];
     return registry.plugins.map((plugin) => ({
@@ -271,7 +310,25 @@ export function factsOf(
         kinds: kinds.filter((kind) => kind.chain.includes(plugin.id)),
         failers,
         settingsMissing: settingsMissing(plugin),
+        runs,
     }));
+}
+
+/** Where the guides of the packages the release publishes stand: each package's README, in its own folder. */
+export const releasedGuides = 'https://github.com/reply-team/jason-ai/tree/main/plugins/';
+
+/**
+ * The guide a plugin's page links to, and its homepage where that is a different place: for a package the release
+ * publishes, the README it carries in the release's plugins folder; for any other, its manifest's homepage.
+ */
+export function guideOf(facts: Pick<PluginFacts, 'plugin' | 'released'>): {
+    guide: string | null;
+    site: string | null;
+} {
+    const { homepage, id } = facts.plugin;
+    if (facts.released === null) return { guide: homepage, site: null };
+    const guide = releasedGuides + id;
+    return { guide, site: homepage === null || homepage === guide ? null : homepage };
 }
 
 /**

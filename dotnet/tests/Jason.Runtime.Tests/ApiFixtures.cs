@@ -107,15 +107,21 @@ public static class ApiFixtures
     // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
     // the plugins read again, with the last reload's reasons).
     //
-    // The "subscriber-" files are a subscriber's own page on the Plugins page while a person sets up a shipped subscriber,
-    // recorded as one story (SubscriberPageExchangesTests): the HubSpot package, its token given and nothing granted,
-    // pointed at a stand-in of HubSpot on the loopback interface (its port written as 52766), with a release that publishes
-    // no package. plugin.list subscriber-before, system.info subscriber and subscription.list subscriber-before (no kind),
-    // then plugin.grant and subscription.list subscriber-host|-read|-kinds (the stand-in's host, the read family and every
-    // kind, the kinds read after each), subscription.runs subscriber-sent|-provider-sent|-bounce|-reply|-verdict|
-    // -suppression (each kind's runs, none), subscription.list|runs subscriber-written (a person put on the do-not-contact
-    // list, a note written for it), subscription.list|runs subscriber-failed (the stand-in refusing the token, the next
-    // address's run failed), and plugin.list subscriber-granted (the plugins as they stand then).
+    // The "subscriber-" files are the Plugins page while a person sets up two shipped plugins from it, recorded as one story
+    // (SubscriberPageExchangesTests): the HubSpot package, its token given and nothing granted, pointed at a stand-in of
+    // HubSpot on the loopback interface (its port written as 61001), beside the Microsoft Teams package, named as a channel
+    // with nothing set or granted, pointed at a stand-in flow that refuses every post (its port written as 61002), with a
+    // release that publishes no package. plugin.list subscriber-before, system.info subscriber, journal.list
+    // subscriber-untested (no test) and subscription.list subscriber-before (no kind), then plugin.grant and
+    // subscription.list subscriber-host|-read|-kinds (the stand-in's host, the read family and every kind, the kinds read
+    // after each), subscription.runs subscriber-sent|-provider-sent|-bounce|-reply|-verdict|-suppression (each kind's runs,
+    // none), subscription.list|runs subscriber-written (a person put on the do-not-contact list, a note written for it),
+    // subscription.list|runs subscriber-skipped (a phone number put on the list, skipped), subscription.list|runs
+    // subscriber-failed (the stand-in refusing the token, the next address's run failed), plugin.set_config
+    // subscriber-teams-url (the flow's URL saved), plugin.grant subscriber-teams-bad-host (a whole URL refused where a host
+    // goes) and subscriber-teams-host (the URL's host allowed), notification.test subscriber-teams (the flow refusing the
+    // test), journal.list subscriber-tested (that test), and plugin.list and system.info subscriber-granted (the plugins
+    // and the report as they stand then).
     //
     // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
     // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
@@ -567,6 +573,8 @@ public static class ApiFixtures
         "journal.list/person-sent-from-the-account",
         "journal.list/plugins-page-tested",
         "journal.list/search-first",
+        "journal.list/subscriber-tested",
+        "journal.list/subscriber-untested",
         "journal.list/summer",
         "launches.lift/already-lifted",
         "launches.lift/from-needs-you",
@@ -595,6 +603,7 @@ public static class ApiFixtures
         "notification.test/not-named",
         "notification.test/notifications-off",
         "notification.test/plugin",
+        "notification.test/subscriber-teams",
         "operation.describe/audience-search",
         "operation.describe/campaign-get",
         "operation.describe/on-a-channel",
@@ -603,6 +612,8 @@ public static class ApiFixtures
         "plugin.grant/subscriber-host",
         "plugin.grant/subscriber-kinds",
         "plugin.grant/subscriber-read",
+        "plugin.grant/subscriber-teams-bad-host",
+        "plugin.grant/subscriber-teams-host",
         "plugin.list/card-accounts",
         "plugin.list/card-accounts-reply",
         "plugin.list/card-accounts-routes",
@@ -623,6 +634,7 @@ public static class ApiFixtures
         "plugin.set_config/settings-token",
         "plugin.set_config/settings-undeclared",
         "plugin.set_config/settings-white-space",
+        "plugin.set_config/subscriber-teams-url",
         "plugin.unset_config/settings-token",
         "preference.list/mode-automatic-voice-unset",
         "preference.list/modes-every-message",
@@ -723,6 +735,7 @@ public static class ApiFixtures
         "subscription.list/subscriber-host",
         "subscription.list/subscriber-kinds",
         "subscription.list/subscriber-read",
+        "subscription.list/subscriber-skipped",
         "subscription.list/subscriber-written",
         "subscription.rewind/not-human",
         "subscription.rewind/plugins-page-sent",
@@ -736,6 +749,7 @@ public static class ApiFixtures
         "subscription.runs/subscriber-provider-sent",
         "subscription.runs/subscriber-reply",
         "subscription.runs/subscriber-sent",
+        "subscription.runs/subscriber-skipped",
         "subscription.runs/subscriber-suppression",
         "subscription.runs/subscriber-verdict",
         "subscription.runs/subscriber-written",
@@ -763,6 +777,7 @@ public static class ApiFixtures
         "system.info/released-plugin-not-installed",
         "system.info/send-modes-set",
         "system.info/subscriber",
+        "system.info/subscriber-granted",
         "system.info/with-ui",
         "system.info/without-ui",
         "ui.revoke/never-used",
@@ -991,6 +1006,19 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
     private readonly Dictionary<string, string> _digests = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, string> _leaves = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _ports = new(StringComparer.Ordinal);
+
+    /// <summary>A stand-in's port as a recorded exchange writes it: 61001 for the first one seen, 61002 for the next.</summary>
+    private int Port(string port)
+    {
+        if (!_ports.TryGetValue(port, out var written))
+        {
+            written = 61001 + _ports.Count;
+            _ports[port] = written;
+        }
+
+        return written;
+    }
 
     /// <summary>
     /// <see cref="FixedMoment"/> as a campaign folder's leaf writes a moment. Every leaf is written with it: it is fixed,
@@ -1082,8 +1110,8 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
         }
 
         // A stand-in on the loopback interface listens on a port the run chose, which a package pointed at it names in its
-        // host: the port is one fixed number, the one a runtime's own port is written as.
-        text = LoopbackPort().Replace(text, "127.0.0.1:52766");
+        // host: each port is a fixed number by the order it first appears, so a story with two stand-ins keeps them two.
+        text = LoopbackPort().Replace(text, match => "127.0.0.1:" + Port(match.Groups[1].Value));
 
         // An id inside a longer text, such as a URL or a message, is mapped the same way.
         return Ulid().Replace(text, match => Id(match.Value));
@@ -1140,7 +1168,7 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
     [GeneratedRegex("\\b([a-z]{2,8})_[0-9A-HJKMNP-TV-Z]{26}\\b")]
     private static partial Regex Ulid();
 
-    [GeneratedRegex(@"\b127\.0\.0\.1:\d+\b")]
+    [GeneratedRegex(@"\b127\.0\.0\.1:(\d+)\b")]
     private static partial Regex LoopbackPort();
 
     [GeneratedRegex("^sha256:[0-9a-f]{64}$")]
