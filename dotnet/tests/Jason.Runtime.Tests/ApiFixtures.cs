@@ -96,6 +96,13 @@ public static class ApiFixtures
     // search-top-up) and what waits read again (approval.list search-after-top-up). Its plugin is a stand-in named reply
     // whose definition takes the Reply package's shape.
     //
+    // The "plugins-page" files are the console's Plugins page, recorded as one story (PluginsPageExchangesTests): two
+    // stand-in packages, team-chat (a notification plugin named as a channel and granted nothing) and crm-notes (a
+    // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
+    // plugin.list|system.info|subscription.list plugins-page, subscription.runs|rewind plugins-page-sent (one kind's runs,
+    // then its lines since a day sent again), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
+    // back), plugin.reload plugins-page, and notification.disable|enable plugins-page-chat (its channel off, then on).
+    //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
     // its content is invented: (1) the test plugin of the message, invitation, status and no-route stories is a bare
@@ -537,21 +544,27 @@ public static class ApiFixtures
         "launches.list/lifted",
         "launches.list/limits",
         "notification.disable/plugin",
+        "notification.disable/plugins-page-chat",
         "notification.disable/toast",
         "notification.enable/not-configured",
         "notification.enable/not-named",
         "notification.enable/notifications-off",
+        "notification.enable/plugins-page-chat",
         "notification.enable/toast",
         "notification.enable/unknown-channel",
         "operation.describe/audience-search",
         "operation.describe/campaign-get",
         "operation.describe/on-a-channel",
         "operation.describe/unknown-channel",
+        "plugin.grant/plugins-page-chat-host",
         "plugin.list/card-accounts",
         "plugin.list/card-accounts-reply",
         "plugin.list/card-accounts-routes",
         "plugin.list/none",
+        "plugin.list/plugins-page",
         "plugin.list/reply-unavailable",
+        "plugin.reload/plugins-page",
+        "plugin.revoke/plugins-page-chat-host",
         "preference.list/mode-automatic-voice-unset",
         "preference.list/modes-every-message",
         "preference.list/none",
@@ -644,9 +657,12 @@ public static class ApiFixtures
         "sender.list/card-sender-unnamed",
         "sender.list/card-sender-unread",
         "subscription.list/one-kind",
+        "subscription.list/plugins-page",
         "subscription.rewind/not-human",
+        "subscription.rewind/plugins-page-sent",
         "subscription.rewind/since-without-offset",
         "subscription.rewind/to-a-line",
+        "subscription.runs/plugins-page-sent",
         "subscription.runs/succeeded",
         "suppression.add/person-email",
         "suppression.add/person-linkedin",
@@ -663,6 +679,7 @@ public static class ApiFixtures
         "suppression.list/person-second-email-clear",
         "suppression.remove/person-email",
         "suppression.remove/person-linkedin",
+        "system.info/plugins-page",
         "system.info/released-plugin-behind",
         "system.info/released-plugin-current",
         "system.info/released-plugin-differs",
