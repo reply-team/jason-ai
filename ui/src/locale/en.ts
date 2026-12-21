@@ -657,6 +657,7 @@ export const en = {
     'plugins.missing.channel': 'name it as a notification channel',
     'plugins.missing.http': 'allow it to reach {host}',
     'plugins.missing.ownHost': 'allow it to reach the host it posts to',
+    'plugins.missing.ownServer': 'allow it to reach {hosts} or a server of your own',
     'plugins.missing.exec': 'allow it to run {program}',
     'plugins.missing.subscription': 'allow it to be told “{fact}”',
     'plugins.missing.api': 'allow it to use Jason’s API ({family})',
@@ -726,6 +727,8 @@ export const en = {
     'plugins.ask.ownHost': 'Allow a host of your own',
     'plugins.ask.ownHostHint':
         'Type the host of the address you saved: the name after its two slashes, up to the next one.',
+    'plugins.ask.ownServerHint':
+        'For a server of your own, type its host: the name after the two slashes of its address, with its port where it has one.',
     'plugins.ask.ownHostField': 'Host',
     'plugins.ask.star': 'Allow all: {what}',
     'plugins.ask.starHint': 'One grant (*) covers each of these; Take back here takes back all of them.',

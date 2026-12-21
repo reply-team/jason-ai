@@ -42,6 +42,7 @@ import { received } from './chat-model';
 import * as campaigns from './campaigns';
 import * as connect from './connect';
 import { readUnavailable, resetUnavailable, unavailableRead } from './unavailable';
+import { followPluginFacts } from './plugins-page';
 import * as dashboard from './dashboard';
 import { linkPlace } from './links';
 import * as needs from './needs';
@@ -628,6 +629,8 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
         // The plugins a route names that the runtime holds back, said in the mode strip (`unavailable.ts`).
         resetUnavailable();
         void readUnavailable(api);
+        // What is drawn beside the plugins follows each answer of them, whichever screen is shown (`plugins-page.ts`).
+        const pluginsFollowed = followPluginFacts();
         // The Feed's id comes with the desktop's first answer, which a link to the Feed waits for.
         const feedAsked = askFeed();
         let pending: ReturnType<typeof setTimeout> | null = null;
@@ -745,6 +748,7 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
             clock.value = Date.now();
         }, 30_000);
         return () => {
+            pluginsFollowed();
             journal.stop();
             for (const stop of stops) stop();
             clearInterval(tick);

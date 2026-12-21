@@ -1,6 +1,7 @@
 import { effect, signal, untracked } from '@preact/signals-react';
 import type {
     JournalEntry,
+    ListedPlugin,
     NotificationNameRequest,
     NotificationTestRequest,
     NotificationTestResponse,
@@ -20,7 +21,7 @@ import type { MessageKey } from '../locale/en';
 import { route } from '../router';
 import * as shell from '../shell/shell';
 import { relative, when } from '../time/format';
-import { act, define } from './actions';
+import { act, argsOf, define } from './actions';
 import { html, type Html } from './html';
 import {
     bindingFields,
@@ -37,6 +38,7 @@ import {
     comingSoon,
     failerOf,
     guideOf,
+    knownEnough,
     leftToDo,
     nameOf,
     notInstalled,
@@ -52,6 +54,7 @@ import {
 } from './plugins-model';
 import { packageActs, refused } from './plugins-seam';
 import { kindRuns, pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
+import { info } from '../shell/shell';
 import { here, messageOf } from './state';
 import { readUnavailable } from './unavailable';
 
@@ -73,15 +76,19 @@ const wholeCatalog = signal(false);
 const allKinds = signal(false);
 /** What the page is doing, by the act's key; null while nothing. */
 const busy = signal<string | null>(null);
-/** What the last act refused, in the runtime's or the desktop's words; null when nothing was refused. */
+/**
+ * What the last act refused, in the runtime's or the desktop's words; null when nothing was refused. It belongs to the
+ * visit the act was made in, and goes when the page shown changes.
+ */
 const failure = signal<string | null>(null);
-/** What the last act did, in one line; null when it said nothing. */
+/** What the last act did, in one line; null when it said nothing. It belongs to its visit, as a refusal does. */
 const said = signal<string | null>(null);
 /** The kind whose runs are shown, and what was read of them. */
 const history = signal<{ kind: string; runs: SubscriptionRun[] | null } | null>(null);
 /**
- * The host of an address the person typed and saved on a plugin's page in this visit, by the plugin's id, for the field
- * of a host of their own: dropped when the page is left, and never read back, since the runtime never answers a value.
+ * The text of the field for a host of the person's own in this visit, by the plugin's id: the host of an address they
+ * typed and saved on the page, or what they typed in the field. It is dropped whenever the page shown changes, and never
+ * read back, since the runtime never answers a value.
  */
 const typedHost = signal<{ id: string; host: string } | null>(null);
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
@@ -92,19 +99,35 @@ const removing = signal<string | null>(null);
 let reads = 0;
 /** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
 let catalogReads = 0;
-/** The reads of what the page draws beside the plugins, in order, apart from the page's (`followPlugins`). */
+/** The reads of what is drawn beside the plugins, by generation: a console mounted afresh starts a new one. */
 let besideReads = 0;
+/** Whether a read of what is drawn beside the plugins is under way, and whether another was asked meanwhile. */
+let reading = false;
+let again = false;
+/** Each kind as `subscription.list` answered it when its runs were last read: its runs are read again once it moved. */
+const readAt = new Map<string, string>();
+/**
+ * The visits of the Plugins screen, counted: one more each time the place shown changes (the list, a plugin's page,
+ * another screen). An act's answer is said only in the visit it was made in.
+ */
+let visits = 0;
 
 /** How many kinds What it writes shows before See all. */
 const fewKinds = 6;
 /** How many names of what is coming soon the catalog says before "and N more". */
 const fewSoon = 5;
+/** How many runs of a kind are read at most to know its state: the newest, and earlier ones while it decides nothing. */
+const fewRuns = 5;
 
 /** Forgets what the page held, for a console mounted afresh. */
 export function resetPluginsPage(): void {
     reads++;
     catalogReads++;
     besideReads++;
+    reading = false;
+    again = false;
+    readAt.clear();
+    visits++;
     catalog.value = null;
     descriptions.value = {};
     wholeCatalog.value = false;
@@ -138,71 +161,154 @@ export async function readPlugins(options: { catalog: boolean } = { catalog: tru
 }
 
 /**
- * Follows what the page draws beside the plugins while it is shown. Each time the console keeps a new answer of the
- * plugins — the page's own read, the console's as it starts, on a reload the journal says or when its stream opens
- * again, or the registry a grant, a revoke, a reload or a setting answered — and each time a plugin's own page is
- * shown, it reads the channels' tests where a channel sends them, the subscribed kinds where a subscriber is installed,
- * and each kind's runs, for the last of each and whether it failed, and to know which plugin failed a run tried again.
- * Whichever read of the plugins answers last, these are read after it. What the last act said, and the host typed in a
- * visit, belong to the page they were said on, and go when another is shown. The function it returns stops it.
+ * Follows the plugins the console keeps, for as long as the console runs, whichever screen is shown: each time it keeps
+ * a new answer of them — its own read as it starts, on a reload the journal says or when its stream opens again, the
+ * Plugins page's read, or the registry a grant, a revoke, a reload or a setting answered — it reads what is drawn beside
+ * them (`readBesideSoon`), so the count beside Plugins in the sidebar holds the same facts the page does. The function it
+ * returns stops it.
  */
-export function followPlugins(): () => void {
-    let shown: string | undefined;
+export function followPluginFacts(): () => void {
     return effect(() => {
         const registry = pluginRegistry.value;
-        const at = route.value;
-        if (at.screen !== 'plugins') return;
         untracked(() => {
-            if (at.id !== shown) {
-                if (typedHost.value !== null && typedHost.value.id !== at.id) typedHost.value = null;
-                // The list keeps what a removal said; a plugin's page starts with nothing said of another one.
-                if (at.id !== undefined) {
-                    said.value = null;
-                    failure.value = null;
-                }
-            }
-            shown = at.id;
-            void readBeside(registry);
+            if (registry !== null) readBesideSoon();
         });
     });
 }
 
-/** Reads what the page draws beside the plugins the registry holds. */
-async function readBeside(registry: PluginRegistry | null): Promise<void> {
+/**
+ * Follows the place the Plugins screen shows while it is mounted: each time the list or a plugin's page is shown, it
+ * reads again what is drawn beside the plugins; and each time the place changes — another plugin's page, the list, or
+ * another screen, the screen taken off included — the visit ends: what the last act said and the host typed in it go,
+ * and an act that answers later says nothing. The function it returns stops it.
+ */
+export function followPlugins(): () => void {
+    let shown: string | null | undefined;
+    const stop = effect(() => {
+        const at = route.value;
+        const place = at.screen === 'plugins' ? (at.id ?? '') : null;
+        untracked(() => {
+            if (place === shown) return;
+            shown = place;
+            leave();
+            if (place !== null) readBesideSoon();
+        });
+    });
+    // The screen taken off ends the visit too: an act that answers later says nothing, and what was said in it is gone
+    // when the screen is shown again, whose first place is a change.
+    return () => {
+        stop();
+        visits++;
+    };
+}
+
+/** Ends a visit: what an act said in it, and the host typed in it, go. */
+function leave(): void {
+    visits++;
+    if (said.value !== null) said.value = null;
+    if (failure.value !== null) failure.value = null;
+    if (typedHost.value !== null) typedHost.value = null;
+}
+
+/**
+ * Reads what is drawn beside the plugins the console keeps: at most one read at a time, and one more after it where
+ * another was asked meanwhile, so the last answer of the plugins is always read after and a burst of answers costs two.
+ */
+function readBesideSoon(): void {
+    if (reading) {
+        again = true;
+        return;
+    }
+    reading = true;
+    const generation = besideReads;
+    void (async () => {
+        try {
+            do {
+                again = false;
+                await readBeside(generation);
+            } while (again && generation === besideReads);
+        } finally {
+            if (generation === besideReads) reading = false;
+        }
+    })();
+}
+
+/**
+ * Reads what is drawn beside the plugins: the channels' tests where a channel sends them, and the subscribed kinds where a
+ * subscriber is installed, with the newest runs of each kind that moved since its runs were last read — for the last of
+ * each, whether it failed, and which plugin failed a run tried again. A kind that did not move keeps what was read of it,
+ * and so does one whose runs could not be read, which is read again the next time.
+ */
+async function readBeside(generation: number): Promise<void> {
+    const registry = pluginRegistry.value;
     if (registry === null) return;
-    const mine = ++besideReads;
+    const current = () => generation === besideReads;
     const api = here().api;
     // A channel's tests are read only from a runtime that says a plugin's settings, which is the one that sends them.
     const testable = registry.plugins.some((each) => each.kind === 'notification' && each.config !== undefined);
-    if (testable)
-        void api
-            .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
-            .then((lines) => {
-                if (mine === besideReads) testedChannels.value = testedOf(lines.items);
-            })
-            .catch(() => undefined);
-    if (!registry.plugins.some((each) => each.kind === 'subscriber')) return;
+    const tests = testable
+        ? api
+              .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
+              .then((lines) => {
+                  if (current()) testedChannels.value = testedOf(lines.items);
+              })
+              .catch(() => undefined)
+        : Promise.resolve();
+    if (registry.plugins.some((each) => each.kind === 'subscriber')) await readKinds(current);
+    await tests;
+}
+
+async function readKinds(current: () => boolean): Promise<void> {
+    const api = here().api;
     const page = await api.call<Page<SubscriptionKind>>('subscription.list').catch(() => null);
-    if (page === null || mine !== besideReads) return;
-    subscribedKinds.value = page.items;
+    if (page === null || !current()) return;
+    if (JSON.stringify(page.items) !== JSON.stringify(subscribedKinds.value)) subscribedKinds.value = page.items;
+    const known = kindRuns.value;
     const read = await Promise.all(
-        page.items.map((each) =>
-            api
-                .call<Page<SubscriptionRun>>('subscription.runs', { kind: each.kind })
-                .then((runs) => [each.kind, runs.items] as const)
-                .catch(() => null),
-        ),
+        page.items.map(async (kind) => {
+            const at = JSON.stringify(kind);
+            const before = known[kind.kind];
+            if (before !== undefined && readAt.get(kind.kind) === at) return { kind: kind.kind, runs: before, at };
+            const runs = await newestRuns(kind).catch(() => null);
+            return runs === null ? { kind: kind.kind, runs: before, at: null } : { kind: kind.kind, runs, at };
+        }),
     );
-    if (mine !== besideReads) return;
-    const runs: Record<string, readonly SubscriptionRun[]> = Object.fromEntries(read.filter((each) => each !== null));
-    kindRuns.value = runs;
+    if (!current()) return;
+    readAt.clear();
+    const runs: Record<string, readonly SubscriptionRun[]> = {};
+    for (const each of read) {
+        if (each.at !== null) readAt.set(each.kind, each.at);
+        if (each.runs !== undefined) runs[each.kind] = each.runs;
+    }
+    const same =
+        Object.keys(runs).length === Object.keys(known).length &&
+        Object.entries(runs).every(([kind, each]) => known[kind] === each);
+    if (!same) kindRuns.value = runs;
     const failers: Record<string, string> = {};
     for (const kind of page.items) {
         if (kind.in_flight?.retry_at == null || kind.chain.length < 2 || runs[kind.kind] === undefined) continue;
         const failer = failerOf(runs[kind.kind]!, kind.in_flight.run);
         if (failer !== null) failers[kind.kind] = failer;
     }
-    retryFailers.value = failers;
+    if (JSON.stringify(failers) !== JSON.stringify(retryFailers.value)) retryFailers.value = failers;
+}
+
+/**
+ * A kind's newest run, one page of one at a time, and the one before it while what was read decides the state of no
+ * plugin of its chain (a run still running, one a plugin skipped), up to a few: never the kind's whole history, which
+ * its History reads.
+ */
+async function newestRuns(kind: SubscriptionKind): Promise<SubscriptionRun[]> {
+    const runs: SubscriptionRun[] = [];
+    let cursor: string | null = null;
+    do {
+        const asked: { kind: string; limit: number; cursor?: string } =
+            cursor === null ? { kind: kind.kind, limit: 1 } : { kind: kind.kind, limit: 1, cursor };
+        const page: Page<SubscriptionRun> = await here().api.call<Page<SubscriptionRun>>('subscription.runs', asked);
+        runs.push(...page.items);
+        cursor = page.next_cursor;
+    } while (cursor !== null && runs.length < fewRuns && !knownEnough(runs, kind.chain));
+    return runs;
 }
 
 /**
@@ -236,16 +342,25 @@ async function readCatalog(): Promise<void> {
     }
 }
 
-/** Runs one act of the page's: one at a time, its refusal said, and what it says after it. */
-async function run(key: string, work: () => Promise<string | null>): Promise<void> {
+/** The visit an act was made in: whether it is still the one shown, and, for an act that moves the page, the move. */
+type Visit = { here: () => boolean; moved: () => void };
+
+/**
+ * Runs one act of the page's: one at a time, its refusal said, and what it says after it, both only in the visit it was
+ * made in: an act that answers after the person went to another page, or Back to the list, says nothing there.
+ */
+async function run(key: string, work: (visit: Visit) => Promise<string | null>): Promise<void> {
     if (busy.value !== null) return;
     busy.value = key;
     failure.value = null;
     said.value = null;
+    let made = visits;
+    const visit: Visit = { here: () => made === visits, moved: () => (made = visits) };
     try {
-        said.value = await work();
+        const done = await work(visit);
+        if (visit.here()) said.value = done;
     } catch (error) {
-        failure.value = messageOf(error);
+        if (visit.here()) failure.value = messageOf(error);
     } finally {
         busy.value = null;
     }
@@ -338,12 +453,14 @@ const groupOf = (element: Element, selector: string): HTMLElement | null => elem
 
 function setConfig(id: string, key: string, value: string, label: string, field: HTMLInputElement | null): void {
     const body: PluginSetConfigRequest = { plugin_id: id, key, value };
-    void run(`config:${key}`, async () => {
+    void run(`config:${key}`, async (visit) => {
         pluginRegistry.value = await here().api.call<PluginRegistry>('plugin.set_config', body, 'write');
         if (field !== null) field.value = '';
         const host = hostOf(value);
         const plugin = pluginRegistry.value.plugins.find((each) => each.id === id);
-        if (host !== null && plugin?.capabilities.any_granted_host === true) typedHost.value = { id, host };
+        // Only in the visit the address was saved in, on that plugin's page.
+        if (host !== null && plugin?.capabilities.any_granted_host === true && visit.here())
+            typedHost.value = { id, host };
         return t('plugins.settings.saved', { label });
     });
 }
@@ -365,6 +482,10 @@ define('plugins.setConfig', ([id, key, label], element) => {
     );
     if (!field || field.value === '') return;
     setConfig(id, key, field.value, label, field instanceof HTMLInputElement ? field : null);
+});
+/** What the person types in the field for a host of their own, kept for the visit, so a repaint keeps it. */
+define('plugins.ownHostInput', ([id], element) => {
+    if (typeof id === 'string' && element instanceof HTMLInputElement) typedHost.value = { id, host: element.value };
 });
 /** Allow a host of your own: the host as typed, for the runtime to take or refuse; the page holds no rule of its own. */
 define('plugins.grantOwnHost', ([id], element) => {
@@ -428,6 +549,7 @@ define('plugins.history', ([kind]) => {
         return;
     }
     history.value = { kind, runs: null };
+    const made = visits;
     void here()
         .api.call<Page<SubscriptionRun>>('subscription.runs', { kind })
         .then((answer) => {
@@ -436,7 +558,7 @@ define('plugins.history', ([kind]) => {
         .catch((error: unknown) => {
             if (history.value?.kind === kind) {
                 history.value = null;
-                failure.value = messageOf(error);
+                if (made === visits) failure.value = messageOf(error);
             }
         });
 });
@@ -524,15 +646,19 @@ define('plugins.removeCancel', () => (removing.value = null));
 define('plugins.remove', ([id]) => {
     const remove = acts().remove;
     if (typeof id !== 'string' || remove === null) return;
-    void run(`remove:${id}`, async () => {
+    void run(`remove:${id}`, async (visit) => {
         try {
             const answer = await remove(id);
             if (refused(answer)) throw new Error(answer.error.message);
             if (!answer.removed) throw new Error(answer.error?.message ?? t('plugins.act.refused'));
             removing.value = null;
-            if (answer.error !== undefined)
+            // A removal made on the plugin's page moves to the list, which says what it did: the one act said there.
+            if (visit.here()) {
+                page();
+                visit.moved();
+            }
+            if (answer.error !== undefined && visit.here())
                 failure.value = t('plugins.remove.notLoaded', { reason: answer.error.message });
-            page();
             return loaded(answer.load, t('plugins.remove.done'));
         } finally {
             await readPlugins({ catalog: false });
@@ -643,7 +769,13 @@ function askedWords(asked: Asked): { title: string; hint: string | null } {
     }
 }
 
-function missingWords(missing: LeftToDo): string {
+/** Whether a plugin takes its address as a setting, so the host to allow is that of the address the person saved. */
+const addressed = (plugin: ListedPlugin): boolean => {
+    const declared = declaredOf(plugin);
+    return declared === null || declared.some((each) => !isOption(each.entry));
+};
+
+function missingWords(missing: LeftToDo, plugin: ListedPlugin): string {
     if (missing.what === 'more') return t('plugins.missing.more', { n: String(missing.count) });
     if (missing.what === 'setting') return t('plugins.missing.setting', { label: missing.label });
     if (missing.what === 'channel') return t('plugins.missing.channel');
@@ -654,7 +786,11 @@ function missingWords(missing: LeftToDo): string {
             : t('plugins.missing.kinds', { n: String(asked.kinds.requested.length) });
     switch (asked.capability) {
         case 'http':
-            return asked.own === true ? t('plugins.missing.ownHost') : t('plugins.missing.http', { host: asked.entry });
+            return asked.own !== true
+                ? t('plugins.missing.http', { host: asked.entry })
+                : addressed(plugin) || (plugin.capabilities.http?.requested.length ?? 0) === 0
+                  ? t('plugins.missing.ownHost')
+                  : t('plugins.missing.ownServer', { hosts: joined(plugin.capabilities.http!.requested) });
         case 'exec':
             return t('plugins.missing.exec', { program: asked.entry });
         default:
@@ -679,7 +815,9 @@ function sharedWords(shared: NonNullable<Standing['shared']>, now: Date): string
 function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
     switch (standing.state) {
         case 'needs_setup':
-            return t('plugins.line.needsSetup', { what: joined(leftToDo(standing.missing).map(missingWords)) });
+            return t('plugins.line.needsSetup', {
+                what: joined(leftToDo(standing.missing).map((each) => missingWords(each, facts.plugin))),
+            });
         case 'cannot_deliver': {
             const why = standing.undelivered;
             if (why?.what === 'binding')
@@ -1015,7 +1153,7 @@ function pluginView(id: string): Html {
     const { plugin } = facts;
     const standing = standingOf(facts);
     const name = nameOf(plugin);
-    const guide = guideOf(facts);
+    const guide = guideOf(facts, info.value?.runtime_version ?? null);
     const remove = acts().remove;
     const steps = standing.state === 'needs_setup';
     const options = optionsShown(facts) ? [(n: number | null) => optionsView(facts, n)] : [];
@@ -1176,9 +1314,12 @@ function settingsView(facts: PluginFacts, n: number | null): Html {
                         : t('plugins.settings.none', { name })
                 }
                 ${
-                    guideOf(facts).guide === null
+                    guideOf(facts, info.value?.runtime_version ?? null).guide === null
                         ? null
-                        : html`<a href="${guideOf(facts).guide}" target="_blank" rel="noreferrer"
+                        : html`<a
+                              href="${guideOf(facts, info.value?.runtime_version ?? null).guide}"
+                              target="_blank"
+                              rel="noreferrer"
                               >${t('plugins.guide')}</a
                           >`
                 }
@@ -1466,7 +1607,7 @@ function accessView(facts: PluginFacts, n: number | null): Html {
             ? html`<p class="pl-body">${t('plugins.access.none', { name: nameOf(facts.plugin) })}</p>`
             : html`<p class="pl-body">${t('plugins.access.lede', { name: nameOf(facts.plugin) })}</p>
                   ${asked.map((each) => {
-                      if (each.own === true) return ownHostRow(id, each);
+                      if (each.own === true) return ownHostRow(facts.plugin, each);
                       const words = askedWords(each);
                       return html`<div class="pl-line-row" role="group" aria-label="${words.title}">
                           <div class="pl-wrap">
@@ -1484,23 +1625,27 @@ function accessView(facts: PluginFacts, n: number | null): Html {
  * `plugin.grant`, which takes or refuses it. It holds the host of an address saved in this visit, and is empty on a later
  * one, since the runtime never answers a value: its help says which host to type.
  */
-function ownHostRow(id: string, each: Asked): Html {
+function ownHostRow(plugin: ListedPlugin, each: Asked): Html {
+    const id = plugin.id;
     const title = t('plugins.ask.ownHost');
     const typed = typedHost.value?.id === id ? typedHost.value.host : '';
     const pressing = busy.value !== null ? html`disabled` : null;
     return html`<div class="pl-line-row" role="group" aria-label="${title}">
         <div class="pl-wrap">
             <div>${title}</div>
-            <div class="pl-hint">${t('plugins.ask.ownHostHint')}</div>
+            <div class="pl-hint">${t(addressed(plugin) ? 'plugins.ask.ownHostHint' : 'plugins.ask.ownServerHint')}</div>
         </div>
         ${each.granted ? null : html`<span class="pillc amber">${t('plugins.access.notAllowed')}</span>`}
         <span class="pl-acts pl-own">
             <input
+                id="pl-own-host-${id}"
                 class="inp"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
                 data-own-host
+                data-input="plugins.ownHostInput"
+                ${argsOf(id)}
                 aria-label="${t('plugins.ask.ownHostField')}"
                 value="${typed}"
             />

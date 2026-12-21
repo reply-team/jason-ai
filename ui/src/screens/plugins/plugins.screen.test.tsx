@@ -71,10 +71,12 @@ function inDesktop(
         .answer('subscription.list', `subscription.list/${story}`)
         .answer('journal.list', `journal.list/${story}-tested`)
         .answer('ui.tokens', 'ui.tokens/two');
-    // A subscriber's own page reads each of its kinds' runs as it is drawn: crm-notes's three, none yet.
+    // The list and a subscriber's own page read the newest run of each kind: crm-notes's three, none yet; History reads
+    // a kind's runs whole.
     if (story === 'plugins-page')
         fake.answer(
             'subscription.runs',
+            'subscription.runs/plugins-page-sent-latest',
             'subscription.runs/plugins-page-sent',
             'subscription.runs/plugins-page-reply',
             'subscription.runs/plugins-page-suppression',
@@ -663,6 +665,8 @@ describe('a shipped subscriber set up from its own page', () => {
                 ? (name as FixtureName)
                 : undefined;
         fake.answerAnyRequest('subscription.list', (body) => recorded(`subscription.list/subscriber-${stage()}`, body));
+        // The newest run of a kind, and the one before it where the newest decides nothing, as the list reads them; a
+        // kind's runs whole, as its History reads them.
         fake.answerAnyRequest('subscription.runs', (body) => {
             const kind = (body as { kind?: string }).kind ?? '';
             const now = stage();
@@ -670,7 +674,11 @@ describe('a shipped subscriber set up from its own page', () => {
                 kind === 'suppression_added' && (now === 'written' || now === 'skipped' || now === 'failed')
                     ? now
                     : kindCases[kind];
-            return recorded(`subscription.runs/subscriber-${which}`, body);
+            return (
+                recorded(`subscription.runs/subscriber-${which}-latest`, body) ??
+                recorded(`subscription.runs/subscriber-${which}-earlier`, body) ??
+                recorded(`subscription.runs/subscriber-${which}`, body)
+            );
         });
         const tested = () => elsewhere() || fake.calls.some((each) => each.operation === 'notification.test');
         fake.answerAnyRequest('journal.list', (body) =>
@@ -950,9 +958,10 @@ describe('a shipped subscriber set up from its own page', () => {
     it('shows a host of the person’s own refused as the runtime refused it, adding no rule of its own', async () => {
         const { fake } = inSubscriberStory(() => null);
         await openFromList('Microsoft Teams');
-        const own = within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
-        fireEvent.input(within(own).getByLabelText('Host'), { target: { value: 'https://not a host/' } });
-        fireEvent.click(within(own).getByRole('button', { name: 'Allow' }));
+        // What is typed is kept for the visit, and the page drawn again as it is typed: each control is found afresh.
+        const own = () => within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        fireEvent.input(within(own()).getByLabelText('Host'), { target: { value: 'https://not a host/' } });
+        fireEvent.click(within(own()).getByRole('button', { name: 'Allow' }));
         await waitFor(() =>
             expect(fake.sent('plugin.grant')).toEqual({
                 plugin_id: 'teams',
@@ -976,6 +985,144 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(words(page())).not.toContain('is saved');
     });
 
+    it('drops the host typed in a visit once the person leaves by another screen, and an address saved after they left sets none', async () => {
+        const { fake } = inSubscriberStory(() => null);
+        await openFromList('Microsoft Teams');
+        const own = () => within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        const field = () => within(own()).getByLabelText<HTMLInputElement>('Host');
+        const save = () => {
+            const url = within(section('Settings')).getByRole('group', { name: 'Workflow URL' });
+            fireEvent.input(within(url).getByLabelText('Workflow URL'), { target: { value: flowUrl } });
+            fireEvent.click(within(url).getByRole('button', { name: 'Save' }));
+        };
+        save();
+        await waitFor(() => expect(field().value).toBe('127.0.0.1:61002'));
+        // Another screen, then back to Teams by a link: the host is not there again.
+        flush(() => void (route.value = { screen: 'attention' }));
+        flush(() => void (route.value = { screen: 'plugins', id: 'teams' }));
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Microsoft Teams', level: 1 })).toBeTruthy(),
+        );
+        expect(field().value).toBe('');
+
+        // An address whose save answers after the person went to another plugin's page leaves nothing behind.
+        const release = fake.hold('plugin.set_config');
+        save();
+        await waitFor(() => expect(callsBeyondStart(fake, 'plugin.set_config')).toHaveLength(2));
+        flush(() => void (route.value = { screen: 'plugins', id: 'hubspot' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+        flush(() => release());
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        flush(() => void (route.value = { screen: 'plugins', id: 'teams' }));
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Microsoft Teams', level: 1 })).toBeTruthy(),
+        );
+        expect(field().value).toBe('');
+        expect(words(page())).not.toContain('is saved');
+    });
+
+    it('says what an act did only on the page it was made on: never on the list after Back, nor on a page shown before it answered', async () => {
+        const { fake } = inSubscriberStory(() => null);
+        await openFromList('Microsoft Teams');
+        const save = () => {
+            const url = within(section('Settings')).getByRole('group', { name: 'Workflow URL' });
+            fireEvent.input(within(url).getByLabelText('Workflow URL'), { target: { value: flowUrl } });
+            fireEvent.click(within(url).getByRole('button', { name: 'Save' }));
+        };
+        save();
+        await waitFor(() => expect(words(page())).toContain('Workflow URL is saved. Jason never shows it again.'));
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
+        expect(words(page())).not.toContain('is saved');
+
+        // A refusal, then Back: the list does not say it.
+        fireEvent.click(within(row('Microsoft Teams')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(section('Access')).toBeTruthy());
+        const own = () => within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        fireEvent.input(within(own()).getByLabelText('Host'), { target: { value: 'https://not a host/' } });
+        fireEvent.click(within(own()).getByRole('button', { name: 'Allow' }));
+        await waitFor(() => expect(within(page()).getByRole('alert')).toBeTruthy());
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
+        expect(within(page()).queryByRole('alert')).toBeNull();
+
+        // A save that answers once the person has gone Back and opened another plugin's page says nothing there.
+        fireEvent.click(within(row('Microsoft Teams')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(section('Settings')).toBeTruthy());
+        const release = fake.hold('plugin.set_config');
+        save();
+        await waitFor(() => expect(callsBeyondStart(fake, 'plugin.set_config')).toHaveLength(2));
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
+        fireEvent.click(within(row('HubSpot')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+        flush(() => release());
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(words(page())).not.toContain('is saved');
+    });
+
+    it('keeps what it knew of a kind’s runs when reading them fails, and reads them again the next time', async () => {
+        let ran: Ran = 'written';
+        const { fake } = inSubscriberStory(
+            () => ran,
+            () => true,
+        );
+        await openHubSpot();
+        await waitFor(() =>
+            expect(cells('Someone was put on do-not-contact').slice(2, 4)).toEqual([recordedAt, 'written']),
+        );
+        ran = 'failed';
+        const reach = fake.unreachable('subscription.runs');
+        const listed = fake.calls.filter((each) => each.operation === 'subscription.list').length;
+        await leaveAndOpenAgain();
+        await waitFor(() =>
+            expect(fake.calls.filter((each) => each.operation === 'subscription.list').length).toBeGreaterThan(listed),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(cells('Someone was put on do-not-contact').slice(2, 4)).toEqual([recordedAt, 'written']);
+        expect(within(page()).getByText('Working')).toBeTruthy();
+        reach();
+        await leaveAndOpenAgain();
+        await waitFor(() =>
+            expect(cells('Someone was put on do-not-contact')[3]).toBe('failed · hubspot_unauthorized'),
+        );
+    });
+
+    it('keeps the focus and the text of the field for a host of the person’s own when the page is drawn again', async () => {
+        const { stream } = inSubscriberStory(() => null);
+        await openFromList('Microsoft Teams');
+        const field = () =>
+            within(
+                within(section('Access')).getByRole('group', { name: 'Allow a host of your own' }),
+            ).getByLabelText<HTMLInputElement>('Host');
+        const url = within(section('Settings')).getByRole('group', { name: 'Workflow URL' });
+        fireEvent.input(within(url).getByLabelText('Workflow URL'), { target: { value: flowUrl } });
+        fireEvent.click(within(url).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(field().value).toBe('127.0.0.1:61002'));
+        // The person corrects the host in the field.
+        field().focus();
+        fireEvent.input(field(), { target: { value: 'prod-12.westus.logic.azure.com' } });
+        const typed = field();
+        // A load of the plugins said by the journal: the console reads them again, and the page is drawn again.
+        flush(() => {
+            stream.open();
+            stream.send(journalLine({ id: 'jrn_reload', kind: 'plugins_reloaded' }));
+        });
+        await waitFor(() => expect(field()).not.toBe(typed));
+        expect(document.activeElement).toBe(field());
+        expect(field().value).toBe('prod-12.westus.logic.azure.com');
+    });
+
+    it('counts a subscriber whose last run failed beside Plugins before the Plugins page was ever shown', async () => {
+        inSubscriberStory(
+            () => 'failed',
+            () => true,
+        );
+        // HubSpot, whose last run failed, and Teams, whose test did not arrive.
+        await waitFor(() => expect(pluginsRow().querySelector('.count')?.textContent).toBe('2'));
+        expect(document.querySelector('.plugins-page')).toBeNull();
+    });
+
     it('lets a long host wrap in its cell, on the list and on a plugin’s page, never under the row’s button', async () => {
         // A layout is not drawn by the screen tests' DOM: what is checked is that the cells carry the class whose rule wraps
         // a word anywhere (plugins.css); a browser draws it.
@@ -990,5 +1137,106 @@ describe('a shipped subscriber set up from its own page', () => {
         await waitFor(() => expect(row('Microsoft Teams')).toBeTruthy());
         for (const name of ['HubSpot', 'Microsoft Teams'])
             expect(row(name).querySelector('.pl-what')!.classList.contains('pl-wrap'), name).toBe(true);
+    });
+});
+
+describe('a subscriber told about every kind', () => {
+    // A fourth story (SubscriberScreenExchangesTests, "subscriber-every-kind"): the shipped journal forwarder told about
+    // every kind by the star and granted no host, beside the shipped ntfy, granted nothing. Each kind's newest run is
+    // answered with one kind's, none: what the test holds is how many reads the page makes, and of what.
+    function inEveryKindStory(): { fake: FakeApi; stream: StubStream } {
+        mode.value = 'live';
+        const newest = (body: object) => {
+            const asked = body as { kind?: unknown; limit?: unknown };
+            return Object.keys(body).length === 2 && typeof asked.kind === 'string' && asked.limit === 1
+                ? ('subscription.runs/subscriber-every-kind' as const)
+                : undefined;
+        };
+        const fake = new FakeApi()
+            .answer('system.info', 'system.info/subscriber-every-kind')
+            .answer('approval.list', 'approval.list/empty')
+            .answer('decision.list', 'decision.list/empty')
+            .answer('campaign.list', 'campaign.list/screen')
+            .answer('campaign.summary', 'campaign.summary/all')
+            .answer('route.list', 'route.list/empty')
+            .answer('ui.tokens', 'ui.tokens/two')
+            .answer('journal.list', 'journal.list/subscriber-untested')
+            .answer('plugin.reload', 'plugin.reload/subscriber-every-kind')
+            .answerAnyRequest('plugin.list', 'plugin.list/subscriber-every-kind')
+            .answerAnyRequest('subscription.list', 'subscription.list/subscriber-every-kind')
+            .answerAnyRequest('subscription.runs', newest);
+        watch(agentHeads(fake));
+        activatePlugins(browserPlugins);
+        localStorage.clear();
+        location.hash = '';
+        route.value = { screen: 'attention' };
+        session.clear();
+        localStorage.setItem(
+            'jason.ui.session',
+            JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
+        );
+        const stream = stubStream();
+        render(<Console api={fake} desktop={chatDesktop()} stream={stream.stream} />);
+        return { fake, stream };
+    }
+    const kinds = fixtures['subscription.list/subscriber-every-kind'].response.items.length;
+    const count = (fake: FakeApi, operation: string) => fake.calls.filter((each) => each.operation === operation);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+    it('reads the newest run of each kind once, and again only for a kind whose line moved', async () => {
+        const { fake, stream } = inEveryKindStory();
+        expect(kinds).toBeGreaterThan(80);
+        await waitFor(() => {
+            fireEvent.click(pluginsRow());
+            expect(row('Journal forwarder')).toBeTruthy();
+        });
+        await waitFor(() => expect(count(fake, 'subscription.runs')).toHaveLength(kinds));
+        await settle();
+        expect(count(fake, 'subscription.runs')).toHaveLength(kinds);
+        expect(new Set(count(fake, 'subscription.runs').map((each) => (each.body as { kind: string }).kind)).size).toBe(
+            kinds,
+        );
+
+        // Its own page and the list again: the kinds are read again each time, and no run, since no kind moved.
+        let listed = count(fake, 'subscription.list').length;
+        fireEvent.click(within(row('Journal forwarder')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Journal forwarder', level: 1 })).toBeTruthy(),
+        );
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('ntfy')).toBeTruthy());
+        await waitFor(() => expect(count(fake, 'subscription.list').length).toBe(listed + 2));
+        // Reload, an act the runtime answers with the plugins: the kinds once more, and still no run.
+        listed = count(fake, 'subscription.list').length;
+        fireEvent.click(within(page()).getByRole('button', { name: 'Reload' }));
+        await waitFor(() => expect(count(fake, 'plugin.reload')).toHaveLength(1));
+        await waitFor(() => expect(count(fake, 'subscription.list').length).toBe(listed + 1));
+        // A load of the plugins the journal says: the plugins are read again, and still no run.
+        const plugins = count(fake, 'plugin.list').length;
+        flush(() => {
+            stream.open();
+            stream.send(journalLine({ id: 'jrn_reload', kind: 'plugins_reloaded' }));
+        });
+        await waitFor(() => expect(count(fake, 'plugin.list').length).toBeGreaterThan(plugins));
+        await settle();
+        expect(count(fake, 'subscription.runs')).toHaveLength(kinds);
+        expect(count(fake, 'subscription.list').length).toBeLessThanOrEqual(listed + 2);
+    });
+
+    it('says a plugin that takes no settings needs a host in its own words, never in the words of an address saved', async () => {
+        inEveryKindStory();
+        await waitFor(() => {
+            fireEvent.click(pluginsRow());
+            expect(row('ntfy')).toBeTruthy();
+        });
+        expect(words(row('ntfy'))).toContain('allow it to reach ntfy.sh or a server of your own');
+        expect(words(row('ntfy'))).not.toContain('the host it posts to');
+        // The forwarder takes its receiver's address as a setting: its words are those of an address saved.
+        expect(words(row('Journal forwarder'))).toContain('allow it to reach the host it posts to');
+        fireEvent.click(within(row('ntfy')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'ntfy', level: 1 })).toBeTruthy());
+        const own = within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        expect(words(own)).toContain('For a server of your own, type its host');
+        expect(words(own)).not.toContain('the address you saved');
     });
 });
