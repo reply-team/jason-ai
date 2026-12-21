@@ -1,0 +1,28 @@
+{
+  "operation": "plugin.set_config",
+  "case": "settings-not-allowed",
+  "request": {
+    "plugin_id": "crm-sync",
+    "key": "create_contacts",
+    "value": "yes",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 400,
+  "response": {
+    "error": {
+      "code": "validation_failed",
+      "message": "Validation failed: value: not_allowed.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "value",
+          "code": "not_allowed",
+          "message": "value must be one of the texts the setting lists: true, false."
+        }
+      ]
+    }
+  }
+}

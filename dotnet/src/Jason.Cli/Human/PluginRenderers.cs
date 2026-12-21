@@ -121,6 +121,46 @@ public static class PluginRenderers
         return RenderText.Lines(lines);
     }
 
+    /// <summary>
+    /// What <c>plugin set-config</c> or <c>plugin unset-config</c> left in force, said from the body the runtime answered:
+    /// whether the plugin's settings hold the key now, never what it holds; then the plugin's settings as
+    /// <c>plugin list --human</c> says them, and what the reload activated as <see cref="Reload"/> says it, where one ran.
+    /// Where the body does not hold what was asked, it says so rather than what was asked. The key is the person's own
+    /// text, shown inert.
+    /// </summary>
+    public static string? Configured(string json, string id, string key, bool unset)
+    {
+        var registry = RenderText.Read<PluginRegistryDto>(json);
+        if (registry?.Plugins is null)
+        {
+            return null;
+        }
+
+        var plugin = registry.Plugins.FirstOrDefault(each => string.Equals(each.Id, id, StringComparison.Ordinal));
+        var held = plugin?.Config?.Set?.Contains(key, StringComparer.OrdinalIgnoreCase) == true;
+        var lines = new List<string>
+        {
+            RenderText.Shown((unset, held) switch
+            {
+                (true, false) => $"{id}'s setting {key} holds no value now; work already running keeps what it was started with.",
+                (true, true) => $"{id}'s setting {key} still holds a value: the settings in force hold it.",
+                (false, true) => $"{id}'s setting {key} holds the value given, in force now.",
+                (false, false) => $"{id}'s setting {key} still holds no value: the settings in force do not hold it.",
+            })!,
+        };
+        if (plugin is not null && Settings(plugin) is { } settings)
+        {
+            lines.Add(settings);
+        }
+
+        if (Reload(json) is { } reloaded)
+        {
+            lines.Add(reloaded);
+        }
+
+        return RenderText.Lines(lines);
+    }
+
     /// <summary>What one plugin of the body is granted of a capability: nothing where the body does not hold it.</summary>
     private static IReadOnlyList<string> GrantedOf(PluginDto? plugin, PluginGrantCapability capability)
     {

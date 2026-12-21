@@ -572,6 +572,25 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
+    /// What a bundle carries of a plugin's configuration, said on each page in the words of the item the doctor's help and
+    /// every bundle print among what is never carried: the settings section and a variable that sets it never travel, the
+    /// journal's line on a setting names the declared setting alone, and a channel's failure text is a journal value. Read
+    /// with the code marks taken off, which the pages put around a key, a variable and a flag.
+    /// </summary>
+    [Theory]
+    [Critical(Family.D3, "a page says what the tree has outgrown")]
+    [InlineData("CLAUDE.md")]
+    [InlineData("docs/plugins.md")]
+    public void The_pages_say_what_a_bundle_carries_of_a_plugin_s_configuration_in_the_composers_own_words(string page)
+    {
+        var text = Flat(Page(page.Split('/'))).Replace("`", string.Empty, StringComparison.Ordinal);
+
+        Assert.Contains(DoctorComposer.PluginConfiguration, DoctorComposer.NeverCarried);
+        Assert.Contains(DoctorComposer.PluginConfiguration, text, StringComparison.Ordinal);
+        Assert.DoesNotContain("withheld whole", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The first phrase of <paramref name="expected"/>, read as phrases between its commas, that <paramref name="text"/>
     /// does not say after the phrases before it — missing, or out of order — or null where it says every one in order.
     /// </summary>

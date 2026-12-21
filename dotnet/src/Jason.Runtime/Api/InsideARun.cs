@@ -53,10 +53,10 @@ public static class InsideARun
     };
 
     /// <summary>
-    /// The operations that change Jason itself: what a plugin may use and which plugins are in force, what program agent
-    /// work is started with, which profiles are in service and which one work runs on by default, which roles there are and
-    /// what each one's work is started with, whether the runtime runs and claims work, and which channels tell the person
-    /// and where each delivers.
+    /// The operations that change Jason itself: what a plugin may use, what it is configured with and which plugins are in
+    /// force, what program agent work is started with, which profiles are in service and which one work runs on by default,
+    /// which roles there are and what each one's work is started with, whether the runtime runs and claims work, and which
+    /// channels tell the person and where each delivers.
     /// A role Jason launches is no person granting it, nor the person who chose the host its kind of work runs on, what that
     /// host is started with, when the runtime works, or how they are told.
     /// </summary>
@@ -64,6 +64,8 @@ public static class InsideARun
     {
         Operations.PluginGrant,
         Operations.PluginRevoke,
+        Operations.PluginSetConfig,
+        Operations.PluginUnsetConfig,
         Operations.PluginReload,
         Operations.ProfileCreate,
         Operations.ProfileUpdate,

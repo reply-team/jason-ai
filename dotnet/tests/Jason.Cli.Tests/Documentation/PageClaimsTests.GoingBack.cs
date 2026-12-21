@@ -60,10 +60,11 @@ public partial class PageClaimsTests
     /// appended, every version the release after 0.52.4 records: each version of the six plugins it first publishes,
     /// packages 0.48.7 never had (Discord, HubSpot, Pushover, Microsoft Teams, the Resend email plugin and Pipedrive), and
     /// each later version of a package an earlier release published (ntfy's 1.0.4 and Telegram's 1.0.1 first, for a topic
-    /// or a chat id written in the settings file), and last a version of every one of the eleven, for the settings each
+    /// or a chat id written in the settings file), then a version of every one of the eleven, for the settings each
     /// manifest declares under <c>config</c>, then a words-only version of seven of them (Telegram, Pushover, Discord,
     /// Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive), for what is asked of a variable that stands in for
-    /// a setting, and for the two CRM plugins the read family and the chain they share. A package a later release placed is data in the data directory that no
+    /// a setting, and for the two CRM plugins the read family and the chain they share, and last the forwarder's 1.12.0, for
+    /// <c>plugin_config_updated</c>. A package a later release placed is data in the data directory that no
     /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
     /// release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -124,6 +125,7 @@ public partial class PageClaimsTests
         ("resend-email", "1.1.1 sha256:caab7d12d947bae57a34c09d4be6b813827660beba531bb71a6ff085aebe04d8"),
         ("hubspot", "1.1.1 sha256:0d7000ad9be905c068afa075dcc02d92ad58078e1f75bb5c6fa9728003cca1f1"),
         ("pipedrive", "1.1.1 sha256:9573635df7393d576f338298979d70be15ed091e91515ce2b6601bbb5c28c504"),
+        ("journal-forwarder", "1.12.0 sha256:0d48362b9d05d59310f4e406802ad01fd87256b778c0a7ddbfaa0c922de7ef08"),
     ];
 
     /// <summary>

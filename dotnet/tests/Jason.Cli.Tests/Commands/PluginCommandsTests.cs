@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Jason.Cli;
 using Jason.Cli.Commands;
 using Jason.Contracts.Api;
@@ -786,6 +787,219 @@ public class PluginCommandsTests
 
         Assert.Equal(ExitCodes.Success, exit);
         Assert.Equal(said + Environment.NewLine, cli.Text);
+    }
+
+    /// <summary>
+    /// <c>set-config</c> sends the value standard input holds, the whole of it less one final line break, which every shell's
+    /// echo and here-document adds; anything else is the value as it came, a second line break or white space at an end
+    /// included, for the runtime to refuse by the rule it breaks.
+    /// </summary>
+    [Theory]
+    [InlineData("eu-west", "eu-west")]
+    [InlineData("eu-west\n", "eu-west")]
+    [InlineData("eu-west\r\n", "eu-west")]
+    [InlineData("eu-west\n\n", "eu-west\n")]
+    [InlineData(" eu-west ", " eu-west ")]
+    [InlineData("", "")]
+    public async Task Set_config_sends_the_value_standard_input_holds_less_one_final_line_break(string input, string value)
+    {
+        using var cli = new CliRun(standardInput: input);
+
+        var exit = await cli.RunAsync("plugin", "set-config", "fake-provider", "region", "--reason", "the account moved", "--actor", "human:ada");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        cli.AssertPosted(
+            Operations.PluginSetConfig,
+            new JsonObject
+            {
+                ["plugin_id"] = "fake-provider",
+                ["key"] = "region",
+                ["value"] = value,
+                ["reason"] = "the account moved",
+                ["actor"] = new JsonObject { ["type"] = "human", ["id"] = "ada" },
+            }.ToJsonString());
+    }
+
+    /// <summary>
+    /// At a terminal the value is asked for on standard error and read without echo, then the line break the hidden Enter
+    /// did not print is printed: the value reaches the request and nothing the CLI prints.
+    /// </summary>
+    [Fact]
+    public async Task Set_config_at_a_terminal_asks_for_the_value_and_reads_it_without_echo()
+    {
+        const string Typed = "typed-at-the-terminal-5d1e";
+        var asked = 0;
+        using var cli = new CliRun(hiddenLine: () =>
+        {
+            asked++;
+            return Typed;
+        });
+
+        var exit = await cli.RunAsync("plugin", "set-config", "fake-provider", "token", "--actor", "human:ada");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(1, asked);
+        Assert.Equal("Value of fake-provider token (not shown): " + Environment.NewLine, cli.Error.ToString());
+        cli.AssertPosted(
+            Operations.PluginSetConfig,
+            $"{{\"plugin_id\":\"fake-provider\",\"key\":\"token\",\"value\":\"{Typed}\",\"actor\":{{\"type\":\"human\",\"id\":\"ada\"}}}}");
+        Assert.DoesNotContain(Typed, cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The value has no place in the command line, where a shell's history and the machine's list of processes would keep
+    /// it: the verb takes the plugin and the key and nothing more, and a third word or a value option is a usage error before
+    /// a value is asked for or anything is sent.
+    /// </summary>
+    [Fact]
+    public async Task Set_config_takes_no_value_from_the_command_line()
+    {
+        using var paths = new TempPaths();
+        var verb = PluginCommands.Build(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths), new System.CommandLine.Option<string?>("--actor"))
+            .Subcommands.Single(command => command.Name == "set-config");
+
+        Assert.Equal(["id", "key"], verb.Arguments.Select(argument => argument.Name));
+        Assert.Equal(["--reason", "--human"], verb.Options.Select(option => option.Name).Where(name => name.StartsWith("--", StringComparison.Ordinal)));
+
+        foreach (var words in new[] { new[] { "eu-west" }, ["--value", "eu-west"], ["--value=eu-west"] })
+        {
+            var asked = 0;
+            using var cli = new CliRun(hiddenLine: () =>
+            {
+                asked++;
+                return "eu-west";
+            });
+
+            var exit = await cli.RunAsync(["plugin", "set-config", "fake-provider", "region", .. words, "--actor", "human:ada"]);
+
+            Assert.Equal(ExitCodes.Usage, exit);
+            Assert.Equal(0, asked);
+            Assert.Null(cli.Url);
+            Assert.Contains(PluginCommands.ValueNeverOnTheCommandLine, cli.Error.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("eu-west", cli.Error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A word given where none belongs is refused for either verb by the rule, never by the word: a habitual
+    /// <c>set key value</c> would otherwise repeat the value on standard error, into an agent host's tool output or a job's
+    /// log, beside the shell's history that already holds it.
+    /// </summary>
+    [Theory]
+    [InlineData("set-config", "made-up-token-7")]
+    [InlineData("set-config", "--value=made-up-token-7")]
+    [InlineData("unset-config", "made-up-token-7")]
+    [InlineData("unset-config", "--value=made-up-token-7")]
+    public async Task A_word_where_none_belongs_is_refused_by_the_rule_and_never_repeated(string verb, string word)
+    {
+        using var cli = new CliRun(hiddenLine: () => "unused");
+
+        var exit = await cli.RunAsync("plugin", verb, "fake-provider", "token", word, "--actor", "human:ada");
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Null(cli.Url);
+        Assert.Contains(PluginCommands.ValueNeverOnTheCommandLine, cli.Error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("made-up-token-7", cli.Error.ToString() + cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Nobody named, or an id that is no plugin's, is refused before a value is asked for, so nobody types a secret into a
+    /// verb that was refused; and <c>unset-config</c> asks for none at all.
+    /// </summary>
+    [Theory]
+    [InlineData("set-config", "fake-provider", false)]
+    [InlineData("set-config", "Fake_Provider", true)]
+    [InlineData("unset-config", "fake-provider", false)]
+    [InlineData("unset-config", "Fake_Provider", true)]
+    public async Task A_verb_refused_on_its_command_line_asks_for_no_value_and_sends_nothing(string verb, string id, bool named)
+    {
+        var asked = 0;
+        using var cli = new CliRun(hiddenLine: () =>
+        {
+            asked++;
+            return "eu-west";
+        });
+
+        var exit = await cli.RunAsync(["plugin", verb, id, "region", .. named ? new[] { "--actor", "human:ada" } : []]);
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Equal(0, asked);
+        Assert.Null(cli.Url);
+    }
+
+    [Fact]
+    public async Task Unset_config_sends_the_plugin_and_the_key_and_reads_no_value()
+    {
+        var asked = 0;
+        using var cli = new CliRun(input: new UnreadInput(), hiddenLine: () =>
+        {
+            asked++;
+            return "eu-west";
+        });
+
+        var exit = await cli.RunAsync("plugin", "unset-config", "fake-provider", "region", "--reason", "the default again", "--actor", "human:ada");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(0, asked);
+        cli.AssertPosted(
+            Operations.PluginUnsetConfig,
+            "{\"plugin_id\":\"fake-provider\",\"key\":\"region\",\"reason\":\"the default again\",\"actor\":{\"type\":\"human\",\"id\":\"ada\"}}");
+    }
+
+    /// <summary>
+    /// <c>--human</c> says whether the plugin's settings hold the key now, from the body the runtime answered and never from
+    /// what was asked alone, and never what the setting holds; keys compare without regard to case, as the runtime's do.
+    /// Then the plugin's settings as <c>plugin list</c> says them, and the snapshot a reload activated.
+    /// </summary>
+    [Theory]
+    [InlineData("set-config", "Region", true, "fake-provider's setting Region holds the value given, in force now.")]
+    [InlineData("set-config", "region", false, "fake-provider's setting region still holds no value: the settings in force do not hold it.")]
+    [InlineData("unset-config", "region", false, "fake-provider's setting region holds no value now; work already running keeps what it was started with.")]
+    [InlineData("unset-config", "region", true, "fake-provider's setting region still holds a value: the settings in force hold it.")]
+    public async Task Human_mode_says_whether_the_setting_holds_a_value_and_never_the_value(string verb, string key, bool held, string said)
+    {
+        const string Value = "eu-west-5d1e";
+        using var cli = new CliRun(JsonSerializer.Serialize(Configured(held, activated: true), JasonJson.Options), standardInput: Value);
+
+        var exit = await cli.RunAsync("plugin", verb, "fake-provider", key, "--actor", "human:ada", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(
+            [said, held ? "fake-provider settings: region set." : "fake-provider settings: nothing set.", "activated snapshot snp_01J4 with 2 plugins"],
+            Lines(cli.Text).Take(3));
+        Assert.DoesNotContain(Value, cli.Text + cli.Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>A setting the file already held as asked activates nothing, so no snapshot line follows.</summary>
+    [Fact]
+    public async Task Human_mode_prints_no_activated_snapshot_for_a_setting_that_activated_nothing()
+    {
+        using var cli = new CliRun(JsonSerializer.Serialize(Configured(held: true, activated: false), JasonJson.Options), standardInput: "eu-west");
+
+        var exit = await cli.RunAsync("plugin", "set-config", "fake-provider", "region", "--actor", "human:ada", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(
+            "fake-provider's setting region holds the value given, in force now." + Environment.NewLine + "fake-provider settings: region set." + Environment.NewLine,
+            cli.Text);
+    }
+
+    /// <summary><see cref="TwoPlugins"/> with fake-provider declaring one setting, <c>region</c>, held or not.</summary>
+    private static PluginRegistryDto Configured(bool held, bool activated)
+    {
+        var registry = TwoPlugins();
+        var config = new PluginConfigDto([new PluginConfigEntryDto("region", "Region", false, false, null, null, null, null)], held ? ["region"] : [], [], null);
+        return registry with { Plugins = [registry.Plugins[0] with { Config = config }, registry.Plugins[1]], Activated = activated };
+    }
+
+    /// <summary>A standard input that fails the test that reads it.</summary>
+    private sealed class UnreadInput : TextReader
+    {
+        public override int Peek() => throw new InvalidOperationException("Standard input was read.");
+
+        public override int Read() => throw new InvalidOperationException("Standard input was read.");
+
+        public override Task<string> ReadToEndAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("Standard input was read.");
     }
 
     /// <summary><see cref="TwoPlugins"/> with fake-provider granted one entry, or nothing, of the flag's capability.</summary>

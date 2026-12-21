@@ -82,6 +82,8 @@ public static class ConfinedVerbs
         (Kind.Acts, "route unset"),
         (Kind.Acts, "plugin grant"),
         (Kind.Acts, "plugin revoke"),
+        (Kind.Acts, "plugin set-config"),
+        (Kind.Acts, "plugin unset-config"),
         (Kind.Acts, "role set-profile"),
         (Kind.Acts, "notification enable"),
         (Kind.Acts, "notification disable"),

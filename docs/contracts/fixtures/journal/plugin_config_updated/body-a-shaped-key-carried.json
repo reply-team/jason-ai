@@ -1,0 +1,7 @@
+{
+  "kind": "plugin_config_updated",
+  "version": 1,
+  "case": "the line never carries the key a destination shaped",
+  "body": { "key": "example-channel/token", "old": { "set": false }, "new": { "plugin": "example-channel", "entry": "token", "destination": true, "set": true, "key": "sales_token" } },
+  "expect": { "invalid": [{ "pointer": "/new/key", "reason": "additional_properties" }] }
+}
