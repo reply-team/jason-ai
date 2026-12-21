@@ -4,8 +4,8 @@ What Jason did and what came back, written down on the HubSpot contact it concer
 reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the contact's timeline in
 [HubSpot](https://www.hubspot.com). Facts and classification only, never a reply's text.
 
-**Proven against HubSpot's published documentation only, not yet against a real HubSpot account.** Its tests run against
-a stand-in that answers in the shapes HubSpot's API reference gives; what that reference leaves open is listed under
+**Proven against a real HubSpot account for its main path: notes written to real contacts.** Its tests run against a
+stand-in that answers in the shapes HubSpot's API reference gives; what that reference leaves open is listed under
 [Not yet proven against a real HubSpot account](#not-yet-proven-against-a-real-hubspot-account), each with the one step
 that settles it.
 

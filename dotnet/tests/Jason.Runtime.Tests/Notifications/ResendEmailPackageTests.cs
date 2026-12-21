@@ -680,7 +680,7 @@ public sealed class ResendEmailPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.1.2", plugin.Manifest.Version);
+        Assert.Equal("1.1.3", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["api.resend.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);

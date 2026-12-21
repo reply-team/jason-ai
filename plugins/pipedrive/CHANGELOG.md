@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.3
+
+Words only. The README's opening says what is proven against a real Pipedrive account: its main path, notes written to real persons. Two items leave the list of what Pipedrive's reference leaves open, since a real account settled them: a search for an address with no person is read as no person, and `api.pipedrive.com` serves calls made with a token. The items after them are numbered again, and the README's references to them with them.
+
 ## 1.1.2
 
 Words only. The README's section on creating persons gives the command first, as the way that changes only its own entry of the settings file, and says that the line it shows is a key to add inside the file's one `Plugins` object, never pasted in place of the file nor as a second `Plugins` key.

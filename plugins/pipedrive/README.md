@@ -4,7 +4,7 @@ What Jason did and what came back, written down on the Pipedrive person it conce
 reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the person in
 [Pipedrive](https://www.pipedrive.com). Facts and classification only, never a reply's text.
 
-**Proven against Pipedrive's documentation only, not yet against a real Pipedrive account.** Its tests run against a
+**Proven against a real Pipedrive account for its main path: notes written to real persons.** Its tests run against a
 stand-in that answers in the shapes Pipedrive's API reference gives; what that reference leaves open is listed under
 [Not yet proven against a real Pipedrive account](#not-yet-proven-against-a-real-pipedrive-account), each with the one
 step that settles it.
@@ -160,7 +160,7 @@ show the person just made either, or where more than a hundred persons were adde
 and the retry, a bulk import say; or where a person holding the address has an add time that another client set in the
 past, since the list is newest first by add time and such a person may not be among the newest hundred (a person this plugin
 makes is stamped by Pipedrive at that moment). Pipedrive's pages say neither that its list shows a new person at once nor that it lags
-([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 10). A person the token's user cannot see is found
+([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 8). A person the token's user cannot see is found
 by neither read. The plugin deletes and merges nothing: you merge two persons in Pipedrive. No number of seconds is promised
 as safe, because how soon Pipedrive shows a new person is Pipedrive's, and its pages do not say. A create whose answer was lost, came
 back as an answer Pipedrive's reference does not describe, or was a 5xx other than 503, is not tried again, since the
@@ -175,7 +175,7 @@ event, writes no `message_sent_observed`, so it creates no person: in a campaign
 sends, creating makes nothing, and a person gets notes only once they exist in Pipedrive. A reply, a verdict or a bounce that comes before any
 message of Jason's made the person is skipped; so is one that runs while Pipedrive's search does not yet show a person a
 message of Jason's has just made, since these kinds look only through the search
-([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 10). A skip is no failure and is not tried
+([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 8). A skip is no failure and is not tried
 again: rewind its kind to that line once the person shows. A bounce makes no person itself, but it is about a message
 Jason sent, and that message's own line creates the person: where creating was on when the send was read, an address that
 bounced has a person, with the send's note on it.
@@ -298,7 +298,7 @@ remains possible only in these cases:
   shown it when the retry read it.
 - **A note deleted while the check reads.** The check reads by offset, 100 notes at a time, so a note deleted between two
   pages can hide the fact's own note from it, for a person with more than 100 notes
-  ([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11).
+  ([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 9).
 
 A note written twice says the same true thing twice, on a timeline only your team reads.
 
@@ -306,49 +306,41 @@ A note written twice says the same true thing twice, on a timeline only your tea
 
 Each of these is what Pipedrive's pages do not state, and the one step on a real account that settles it:
 
-1. **What a search finds for an address with no person.** The persons reference does not show an empty result. The
-   plugin reads "no person" only from a documented answer whose `data.items` is empty or holds no person with the
-   address; any other answer, `data: null` among them, ends `pipedrive_answer_unreadable` and nothing is created.
-   Step: with creating persons off, let a line about an address the company does not hold run, and see it skipped as
-   `person_not_in_pipedrive`.
-2. **Persons hidden from the token's user.** The search is taken to return only what that user may see; the pages imply
+1. **Persons hidden from the token's user.** The search is taken to return only what that user may see; the pages imply
    it and do not say it. Step: with a non-admin user's token, write a fact about a person that user cannot see, and see
    whether it is skipped.
-3. **Whether `api.pipedrive.com` serves calls made with a token.** Pipedrive's OpenAPI files name it as the server; its
-   pages "advise" the company's own domain "for faster requests". Step: write one note. If `api.pipedrive.com` refuses,
-   the plugin needs a version that takes the company's domain as a setting and asks for that host.
-4. **Whether a note's paragraphs survive.** The content is "subject to sanitization on the back-end", with no list of the
+2. **Whether a note's paragraphs survive.** The content is "subject to sanitization on the back-end", with no list of the
    tags kept. The plugin writes one `<p>` per line, with every value escaped. Step: look at a note and see paragraphs,
    not tags.
-5. **The HTML 403 after a 429.** The rate limits page says traffic that goes on after a 429 "will also get the 403
+3. **The HTML 403 after a 429.** The rate limits page says traffic that goes on after a 429 "will also get the 403
    response code"; its body is not published, and the plugin tells it from other 403s by its HTML content type alone.
    Step: none needed in use; it is transient, and a JSON 403 is not.
-6. **Two persons with one address.** Taken from what is commonly seen, not stated: the plugin does not rely on Pipedrive
+4. **Two persons with one address.** Taken from what is commonly seen, not stated: the plugin does not rely on Pipedrive
    refusing the second, and takes the lowest id where several are found. Step: add a second person with an address the
    company already holds, write a fact, and see the note on the older person.
-7. **Whether the notes list lags.** Not stated either way. Step: write a fact, rewind its kind at once
+5. **Whether the notes list lags.** Not stated either way. Step: write a fact, rewind its kind at once
    (`jason subscription rewind`), and see `already_written` and no second note.
-8. **What an empty notes list answers.** `data: null` or an empty list; the plugin reads either as no note, and either way
+6. **What an empty notes list answers.** `data: null` or an empty list; the plugin reads either as no note, and either way
    the answer must carry `additional_data.pagination` with `more_items_in_collection`, or it is unreadable. Step: write
    the first fact about a person with no note, and see it `written`.
-9. **One note for one send seen twice.** Whether a provider's identifier for a message read from a send's status equals
+7. **One note for one send seen twice.** Whether a provider's identifier for a message read from a send's status equals
    the one its events give. Step: send one message through a provider whose events Jason reads, and count the notes.
-10. **How soon the search and the list show a person just made.** Pipedrive's persons search is "a wrapper of
-    /v1/itemSearch", its search index, and its pages say nothing of how far that lags behind a person just created. They say
-    nothing of the list of persons either. The plugin reads the list because it is another path than the search, and takes
-    it to show a new person sooner; that is an assumption, not something a page says. Until it is known, with creating
-    persons on, a second person can follow where neither shows the first in time: two sends to one new address handled close
-    together, or one send whose run fails after the create and is tried again. Step: create a person by hand, then at once
-    search for its address and read the newest persons, and see whether each finds it.
-11. **A note deleted while the check reads.** The check reads the person's notes by offset, 100 at a time. A note deleted
-    between two pages moves every later note up by one, so the one at the boundary is not read, and where that one was
-    the fact's own note, a second is written. It matters only for a person with more than 100 notes. Step: none needed in
-    use; a second note says the same true thing twice.
-12. **A company with no persons.** What Pipedrive's list answers for a company with no persons is not documented; the plugin
+8. **How soon the search and the list show a person just made.** Pipedrive's persons search is "a wrapper of
+   /v1/itemSearch", its search index, and its pages say nothing of how far that lags behind a person just created. They say
+   nothing of the list of persons either. The plugin reads the list because it is another path than the search, and takes
+   it to show a new person sooner; that is an assumption, not something a page says. Until it is known, with creating
+   persons on, a second person can follow where neither shows the first in time: two sends to one new address handled close
+   together, or one send whose run fails after the create and is tried again. Step: create a person by hand, then at once
+   search for its address and read the newest persons, and see whether each finds it.
+9. **A note deleted while the check reads.** The check reads the person's notes by offset, 100 at a time. A note deleted
+   between two pages moves every later note up by one, so the one at the boundary is not read, and where that one was
+   the fact's own note, a second is written. It matters only for a person with more than 100 notes. Step: none needed in
+   use; a second note says the same true thing twice.
+10. **A company with no persons.** What Pipedrive's list answers for a company with no persons is not documented; the plugin
     takes null and an empty array as nobody, and reads any other answer that is not the documented one as unreadable
     (`pipedrive_answer_unreadable`, nothing created). Step: in a company that holds no person, with creating persons on, let
     a message Jason sent run, and see the person created.
-13. **What the list shows of a person with no address and of a deleted person.** The reference gives each person's `emails`
+11. **What the list shows of a person with no address and of a deleted person.** The reference gives each person's `emails`
     as an array of objects of `value`, `primary` and `label`, and an `is_deleted` mark, and says nothing of a person with no
     address or of whether deleted persons are listed. The plugin reads an empty array as no address, passes over a person
     marked deleted, and reads a person with no `emails` array as an answer that is not the documented one, which makes the

@@ -5,10 +5,10 @@ wrong — an approval, a question, a reply, work that failed, a block, an email 
 not read, an item held at a daily limit — a pointer arrives in the Pushover app on whatever devices your account has. The
 pointer says how many, and where to look; [the notifications page](../../docs/notifications.md) lists what it is sent for.
 
-**Proven against Pushover's documentation only, not yet against the real service.** Its tests run the package in Jason's
-plugin host against a stand-in that answers as Pushover's published reference says Pushover answers
+**Proven against Pushover itself for its one job: a notification sent through it and received on a device.** The
+answers to a wrong application token or user key and the other refusals follow Pushover's published reference
 ([pushover.net/api](https://pushover.net/api): pushing messages, the response format, the limits and being friendly to the
-API); no message has been sent to Pushover itself. The reference prints one error body, for a user key; the bodies the
+API), and are tested in Jason's plugin host against a stand-in that answers as that reference says Pushover answers. The reference prints one error body, for a user key; the bodies the
 stand-in gives for a bad application token and a blank message follow the shape it describes, and are the part most worth
 confirming against the service.
 

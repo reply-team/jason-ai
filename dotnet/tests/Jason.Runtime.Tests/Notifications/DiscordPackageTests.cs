@@ -195,7 +195,7 @@ public sealed class DiscordPackageTests
             Assert.StartsWith("application/json", request.Headers["Content-Type"], StringComparison.Ordinal);
             Assert.False(request.Headers.ContainsKey("Authorization"));
             // "HTTP clients must provide a valid User Agent": DiscordBot ($url, $versionNumber) (docs.discord.com, "HTTP API").
-            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.1.2)", request.Headers["User-Agent"]);
+            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.1.3)", request.Headers["User-Agent"]);
             var body = JsonNode.Parse(request.Body)!.AsObject();
             Assert.Equal(["content", "allowed_mentions"], body.Select(pair => pair.Key));
             Assert.Equal(Message.Text, body["content"]!.GetValue<string>());
@@ -611,7 +611,7 @@ public sealed class DiscordPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.1.2", plugin.Manifest.Version);
+        Assert.Equal("1.1.3", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["discord.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
