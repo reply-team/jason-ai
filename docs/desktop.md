@@ -320,12 +320,10 @@ runtime's start at logon is the machine set-up's, and no item of the menu's.
 conversation or of a keyed folder, and `jason uninstall --purge-data` removes `<data>/desktop/` with the rest of the data
 directory.
 
-A Connect card writes, into `<data>/config/settings.json`, the keys of the plugin it configures and no other, as a person
-would write them (`Plugins:Config:<id>`, `Plugins:Grants:<id>:Http`, `Notifications:Plugins:<id>:Binding`), and then runs
-`jason plugin reload`. A file it cannot parse is refused and left as it is. [desktop/README.md](../desktop/README.md)
-lists each key and each card's grant. A Reply account's card writes one key, Jason's Reply plugin's grant of the
+Of `<data>/config/settings.json`, a Reply account's card writes one key, Jason's Reply plugin's grant of the
 `reply` program (`Plugins:Grants:reply:Exec`), where it does not hold `reply`, and has the runtime write the global
-default (`jason route set --global`). The desktop writes no key there of its own: `Roles:DefaultExecutionProfile` is
+default (`jason route set --global`); a file it cannot parse is refused and left as it is. No other plugin's key is the
+desktop's to write: plugins are set up on the Plugins page, through the runtime. The desktop writes no key there of its own: `Roles:DefaultExecutionProfile` is
 written by the runtime, which the desktop asks to name the default ([What it does at a start](#what-it-does-at-a-start)).
 
 ## A plugin your routes name that cannot run
@@ -897,9 +895,10 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   The chat's own **Accounts** card shows the default Reply account's mailboxes and LinkedIn accounts ([Cards in the
   chat](#cards-in-the-chat)). The notification channels as the runtime reports them are in Settings, under
   Notifications; see [ui.md](ui.md#notifications-in-settings).
-- **Notification channels** (Slack, Telegram, ntfy, the journal forwarder). One act configures a plugin, and Disconnect, on the Slack, Telegram
-  and ntfy cards, removes what it wrote. Discord, Pushover, Microsoft Teams and Resend email have no card here: each one's
-  README is its whole set-up, by the command line and the settings file.
+- **Plugins.** The card points to the Plugins page, where every plugin is set up, the notification channels among them;
+  Connect writes no plugin's settings. An installation the cards of Jason Desktop 0.52 and earlier set up for Slack,
+  Telegram, ntfy or the journal forwarder reads as set up there: the keys they wrote are the ones those plugins'
+  manifests declare.
 
 ## The chat
 

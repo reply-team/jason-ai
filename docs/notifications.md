@@ -449,7 +449,7 @@ id, an ntfy topic and a Slack channel's name may, takes the number as well as th
 Three are published with every release from 0.32.0 on, each placed by `jason plugin install <id>`:
 [ntfy](../plugins/ntfy/README.md), the reference plugin, [Slack](../plugins/slack/README.md) and
 [Telegram](../plugins/telegram/README.md). A fourth, a fifth, a sixth and a seventh are published with every release from 0.52.5 on, placed the same
-way: [Discord](../plugins/discord/README.md), [Pushover](../plugins/pushover/README.md), [Microsoft Teams](../plugins/teams/README.md) and [Resend email](../plugins/resend-email/README.md). These four have no card in Jason Desktop's setup, so each README is the whole set-up, ending in a check with `jason status`. Writing one is
+way: [Discord](../plugins/discord/README.md), [Pushover](../plugins/pushover/README.md), [Microsoft Teams](../plugins/teams/README.md) and [Resend email](../plugins/resend-email/README.md). Each README is the whole set-up from the command line, ending in a check with `jason status`; in Jason Desktop every one of the seven is set up on the Plugins page. Writing one is
 [plugins.md](plugins.md) §14; what it is invoked for is the delivery contract
 [`notification.send`](contracts/notifications/notification.send.md).
 

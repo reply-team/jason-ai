@@ -684,8 +684,7 @@ operating system itself holds off stays words: a toast Windows did not show keep
 it, which say what Windows answered at that notification, never the switch as it is now, since the runtime asks Windows
 only when it sends a toast and asks again at the next one. In the Demo every switch is inert. The section says what the channels are for, that Jason tells the person this way
 when an approval or a question is waiting, and how one channel is switched, there or with the command, in the person's
-name; a provider's channel is connected or disconnected on the desktop's Connect panel, which never changes the desktop
-toast.
+name; a provider's channel is set up on the Plugins page, which never changes the desktop toast.
 
 ## Inside Jason Desktop
 
