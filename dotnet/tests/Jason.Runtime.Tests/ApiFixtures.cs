@@ -101,7 +101,9 @@ public static class ApiFixtures
     // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
     // plugin.list|system.info|subscription.list plugins-page, subscription.runs|rewind plugins-page-sent (one kind's runs,
     // then its lines since a day sent again), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
-    // back), plugin.reload plugins-page, and notification.disable|enable plugins-page-chat (its channel off, then on).
+    // back), plugin.reload plugins-page, notification.disable|enable plugins-page-chat (its channel off, then on), and
+    // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
+    // the plugins read again, with the last reload's reasons).
     //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
@@ -562,8 +564,10 @@ public static class ApiFixtures
         "plugin.list/card-accounts-routes",
         "plugin.list/none",
         "plugin.list/plugins-page",
+        "plugin.list/plugins-page-refused",
         "plugin.list/reply-unavailable",
         "plugin.reload/plugins-page",
+        "plugin.reload/plugins-page-refused",
         "plugin.revoke/plugins-page-chat-host",
         "preference.list/mode-automatic-voice-unset",
         "preference.list/modes-every-message",

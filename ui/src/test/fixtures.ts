@@ -668,6 +668,8 @@ import subscriptionRewindPluginsPageSent from '../../../docs/api/fixtures/subscr
 import pluginGrantPluginsPageChatHost from '../../../docs/api/fixtures/plugin.grant/plugins-page-chat-host.json';
 import pluginRevokePluginsPageChatHost from '../../../docs/api/fixtures/plugin.revoke/plugins-page-chat-host.json';
 import pluginReloadPluginsPage from '../../../docs/api/fixtures/plugin.reload/plugins-page.json';
+import pluginReloadPluginsPageRefused from '../../../docs/api/fixtures/plugin.reload/plugins-page-refused.json';
+import pluginListPluginsPageRefused from '../../../docs/api/fixtures/plugin.list/plugins-page-refused.json';
 import notificationDisablePluginsPageChat from '../../../docs/api/fixtures/notification.disable/plugins-page-chat.json';
 import notificationEnablePluginsPageChat from '../../../docs/api/fixtures/notification.enable/plugins-page-chat.json';
 
@@ -2265,6 +2267,11 @@ export const fixtures = {
         PluginRegistry
     >,
     'plugin.reload/plugins-page': pluginReloadPluginsPage satisfies Exchange<{ actor: ActorRef }, PluginRegistry>,
+    'plugin.reload/plugins-page-refused': pluginReloadPluginsPageRefused satisfies Exchange<
+        { actor: ActorRef },
+        ErrorEnvelope
+    >,
+    'plugin.list/plugins-page-refused': pluginListPluginsPageRefused satisfies Exchange<object, PluginRegistry>,
     'notification.disable/plugins-page-chat': notificationDisablePluginsPageChat satisfies Exchange<
         NotificationSwitchRequest & { actor: ActorRef },
         NotificationsInfo
