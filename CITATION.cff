@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you write about or build on Jason AI GTM Harness, please cite it as below."
+message: "If you write about or build on Jason Harness, please cite it as below."
 type: software
-title: "Jason AI GTM Harness"
+title: "Jason Harness"
 abstract: >-
   An open-source AI SDR by Reply.io that runs inside the AI agent you already use
   (Claude Code, Codex, Cursor CLI, GitHub Copilot CLI, Gemini CLI or Antigravity CLI).

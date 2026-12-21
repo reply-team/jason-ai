@@ -1,6 +1,6 @@
 # How Jason compares
 
-Jason AI GTM Harness is an open-source AI SDR that runs inside the agent you already use and keeps the outbound work
+Jason Harness is an open-source AI SDR that runs inside the agent you already use and keeps the outbound work
 going on your machine after the chat ends. This page sets it next to the projects and products people most often weigh
 it against, and says plainly where each of them fits better.
 

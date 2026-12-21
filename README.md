@@ -1,6 +1,6 @@
 <div align="center">
 
-# Jason AI GTM Harness
+# Jason Harness
 
 ### Your go-to-market, run by your AI.
 
@@ -20,7 +20,7 @@ and keeps going after the chat ends. Nine specialists, and you choose how much t
 
 ---
 
-**Jason AI GTM Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use,** such as
+**Jason Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use,** such as
 Claude Code or Codex ([full list](#runs-on-the-plan-you-already-pay-for)). It finds prospects, plans a line of contact
 for each person, writes and sends cold email and LinkedIn messages through your provider, reads the replies and follows
 up. Until you choose otherwise, every message waits for your approval. MIT-licensed, local-first, with no model API key.
@@ -730,7 +730,7 @@ plan you already have, and what you pay for is what goes out: the sends, through
 [What it costs](#what-it-costs).
 
 **Is this the same as Jason AI in the Reply.io app?**
-No. Jason AI GTM Harness is a separate product: it runs on your machine, inside your own agent, and keeps its campaigns
+No. Jason Harness is a separate product: it runs on your machine, inside your own agent, and keeps its campaigns
 there. It uses Reply only as a provider, for data, mailboxes, sending, LinkedIn and the inbox. The AI SDR features inside
 Reply's web app are a different product.
 

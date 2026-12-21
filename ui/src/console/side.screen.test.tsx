@@ -87,7 +87,7 @@ describe('the sidebar in Live', () => {
         await screen.findByRole('heading', { name: 'Who do you want to reach?' });
         await waitFor(() => expect(attention.loaded.value).toBe(true));
         await waitFor(() => expect(sections().agents).toBeTruthy());
-        expect(side().getAllByRole('img', { name: 'Jason AI, GTM Harness', hidden: true }).length).toBeGreaterThan(0);
+        expect(side().getAllByRole('img', { name: 'Jason Harness', hidden: true }).length).toBeGreaterThan(0);
         // The two wide buttons are gone: each section's plus makes its kind.
         expect(side().queryByRole('button', { name: 'New GTM agent' })).toBeNull();
         expect(document.querySelector('.side .newstack, .side .newbtn')).toBeNull();
