@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Plugins.Manifest;
 
@@ -83,19 +84,18 @@ public static class PluginMapper
             [.. plugin.Problems.Select(ToDto)])
         {
             AudienceDefinition = manifest.AudienceDefinition?.ToJson(),
-            Config = ToDto(plugin.DeclaredConfig, plugin.Config, plugin.ConfigVariables, channelBinding),
+            Config = ToDto(plugin.DeclaredConfig, plugin.Config, plugin.ConfigVariables, ConfigKeys.NamedDestination(manifest, channelBinding, PatternTiming.Default)),
         };
     }
 
     /// <summary>
     /// A plugin's settings as names: what the manifest declares, with the one of a setting's own texts in force, the keys
     /// that hold text, the variables that stand in, and the keys of required settings the plugin will read and that nothing
-    /// gives it. No text a person typed passes through here as a value.
+    /// gives it, read for the destination the channel is named with where the check a key is resolved by admits it. No
+    /// text a person typed passes through here as a value.
     /// </summary>
-    private static PluginConfigDto ToDto(IReadOnlyList<ConfigEntry>? declared, IReadOnlyDictionary<string, string> config, IReadOnlyList<string> variables, JsonNode? channelBinding)
-    {
-        var destination = ConfigKeys.DestinationOf(channelBinding);
-        return new(
+    private static PluginConfigDto ToDto(IReadOnlyList<ConfigEntry>? declared, IReadOnlyDictionary<string, string> config, IReadOnlyList<string> variables, string? destination) =>
+        new(
             declared?.Select(entry => new PluginConfigEntryDto(
                 entry.Key,
                 entry.Label,
@@ -110,8 +110,7 @@ public static class PluginMapper
             }).ToList(),
             ConfigKeys.Set(config),
             variables,
-            ConfigKeys.Missing(declared, config, variables, channelBinding));
-    }
+            ConfigKeys.Missing(declared, config, variables, destination));
 
     public static ReloadReportDto ToDto(ReloadReport report)
     {

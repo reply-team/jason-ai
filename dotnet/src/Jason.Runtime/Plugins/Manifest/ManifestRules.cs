@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
@@ -107,9 +108,12 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
     /// a key or a template that reads like a credential is a secret, so a page masks it; a variable that stands in for a
     /// setting is one the manifest requests, since no grant could hand it over otherwise, and stands in for one setting
     /// only. A template is read against the destination a notification channel's binding names, so it is allowed only where
-    /// the binding declares a destination as text held to a pattern, and only where no key could be read for two settings:
-    /// no template's suffix ends another's, and a bare <c>{destination}</c> stands alone. A setting may list the texts it
-    /// accepts, never where it is a secret, since a page would show every text it may hold.
+    /// the binding declares a destination as text held to a pattern and nothing beyond that property holds it, and only
+    /// where no key could be read for two settings: no template's suffix ends another's, and a bare <c>{destination}</c>
+    /// stands alone. A setting may list the texts it accepts, never where it is a secret, since a page would show every
+    /// text it may hold, and never beside a variable, since a text a variable gives is never said. A label, a help and a
+    /// text are a stranger's words a page shows beside its own, so none holds a control character or a format character,
+    /// which could turn or hide what stands beside it, the two joiners some scripts write a word with aside.
     /// </summary>
     private List<ConfigEntry>? ReadConfig(PluginKind? kind, CapabilityRequests capabilities, JsonObject? binding)
     {
@@ -128,7 +132,8 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
         }
 
         var requested = capabilities.Env?.Variables ?? [];
-        var destination = ConfigKeys.DestinationSchema(binding);
+        var destination = ConfigKeys.TextDestination(binding);
+        var heldElsewhere = destination is null ? null : ConfigKeys.HeldElsewhere(binding!, destination);
         var declared = new List<ConfigEntry>();
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var variables = new HashSet<string>(StringComparer.Ordinal);
@@ -149,7 +154,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             var secret = ReadConfigFlag(item, at, "secret");
             var required = ReadConfigFlag(item, at, "required");
             var variable = ReadConfigVariable(item, at, requested, variables);
-            var template = ReadDestinationKey(item, at, kind, destination, suffixes);
+            var template = ReadDestinationKey(item, at, kind, destination, heldElsewhere, suffixes);
             var values = ReadConfigValues(item, at, secret);
 
             // A malformed key or flag has its own problem already; a second one about the same setting helps nobody.
@@ -204,7 +209,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
         return key;
     }
 
-    /// <summary>A setting's label or help: text of a bounded length with no control character, since a page shows it as written.</summary>
+    /// <summary>A setting's label or help: text of a bounded length with no control or format character, since a page shows it as written.</summary>
     private string? ReadConfigText(JsonObject item, string at, string name, int maxLength, bool required)
     {
         var path = Join(at, name);
@@ -218,9 +223,9 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return null;
         }
 
-        if (!TryText(item[name], out var text) || text.Length == 0 || text.Length > maxLength || text.Any(char.IsControl))
+        if (!TryText(item[name], out var text) || text.Length == 0 || text.Length > maxLength || HoldsHiddenCharacter(text))
         {
-            Add(ProblemCodes.ConfigInvalid, path, string.Create(CultureInfo.InvariantCulture, $"{name} is text of 1 to {maxLength} characters with no control character."));
+            Add(ProblemCodes.ConfigInvalid, path, string.Create(CultureInfo.InvariantCulture, $"{name} is text of 1 to {maxLength} characters with no control character and no format character but a joiner."));
             return null;
         }
 
@@ -278,7 +283,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
     /// The template of the key a setting is read by for a named destination. <paramref name="suffixes"/> holds the suffixes
     /// of the templates read before this one, and gains this one's.
     /// </summary>
-    private string? ReadDestinationKey(JsonObject item, string at, PluginKind? kind, JsonObject? destination, List<string> suffixes)
+    private string? ReadDestinationKey(JsonObject item, string at, PluginKind? kind, JsonObject? destination, string? heldElsewhere, List<string> suffixes)
     {
         var path = Join(at, "destination_key");
         if (!Has(item, "destination_key"))
@@ -304,12 +309,21 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return null;
         }
 
-        if (!DestinationTemplate().IsMatch(template))
+        if (heldElsewhere is not null)
         {
             Add(
                 ProblemCodes.ConfigDestinationInvalid,
                 path,
-                "destination_key is {destination}, followed by nothing or by '_' or '-' and up to 47 lowercase letters, digits, '_' and '-'.");
+                $"{heldElsewhere}, so the destination is held beyond its own property, and a key read for a destination that property admits could be one no channel reads.");
+            return null;
+        }
+
+        if (!DestinationTemplate().IsMatch(template) || template.Contains("__", StringComparison.Ordinal))
+        {
+            Add(
+                ProblemCodes.ConfigDestinationInvalid,
+                path,
+                "destination_key is {destination}, followed by nothing or by '_' or '-' and up to 47 lowercase letters, digits, '_' and '-', and never holds '__', which a variable of the environment reads as a separator.");
             return null;
         }
 
@@ -329,7 +343,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
         return template;
     }
 
-    /// <summary>The texts a setting accepts: 2 to 16 distinct texts, never on a secret.</summary>
+    /// <summary>The texts a setting accepts: 2 to 16 distinct texts, never on a secret and never beside a variable.</summary>
     private List<string>? ReadConfigValues(JsonObject item, string at, bool? secret)
     {
         var path = Join(at, "values");
@@ -353,17 +367,23 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return null;
         }
 
+        if (Has(item, "variable"))
+        {
+            Add(ProblemCodes.ConfigInvalid, path, "a setting that lists its values names no variable: a text a variable gives is never said, so a page could not tell which one the plugin reads.");
+            return null;
+        }
+
         var values = new List<string>();
         var wellFormed = true;
         for (var index = 0; index < listed.Count; index++)
         {
             var itemPath = string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]");
-            if (!TryText(listed[index], out var text) || text.Length == 0 || text.Length > MaxConfigValueLength || text.Any(char.IsControl))
+            if (!TryText(listed[index], out var text) || text.Length == 0 || text.Length > MaxConfigValueLength || HoldsHiddenCharacter(text))
             {
                 Add(
                     ProblemCodes.ConfigInvalid,
                     itemPath,
-                    string.Create(CultureInfo.InvariantCulture, $"a value is text of 1 to {MaxConfigValueLength} characters with no control character, written as text: \"true\", never true."));
+                    string.Create(CultureInfo.InvariantCulture, $"a value is text of 1 to {MaxConfigValueLength} characters with no control character and no format character but a joiner, written as text: \"true\", never true."));
                 wellFormed = false;
             }
             else if (values.Contains(text, StringComparer.Ordinal))
@@ -379,6 +399,16 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
 
         return wellFormed ? values : null;
     }
+
+    /// <summary>
+    /// Whether a stranger's text holds a character a page would not show as itself: a control character, or a format
+    /// character, which could reverse, isolate or hide the text beside it. The zero-width joiner and non-joiner are kept,
+    /// since some scripts and emoji write a word with them.
+    /// </summary>
+    private static bool HoldsHiddenCharacter(string text) =>
+        text.EnumerateRunes().Any(rune =>
+            Rune.IsControl(rune)
+            || (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format && rune.Value is not (0x200C or 0x200D)));
 
     /// <summary>
     /// The schema an audience's definition satisfies for this provider, and the annotations of its properties. The

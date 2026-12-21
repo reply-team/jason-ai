@@ -157,7 +157,26 @@ public sealed class ManifestConfigTests : IDisposable
         { "config: [{key: mode, label: Mode, values: [fast, " + new string('s', 65) + "]}]", "config[0].values[1]" },
         { "config: [{key: mode, label: Mode, values: [fast, \"sl\\tow\"]}]", "config[0].values[1]" },
         { "config: [{key: user, label: User, secret: true, values: [ann, bob]}]", "config[0].values" },
+        { "config: [{key: mode, label: Mode, variable: FAKE_TOKEN, values: [fast, slow]}]", "config[0].values" },
+        { "config: [{key: url, label: \"Add\\u202Eress\"}]", "config[0].label" },
+        { "config: [{key: url, label: \"Add\\u200Bress\"}]", "config[0].label" },
+        { "config: [{key: url, label: Address, help: \"Read \\u2066this\\u2069 first\"}]", "config[0].help" },
+        { "config: [{key: mode, label: Mode, values: [fast, \"sl\\u2067ow\"]}]", "config[0].values[1]" },
     };
+
+    /// <summary>
+    /// The joiners some scripts write a word with are no format trick: a label, a help and a text may hold them, where any
+    /// other format character, which could turn or hide what a page shows beside it, is refused.
+    /// </summary>
+    [Fact]
+    public void A_joiner_a_script_writes_a_word_with_is_text_a_setting_may_hold()
+    {
+        var result = Read(Provider("config: [{key: mode, label: \"Mo\\u200Dde\", help: \"Ha\\u200Cnd\", values: [\"fa\\u200Dst\", slow]}]\n"));
+
+        Assert.True(result.IsValid, Problems(result));
+        var entry = Assert.Single(result.Manifest!.Config!);
+        Assert.Equal(("Mo‍de", "Ha‌nd", "fa‍st"), (entry.Label, entry.Help, entry.Values![0]));
+    }
 
     [Theory]
     [MemberData(nameof(Malformed))]
@@ -261,7 +280,63 @@ public sealed class ManifestConfigTests : IDisposable
         { Notifier("config: [{key: url, label: Url, destination_key: \"{destination}\"}]\n", binding: "binding:\n  type: object\n  properties:\n    destination:\n      type: string\n"), "config[0].destination_key" },
         { Notifier("config: [{key: url, label: Url, destination_key: \"{destination}\"}]\n", binding: "binding:\n  type: object\n  properties:\n    channel:\n      type: string\n      pattern: \"^[a-z]+$\"\n"), "config[0].destination_key" },
         { Provider("config: [{key: url, label: Url, destination_key: \"{destination}\"}]\n"), "config[0].destination_key" },
+        { Notifier("config: [{key: token, label: Token, secret: true, destination_key: \"{destination}__token\"}]\n"), "config[0].destination_key" },
+        { Notifier("config: [{key: token, label: Token, secret: true, destination_key: \"{destination}_-__token\"}]\n"), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ConstrainedAtTheRoot("allOf:\n    - properties:\n        destination:\n          pattern: \"^[a-z]{1,20}$\"\n")), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ConstrainedAtTheRoot("anyOf:\n    - properties:\n        destination:\n          maxLength: 20\n")), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ConstrainedAtTheRoot("not:\n    properties:\n      destination:\n        const: sales\n")), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ConstrainedAtTheRoot(RootReference)), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ConstrainedAtTheRoot("enum:\n    - destination: sales\n")), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ConstrainedAtTheRoot("const:\n    destination: sales\n")), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ReferenceInTheProperty), "config[0].destination_key" },
+        { Notifier(BareTemplate, binding: ReferenceInTheProperty.Replace("      $ref:", "      allOf:\n        - $ref:", StringComparison.Ordinal)), "config[0].destination_key" },
     };
+
+    /// <summary>A root that names its whole shape by a reference to a definition beside it.</summary>
+    private const string RootReference = "$defs:\n    named:\n      type: object\n  $ref: \"#/$defs/named\"\n";
+
+    /// <summary>
+    /// A destination property that holds a reference to a definition at the binding's root, which the property alone,
+    /// read as a schema of its own, cannot resolve.
+    /// </summary>
+    private const string ReferenceInTheProperty = """
+        binding:
+          type: object
+          $defs:
+            short:
+              maxLength: 20
+          properties:
+            destination:
+              type: string
+              pattern: "^[a-z][a-z0-9_-]{0,39}$"
+              $ref: "#/$defs/short"
+
+        """;
+
+    /// <summary>
+    /// The bindings a template is refused against are bindings in their own right: each loads in the same plugin with no
+    /// template, so the refusal is the template's.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ConstrainingBindings))]
+    public void A_binding_that_holds_its_destination_elsewhere_loads_where_no_template_reads_it(string binding)
+    {
+        var result = Read(Notifier("config: [{key: url, label: Url, secret: true}]\n", binding));
+
+        Assert.True(result.IsValid, Problems(result));
+    }
+
+    public static TheoryData<string> ConstrainingBindings => new()
+    {
+        ConstrainedAtTheRoot("allOf:\n    - properties:\n        destination:\n          pattern: \"^[a-z]{1,20}$\"\n"),
+        ConstrainedAtTheRoot("not:\n    properties:\n      destination:\n        const: sales\n"),
+        ConstrainedAtTheRoot(RootReference),
+        ReferenceInTheProperty,
+    };
+
+    /// <summary>The binding Discord's, Teams' and Resend's have, held to a looser pattern, with <paramref name="more"/> at its root.</summary>
+    private static string ConstrainedAtTheRoot(string more) =>
+        "binding:\n  type: object\n  properties:\n    destination:\n      type: string\n      pattern: \"^.+$\"\n  " + more;
 
     [Theory]
     [MemberData(nameof(BadTemplates))]
@@ -282,9 +357,11 @@ public sealed class ManifestConfigTests : IDisposable
     [InlineData("eu-west_2_token", "token", "eu-west_2")]
     public void A_key_resolves_to_the_setting_it_is_read_for(string key, string entry, string? destination)
     {
-        var resolved = ConfigKeys.Resolve(Valid(Notifier(TwoTemplates)), key, PatternTiming.Default);
+        var resolution = ConfigKeys.Resolve(Valid(Notifier(TwoTemplates)), key, PatternTiming.Default);
 
+        var resolved = resolution.Key;
         Assert.NotNull(resolved);
+        Assert.False(resolution.Unmeasured);
         Assert.Equal((entry, destination, destination is not null), (resolved.Entry.Key, resolved.Destination, resolved.ThroughTemplate));
     }
 
@@ -295,9 +372,47 @@ public sealed class ManifestConfigTests : IDisposable
     [InlineData("1sales_token")]
     [InlineData("sales token")]
     [InlineData("")]
+    [InlineData("sales__eu_token")]
+    [InlineData("sales__token")]
     public void A_key_no_setting_is_read_by_resolves_to_nothing(string key)
     {
-        Assert.Null(ConfigKeys.Resolve(Valid(Notifier(TwoTemplates)), key, PatternTiming.Default));
+        var resolution = ConfigKeys.Resolve(Valid(Notifier(TwoTemplates)), key, PatternTiming.Default);
+
+        Assert.Equal(((ResolvedConfigKey?)null, false), (resolution.Key, resolution.Unmeasured));
+    }
+
+    /// <summary>
+    /// A key no variable of the environment could spell, or no settings file could hold, is read for no setting, whatever
+    /// the binding admits: <c>__</c> is the environment's separator and <c>:</c> the configuration's.
+    /// </summary>
+    [Fact]
+    public void A_key_holding_a_separator_resolves_to_nothing_whatever_the_binding_admits()
+    {
+        var manifest = Valid(Notifier(TwoTemplates, binding: "binding:\n  type: object\n  properties:\n    destination:\n      type: string\n      pattern: \"^[a-z_:]{1,40}$\"\n"));
+
+        Assert.NotNull(ConfigKeys.Resolve(manifest, "sales_eu_token", PatternTiming.Default).Key);
+        Assert.Null(ConfigKeys.Resolve(manifest, "sales:eu_token", PatternTiming.Default).Key);
+        Assert.Null(ConfigKeys.Resolve(manifest, "sales__eu_token", PatternTiming.Default).Key);
+        Assert.Null(ConfigKeys.Resolve(manifest, "sales__token", PatternTiming.Default).Key);
+    }
+
+    /// <summary>
+    /// A destination whose match never finishes is a question the call could not answer, never a refusal of the key: the
+    /// caller is told so, and can answer that the check timed out rather than that the key is undeclared. A setting's own
+    /// key needs no match, and a destination the binding refuses is refused as before.
+    /// </summary>
+    [Fact]
+    public void A_destination_whose_match_never_finishes_is_unmeasured_and_never_undeclared()
+    {
+        var manifest = Valid(Notifier(TwoTemplates));
+
+        var unmeasured = ConfigKeys.Resolve(manifest, "sales_token", TimingOut.Always());
+        var own = ConfigKeys.Resolve(manifest, "token", TimingOut.Always());
+        var refused = ConfigKeys.Resolve(manifest, "Sales_token", PatternTiming.Default);
+
+        Assert.Equal(((ResolvedConfigKey?)null, true), (unmeasured.Key, unmeasured.Unmeasured));
+        Assert.Equal(("token", false), (own.Key!.Entry.Key, own.Unmeasured));
+        Assert.Equal(((ResolvedConfigKey?)null, false), (refused.Key, refused.Unmeasured));
     }
 
     [Fact]
@@ -305,8 +420,8 @@ public sealed class ManifestConfigTests : IDisposable
     {
         var manifest = Valid(Notifier(TwoTemplates));
 
-        Assert.NotNull(ConfigKeys.Resolve(manifest, new string('a', 40) + "_token", PatternTiming.Default));
-        Assert.Null(ConfigKeys.Resolve(manifest, new string('a', 41) + "_token", PatternTiming.Default));
+        Assert.NotNull(ConfigKeys.Resolve(manifest, new string('a', 40) + "_token", PatternTiming.Default).Key);
+        Assert.Null(ConfigKeys.Resolve(manifest, new string('a', 41) + "_token", PatternTiming.Default).Key);
     }
 
     /// <summary>Step one before step two: a destination named <c>url</c> reads the key <c>url</c>, which is the account's own.</summary>
@@ -315,19 +430,19 @@ public sealed class ManifestConfigTests : IDisposable
     {
         var manifest = Valid(Notifier(BareTemplate));
 
-        var own = ConfigKeys.Resolve(manifest, "url", PatternTiming.Default);
-        var named = ConfigKeys.Resolve(manifest, "sales", PatternTiming.Default);
+        var own = ConfigKeys.Resolve(manifest, "url", PatternTiming.Default).Key;
+        var named = ConfigKeys.Resolve(manifest, "sales", PatternTiming.Default).Key;
 
         Assert.Equal(("url", (string?)null), (own!.Entry.Key, own.Destination));
         Assert.Equal(("url", "sales"), (named!.Entry.Key, named.Destination));
-        Assert.Null(ConfigKeys.Resolve(manifest, "Sales Team", PatternTiming.Default));
+        Assert.Null(ConfigKeys.Resolve(manifest, "Sales Team", PatternTiming.Default).Key);
     }
 
     [Fact]
     public void A_manifest_without_the_section_declares_no_key()
     {
-        Assert.Null(ConfigKeys.Resolve(Valid(TestPlugins.Manifest("fake")), "token", PatternTiming.Default));
-        Assert.Null(ConfigKeys.Resolve(Valid(TestPlugins.Manifest("fake", extra: "config: []\n")), "token", PatternTiming.Default));
+        Assert.Null(ConfigKeys.Resolve(Valid(TestPlugins.Manifest("fake")), "token", PatternTiming.Default).Key);
+        Assert.Null(ConfigKeys.Resolve(Valid(TestPlugins.Manifest("fake", extra: "config: []\n")), "token", PatternTiming.Default).Key);
     }
 
     /// <summary>A destination is held to the binding's own pattern, under the timing the caller gives, and no pattern is composed for a key.</summary>
@@ -336,7 +451,7 @@ public sealed class ManifestConfigTests : IDisposable
     {
         var timing = new CountingTiming();
 
-        Assert.NotNull(ConfigKeys.Resolve(Valid(Notifier(TwoTemplates)), "sales_token", timing));
+        Assert.NotNull(ConfigKeys.Resolve(Valid(Notifier(TwoTemplates)), "sales_token", timing).Key);
         Assert.True(timing.Matches > 0, "the destination was never matched under the timing given");
     }
 
@@ -351,12 +466,50 @@ public sealed class ManifestConfigTests : IDisposable
         var declared = Valid(Notifier(TwoTemplates)).Config;
         var config = new Dictionary<string, string>(StringComparer.Ordinal) { ["WEBHOOK_ID"] = "123", ["sales_token"] = "t", ["token"] = string.Empty };
 
-        Assert.Equal(["token"], ConfigKeys.Missing(declared, config, [], binding: null));
-        Assert.Empty(ConfigKeys.Missing(declared, config, ["FAKE_WEBHOOK_TOKEN"], binding: null)!);
-        Assert.Equal(["token"], ConfigKeys.Missing(declared, config, [], new JsonObject()));
-        Assert.Equal(["token"], ConfigKeys.Missing(declared, config, [], new JsonObject { ["destination"] = 5 }));
-        Assert.Equal(["sales_webhook_id"], ConfigKeys.Missing(declared, config, ["FAKE_WEBHOOK_ID", "FAKE_WEBHOOK_TOKEN"], new JsonObject { ["destination"] = "sales" }));
-        Assert.Null(ConfigKeys.Missing(null, config, [], binding: null));
+        Assert.Equal(["token"], ConfigKeys.Missing(declared, config, [], destination: null));
+        Assert.Empty(ConfigKeys.Missing(declared, config, ["FAKE_WEBHOOK_TOKEN"], destination: null)!);
+        Assert.Equal(["sales_webhook_id"], ConfigKeys.Missing(declared, config, ["FAKE_WEBHOOK_ID", "FAKE_WEBHOOK_TOKEN"], "sales"));
+        Assert.Null(ConfigKeys.Missing(null, config, [], destination: null));
+    }
+
+    /// <summary>
+    /// The destination a channel's binding names is read through the check a key is resolved by, so no key a person could
+    /// not set is ever given as one to set: a destination the binding's own property refuses, one whose key would hold a
+    /// separator, and a binding that names none read as no destination, and every setting is read by its own key.
+    /// </summary>
+    [Theory]
+    [InlineData("sales", "sales")]
+    [InlineData("eu-west_2", "eu-west_2")]
+    [InlineData("Sales Team", null)]
+    [InlineData("", null)]
+    [InlineData("sales__eu", null)]
+    [InlineData("sales_", null)]
+    public void A_named_destination_is_read_through_the_check_a_key_is_resolved_by(string named, string? read)
+    {
+        var manifest = Valid(Notifier(TwoTemplates));
+
+        Assert.Equal(read, ConfigKeys.NamedDestination(manifest, new JsonObject { ["destination"] = named }, PatternTiming.Default));
+    }
+
+    [Fact]
+    public void A_binding_that_names_no_destination_as_text_reads_as_none()
+    {
+        var manifest = Valid(Notifier(TwoTemplates));
+
+        Assert.Null(ConfigKeys.NamedDestination(manifest, binding: null, PatternTiming.Default));
+        Assert.Null(ConfigKeys.NamedDestination(manifest, new JsonObject(), PatternTiming.Default));
+        Assert.Null(ConfigKeys.NamedDestination(manifest, new JsonObject { ["destination"] = 5 }, PatternTiming.Default));
+        Assert.Null(ConfigKeys.NamedDestination(manifest, new JsonObject { ["destination"] = "sales" }, TimingOut.Always()));
+    }
+
+    /// <summary>A destination the check refuses gives no key shaped from it: what is missing is read by each setting's own key.</summary>
+    [Fact]
+    public void A_channel_named_with_a_destination_the_check_refuses_misses_its_settings_by_their_own_keys()
+    {
+        var manifest = Valid(Notifier(TwoTemplates));
+        var destination = ConfigKeys.NamedDestination(manifest, new JsonObject { ["destination"] = "Sales Team" }, PatternTiming.Default);
+
+        Assert.Equal(["webhook_id", "token"], ConfigKeys.Missing(manifest.Config, new Dictionary<string, string>(), [], destination));
     }
 
     [Fact]
@@ -364,7 +517,7 @@ public sealed class ManifestConfigTests : IDisposable
     {
         var declared = Valid(Provider("config: [{key: region, label: Region}]\n")).Config;
 
-        Assert.Empty(ConfigKeys.Missing(declared, new Dictionary<string, string>(), [], binding: null)!);
+        Assert.Empty(ConfigKeys.Missing(declared, new Dictionary<string, string>(), [], destination: null)!);
     }
 
     [Fact]

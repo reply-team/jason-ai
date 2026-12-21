@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
@@ -202,6 +203,53 @@ public sealed class PluginConfigListingTests
         Assert.Equal(["ACME_CHANNEL_ID", "ACME_CHANNEL_TOKEN"], plugin.Config.Variables);
         Assert.Equal(["sales_token"], plugin.Config.Set);
         Assert.Equal(["sales_webhook_id"], plugin.Config.Missing);
+    }
+
+    /// <summary>
+    /// A channel named with a destination the binding's own check refuses gives no key shaped from it, so nobody is sent to
+    /// set a key no setting admits: what is missing is read by each setting's own key, and the name is in no answer.
+    /// </summary>
+    [Fact]
+    public async Task A_channel_named_with_a_destination_its_binding_refuses_misses_its_settings_by_their_own_keys()
+    {
+        const string Refused = "Sales Team 4c1e";
+        using var id = new Variable("ACME_CHANNEL_ID", null);
+        using var token = new Variable("ACME_CHANNEL_TOKEN", null);
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, prepare: paths =>
+        {
+            TestPlugins.Write(paths, ChannelId, Channel, NoCode);
+            TestPlugins.Grant(paths, ChannelId, env: ["*"]);
+            Name(paths, ChannelId, new JsonObject { ["destination"] = Refused });
+        });
+
+        var (_, listed) = await api.PostAsync(Operations.PluginList, null, Ct);
+
+        var plugin = Assert.Single(JsonSerializer.Deserialize<PluginRegistryDto>(listed, JasonJson.Options)!.Plugins);
+        Assert.Equal(["webhook_id", "token"], plugin.Config.Missing);
+        Assert.DoesNotContain(Refused, listed, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A malformed <c>config</c> section is a problem of the package: the reload that meets it is rejected whole, and the
+    /// snapshot before it, with the settings its manifest declared, stays the one in force.
+    /// </summary>
+    [Fact]
+    public async Task A_malformed_section_rejects_the_reload_and_keeps_the_previous_snapshot()
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, prepare: paths => TestPlugins.Write(paths, Id, Provider, NoCode));
+        var before = await api.PostOkAsync<PluginRegistryDto>(Operations.PluginList, null, Ct);
+        var manifest = Path.Combine(api.Paths.PluginPackageDirectory(Id), "plugin.yaml");
+        await File.WriteAllTextAsync(manifest, Provider.Replace("label: Region", "label: \"\"", StringComparison.Ordinal), Ct);
+
+        var error = await api.PostErrorAsync(Operations.PluginReload, null, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("plugin_reload_rejected", error.Code);
+        var detail = Assert.Single(error.Details!);
+        Assert.Equal(($"{Id}/plugin.yaml#config[1].label", "config_invalid"), (detail.Field, detail.Code));
+        var after = await api.PostOkAsync<PluginRegistryDto>(Operations.PluginList, null, Ct);
+        Assert.Equal(before.Snapshot.Id, after.Snapshot.Id);
+        Assert.False(after.LastReload!.Activated);
+        Assert.Equal(["token", "region", "create_contacts"], Assert.Single(after.Plugins).Config.Declared!.Select(entry => entry.Key));
     }
 
     [Fact]

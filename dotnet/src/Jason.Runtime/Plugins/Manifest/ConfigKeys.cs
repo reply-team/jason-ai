@@ -14,6 +14,17 @@ public sealed record ResolvedConfigKey(ConfigEntry Entry, string? Destination)
 }
 
 /// <summary>
+/// What <see cref="ConfigKeys.Resolve"/> found for a concrete key: the declared setting it is read for, or none; and
+/// whether the answer is unmeasured, where the destination's match never finished, which is a question the call could not
+/// answer and never a refusal of the key.
+/// </summary>
+public sealed record ConfigKeyResolution(ResolvedConfigKey? Key, bool Unmeasured)
+{
+    /// <summary>A key read for no declared setting, measured.</summary>
+    public static ConfigKeyResolution Undeclared { get; } = new(null, Unmeasured: false);
+}
+
+/// <summary>
 /// The keys a manifest's <c>config</c> section declares, read the one way every reader reads them: which declared setting
 /// a concrete key a person writes is for, which of a plugin's settings hold a value, which of the required ones the
 /// plugin will read and nothing gives it, and which of a setting's own texts it holds. No member answers a text a person
@@ -28,15 +39,28 @@ public static class ConfigKeys
     public const string DestinationProperty = "destination";
 
     /// <summary>
+    /// The keywords at a binding's root that would hold its <c>destination</c> beyond that property's own schema. A template
+    /// is read against the property alone, so a binding with any of them takes no template: a destination the property
+    /// admits and the root refuses would give keys no channel can read.
+    /// </summary>
+    private static readonly string[] RootConstraints = ["allOf", "anyOf", "oneOf", "not", "$ref", "enum", "const"];
+
+    /// <summary>The two separators no key a setting is read by may hold: the environment's <c>__</c> and the configuration's <c>:</c>.</summary>
+    private static readonly string[] Separators = ["__", ":"];
+
+    /// <summary>
     /// The declared setting <paramref name="key"/> is read for, or null where it is read for none. First, a setting whose
     /// own key it is, without regard to case, as a configuration key is read; that wins over any template, so a Teams
     /// destination named <c>url</c> reads the key <c>url</c>, the account's own. Then a setting whose template's suffix
     /// ends it, without regard to case, where what stands before the suffix is a destination the binding's own
     /// <c>destination</c> property admits, matched under <paramref name="timing"/>: no pattern is composed for a key, so
-    /// the keys admitted are exactly the ones the plugin reads for a destination a binding may name. The load allows no
-    /// two templates whose suffixes end alike, so at most one can match.
+    /// the keys admitted are exactly the ones the plugin reads for a destination a binding may name. The load allows a
+    /// template only where nothing beyond that property holds the destination, and no two templates whose suffixes end
+    /// alike, so at most one can match. A key holding <c>__</c> or <c>:</c> is read for no template, since no variable of
+    /// the environment could spell it and no settings file could hold it. Where the destination's match never finished,
+    /// the answer is unmeasured: a question this call could not answer, never a refusal of the key.
     /// </summary>
-    public static ResolvedConfigKey? Resolve(PluginManifest manifest, string key, PatternTiming timing)
+    public static ConfigKeyResolution Resolve(PluginManifest manifest, string key, PatternTiming timing)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(key);
@@ -44,17 +68,17 @@ public static class ConfigKeys
 
         if (manifest.Config is not { Count: > 0 } declared || key.Length == 0)
         {
-            return null;
+            return ConfigKeyResolution.Undeclared;
         }
 
         if (declared.FirstOrDefault(entry => string.Equals(entry.Key, key, StringComparison.OrdinalIgnoreCase)) is { } own)
         {
-            return new ResolvedConfigKey(own, null);
+            return new ConfigKeyResolution(new ResolvedConfigKey(own, null), Unmeasured: false);
         }
 
-        if (DestinationSchema(manifest.Binding) is not { } schema)
+        if (DestinationSchema(manifest.Binding) is not { } schema || Separators.Any(separator => key.Contains(separator, StringComparison.Ordinal)))
         {
-            return null;
+            return ConfigKeyResolution.Undeclared;
         }
 
         foreach (var entry in declared)
@@ -65,25 +89,81 @@ public static class ConfigKeys
             }
 
             var destination = key[..^suffix.Length];
-            return SchemaValidator.Validate(JsonValue.Create(destination), schema, timing).Count == 0
-                ? new ResolvedConfigKey(entry, destination)
-                : null;
+            var problems = SchemaValidator.Validate(JsonValue.Create(destination), schema, timing);
+            return problems.Count == 0
+                ? new ConfigKeyResolution(new ResolvedConfigKey(entry, destination), Unmeasured: false)
+                : new ConfigKeyResolution(null, SchemaValidator.Unmeasured(problems));
         }
 
-        return null;
+        return ConfigKeyResolution.Undeclared;
     }
 
     /// <summary>
-    /// The binding's <c>destination</c> property where it is text held to a pattern, the one shape a template can be read
-    /// against; null otherwise.
+    /// The destination a notification channel's binding names, read through the check a key is resolved by: where the
+    /// binding's <c>destination</c> is text and every setting with a template resolves, by the key it would be read by,
+    /// to that setting for that destination. Null otherwise, and then every setting is read by its own key, so no key is
+    /// ever shaped from a name the plugin's binding refuses or no settings file could hold. A destination whose match
+    /// never finished reads as none too: a read is never held up for it.
+    /// </summary>
+    public static string? NamedDestination(PluginManifest manifest, JsonNode? binding, PatternTiming timing)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(timing);
+
+        var templates = (manifest.Config ?? []).Where(entry => entry.DestinationKey is not null).ToList();
+        if (templates.Count == 0 || DestinationOf(binding) is not { } destination)
+        {
+            return null;
+        }
+
+        foreach (var entry in templates)
+        {
+            if (!ReferenceEquals(Resolve(manifest, entry.KeyFor(destination), timing).Key?.Entry, entry))
+            {
+                return null;
+            }
+        }
+
+        return destination;
+    }
+
+    /// <summary>
+    /// The binding's <c>destination</c> property where it is text held to a pattern and nothing beyond it holds the
+    /// destination (<see cref="HeldElsewhere"/>), the one shape a template can be read against; null otherwise.
     /// </summary>
     internal static JsonObject? DestinationSchema(JsonObject? binding) =>
+        TextDestination(binding) is { } destination && HeldElsewhere(binding!, destination) is null ? destination : null;
+
+    /// <summary>The binding's <c>destination</c> property where it is text held to a pattern; null otherwise.</summary>
+    internal static JsonObject? TextDestination(JsonObject? binding) =>
         binding?["properties"] is JsonObject properties
         && properties[DestinationProperty] is JsonObject destination
         && IsText(destination["type"], "string")
         && IsText(destination["pattern"], expected: null)
             ? destination
             : null;
+
+    /// <summary>
+    /// What, beyond the <c>destination</c> property's own schema, holds the destination: a keyword at the binding's root
+    /// that constrains the whole binding, or a reference inside the property, which the property read alone cannot
+    /// resolve. Null where the property says everything, which is the only binding a template is read against.
+    /// </summary>
+    internal static string? HeldElsewhere(JsonObject binding, JsonObject destination)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        return RootConstraints.FirstOrDefault(binding.ContainsKey) is { } keyword
+            ? $"the binding's root holds {keyword}"
+            : HoldsReference(destination) ? "the destination property holds a $ref" : null;
+    }
+
+    private static bool HoldsReference(JsonNode? node) => node switch
+    {
+        JsonObject schema => schema.ContainsKey("$ref") || schema.Any(member => HoldsReference(member.Value)),
+        JsonArray list => list.Any(HoldsReference),
+        _ => false,
+    };
 
     /// <summary>
     /// The keys under <c>Plugins:Config:&lt;id&gt;</c> that hold a value in force, declared or not: names spelled as in
@@ -134,8 +214,8 @@ public static class ConfigKeys
     /// <param name="declared">The manifest's settings.</param>
     /// <param name="config">The plugin's configuration as the load froze it; a key is matched without regard to case.</param>
     /// <param name="variables">The variables <see cref="PresentVariables"/> found.</param>
-    /// <param name="binding">The binding the plugin is named with as a notification channel; null where it is not named.</param>
-    public static IReadOnlyList<string>? Missing(IReadOnlyList<ConfigEntry>? declared, IReadOnlyDictionary<string, string> config, IReadOnlyCollection<string> variables, JsonNode? binding)
+    /// <param name="destination">The destination the plugin's channel is named with, as <see cref="NamedDestination"/> reads it; null where it names none.</param>
+    public static IReadOnlyList<string>? Missing(IReadOnlyList<ConfigEntry>? declared, IReadOnlyDictionary<string, string> config, IReadOnlyCollection<string> variables, string? destination)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(variables);
@@ -145,7 +225,6 @@ public static class ConfigKeys
             return null;
         }
 
-        var destination = DestinationOf(binding);
         var missing = new List<string>();
         foreach (var entry in declared.Where(entry => entry.Required))
         {
@@ -167,7 +246,7 @@ public static class ConfigKeys
     /// </summary>
     /// <param name="entry">The declared setting.</param>
     /// <param name="config">The plugin's configuration as the load froze it; a key is matched without regard to case.</param>
-    /// <param name="destination">The destination the plugin's channel is named with; null where it names none.</param>
+    /// <param name="destination">The destination the plugin's channel is named with, as <see cref="NamedDestination"/> reads it; null where it names none.</param>
     public static string? Chosen(ConfigEntry entry, IReadOnlyDictionary<string, string> config, string? destination)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -178,8 +257,8 @@ public static class ConfigKeys
             : null;
     }
 
-    /// <summary>The destination a notification channel's binding names, where its <c>destination</c> is text; null otherwise.</summary>
-    public static string? DestinationOf(JsonNode? binding) =>
+    /// <summary>The destination a notification channel's binding names, where its <c>destination</c> is text, unchecked; null otherwise.</summary>
+    private static string? DestinationOf(JsonNode? binding) =>
         binding is JsonObject named && named[DestinationProperty] is JsonValue value && value.TryGetValue<string>(out var text)
             ? text
             : null;
