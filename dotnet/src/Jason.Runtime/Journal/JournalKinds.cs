@@ -165,8 +165,9 @@ public static partial class JournalKinds
 
     /// <summary>
     /// One notification plugin was named as a channel, or named again, by <c>notification.name</c> through the settings
-    /// writer: the setting's path, and the names of the binding's properties before and after — never a value, since a
-    /// topic on a public server is as good as a password.
+    /// writer: the setting's path, and before and after the names of the binding's properties its plugin's schema declares
+    /// and a count of the others — never a value, since a topic on a public server is as good as a password, nor a name a
+    /// schema left open, which can be a person's own text.
     /// </summary>
     public const string NotificationChannelNamed = "notification_channel_named";
 

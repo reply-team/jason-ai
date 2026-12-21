@@ -39,8 +39,9 @@ namespace Jason.Runtime.Notifications;
 /// <para>
 /// <b>In force, or put back — the switch's order.</b> Where the section in force does not then hold the binding asked for,
 /// the act is refused as <c>setting_not_in_force</c> and the file is put back. Every act that changes the binding in force
-/// is journaled as <c>notification_channel_named</c> by the names of its properties, never their values — a topic on a
-/// public server is as good as a password — the line saved inside the writer's act.
+/// is journaled as <c>notification_channel_named</c> by the names of the properties the plugin's binding schema declares,
+/// and a count of the rest, never their values — a topic on a public server is as good as a password, and a name a schema
+/// left open can be a person's own text — the line saved inside the writer's act.
 /// </para>
 /// </remarks>
 public sealed class NotificationNaming(
@@ -125,14 +126,15 @@ public sealed class NotificationNaming(
 
                     if (before is null || !JsonNode.DeepEquals(before, now))
                     {
+                        var declared = Declared(registry.Snapshot.Find(channel!)?.Manifest.Binding);
                         journal.Append(
                             db,
                             actor,
                             JournalKinds.NotificationChannelNamed,
                             campaign: null,
                             key: setting,
-                            old: before is null ? null : Properties(before),
-                            updated: Properties(now),
+                            old: before is null ? null : Properties(before, declared),
+                            updated: Properties(now, declared),
                             reason: reason);
                         await db.SaveChangesAsync(token).ConfigureAwait(false);
                     }
@@ -172,11 +174,23 @@ public sealed class NotificationNaming(
     private static JsonNode? Named(NotificationsOptions options, string channel) =>
         options.Plugins.TryGetValue(channel, out var entry) ? entry.Binding ?? new JsonObject() : null;
 
-    /// <summary>A binding as its line records it: the names of its properties, in ordinal order, never their values.</summary>
-    private static JsonObject Properties(JsonNode binding) =>
-        new()
+    /// <summary>The names a binding schema declares under <c>properties</c>: none where the plugin has no schema.</summary>
+    private static HashSet<string> Declared(JsonObject? schema) =>
+        new((schema?["properties"] as JsonObject ?? []).Select(property => property.Key), StringComparer.Ordinal);
+
+    /// <summary>
+    /// A binding as its line records it: the names of its properties the schema declares, in ordinal order, and how many
+    /// others it holds, never a value. A schema may leave its properties open, and a name it does not declare is the
+    /// person's own text, so it is counted and never named.
+    /// </summary>
+    private static JsonObject Properties(JsonNode binding, HashSet<string> declared)
+    {
+        var names = (binding as JsonObject ?? []).Select(member => member.Key).ToList();
+        return new JsonObject
         {
             ["properties"] = new JsonArray(
-                [.. (binding as JsonObject ?? []).Select(member => member.Key).Order(StringComparer.Ordinal).Select(name => (JsonNode?)JsonValue.Create(name))]),
+                [.. names.Where(declared.Contains).Order(StringComparer.Ordinal).Select(name => (JsonNode?)JsonValue.Create(name))]),
+            ["undeclared"] = names.Count(name => !declared.Contains(name)),
         };
+    }
 }

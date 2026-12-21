@@ -188,8 +188,8 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   reserved `notification_sent` line. One channel, the toast or a named plugin, is turned on or off by
   `notification.enable` and `notification.disable`, written through the runtime's one writer of the settings file and
   journaled as `notification_channel_updated`; a plugin is named as one, with the binding that says where it delivers,
-  by `notification.name` through the same writer, journaled as `notification_channel_named` by the binding's property
-  names and never its values; and one channel is sent a test by `notification.test`, tried once inside the request,
+  by `notification.name` through the same writer, journaled as `notification_channel_named` by the property names its
+  schema declares, the rest counted, and never its values; and one channel is sent a test by `notification.test`, tried once inside the request,
   journaled as its own `notification_tested` line and counted toward nothing; notifications as a whole stay a line of
   that file. `docs/notifications.md` is the contract.
 - Projects and preferences: every campaign is in exactly one project — the default one, which every installation has,

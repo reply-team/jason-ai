@@ -2,6 +2,6 @@
   "kind": "notification_channel_named",
   "version": 1,
   "case": "a channel named again with a binding that has no property",
-  "body": { "key": "Notifications:Plugins:pushover:Binding", "old": { "properties": ["destination"] }, "new": { "properties": [] } },
+  "body": { "key": "Notifications:Plugins:pushover:Binding", "old": { "properties": ["destination"], "undeclared": 0 }, "new": { "properties": [], "undeclared": 0 } },
   "expect": "valid"
 }

@@ -2,6 +2,6 @@
   "kind": "notification_channel_named",
   "version": 1,
   "case": "a notification plugin nothing named before is named with its binding",
-  "body": { "key": "Notifications:Plugins:ntfy:Binding", "old": null, "new": { "properties": ["server", "topic"] } },
+  "body": { "key": "Notifications:Plugins:ntfy:Binding", "old": null, "new": { "properties": ["server", "topic"], "undeclared": 0 } },
   "expect": "valid"
 }

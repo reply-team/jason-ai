@@ -34,6 +34,9 @@ public class NotificationNameTests
     /// <summary>A plugin that needs a chat too, and takes it as a number or as text, as an id the settings file reads back is.</summary>
     private const string Phone = "phone";
 
+    /// <summary>A plugin whose binding declares a topic and leaves its other properties open, as the schema dialect allows.</summary>
+    private const string Open = "open-room";
+
     /// <summary>A plugin whose binding takes no property at all: its account is all secrets.</summary>
     private const string Quiet = "quiet-box";
 
@@ -89,7 +92,7 @@ public class NotificationNameTests
         var line = Assert.Single((await LinesAsync(api)).Items);
         Assert.Equal($"Notifications:Plugins:{Chat}:Binding", line.Key);
         Assert.Null(line.Old);
-        Assert.Equal("""{"properties":["chat"]}""", line.New!.ToJsonString());
+        Assert.Equal("""{"properties":["chat"],"undeclared":0}""", line.New!.ToJsonString());
         Assert.Equal("the team's room", line.Reason);
         Assert.Equal(("human", "ada"), (line.Actor.Type.ToString().ToLowerInvariant(), line.Actor.Id));
         Assert.Null(line.CampaignId);
@@ -97,7 +100,8 @@ public class NotificationNameTests
 
     /// <summary>
     /// A channel named again has its binding replaced whole, never merged, and its switch left as it stands: a channel a
-    /// person turned off stays off. The line names the properties before and after.
+    /// person turned off stays off. The line says the properties before and after; this plugin's binding has no schema, so
+    /// it declares none of them and the line counts them.
     /// </summary>
     [Fact]
     public async Task Naming_again_replaces_the_binding_whole_and_leaves_the_switch_as_it_stands()
@@ -112,8 +116,8 @@ public class NotificationNameTests
         Assert.False(InForce(api).Plugins[Ready].Enabled);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"topic":"alerts"}"""), InForce(api).Plugins[Ready].Binding));
         var line = Assert.Single((await LinesAsync(api)).Items);
-        Assert.Equal("""{"properties":["server","topic"]}""", line.Old!.ToJsonString());
-        Assert.Equal("""{"properties":["topic"]}""", line.New!.ToJsonString());
+        Assert.Equal("""{"properties":[],"undeclared":2}""", line.Old!.ToJsonString());
+        Assert.Equal("""{"properties":[],"undeclared":1}""", line.New!.ToJsonString());
     }
 
     /// <summary>The binding already in force is the binding asked for: nothing is written and the chronicle says nothing.</summary>
@@ -149,7 +153,7 @@ public class NotificationNameTests
         Assert.True(InForce(api).Plugins[Quiet].Enabled);
         var line = Assert.Single((await LinesAsync(api)).Items);
         Assert.Null(line.Old);
-        Assert.Equal("""{"properties":[]}""", line.New!.ToJsonString());
+        Assert.Equal("""{"properties":[],"undeclared":0}""", line.New!.ToJsonString());
     }
 
     /// <summary>
@@ -397,6 +401,26 @@ public class NotificationNameTests
         Assert.DoesNotContain(Sentinel, chronicle, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A binding's schema may leave its properties open, and a name it does not declare can be a person's own text, an
+    /// address say: the line names only the properties the schema declares and counts the rest, so such a name never
+    /// travels. Breaks if the line names whatever a binding holds.
+    /// </summary>
+    [Fact]
+    public async Task The_line_names_the_properties_the_schema_declares_and_counts_the_rest()
+    {
+        await using var api = await StartAsync();
+        const string Address = "someone@example.com";
+
+        await api.PostOkAsync<NotificationsInfo>(
+            Operations.NotificationName, new { channel = Open, binding = new JsonObject { ["topic"] = "alerts", [Address] = true }, actor = Ada }, Ct);
+
+        var line = Assert.Single((await LinesAsync(api)).Items);
+        Assert.Equal("""{"properties":["topic"],"undeclared":1}""", line.New!.ToJsonString());
+        var (_, chronicle) = await api.PostAsync(Operations.JournalList, new { }, Ct);
+        Assert.DoesNotContain(Address, chronicle, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_exchanges_are_recorded()
     {
@@ -444,6 +468,7 @@ public class NotificationNameTests
                     Notifier(Phone, "binding:\n  type: object\n  properties:\n    chat:\n      type: [integer, string]\n  required: [chat]\n  additionalProperties: false\n"),
                     Delivers);
                 TestPlugins.Write(paths, Quiet, Notifier(Quiet, "binding:\n  type: object\n  properties: {}\n  additionalProperties: false\n"), Delivers);
+                TestPlugins.Write(paths, Open, Notifier(Open, "binding:\n  type: object\n  properties:\n    topic:\n      type: string\n"), Delivers);
             },
             configureServices: services => services.PostConfigure<NotificationsOptions>(notifications => notifications.Enabled = allOn),
             configurationBuilt: configurationBuilt);

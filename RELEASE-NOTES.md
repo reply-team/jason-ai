@@ -113,8 +113,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   as a notification would check it, and one that would not be tried is refused with nothing written.
   `jason notification test <channel> --actor human:<Name>` sends one channel, the toast or a named plugin, a test now
   and says what it did: delivered, or failed with the code and the detail. A test counts toward nothing. The journal records
-  each act by a kind of its own, `notification_channel_named`, by the names of the binding's properties and never
-  their values, and `notification_tested`, and the journal forwarder 1.10.0 declares both, so a person can grant them.
+  each act by a kind of its own, `notification_channel_named`, by the names of the binding's properties the plugin
+  declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder 1.10.0 declares both, so a person can grant them.
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 
 ## Fixed since 0.52.4

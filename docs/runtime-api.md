@@ -671,7 +671,7 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   answers the `notifications` section of `system.info` once the binding is in force; the settings file's own refusals
   and `setting_not_in_force` are answered as for `profile.set_default`. It is written while `Notifications:Enabled` is
   `false`. Each change of the binding in force is journaled as `notification_channel_named`, by the names of the
-  binding's properties and never their values, and `system.info` never carries a binding. From inside a run it is
+  binding's properties its plugin's schema declares and a count of the others, never their values, and `system.info` never carries a binding. From inside a run it is
   `403` `decided_inside_a_run`.
 
   `notification.test` takes the `channel`, `toast` or a named plugin's id, and answers `200` whatever the channel did:
