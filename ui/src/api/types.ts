@@ -181,7 +181,65 @@ export type ListedPlugin = {
     /** `valid` or `unavailable`. */
     status: string;
     problems: PluginProblem[];
+    /** The schema a binding to this plugin must satisfy, as its manifest declares it; null where it declares none. */
+    binding_schema?: Record<string, unknown> | null;
+    /** The settings the manifest declares and which keys are set, never a value; absent from a runtime before them. */
+    config?: PluginConfig;
 };
+
+/**
+ * A plugin's settings as `plugin.list` says them: the manifest's entries (null where it has no section), every key that
+ * holds a value in force, the declared variables granted and present, and each required key it will read that neither
+ * gives (null where nothing is declared). Names only: no member can hold a value.
+ */
+export type PluginConfig = {
+    declared: PluginConfigEntry[] | null;
+    set: string[];
+    variables: string[];
+    missing: string[] | null;
+};
+
+/** One setting a manifest declares. `label`, `help` and `values` are the package author's text, shown as text only. */
+export type PluginConfigEntry = {
+    key: string;
+    label: string;
+    secret: boolean;
+    required: boolean;
+    help: string | null;
+    variable: string | null;
+    /** The key read instead where the binding names a destination: `{destination}` and a suffix. */
+    destination_key: string | null;
+    /** The only texts it takes, 2 to 16; `["true","false"]` exactly is a switch. */
+    values?: string[] | null;
+};
+
+/** `plugin.set_config`: one setting's value, which travels in this body and nowhere else. */
+export type PluginSetConfigRequest = { plugin_id: string; key: string; value: string };
+
+/** `plugin.unset_config`. */
+export type PluginUnsetConfigRequest = { plugin_id: string; key: string };
+
+/** `notification.name`: a plugin named as a channel with its binding, replaced whole. */
+export type NotificationNameRequest = { channel: string; binding: Record<string, string> };
+
+/** `notification.test`. */
+export type NotificationTestRequest = { channel: string };
+
+/** What one channel did with one notification, as a journal line records it. */
+export type ChannelOutcome = {
+    channel: string;
+    kind: string;
+    /** `delivered`, `silenced`, `failed` or `not_attempted`. */
+    outcome: string;
+    code?: string;
+    class?: string;
+    reason?: string;
+    detail?: string;
+    attempts?: number;
+};
+
+/** `notification.test`'s answer: the test's id, whether the channel is switched on, and what it did. */
+export type NotificationTestResponse = { notification_id: string; on: boolean; channel: ChannelOutcome };
 
 /** One problem a manifest or a load has, with the runtime's words. */
 export type PluginProblem = { code: string; path: string | null; message: string };

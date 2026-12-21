@@ -101,6 +101,16 @@ describe('the state word', () => {
         });
     });
 
+    it('is Cannot deliver after a failed test newer than the last real delivery, and Working once a later one arrives', () => {
+        const test = { outcome: 'failed', code: 'unauthorized', reason: null, at: '2026-10-02T00:00:00Z', test: true };
+        const delivered = channel({ outcome: 'delivered', at: '2026-10-01T00:00:00Z' });
+        const standing = standingOf(facts({ plugin: allowed, channel: delivered, tested: test }));
+        expect(standing.state).toBe('cannot_deliver');
+        expect(standing.undelivered).toEqual({ what: 'failed', reason: 'unauthorized', at: '2026-10-02T00:00:00Z' });
+        const later = channel({ outcome: 'delivered', at: '2026-10-03T00:00:00Z' });
+        expect(standingOf(facts({ plugin: allowed, channel: later, tested: test })).state).toBe('working');
+    });
+
     it('is Cannot deliver for a subscriber whose run is tried again', () => {
         const crm = plugin({ id: 'crm', kind: 'subscriber' });
         const kind: SubscriptionKind = {

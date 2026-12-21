@@ -6,6 +6,7 @@ import type {
     ReleasedPlugin,
     SubscriptionKind,
 } from '../api/types';
+import { deliveryOf, type Delivery } from './plugins-contract';
 
 // The Plugins page's reading of what the runtime says, pure: which state word a plugin takes, what it still needs from the
 // person, and what it asks for, entry by entry. Every fact is the runtime's (`plugin.list`, `system.info`,
@@ -64,6 +65,8 @@ export interface PluginFacts {
     kinds: SubscriptionKind[];
     /** The declared settings not set yet, by their labels; empty while the runtime says nothing of settings. */
     settingsMissing: string[];
+    /** The channel's newest test, where the page read one: the newer of it and the last real notification decides. */
+    tested?: Delivery | null;
 }
 
 const sameHost = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -131,11 +134,12 @@ export function standingOf(facts: PluginFacts): Standing {
         ...(plugin.kind === 'notification' && channel === null ? [{ what: 'channel' } as const] : []),
     ];
     const retrying = facts.kinds.find((kind) => kind.in_flight?.retry_at != null);
+    const last = channel === null ? null : deliveryOf(channel, facts.tested ?? null);
     const undelivered: Undelivered | null =
         channel?.readiness === 'binding_invalid'
             ? { what: 'binding', detail: channel.readiness_detail ?? null }
-            : channel?.outcome === 'failed'
-              ? { what: 'failed', reason: channel.reason, at: channel.at }
+            : last?.outcome === 'failed'
+              ? { what: 'failed', reason: last.reason ?? last.code, at: last.at }
               : retrying !== undefined
                 ? { what: 'retrying', kind: retrying.kind, at: retrying.in_flight?.retry_at ?? null }
                 : null;
