@@ -252,33 +252,35 @@ describe('a plugin that writes facts', () => {
 });
 
 describe('the package acts, where the desktop carries them', () => {
-    it('installs from the catalog by the desktop and reads the plugins again', async () => {
+    /** The desktop's package members, as `setup` carries them, each answering what the command printed. */
+    function carrying(install: (id: string) => Promise<object>) {
         const desktop = chatDesktop();
-        const installed: string[] = [];
-        Object.assign(desktop, {
-            plugins: {
-                install: async (id: string) => {
-                    installed.push(id);
-                    return { load: 'activated' };
-                },
-                update: async () => ({ load: 'activated' }),
-                remove: async () => ({ load: 'activated' }),
-                catalog: async () => ({
-                    plugins: [
-                        {
-                            id: 'pager-push',
-                            name: 'Pager push',
-                            state: 'ready',
-                            kind: 'notification',
-                            description: 'Pushes.',
-                        },
-                        { id: 'crm-notes', name: 'CRM notes', state: 'ready', kind: 'subscriber' },
-                        { id: 'later-one', name: 'Later one', state: 'coming_soon', kind: 'provider' },
-                    ],
-                }),
-            },
+        Object.assign(desktop.setup, {
+            installPlugin: install,
+            updatePlugins: async () => ({ release: '0.0.0', plugins: [], load: 'activated' }),
+            removePlugin: async (id: string) => ({ id, directory: 'x', removed: true, load: 'activated' }),
+            pluginCatalog: async () => ({
+                catalog: 'store',
+                generated_at: null,
+                skipped: 0,
+                plugins: [
+                    { id: 'pager-push', name: 'Pager push', state: 'ready', kind: 'notification', tags: [] },
+                    { id: 'crm-notes', name: 'CRM notes', state: 'ready', kind: 'subscriber', tags: [] },
+                    { id: 'later-one', name: 'Later one', state: 'coming_soon', kind: 'provider', tags: [] },
+                ],
+            }),
         });
-        const { fake } = inDesktop(desktop);
+        return desktop;
+    }
+
+    it('installs from the catalog by the desktop and reads the plugins again', async () => {
+        const installed: string[] = [];
+        const { fake } = inDesktop(
+            carrying(async (id) => {
+                installed.push(id);
+                return { id, version: '1.0.0', placed: 'new', load: 'activated' };
+            }),
+        );
         await openPlugins();
         const catalog = section('From the catalog');
         await waitFor(() => expect(words(catalog)).toContain('Pager push'));
@@ -289,5 +291,22 @@ describe('the package acts, where the desktop carries them', () => {
         await waitFor(() => expect(installed).toEqual(['pager-push']));
         await waitFor(() => expect(callsBeyondStart(fake, 'plugin.list').length).toBeGreaterThan(lists));
         expect(within(page()).getByRole('button', { name: 'Update all (1)' })).toBeTruthy();
+    });
+
+    it('says a refusal the command printed in its own words', async () => {
+        inDesktop(
+            carrying(async () => ({
+                error: {
+                    code: 'plugin_not_published',
+                    message: 'This release does not publish pager-push.',
+                    retryable: false,
+                },
+            })),
+        );
+        await openPlugins();
+        const catalog = section('From the catalog');
+        await waitFor(() => expect(words(catalog)).toContain('Pager push'));
+        fireEvent.click(within(catalog).getByRole('button', { name: 'Install' }));
+        await waitFor(() => expect(words(page())).toContain('This release does not publish pager-push.'));
     });
 });

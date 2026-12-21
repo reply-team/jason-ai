@@ -29,7 +29,7 @@ import {
     type PluginState,
     type Standing,
 } from './plugins-model';
-import { packageActs, type Catalog, type PackageOutcome } from './plugins-seam';
+import { packageActs, type Catalog, type PackageOutcome, type PackageRefusal } from './plugins-seam';
 import { pluginFacts, pluginRegistry, subscribedKinds } from './plugins-state';
 import { here, messageOf } from './state';
 import { readUnavailable } from './unavailable';
@@ -97,7 +97,8 @@ export async function readPlugins(): Promise<void> {
             ? Promise.resolve()
             : list()
                   .then((answer) => {
-                      if (mine === reads) catalog.value = answer;
+                      // A catalog that cannot be read (offline, say) is no catalog: the release's own list stands in.
+                      if (mine === reads) catalog.value = 'error' in answer ? null : answer;
                   })
                   .catch(() => undefined),
     ]);
@@ -119,9 +120,14 @@ async function run(key: string, work: () => Promise<string | null>): Promise<voi
 }
 
 /** What a package act printed, said as the page says it: a refusal is thrown, so it is said as one. */
-function settled(outcome: PackageOutcome, done: string): string {
-    if (outcome.error) throw new Error(outcome.error.message ?? outcome.error.code ?? t('plugins.act.refused'));
-    return done;
+function settled(outcome: PackageOutcome | PackageRefusal, done: string): string {
+    if (outcome.error) throw new Error(outcome.error.message || outcome.error.code || t('plugins.act.refused'));
+    const failed = ('plugins' in outcome ? (outcome.plugins ?? []) : []).filter((each) => each.state === 'failed');
+    if (failed.length > 0)
+        throw new Error(
+            failed.map((each) => t('plugins.update.failed', { id: each.id, reason: each.reason ?? '' })).join(' '),
+        );
+    return 'load' in outcome && outcome.load === 'at_next_start' ? `${done} ${t('plugins.act.atNextStart')}` : done;
 }
 
 const page = (id?: string) => here().dock.page({ screen: 'plugins', ...(id === undefined ? {} : { id }) });
@@ -564,11 +570,11 @@ function catalogView(): Html | null {
         listed !== null
             ? listed.plugins
                   .filter((each) => each.state === 'ready' && !installed.has(each.id))
-                  .map((each) => ({ id: each.id, name: each.name, description: each.description ?? null }))
+                  .map((each) => ({ id: each.id, name: each.name, kind: each.kind as string | null }))
             : notInstalled(shell.info.value?.released_plugins ?? null).map((each) => ({
                   id: each.id,
                   name: each.id,
-                  description: null,
+                  kind: null,
               }));
     const soon = listed?.plugins.filter((each) => each.state === 'coming_soon').map((each) => each.name) ?? [];
     if (offered.length === 0 && soon.length === 0) return null;
@@ -582,7 +588,7 @@ function catalogView(): Html | null {
                 (each) =>
                     html`<div class="pl-tile">
                         <div class="pl-name">${each.name}</div>
-                        ${each.description === null ? null : html`<div class="pl-line">${each.description}</div>`}
+                        ${each.kind === null ? null : html`<div class="pl-meta">${t(kindKey(each.kind))}</div>`}
                         ${
                             install === null
                                 ? html`<div class="pl-line">

@@ -640,8 +640,10 @@ and how it stands against the release.
 Three things the page cannot do in this version, and says so where they would stand: list the settings a plugin takes
 and which are set, or set one (its guide says which keys to write in the settings file); name a plugin as a notification
 channel (the settings file does); and send a test message. Installing, updating and removing a package, and the
-catalog's names, descriptions and what is coming soon, are offered where the desktop carries those acts; where it does
-not, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`.
+catalog's names, kinds and what is coming soon, are offered where the desktop carries those acts, which run its own
+`jason plugin install`, `update`, `remove` and `search`; a refusal is said in the command's own words, and a catalog that
+cannot be read, offline say, is the release's own list. Where the desktop does not carry them, each package the release
+publishes is shown with the command that installs it, `jason plugin install <id>`.
 
 ## Notifications in Settings
 

@@ -621,6 +621,8 @@ export const en = {
     'plugins.act.rewind': 'Send earlier facts…',
     'plugins.act.sendAgain': 'Send again',
     'plugins.act.refused': 'The desktop did not say why.',
+    'plugins.act.atNextStart': 'Jason was not running: it loads the plugins when it next starts.',
+    'plugins.update.failed': '{id} was not updated: {reason}',
     'plugins.line.needsSetup': 'Left to do: {what}.',
     'plugins.line.failed': 'The last notification did not arrive {when}: {reason}',
     'plugins.line.binding': 'Its channel is named in a way it does not take: {detail}',
