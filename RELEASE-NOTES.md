@@ -104,8 +104,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   chain, HubSpot first unless `Subscriptions:Order` says otherwise, so a line the first one fails is withheld from the
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
-- **A Plugins page takes a plugin from its installation to a working channel.** The console, in Jason Desktop and in a
-  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you or
+- **A Plugins page takes a plugin from its installation to a working channel.** The console in Jason Desktop gains
+  **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you or
   have an update. The page is one list, of every installed plugin, every package this release publishes and you have not
   installed, and what the catalog says is coming soon, each with its description and its kind, with a search that
   narrows it by every word typed and six filters with their counts above it (**Needs setup**, **Cannot deliver**,
@@ -122,7 +122,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   your own, as Microsoft Teams, ntfy and the journal forwarder may, **Allow a host of your own** grants it from the page.
   In Jason Desktop, **Install**, **Update** and **Update all** act on the packages this release publishes, from each
   row, and **Remove** on any installed package, one this release does not publish said as one that cannot be put back
-  from the page; in a browser, each package not installed shows the command `jason plugin install <id>`. In Jason
+  from the page; in a desktop of an earlier version, each package not installed shows the command `jason plugin install <id>`. In Jason
   Desktop, **Find a plugin in a new chat**, beside the search, opens a chat that asks what you want Jason to work with,
   where the AI suggests a plugin from the catalog and installs one only on your yes. Every other act is a command a person or an agent could type, and
   the page runs it through the runtime in your name. The Connect panel's four plugin cards, for Slack, Telegram, ntfy

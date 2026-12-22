@@ -622,7 +622,7 @@ of every installed plugin, every package the running release publishes and this 
 (`system.info`), the only packages `jason plugin install` places, and every entry the catalog says is coming soon. A row
 shows the plugin's name, by its manifest's name for one installed, which opens its own page, and by the catalog's name
 for the others, or the release's id where the catalog was not read; one line of description under it, the manifest's or
-the catalog's; its kind in a person's words (**Outreach** for a provider, **Notifications**, **CRM and data** for a
+the catalog's, cut with an ellipsis where it is longer, its whole text the line's title; its kind in a person's words (**Outreach** for a provider, **Notifications**, **CRM and data** for a
 subscriber); its state; and its acts. An installed plugin takes one state word, the first that applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
 **Cannot deliver** (its channel's last notification or last test failed, the newer of the two, its channel's binding is refused, a run of a kind it is
 told about failed in it and is tried again, or the last run of such a kind that ended failed in it, until a later run of
@@ -643,7 +643,8 @@ a newer package. A package not installed says it is in this version of Jason, an
 Above the list, a search field narrows it as you type: the text is cut into words, and a row stays when every word is
 found, case ignored, anywhere inside its name, its id, its description, its kind's word or the catalog's keywords for
 it; inside a group a row whose name or id holds a word comes before one found by the rest alone, and a search that leaves
-no row says so. On the same line, at its right, **Find a plugin in a new chat**, with "Tell Jason what you need and it
+no row says so, or, where only entries coming soon that Coming soon leaves out match it, says how many do and offers
+**Show them**. On the same line, at its right, **Find a plugin in a new chat**, with "Tell Jason what you need and it
 suggests a plugin." under it, opens a new chat about no campaign, begun to find a plugin: Jason Desktop starts it with
 the word `plugin`, its turns tell the agent to offer one as the skill `offering-a-plugin` says and to install one only
 on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. It is drawn only where
@@ -652,9 +653,11 @@ a search that leaves no row names it. Under it, six filters, each with its count
 (Cannot deliver and Unavailable), **Update available** (an installed plugin the release publishes newer, whatever its
 state), **Working** (Working and Off, a row whose own word still says Off), **Not installed** and **Coming soon**. A row
 is shown when one ticked filter matches it and the search holds it. Each visit of the list starts with every filter
-ticked but Coming soon and the search empty; what you tick and type is kept in the page's memory for that visit alone,
+ticked but Coming soon and the search empty; what you tick and type is kept in the page's memory for that visit alone, and goes when the screen is taken off,
 and nothing is stored or asked of the runtime as you type. While Coming soon is not ticked and entries are coming, a
-quiet line under the list says how many and **Show them** ticks it. The list is in fixed groups, each under a thin
+quiet line under the list says how many (those the search finds, once words are typed) and **Show them** ticks it. Where
+nothing is installed, the release publishes nothing here and the catalog was not read, the list says that no plugin is
+installed. The list is in fixed groups, each under a thin
 caption and none drawn empty: **Needs you** (Cannot deliver and Unavailable, then Needs setup), **Update available**
 (the installed plugins with an update not in the first), **Installed**, **Not installed** and **Coming soon**; inside a
 group the installed plugins are in the order of their state words, then by name, and the others in the release's or the
@@ -737,9 +740,10 @@ the runtime's refusal of the reload, where it refused. Removing a package this r
 own say, is asked and said as one that cannot be put back from the page; its settings and grants stay either way; a
 removal made from the list stays on the list. The catalog is read once each time the page is shown, and again after an
 install or an update; the description of each package not installed is asked of it one at a time (`jason plugin info`),
-and that of each entry coming soon once Coming soon is ticked, and a description read is kept while the console runs.
+and that of each entry coming soon once Coming soon is ticked, and a description read is kept while the console runs; one
+the desktop refused or answered empty is not asked again until the visit ends.
 Where the catalog cannot be read, the installed plugins and the release's packages are still drawn, nothing is coming
-soon, and one quiet line under the list says the catalog could not be read. In a browser, or a desktop of an earlier
+soon, and one quiet line under the list says the catalog could not be read. In a desktop of an earlier
 version, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`,
 and no row has Remove or Update.
 

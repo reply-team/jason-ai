@@ -907,7 +907,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 working channel; [ui.md](ui.md#plugins) says what each part of it shows. It is one list, with a search and six filters
 above it, of the plugins installed here, each with one state word (**Needs setup**, **Cannot deliver**, **Unavailable**,
 **Off**, **Working**), of what the release publishes and is not installed yet, with **Install**, and of what the catalog
-says is coming soon, in fixed groups, those that wait on you first; every installed row has **Remove**. A plugin's own page takes a person through its
+says is coming soon, in fixed groups, those that wait on you first; every installed row has **Remove**. Beside the search, **Find a plugin in a new chat** makes the chat for picking a
+plugin, where Jason Desktop takes one ([Conversations](#conversations)). A plugin's own page takes a person through its
 **Settings**, the **Access** it asks for, for a notification plugin its channel and a **Check** with a test
 notification, and for a subscriber what it writes.
 
