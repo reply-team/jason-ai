@@ -1,14 +1,16 @@
 /**
- * The offer to restart a runtime of an earlier version, on macOS: a new Jason dragged over the old one while the old
- * version's runtime runs replaces the file that runtime was started from and leaves the runtime running. The new version's
- * plugin packages are not placed under it: the earlier runtime may refuse them, and a plugin replaced under it fails until it is
- * restarted. So the machine set-up (`machine-setup.ts`) looks here before it places anything, and where this application's
+ * The offer to restart a runtime of an earlier version, on macOS: a new Jason dragged over the old one replaces the file
+ * the old version's runtime was started from and leaves that runtime running in the background, whether or not a window is
+ * open. The new version's plugin packages are not placed under it: the earlier runtime may refuse them, and a plugin
+ * replaced under it fails until it is restarted. So the machine set-up (`machine-setup.ts`) looks here before it places anything, and where this application's
  * own runtime (`own-runtime.ts`) runs, answers and is of an earlier version than the application, the person is asked:
  *
  * - **Restart** stops that runtime as the window's own update stops it, `jason runtime stop`, on the update's behalf
  *   (`--start-owed`), so the CLI's note that a start is owed stands from the stop until a runtime runs again. The set-up then
- *   runs with no runtime up, and the runtime the note owes is started from the carried file. A Desktop that ends in between
- *   leaves the note, and its next start does the rest.
+ *   runs with no runtime up, and one is started from the carried file. A Desktop that ends in between leaves the note, and
+ *   its next start does the rest. That stop kills no work: an agent's run goes on and reports to the next runtime, or is
+ *   tried again by its lease and heartbeat, and a provider's act whose answer was lost is settled by its operation's own rule
+ *   (`docs/work-execution.md`, "Stopping and restarting"), which may leave it to a person. The question says so.
  * - **Later**, a box closed with its window or never shown, a stop that failed and a runtime that stopped answering all hold
  *   the set-up whole: nothing is placed, nothing is recorded as done, and the next start asks again.
  *
@@ -20,6 +22,7 @@
 import { comesBefore } from './host-version.ts';
 import { stopOwnRuntime, unansweredWords, whoseRuntime, type OwnRuntimeDeps, type StopOutcome, type Unanswered } from './own-runtime.ts';
 import { runtimeVersionIn } from './setup-model.ts';
+import { workUnderWay } from './updates.ts';
 
 /** What the look found: this application's own runtime of an earlier version, one that did not answer, or nothing to ask about. */
 export type EarlierLook = { kind: 'earlier'; runtime: string } | { kind: 'unanswered' } | { kind: 'clear' };
@@ -69,7 +72,7 @@ export function earlierRuntimeQuestion(runtime: string, version: string): { type
     return {
         type: 'question',
         message: `Restart Jason’s runtime to finish the update to Jason ${to}?`,
-        detail: `Jason’s runtime is still ${from}. Restart stops it first, which ends a running turn and the work in progress, and starts it again as ${to}. Later leaves it running with the plugins it has, and nothing of ${to} is set up until it is restarted.`,
+        detail: `Jason’s runtime is still ${from}. Restart stops it and starts it again as ${to}: ${workUnderWay}. Later leaves it running with the plugins it has, and nothing of ${to} is set up until it is restarted.`,
         buttons: ['Restart', 'Later'],
         defaultId: 1,
         cancelId: 1,

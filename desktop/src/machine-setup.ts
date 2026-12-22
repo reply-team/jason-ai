@@ -23,7 +23,7 @@
  *   or the note that a start is owed stands (`<data>/run/start-owed.json`, §9), one is started from the carried file
  *   (`jason runtime start`): in Demo as in Live, and on Put Back alike, since whoever asked for the stop starts a runtime
  *   again. A start that runs no routine pays the note alone (`payOwedStart`); the desktop never writes one.
- * - **Never under a runtime of an earlier version** (`earlier-runtime.ts`), on macOS, where a new application dragged over
+ * - **Never under a runtime of an earlier version** (`update-earlier-runtime.ts`), on macOS, where a new application dragged over
  *   the old one leaves the old one's runtime running: before anything else of a start's run the person is asked to restart
  *   it. Restart stops it and the run goes on with none up; anything else holds the whole set-up (`held`): neither the
  *   routine nor the finishing step runs, nothing is recorded, put back runs nothing, and the next start asks again. A set-up
@@ -38,7 +38,7 @@
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import type { Cli, CliResult } from './cli.ts';
-import type { EarlierRuntimeDoor } from './earlier-runtime.ts';
+import type { EarlierRuntimeDoor } from './update-earlier-runtime.ts';
 import { wrapperTarget } from './command-line.ts';
 import type { Logger } from './log.ts';
 import type { LinuxPackage } from './linux-package.ts';
@@ -367,7 +367,7 @@ export interface MachineSetupDeps {
     exists?(path: string): boolean;
     /**
      * The runtime of an earlier version a start finds under this application, and the question about it
-     * (`earlier-runtime.ts`), on macOS. Absent, no start looks and none is held.
+     * (`update-earlier-runtime.ts`), on macOS. Absent, no start looks and none is held.
      */
     earlier?: EarlierRuntimeDoor;
 }
@@ -421,6 +421,9 @@ export function finishingOf(result: CliResult): FinishingStep {
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** What stood before a start's run (`EarlierRuntimeDoor`): nothing, a restart the person asked for, or the hold. */
+type Before = 'clear' | 'restart' | 'held';
+
 /** Why a run was made: a start, the person's put back, Live's bringing up of a new installation, or a held one once the runtime was restarted. */
 type RunWhy = 'start' | 'put_back' | 'live' | 'restarted';
 
@@ -431,7 +434,7 @@ export class MachineSetup {
     #atStart: Promise<void> | null = null;
     #afterLive: Promise<void> | null = null;
     /** The look at an earlier runtime, its question and its stop: what a start does before its run. */
-    #before: Promise<boolean> | null = null;
+    #before: Promise<Before> | null = null;
     /** Up from the question's asking to its end, the stop included: a person's answer has no bound. */
     #question: Promise<void> | null = null;
     #resuming: Promise<void> | null = null;
@@ -481,13 +484,16 @@ export class MachineSetup {
     atStart(): Promise<void> {
         this.#atStart ??= (async () => {
             this.#before = this.#clearOfEarlier();
-            if (!(await this.#before)) return;
+            const before = await this.#before;
+            if (before === 'held') return;
             if (this.#due()) {
-                await this.#run('start');
+                await this.#run('start', before === 'restart');
                 return;
             }
             const { startOwed, runtime, log } = this.#deps;
-            if (startOwed !== undefined) await payOwedStart({ note: startOwed, exists: this.#exists, runtime, log });
+            // The person said to restart it: one is started even where the CLI could write no note of it.
+            if (before === 'restart' && !(await runtime.answers().catch(() => false))) await startAgain(runtime);
+            else if (startOwed !== undefined) await payOwedStart({ note: startOwed, exists: this.#exists, runtime, log });
         })();
         return this.#atStart;
     }
@@ -499,14 +505,15 @@ export class MachineSetup {
     }
 
     /**
-     * Whether a start may go on: at once where no runtime of an earlier version runs under this application, and where one
-     * does, only once the person said to restart it and it stopped. Anything else holds the set-up.
+     * Whether a start may go on: at once where no runtime of an earlier version runs under this application (`clear`), and
+     * where one does, only once the person said to restart it and it stopped, or had been stopped or restarted by hand
+     * while they were asked (`restart`: a runtime is to run once the set-up ended). Anything else holds the set-up.
      */
-    async #clearOfEarlier(): Promise<boolean> {
+    async #clearOfEarlier(): Promise<Before> {
         const { earlier, offered, version, log } = this.#deps;
-        if (earlier === undefined || !offered || version === null) return true;
+        if (earlier === undefined || !offered || version === null) return 'clear';
         const look = await earlier.look().catch(() => null);
-        if (look?.kind !== 'earlier') return true;
+        if (look?.kind !== 'earlier') return 'clear';
         const { runtime } = look;
         const shown = this.#state;
         let over: () => void = () => undefined;
@@ -519,13 +526,13 @@ export class MachineSetup {
                 const stopped = await earlier.stop().catch((): StopOutcome => ({ kind: 'failed', exit: -1 }));
                 if (stopped.kind !== 'failed' && stopped.kind !== 'unanswered') {
                     this.#set(shown);
-                    return true;
+                    return 'restart';
                 }
                 log.warn('earlier_runtime_kept', { Outcome: stopped.kind });
                 earlier.refused(stopped);
             }
             this.#set({ state: 'held', runtime });
-            return false;
+            return 'held';
         } finally {
             this.#question = null;
             over();
@@ -616,7 +623,7 @@ export class MachineSetup {
         return this.#run('put_back');
     }
 
-    #run(why: RunWhy): Promise<SetupState> {
+    #run(why: RunWhy, restart = false): Promise<SetupState> {
         if (this.#running !== null) return this.#running;
         this.#set({ state: 'running' });
         // Said once, as taking long; the run is never ended for it.
@@ -627,7 +634,8 @@ export class MachineSetup {
         this.#running = (async (): Promise<SetupState> => {
             const { runtime, log } = this.#deps;
             // Whether a runtime answers on the data directory before the routine, which may stop it.
-            const before = await runtime.answers().catch(() => false);
+            // One the person said to restart, and that was stopped for it, is taken for one that answered.
+            const before = restart || (await runtime.answers().catch(() => false));
             let next: Extract<SetupState, { state: 'reported' | 'refused' | 'later' }>;
             try {
                 next = await this.#routine(why);

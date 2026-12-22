@@ -491,7 +491,8 @@ says to move Jason to Applications, or to the Applications folder in your home, 
 set-up is not run: nothing is placed, retired or stopped by it, no finishing step runs, a start that is owed is not paid
 and nothing is recorded, so each start from there asks again, and the first start from Applications sets the machine up, the same version included, since the set-up is recorded by the
 place as well as the version. The set-up writes nothing under your
-data directory but the desktop's record of it, so the demo still opens first. It never keeps the window from you: the
+data directory but the desktop's record of it, so the demo still opens first. On a Mac, where the runtime of the version
+before still runs, the application [asks first](#updating) and sets nothing up until that runtime is restarted. It never keeps the window from you: the
 window says what is being done, and in Live the start waits for it at most thirty seconds before it brings the runtime up,
 and then goes on while it finishes; a runtime start an update in flight refused meanwhile is made again once the set-up
 has ended, the window saying meanwhile that it waits for the set-up to finish updating the installation. A start that
@@ -511,7 +512,8 @@ goes on showing its samples.
 `<data>/run/start-owed.json`, which stands until a runtime starts on that data directory again (§9). At every start of its
 own, Demo or Live, the application starts a runtime from the `jason` it carries where it finds the note standing and none
 answering: after the set-up where one runs, and on its own where none does; on Linux from the deb's `jason`, or from
-the AppImage's copy. The application writes no note of its own and removes none: the runtime's own start takes it away. A runtime you
+the AppImage's copy. The application writes no note itself and removes none: `jason` writes it, also when the application
+has it stop an earlier version's runtime on your word, and the runtime's own start takes it away. A runtime you
 stop yourself while the set-up runs is started again too, since one answered before the set-up and none after it. A start
 that fails is in the desktop's log, and in the Demo it is tried again at the next start, through the same note.
 
@@ -1704,6 +1706,28 @@ the runtime up too; `jason status` names it until then. `sudo apt-mark hold jaso
 stops its updates. `jason status` says when Jason's apt source is gone or turned off, as a release upgrade of Ubuntu turns
 it off: turn it on again in Software & Updates, Other Software.
 
+**A new Jason dragged over the old one, on a Mac.** Dragging Jason from the disk image into Applications replaces the
+application and leaves the runtime running: it is still the version before. So the first time you open the new Jason, it
+asks before it changes anything: "Restart Jason's runtime to finish the update to Jason `<version>`?"
+
+- **Restart** stops that runtime, which ends a running turn and the work in progress, as an update from the Jason menu
+  does; work that was running keeps its lease. Then the plugin packages, the skills and the UI are brought to the new
+  version, and the runtime starts again on it. Nothing else is asked of you.
+- **Later**, or closing the window, changes nothing: the runtime goes on as it is, with the plugins it has, and what it
+  sends is sent. Nothing of the new version is set up. Until the restart, the window shows the UI that runtime serves, the
+  update item and Settings say "Restart Jason and Its Runtime to Finish the Update to `<version>`", the foot of Connect
+  says the two versions, Install and Update on the Plugins page answer that the restart comes first, and Put Back in the
+  Command Line item is not offered. Jason asks again each time it starts.
+- `jason runtime restart` in a terminal does the same by hand: the plugin packages, the skills and the UI are brought to
+  the new version by the open window once it sees the new runtime, or the next time Jason starts.
+
+A runtime that does not stop is left as it is, nothing is set up, and Jason says why. It asks in the demo too, since the
+set-up runs there. It asks only about a runtime started from this application's own `jason` that answers and is older
+than the application: a newer one, one of the same version, one that does not answer, and another installation's change
+nothing. A start your computer made at sign-in, whose window stays in the tray, asks nothing: a notification says it, and
+its click restarts. The application's own update, `jason update apply` and Homebrew's cask stop the runtime before the
+application is replaced, so they never meet the question.
+
 **The runtime restarts.** When the runtime runs from the application's own `jason`, the update item says so, "Restart
 Jason and Its Runtime to Install": the desktop stops that runtime with `jason runtime stop` before the installer replaces
 the file, and the new version starts it again when it opens. Work that is running keeps its lease, as at any stop. A
@@ -1742,7 +1766,11 @@ runtime is started. The Connect cards that write refuse before they sign in, pla
 the CLI gives, without the line and byte it names for a file that is not JSON.
 
 **Not covered.** An update of the desktop from one build to the next through the updater is checked by nothing: a
-candidate is installed by hand and the stable channel offers it nothing. The first run of the macOS login agent and of the
+candidate is installed by hand and the stable channel offers it nothing. The question a Mac asks after a drag is held by
+tests of what each answer does, against a stand-in of `jason`; no test drags an application, shows the box or presses it,
+and none runs the earlier runtime's plugins once the file it was started from is the new version. An AppImage replaced by
+hand under a running runtime is not asked about: the set-up runs, and `jason runtime restart` finishes the update.
+The first run of the macOS login agent and of the
 hardened runtime is at a candidate, and the Linux behaviour above that only a real machine shows is built so and not yet
 seen. The x64 Mac executable is built and signed and not covered by the suite.
 

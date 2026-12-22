@@ -32,7 +32,7 @@ import { bringForward, LoginItem, openedAtLogin, RuntimeAutostart, showsOnSecond
 import { childEnvironment, keptAsideOf, launcherOf, linuxPackage, mountOf, recordAppImage, updaterOf, withoutMount, type LinuxPackage } from './linux-package.ts';
 import { commandFolder, isProgramFile, PathCommand, type PathCommandDeps } from './path-command.ts';
 import { wrapperTarget } from './command-line.ts';
-import { earlierRuntimeDoor, earlierRuntimeQuestion, type RestartAnswer } from './earlier-runtime.ts';
+import { earlierRuntimeDoor, earlierRuntimeQuestion, type RestartAnswer } from './update-earlier-runtime.ts';
 import { ownRuntimeDeps, stopOwnRuntime, whoseRuntime } from './own-runtime.ts';
 import { atFirstPairing, Repairer } from './repair.ts';
 import { applicationFolder, failedStartNotice, keptLine, readRollback, rollbackVersions, settleFailedStart, settleStart } from './rollback.ts';
@@ -535,7 +535,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
     // notice says so too, whose click restarts: the old build's runtime stopped, then Jason started again, whose start
     // finishes the update (`machine-setup.ts`). A start that finds this application's runtime of an older build, the system
     // having updated the package while no window was open, offers the same. So does a start on macOS, where a new application
-    // was dragged over the old one: its set-up asked first, and is held until the restart (`earlier-runtime.ts`).
+    // was dragged over the old one: its set-up asked first, and is held until the restart (`update-earlier-runtime.ts`).
     // Once its runtime has stopped, the window goes quiet as an update's install makes it (`beforeInstall`): the repairer
     // would otherwise start the old build's runtime again while the relaunch waits for a set-up that is running.
     const packageRestart = {
@@ -1129,7 +1129,7 @@ const startWindow = new Promise<BrowserWindow>((resolve) => {
 let restartAsked = false;
 
 /**
- * Asks to restart a runtime of an earlier version (`earlier-runtime.ts`) over the window this start shows. A box closed or
+ * Asks to restart a runtime of an earlier version (`update-earlier-runtime.ts`) over the window this start shows. A box closed or
  * hidden with its window is Later; a window out of view, as at a start the computer made at sign-in, is asked over never.
  */
 async function askRestart(runtime: string, version: string): Promise<RestartAnswer> {

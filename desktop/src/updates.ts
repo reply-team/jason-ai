@@ -318,18 +318,28 @@ export function packageMovedTo(form: LinuxPackage | null, running: string | null
 /**
  * Pure: the version running, where the runtime this application's own `jason` started still runs an earlier one, so a
  * restart finishes the update to it; null for a runtime of this version or a newer one, another installation's, and none
- * known. The deb's, and on macOS that of an application dragged over the old one (`earlier-runtime.ts`).
+ * known. The deb's, and on macOS that of an application dragged over the old one (`update-earlier-runtime.ts`).
  */
 export function runtimeBehind(running: string | null, runtime: { version: string | null; ours: boolean } | null): string | null {
     return running !== null && runtime?.ours === true && runtime.version !== null && comesBefore(runtime.version, running) ? running : null;
 }
+
+/**
+ * What a restart of the runtime does to its work under way, as the questions asked on macOS say it (`docs/work-execution.md`,
+ * "Stopping and restarting"): the stop kills no agent's run, which reports to the next runtime or is tried again, and an act
+ * at a provider whose answer was lost is settled by its operation's own rule, which may leave it to a person.
+ */
+export const workUnderWay = 'work in progress goes on or is tried again once it is back, and a send cut off before its answer came may wait for you to check it';
 
 /** The question the restart item's key asks first, as the install's does: the restart ends a running turn. On macOS the person put the version there. */
 export function restartQuestion(version: string, platform: NodeJS.Platform = 'linux'): { type: 'question'; message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number } {
     return {
         type: 'question',
         message: `Restart Jason and its runtime to finish the update to Jason ${version}?`,
-        detail: `The runtime stops first, which ends a running turn and the work in progress, and Jason starts again on the version ${platform === 'darwin' ? 'you' : 'your system'} installed.`,
+        detail:
+            platform === 'darwin'
+                ? `Jason and its runtime start again on the version you installed. That ends a running turn; other ${workUnderWay}.`
+                : 'The runtime stops first, which ends a running turn and the work in progress, and Jason starts again on the version your system installed.',
         buttons: ['Restart', 'Not Now'],
         defaultId: 1,
         cancelId: 1,

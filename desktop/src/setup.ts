@@ -67,7 +67,7 @@ import { usableAccount, type AccountsLook } from './chat-header.ts';
 import { AgentFolderUnowned } from './chat-agent-folder.ts';
 import { offeredModels, type KeptLists, type ModelOffer } from './chat-models.ts';
 import type { Cli, CliResult } from './cli.ts';
-import { packagesHeldAnswer } from './earlier-runtime.ts';
+import { packagesHeldAnswer } from './update-earlier-runtime.ts';
 import { feedArguments } from './installation.ts';
 import type { Logger } from './log.ts';
 import { compareVersions, floorSentence, printedVersion, versionLimitMs } from './host-version.ts';
