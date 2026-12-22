@@ -306,9 +306,16 @@ function decides(run: SubscriptionRun, id: string): boolean {
 export const knownEnough = (runs: readonly SubscriptionRun[], chain: readonly string[]): boolean =>
     runs.length === 0 || chain.every((id) => runs.some((each) => decides(each, id)));
 
-/** Whether a state is one that waits on the person: the sidebar counts these. */
+/** Whether a state is one that waits on the person. */
 export const needsPerson = (state: PluginState): boolean =>
     state === 'needs_setup' || state === 'cannot_deliver' || state === 'unavailable';
+
+/**
+ * Whether a plugin waits on the person: its state is one that does (`needsPerson`), or the release publishes it newer.
+ * The sidebar's number and the list's count these, a plugin that is both once.
+ */
+export const asksToAct = (standing: Pick<Standing, 'state' | 'update'>): boolean =>
+    needsPerson(standing.state) || standing.update !== null;
 
 /** The facts of every installed plugin, from what was read; a part not read yet is left out of each. */
 export function factsOf(
@@ -389,9 +396,9 @@ export const comingSoon = (
     held: ReadonlySet<string>,
 ): string[] => entries.filter((each) => each.state === 'coming_soon' && !held.has(each.id)).map((each) => each.name);
 
-/** How many installed plugins wait on the person, as the sidebar says it. */
+/** How many installed plugins wait on the person (`asksToAct`), as the sidebar and the list say it. */
 export const waitingOnPerson = (all: readonly PluginFacts[]): number =>
-    all.filter((facts) => needsPerson(standingOf(facts).state)).length;
+    all.filter((facts) => asksToAct(standingOf(facts))).length;
 
 /** One thing of the list's line, where a plugin waits on the person. */
 export type LeftToDo = Missing | { what: 'more'; count: number };

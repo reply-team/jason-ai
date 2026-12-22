@@ -365,6 +365,25 @@ describe('the list and the count', () => {
         expect(waitingOnPerson(all)).toBe(1);
         expect(factsOf(null, null, null, [], {})).toEqual([]);
     });
+
+    it('counts each plugin not set up, and a plugin the release publishes newer, a plugin that is both once', () => {
+        const behind: ReleasedPlugin = {
+            id: 'chat',
+            state: 'behind',
+            released: { version: '1.0.3', digest: 'a' },
+            installed: { version: '1.0.2', digest: 'b' },
+        };
+        const nine = Array.from({ length: 9 }, (_, n) => facts({ plugin: { ...chat, id: `chat-${n}` } }));
+        expect(nine.map((each) => standingOf(each).state)).toEqual(Array(9).fill('needs_setup'));
+        expect(waitingOnPerson(nine)).toBe(9);
+        const working = facts({ plugin: allowed, channel: channel(), released: behind });
+        expect(standingOf(working).state).toBe('working');
+        expect(waitingOnPerson([working])).toBe(1);
+        const both = facts({ plugin: chat, released: behind });
+        expect(standingOf(both)).toMatchObject({ state: 'needs_setup', update: '1.0.3' });
+        expect(waitingOnPerson([both])).toBe(1);
+        expect(waitingOnPerson([...nine, working, both])).toBe(11);
+    });
 });
 
 describe('what is left to do, said in one line', () => {
