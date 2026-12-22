@@ -748,6 +748,10 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                 }, reloadDelay);
             }),
         ];
+        // A read answered while the stream waits for its next try has it try at once, so the next stop is heard too.
+        const answered = effect(() => {
+            if (shell.answering.value) untracked(() => journal.tryNow());
+        });
         journal.start();
         void desktop.links
             .take()
@@ -760,6 +764,7 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
         }, tickEvery);
         return () => {
             pluginsFollowed();
+            answered();
             journal.stop();
             for (const stop of stops) stop();
             clearInterval(tick);

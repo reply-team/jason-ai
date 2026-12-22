@@ -244,7 +244,7 @@ describe('Settings in Live', () => {
         );
     });
 
-    it('counts a read the runtime answered as answering, before the stream tries again', async () => {
+    it('counts a read the runtime answered as answering, and has the stream try at once', async () => {
         const { fake, stream } = renderSettings('live');
         await waitFor(() => expect(stream.opened.length).toBe(1));
         flush(() => stream.open());
@@ -265,14 +265,16 @@ describe('Settings in Live', () => {
         // Started again in a terminal, the person comes back to the window; no stream is open yet.
         fake.stopped = false;
         fake.instance = 'rt_2';
+        const tried = stream.opened.length;
         fireEvent.focus(window);
         await waitFor(() => expect(within(card()).getByText('rt_2')).toBeTruthy());
         expect(badge().textContent).toBe('running');
         expect(badge().classList).toContain('success');
-        // Stopped again before the stream was open, its next try says so.
+        // The stream does not wait out its delay, so a stop soon after is heard as the first one was.
+        expect(stream.opened.length).toBe(tried + 1);
+        flush(() => stream.open());
+        expect(badge().textContent).toBe('running');
         fake.stopped = true;
-        const tried = stream.opened.length;
-        await waitFor(() => expect(stream.opened.length).toBeGreaterThan(tried), { timeout: 3000 });
         flush(() => stream.close());
         await waitFor(() => expect(badge().textContent).toBe('not answering'));
     });

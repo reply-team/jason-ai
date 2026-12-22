@@ -39,10 +39,11 @@ function harness(options: { reachable?: boolean; token?: string | null } = {}) {
             return socket;
         },
         later: (run, delay) => {
-            timers.push({ delay, run });
-            return timers.length;
+            const timer = { delay, run };
+            timers.push(timer);
+            return timer;
         },
-        cancel: () => undefined,
+        cancel: (handle) => void timers.splice(timers.indexOf(handle as (typeof timers)[number]), 1),
         reachable: () => {
             asked++;
             return Promise.resolve(options.reachable ?? true);
@@ -129,6 +130,25 @@ describe('the journal stream', () => {
         sockets[2]?.open();
         sockets[2]?.send('jrn_09');
         expect(stream.state.fresh).toBe(true);
+    });
+
+    it('tries at once when it is told the runtime answers, only while it waits, and leaves no second try behind', async () => {
+        const { stream, sockets, timers } = harness({ reachable: false });
+        stream.tryNow();
+        expect(sockets).toHaveLength(0);
+        stream.start();
+        stream.tryNow();
+        expect(sockets).toHaveLength(1);
+        sockets[0]?.drop();
+        await settle();
+        expect(timers).toHaveLength(1);
+        stream.tryNow();
+        expect(sockets).toHaveLength(2);
+        expect(timers).toHaveLength(0);
+        sockets[1]?.open();
+        stream.tryNow();
+        expect(sockets).toHaveLength(2);
+        expect(stream.state.status).toBe('open');
     });
 
     it('keeps its place when a resume fails because the runtime is not there', async () => {

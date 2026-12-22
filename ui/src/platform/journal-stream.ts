@@ -86,6 +86,13 @@ export class JournalStream {
         socket?.close();
     }
 
+    /** Tries at once where it waits for its next try: the runtime was heard to answer. Otherwise it does nothing. */
+    tryNow(): void {
+        if (this.timer === null) return;
+        this.options.cancel(this.timer);
+        this.connect();
+    }
+
     private connect(): void {
         this.timer = null;
         if (this.current.status === 'stopped') return;
