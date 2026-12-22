@@ -157,6 +157,50 @@ public sealed class DesktopCardSettingsTests
     }
 
     /// <summary>
+    /// The same file with Slack's channel taken out, as an installation stands where Slack was placed and given its token
+    /// but never named as a channel: what the Plugins page reads of it, and the two acts it makes there, recorded for its
+    /// screen test. Slack is named from the page with the channel typed in its form, a target its manifest types
+    /// <c>[integer, string]</c>; the journal forwarder's receiver is saved again from its row.
+    /// </summary>
+    [Fact]
+    public async Task What_the_plugins_page_reads_and_writes_where_slack_is_named_as_no_channel_is_recorded()
+    {
+        var written = Written();
+        Assert.True(written["Notifications"]!["Plugins"]!.AsObject().Remove("slack"));
+        await using var api = await StartAsync(
+            written,
+            clock: new FixedClock(Nine),
+            configureServices: services =>
+            {
+                services.PostConfigure<NotificationsOptions>(notifications => notifications.Enabled = true);
+                services.AddSingleton(_ => ReleasedPlugins.Of());
+            });
+        var ada = new { type = "human", id = "ada" };
+
+        var listed = await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "desktop-cards-unnamed", new { }, Ct);
+        Assert.Equal(Cards.Order(StringComparer.Ordinal), listed.Plugins.Select(plugin => plugin.Id).Order(StringComparer.Ordinal));
+        var info = await api.RecordAsync<SystemInfoResponse>(Operations.SystemInfo, "desktop-cards-unnamed", new { }, Ct);
+        Assert.DoesNotContain(info.Notifications!.Channels, each => each.Channel == "slack");
+        await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "desktop-cards-unnamed", new { }, Ct);
+        await api.RecordAsync<Page<JsonObject>>(
+            Operations.JournalList, "desktop-cards-unnamed-tested", new { kind = "notification_tested", limit = 50 }, Ct);
+
+        var saved = await api.RecordAsync<PluginRegistryDto>(
+            Operations.PluginSetConfig,
+            "desktop-cards-unnamed-forwarder-url",
+            new { plugin_id = "journal-forwarder", key = "url", value = "https://hooks.example.com:8443/jason", actor = ada },
+            Ct);
+        Assert.Contains("url", saved.Plugins.Single(plugin => plugin.Id == "journal-forwarder").Config.Set);
+
+        var named = await api.RecordAsync<NotificationsInfo>(
+            Operations.NotificationName,
+            "desktop-cards-unnamed-slack",
+            new { channel = "slack", binding = new { channel = "#sales" }, actor = ada },
+            Ct);
+        Assert.True(named.Channels.Single(each => each.Channel == "slack") is { Readiness: ChannelReadiness.Ready });
+    }
+
+    /// <summary>
     /// A runtime whose plugins are the four packages the release ships, copied as they are, and whose settings file is the
     /// one given, with only the dispatcher turned off, which no card wrote and every test runtime turns off.
     /// </summary>
