@@ -116,7 +116,7 @@ public class TimeZoneRulesTests
 internal static class OlderSystem
 {
     public static IanaZones Zones { get; } = new(id =>
-        IanaZones.Renamed.ContainsKey(id) ? null
+        IanaZones.Renamed.ContainsKey(id) || RenamedZoneSpelling.IsAnother(id) ? null
         : TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone
         : IanaZones.Renamed.Values.Contains(id) ? TimeZoneInfo.CreateCustomTimeZone(id, TimeSpan.FromHours(2), id, id)
         : null);
@@ -129,8 +129,20 @@ internal static class OlderSystem
 internal static class NewerSystem
 {
     public static IanaZones Zones { get; } = new(id =>
-        IanaZones.Renamed.Values.Contains(id) ? null
+        IanaZones.Renamed.Values.Contains(id) || RenamedZoneSpelling.IsAnother(id) ? null
         : TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone
         : IanaZones.Renamed.ContainsKey(id) ? TimeZoneInfo.CreateCustomTimeZone(id, TimeSpan.FromHours(2), id, id)
         : null);
+}
+
+/// <summary>
+/// A renamed zone's id written in other letter case. The two stand-ins know none, whatever this system does: macOS finds
+/// <c>europe/kyiv</c> by its file and then keeps the zone under that spelling for the whole process, so asking it would
+/// answer for a system it is not and change what a later test is told of <c>Europe/Kyiv</c>.
+/// </summary>
+internal static class RenamedZoneSpelling
+{
+    public static bool IsAnother(string id) =>
+        IanaZones.Renamed.Keys.Concat(IanaZones.Renamed.Values)
+            .Any(known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase) && !string.Equals(known, id, StringComparison.Ordinal));
 }
