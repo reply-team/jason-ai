@@ -278,7 +278,8 @@ jason suppression add --channel email --value marta@example.com --reason "replie
 
 and record the verdict without a nature, since no contact is stopped by it; no
 `optout.record` item is created, because it needs the person, and your answer says that the provider's half waits for a
-person.
+person. Jason's register takes one address or profile at a time; a whole company is kept out by leaving it out of the
+audience, or its people one by one.
 
 Somebody who asked to stop is sent no answer: recording the stop is the whole of what you do about that reply.
 

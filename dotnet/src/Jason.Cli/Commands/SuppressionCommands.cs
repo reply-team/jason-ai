@@ -24,7 +24,7 @@ public static class SuppressionCommands
 
     private static Command Add(CliEnvironment env, Option<string?> actor)
     {
-        var command = new Command("add", "Suppress a channel value. Suppressing one that is already suppressed returns the existing entry.");
+        var command = new Command("add", "Suppress a channel value. One entry stops one value of one channel: one email address, one phone number, one profile. A whole domain is not something the register holds. Suppressing one that is already suppressed returns the existing entry.");
         var channel = Channel("The channel the value belongs to, for example email.", required: true);
         var value = Value("The channel value to suppress, such as an email address; the runtime normalizes it.", required: true);
         var reason = VerbOptions.Reason();

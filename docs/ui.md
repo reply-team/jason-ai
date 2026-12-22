@@ -122,10 +122,12 @@ dimmed, since a private window that closed or a browser whose data was cleared n
 **Revoke all other browsers** revokes every one but the window's own.
 
 The desktop's window keeps its token in memory only and pairs afresh at each start; `jason ui revoke --all` unpairs it
-too, and the window then says it is not paired until the desktop pairs it again: at its next start, once the runtime has
-restarted, or at **Reload** in its View menu. A browser you paired keeps its token in its own profile, which a command of a Codex chat may
-read; revoke a browser you no longer use. The first start of a desktop that kept its window's token on disk before
-revokes every UI token once, so a browser you paired must be paired again once.
+too, and the window then says it is not paired. To pair the window again, quit Jason Desktop and open it again.
+**Reload** in its View menu does not pair it, and neither does a restart of the runtime on the same port: the new pairing
+link differs from the page already open only after its `#`, so the window does not load it. A browser you paired keeps
+its token in its own profile, which a command of a Codex chat may read; revoke a browser you no longer use. The first
+start of a desktop that kept its window's token on disk before revokes every UI token once, so a browser you paired must
+be paired again once.
 
 ## The port
 
