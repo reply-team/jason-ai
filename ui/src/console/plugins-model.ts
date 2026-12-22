@@ -367,8 +367,9 @@ export function guideOf(
 }
 
 /**
- * The installed plugins in the order the list draws them: those that wait on the person first, then by their state's
- * order, then by name. A plugin that is not a notification one is not held to a channel it never has.
+ * The installed plugins with their standing, by their state word's order (`stateOrder`), then by name: the order inside
+ * each of the list's groups, which `listOf` then sorts the rows into (what cannot deliver before what needs setup in the
+ * first). A plugin that is not a notification one is not held to a channel it never has.
  */
 export function ordered(all: readonly PluginFacts[]): { facts: PluginFacts; standing: Standing }[] {
     return all

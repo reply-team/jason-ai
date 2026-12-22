@@ -509,7 +509,7 @@ a file, and a plugin that needs none is named with neither. It is the operation 
 a plugin named for the first time is on, and is in force when it answers, with no reload, answering the `notifications`
 section as a switch does. The binding is checked first as a notification checks it, as the settings file will hand it
 to the plugin (§8): a property named like a credential, a binding larger than a notification takes, one the plugin's
-own schema refuses, or one whose destination resolves to no setting the plugin declares (a key its `destination_key`
+own schema refuses, or one whose destination resolves to no setting the plugin declares, or to another of its settings (a key its `destination_key`
 template makes of it holds `__` or `:`, or is another setting's) is `notification_channel_not_configured` with
 `binding_invalid`, giving the place and the reason, and
 nothing is written. A plugin that is not loaded, or does not declare the delivery contract, is refused the same way, as

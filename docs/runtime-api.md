@@ -665,7 +665,7 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   that differ only in case, which the file would read as one key written twice, are `validation_failed` on `binding`
   (`not_representable`). Before anything is written it is checked as a notification checks it: a property named like a
   credential, a binding larger than a notification takes, one the plugin's own schema refuses, or one whose destination
-  resolves to no setting the plugin declares (a key its `destination_key` template makes of it holds `__` or `:`, or is
+  resolves to no setting the plugin declares, or to another of its settings (a key its `destination_key` template makes of it holds `__` or `:`, or is
   another setting's) is `409` `notification_channel_not_configured` with `binding_invalid` under the field `channel`, the place and the reason in
   the message; `404` `notification_channel_not_found`, and `409` `notification_channel_not_configured` with
   `unavailable` or `not_declared`, are answered as for an enable. It then writes `Notifications:Plugins:<id>:Binding`

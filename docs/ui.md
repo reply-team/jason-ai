@@ -677,7 +677,7 @@ variable gives says so and has no Clear. What you type in a field and have not s
 and have not saved, stay there while the page is drawn again, held in the page's memory alone and never stored, put in
 the address or logged; each goes when its field is saved, and every one when the page shown changes or the screen is
 taken off, as when the console asks to be paired again, and **Save** with nothing typed says to type a value first. A declared setting that takes only the texts it lists is an option instead, under
-**Options**: a switch where the texts are `true` and `false`, a choice among them otherwise. A plugin that declares no
+**Options**: a switch where the texts are `true` and `false`, a choice among them otherwise, which shows no value until one is in force or picked, never the first for you, and whose **Save** before a pick says to choose a value first. A plugin that declares no
 settings says so, with a link to the same guide, and one written by an author who left the section out says its guide names the keys to write in the
 settings file, which is still the way for a key no manifest declares. **Access** is
 everything its manifest asks for, one sentence an entry, Allowed or Not allowed, with **Allow** and **Take back**, which
@@ -692,7 +692,8 @@ own about what a host is, and a host the verb refuses is said in its words. The 
 so the field is empty when the page is shown, and its help says to type the host of the address you saved, or, for a
 plugin that takes no settings (ntfy, whose server its channel names), the host of your own server; after you save an
 address on that page, the field holds that address's host, and what you type in it stays there while the page is drawn
-again, until the page shown changes: another plugin's page, the list or another screen. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
+again, until the page shown changes: another plugin's page, the list or another screen, or the screen is taken off, as
+when the console asks to be paired again. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
 schema that take a text, a target typed as a number or a text included, what is typed in them kept as a setting's is, and
 **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
 channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
