@@ -120,6 +120,9 @@ const status = {
     runtimeVersion: true,
     bundleVersion: true,
     versionsDiffer: true,
+    // Constants, an empty list and null, which a page of an earlier version drew its plugin cards from.
+    plugins: true,
+    settingsRefused: true,
 } as const satisfies Record<keyof DesktopSetup, true>;
 // And what it says of the Reply connection, the optional line about the update at the start among it.
 const reply = {
@@ -322,6 +325,8 @@ describe('the desktop seam', () => {
             'runtimeVersion',
             'bundleVersion',
             'versionsDiffer',
+            'plugins',
+            'settingsRefused',
         ]);
         expect(Object.keys(reply)).toEqual([
             'cli',
