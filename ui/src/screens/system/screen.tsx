@@ -129,7 +129,7 @@ export function SystemScreen() {
                 )}
                 {info && (
                     <div className="sys">
-                        <RuntimeCard info={info} now={now} />
+                        <RuntimeCard info={info} now={now} answering={store.answering.value} />
 
                         <section className="card">
                             <h2>

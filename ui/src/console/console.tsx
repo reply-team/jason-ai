@@ -714,6 +714,8 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                     // One that resumes after no line sends nothing of what came before it: a rewind may be among it.
                     if (state.last === null) forgetRuns();
                     if (wasOpen || !unavailableRead()) void readUnavailable(api);
+                    // The runtime that answers again may be another start of it, with an instance and a version of its own.
+                    if (wasOpen) void shell.load(api);
                     wasOpen = true;
                 }
                 streamState.value = state;

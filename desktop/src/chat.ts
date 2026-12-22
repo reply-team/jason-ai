@@ -55,7 +55,7 @@ import {
     type Conversation,
     type KeptEntry,
 } from './chat-conversations.ts';
-import { agentActor, agentKey, agentName, agentRefused, agentRuntimeAway, clickIdShape, nextAgentNumber, notAClick } from './chat-agent.ts';
+import { agentActor, agentKey, agentName, agentRefused, clickIdShape, nextAgentNumber, notAClick } from './chat-agent.ts';
 import { ExportRefused, exportInto, exportName, exportNotTyped, exportStart } from './chat-export.ts';
 import { feedBlock, givenTitle, header, nameOf, recap, titleOf, turnInput, type About, type AccountsLook } from './chat-header.ts';
 import { digestsOf, memoryBlock, memoryReadLimitMs, memorySecondLookMs, memoryToGive, type GivenDigests, type MemoryGiving, type MemoryLevel, type MemoryPlace, type MemoryRead } from './chat-memory.ts';
@@ -127,6 +127,7 @@ import {
     SandboxUnproven,
     type SandboxCheck,
 } from './codex-sandbox.ts';
+import { runtimeAway } from './ipc.ts';
 import { hosts, keyedFolder, keyProvider, providerEnvironment, withoutKey, withoutWholeKey } from './providers-model.ts';
 import { lastChosenHost } from './roles-profile.ts';
 
@@ -1204,10 +1205,10 @@ export class Chat {
         let chosen = this.#clickNames.get(clickId);
         if (chosen === undefined) {
             const listed = await this.#listCampaigns();
-            if (listed === null) throw new ChatRefused(agentRuntimeAway);
+            if (listed === null) throw new ChatRefused(runtimeAway);
             // The default project, named by its id: never the project of a folder the desktop happens to run in.
             const read = await this.#options.cli.run(['project', 'get', '--slug', 'default']);
-            if (read.exit === 3) throw new ChatRefused(agentRuntimeAway);
+            if (read.exit === 3) throw new ChatRefused(runtimeAway);
             const project = read.exit === 0 ? objectOf(read.stdout) : null;
             if (typeof project?.id !== 'string' || !projectIdShape.test(project.id) || project.default !== true) throw new ChatRefused(agentRefused(read));
             chosen = { name: agentName(nextAgentNumber([...listed.values()].map((each) => each.name))), project: project.id };
@@ -1217,7 +1218,7 @@ export class Chat {
         const actor = agentActor(this.#options.account);
         const args = ['campaign', 'create', '--name', name, '--project', chosen.project, '--idempotency-key', agentKey(clickId), ...(actor === null ? [] : ['--actor', actor])];
         const answer = await this.#options.cli.run(args);
-        if (answer.exit === 3) throw new ChatRefused(agentRuntimeAway);
+        if (answer.exit === 3) throw new ChatRefused(runtimeAway);
         const campaign = answer.exit === 0 ? objectOf(answer.stdout) : null;
         const id = campaign?.id;
         if (typeof id !== 'string' || !campaignIdShape.test(id)) throw new ChatRefused(agentRefused(answer));

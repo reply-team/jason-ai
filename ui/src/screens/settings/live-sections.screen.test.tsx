@@ -10,13 +10,16 @@ import { activatePlugins } from '../../platform/plugin';
 import { browserPlugins } from '../../plugins';
 import { route } from '../../router';
 import type { DesktopHost, DesktopSetup } from '../../platform/desktop';
-import { setupFound, stubDesktop, stubStream, type StubDesktop } from '../../test/desktop';
+import { setupFound, stubDesktop, stubStream, type StubDesktop, type StubStream } from '../../test/desktop';
 import { callsBeyondStart, FakeApi, watch } from '../../test/fake-api';
 
 // Settings in Live gains Models, what Connect holds for the AI hosts and keys, and Runtime, what System holds of the
 // runtime, beside the sections it has. Both are the same cards over the same answers; Connect and System keep them.
 
-function renderSettings(where: Mode, status: DesktopSetup = setupFound): { desktop: StubDesktop; fake: FakeApi } {
+function renderSettings(
+    where: Mode,
+    status: DesktopSetup = setupFound,
+): { desktop: StubDesktop; fake: FakeApi; stream: StubStream } {
     mode.value = where;
     const desktop = stubDesktop(status);
     const fake = new FakeApi()
@@ -36,8 +39,9 @@ function renderSettings(where: Mode, status: DesktopSetup = setupFound): { deskt
         JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
     );
     fake.answer('system.info', 'system.info/with-ui');
-    render(<Console api={fake} desktop={desktop} stream={stubStream().stream} />);
-    return { desktop, fake };
+    const stream = stubStream();
+    render(<Console api={fake} desktop={desktop} stream={stream.stream} />);
+    return { desktop, fake, stream };
 }
 
 const settings = async () => {
@@ -185,6 +189,30 @@ describe('Settings in Live', () => {
         expect(fake.calls.filter((each) => each.operation === 'system.info').length).toBeGreaterThan(0);
         // The console's own read at its start, for the mode strip, is not the section's.
         expect(callsBeyondStart(fake, 'plugin.list')).toEqual([]);
+    });
+
+    it('says the runtime is not answering while Jason is stopped, and after it is started again reads what it says now', async () => {
+        const { fake, stream } = renderSettings('live');
+        await waitFor(() => expect(stream.opened.length).toBe(1));
+        flush(() => stream.open());
+        await settings();
+        const badge = () => document.querySelector<HTMLElement>('[data-section="runtime"] h2 .badge')!;
+        await waitFor(() => expect(badge().textContent).toBe('running'));
+        expect(badge().classList).toContain('success');
+
+        flush(() => stream.close());
+        await waitFor(() => expect(badge().textContent).toBe('not answering'));
+        expect(badge().classList).not.toContain('success');
+
+        // The stream tries again within a second; the runtime that answers it is another start of it.
+        const tried = stream.opened.length;
+        await waitFor(() => expect(stream.opened.length).toBeGreaterThan(tried), { timeout: 3000 });
+        const before = fake.calls.filter((each) => each.operation === 'system.info').length;
+        flush(() => stream.open());
+        await waitFor(() => expect(badge().textContent).toBe('running'));
+        await waitFor(() =>
+            expect(fake.calls.filter((each) => each.operation === 'system.info').length).toBe(before + 1),
+        );
     });
 
     it('has neither in the demo, which keeps Connect and System in its sidebar', async () => {

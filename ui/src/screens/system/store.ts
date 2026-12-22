@@ -8,9 +8,12 @@ export const plugins = signal<Plugin[]>([]);
 export const routes = signal<Routes | null>(null);
 export const tokens = signal<UiTokens | null>(null);
 export const failure = signal<string | null>(null);
+/** Whether the runtime answered the last call made here, a refusal being an answer: false once nothing answered one. */
+export const answering = signal(true);
 export const refreshing = signal(false);
 
 function fail(error: unknown): void {
+    answering.value = error instanceof Unpaired || error instanceof ApiError;
     if (error instanceof Unpaired) session.clear();
     else failure.value = error instanceof ApiError ? error.message : String(error);
 }
@@ -30,6 +33,7 @@ export async function load(api: Api): Promise<void> {
             api.call<Routes>('route.list'),
             api.call<UiTokens>('ui.tokens'),
         ]);
+        answering.value = true;
         info.value = i;
         plugins.value = pluginsOf(p);
         routes.value = r;

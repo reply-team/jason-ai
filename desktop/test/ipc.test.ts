@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { eventChannels, handle, invokeChannels, refusalOf, RefusedSender, type IpcRegistrar, type SenderFrame } from '../src/ipc.ts';
+import { eventChannels, handle, invokeChannels, refusalOf, RefusedSender, runtimeAway, type IpcRegistrar, type SenderFrame } from '../src/ipc.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const origin = 'http://127.0.0.1:41234';
@@ -33,7 +33,7 @@ test('a call from a file: page is refused', () => {
 
 test('a call from a frame already gone, or while no runtime has an origin, is refused', () => {
     assert.equal(refusalOf(null, origin), 'no_frame');
-    assert.equal(refusalOf(top(`${origin}/ui/`), null), 'other_origin');
+    assert.equal(refusalOf(top(`${origin}/ui/`), null), 'no_runtime');
     assert.equal(refusalOf(top('not a url'), origin), 'other_origin');
 });
 
@@ -57,6 +57,27 @@ test('a refused call never reaches its handler, and the refusal is told only the
     ]);
     listener({ senderFrame: top(`${origin}/ui/`) }, 'the-key');
     assert.deepEqual(ran, [['the-key']]);
+});
+
+test('while no runtime runs a call never reaches its handler either, and the page is told how to start Jason; any other sender is told what it always was', () => {
+    let listener: ((event: { senderFrame: SenderFrame | null }, ...args: unknown[]) => unknown) | null = null;
+    let running: string | null = null;
+    let ran = 0;
+    const refusals: string[] = [];
+    handle({ handle: (_channel, each) => void (listener = each) }, 'chat.createAgent', () => running, () => ++ran, (_channel, why) => refusals.push(why));
+    const ask = (senderFrame: SenderFrame | null) => () => listener!({ senderFrame }, 'a-click');
+
+    assert.equal(runtimeAway, 'Jason is not running. Start it with jason runtime start in a terminal, then try again.');
+    assert.throws(ask(top(`${origin}/ui/#/start`)), { message: runtimeAway });
+    for (const other of [null, top('file:///x.html'), top('https://example.com/ui/'), top('not a url'), { url: `${origin}/ui/`, parent: {} }])
+        assert.throws(ask(other), RefusedSender, other?.url);
+    assert.equal(ran, 0);
+    assert.deepEqual(refusals, ['no_runtime', 'no_frame', 'other_origin', 'other_origin', 'other_origin', 'subframe']);
+
+    // The runtime back, on this port: the page is answered again, and a page of another port is a stranger's.
+    running = origin;
+    assert.equal(ask(top(`${origin}/ui/`))(), 1);
+    assert.throws(ask(top('http://127.0.0.1:9999/ui/')), RefusedSender);
 });
 
 // ---- The seam the preload exposes ----------------------------------------------------------------------------------

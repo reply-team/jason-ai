@@ -157,11 +157,11 @@ test('two clicks at once are made one after another, N and N+1', async (t) => {
 test('a list that cannot be read whole, an unreachable runtime and a refused create make nothing, each said in the desktop\'s words', async (t) => {
     const r = rig(t);
     r.b.env.STUB_LIST_FAIL_PAGE = 'all';
-    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason is not running. Start it, then try again.' });
+    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason is not running. Start it with jason runtime start in a terminal, then try again.' });
     assert.deepEqual(creates(r), [], 'no number is guessed');
     delete r.b.env.STUB_LIST_FAIL_PAGE;
     r.b.env.STUB_CREATE_FAILS = '3';
-    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason is not running. Start it, then try again.' });
+    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason is not running. Start it with jason runtime start in a terminal, then try again.' });
     r.b.env.STUB_CREATE_FAILS = '1';
     r.b.env.STUB_CREATE_SAYS = 'The name is too long.';
     await assert.rejects(r.chat.createAgent(clickB), (error: unknown) => error instanceof ChatRefused && error.message === 'Jason could not make the agent: The name is too long.');
@@ -196,7 +196,7 @@ test('the agent is made in the default project, by its id, even when the desktop
 test('a default project that cannot be read makes nothing, said in the desktop\'s words', async (t) => {
     const r = rig(t);
     r.b.env.STUB_PROJECT_GET_FAILS = 'yes';
-    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason is not running. Start it, then try again.' });
+    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason is not running. Start it with jason runtime start in a terminal, then try again.' });
     assert.deepEqual(creates(r), []);
 });
 
