@@ -832,10 +832,10 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   pair answers with the entry already there. One entry stops one value of one channel: one email address, one phone
   number, one profile. A whole domain is not something the register holds. A channel that is none of `email`, `phone`,
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
-  entry there would stop nobody; for a channel of your own, add a contact with it first. The runtime adds entries of its
-  own, and none of them is refused so: an `opt_out` verdict (`reply.record` above) puts every value of the contact on the
-  list, written by `system:opt_out` with the verdict's id in the reason; a read of a send that says the email bounced
-  hard, or with no kind
+  entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
+  own, the contact comes first. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
+  in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by
   `system:bounce` with the bounce line's id in the reason.
 - `suppression.remove`: lifts a suppression; the reason is mandatory. It lifts that one entry: a contact an opt-out

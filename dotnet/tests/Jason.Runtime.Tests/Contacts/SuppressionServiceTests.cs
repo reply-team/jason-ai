@@ -178,7 +178,7 @@ public class SuppressionServiceTests
         var detail = Assert.Single(refused.Details!);
         Assert.Equal(("channel", "unknown"), (detail.Field, detail.Code));
         Assert.Equal(
-            $"Jason knows no channel '{named}': channel is email, phone, whatsapp or linkedin, or one that a contact here has. An entry stops one value of one channel, never a whole domain. For a channel of your own, add a contact with it first.",
+            $"Jason knows no channel '{named}': channel is email, phone, whatsapp or linkedin, or one that a contact here already has. An entry stops one value of one channel, never a whole domain. Where the channel is a contact's own, the contact comes first.",
             detail.Message);
         await using var fresh = database.Open();
         Assert.Empty(await fresh.Suppressions.ToListAsync(TestContext.Current.CancellationToken));

@@ -56,7 +56,7 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
             errors.Add(
                 "channel",
                 "unknown",
-                $"Jason knows no channel '{channel}': channel is email, phone, whatsapp or linkedin, or one that a contact here has. An entry stops one value of one channel, never a whole domain. For a channel of your own, add a contact with it first.");
+                $"Jason knows no channel '{channel}': channel is email, phone, whatsapp or linkedin, or one that a contact here already has. An entry stops one value of one channel, never a whole domain. Where the channel is a contact's own, the contact comes first.");
         }
 
         errors.ThrowIfAny();
