@@ -31,6 +31,7 @@ import {
     isOption,
     optionValueOf,
     testedOf,
+    type BindingField,
     type DeclaredSetting,
 } from './plugins-contract';
 import {
@@ -38,6 +39,7 @@ import {
     countsOf,
     defaultFilters,
     failerOf,
+    failerOfKind,
     groupOf as groupOfRow,
     guideOf,
     knownEnough,
@@ -51,6 +53,7 @@ import {
     searchWords,
     shownOf,
     standingOf,
+    stoppedElsewhere,
     type Asked,
     type Capability,
     type LeftToDo,
@@ -142,6 +145,8 @@ export const hostHeld = (): boolean => (typedHost.peek()?.host ?? '') !== '';
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
 const removing = signal<string | null>(null);
+/** The named channel whose binding is being changed, by its plugin's id; null while none is. It belongs to its visit. */
+const changingChannel = signal<string | null>(null);
 /** The page's reads that take the catalog too, in order: only the last one asked reads it, once its plugins are read. */
 let reads = 0;
 /** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
@@ -161,6 +166,14 @@ const readAt = new Map<string, string>();
  */
 let visits = 0;
 
+/**
+ * How long after facts were sent again the state is read again, in milliseconds, each wait after the one before: about two
+ * minutes in all, and fewer reads the longer the runs take. Nothing is read once they ended, or the visit did.
+ */
+const rewoundWaits = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 60_000] as const;
+/** The wait for the next read after facts were sent again; undefined while none is waited for. */
+let rewound: ReturnType<typeof setTimeout> | undefined;
+
 /** How many kinds What it writes shows before See all. */
 const fewKinds = 6;
 /** How many runs of a kind are read at most to know its state: the newest, and earlier ones while it decides nothing. */
@@ -175,6 +188,7 @@ export function resetPluginsPage(): void {
     reading = false;
     again = false;
     readAt.clear();
+    clearTimeout(rewound);
     visits++;
     catalog.value = null;
     descriptions.value = {};
@@ -193,6 +207,7 @@ export function resetPluginsPage(): void {
     drafts.clear();
     rewind.value = null;
     removing.value = null;
+    changingChannel.value = null;
     subscribedKinds.value = [];
     retryFailers.value = {};
     testedChannels.value = new Map();
@@ -266,6 +281,7 @@ export function followPlugins(): () => void {
     return () => {
         stop();
         visits++;
+        clearTimeout(rewound);
         drafts.clear();
         forgetList();
         const held = typedHost.peek();
@@ -276,10 +292,12 @@ export function followPlugins(): () => void {
 /** Ends a visit: what an act said in it, the host typed in it, and what was typed in its fields and not saved, go. */
 function leave(): void {
     visits++;
+    clearTimeout(rewound);
     if (said.value !== null) said.value = null;
     if (failure.value !== null) failure.value = null;
     if (typedHost.value !== null) typedHost.value = null;
     if (removing.value !== null) removing.value = null;
+    if (changingChannel.value !== null) changingChannel.value = null;
     drafts.clear();
     unasked.clear();
 }
@@ -341,6 +359,32 @@ async function readBeside(generation: number): Promise<void> {
         : Promise.resolve();
     if (registry.plugins.some((each) => each.kind === 'subscriber')) await readKinds(current);
     await tests;
+}
+
+/**
+ * Follows a kind whose earlier facts were sent again: its state is read again as `rewoundWaits` says, until its lines are
+ * taken and no run is under way, then the History open on it once more; and no more once the visit ends, which clears the
+ * wait. The runtime says no word of a run's end, so it is asked.
+ */
+function followRewound(kind: string, step = 0): void {
+    clearTimeout(rewound);
+    const wait = rewoundWaits[step];
+    if (wait === undefined) return;
+    rewound = setTimeout(() => {
+        if (step === 0) {
+            // Whatever the kind says now, a read under way as the facts were sent again may have said it before them.
+            readAt.delete(kind);
+        } else {
+            const now = subscribedKinds.value.find((each) => each.kind === kind);
+            if (now === undefined) return;
+            if (now.lag === 0 && now.in_flight === null) {
+                if (history.value?.kind === kind) readHistory(kind);
+                return;
+            }
+        }
+        readBesideSoon();
+        followRewound(kind, step + 1);
+    }, wait);
 }
 
 async function readKinds(current: () => boolean): Promise<void> {
@@ -639,8 +683,24 @@ define('plugins.unsetConfig', ([id, key, label]) => {
         return t('plugins.settings.cleared', { label });
     });
 });
+/** Drops what was typed in a channel's binding fields. */
+function dropBinding(id: string): void {
+    for (const key of [...drafts.keys()]) if (key.startsWith(draftKey(id, 'binding:'))) drafts.delete(key);
+}
+/** Change on a named channel: its fields, empty, since the runtime never answers what a binding holds. */
+define('plugins.channelChange', ([id]) => {
+    if (typeof id !== 'string') return;
+    dropBinding(id);
+    changingChannel.value = id;
+});
+define('plugins.channelKeep', ([id]) => {
+    if (typeof id === 'string') dropBinding(id);
+    changingChannel.value = null;
+});
+/** Names a plugin as a channel with the binding typed, for the first time or again; its switch is left as it stands. */
 define('plugins.name', ([id], element) => {
     if (typeof id !== 'string') return;
+    const again = changingChannel.value === id;
     const form = groupOf(element, '[data-binding-form]');
     const binding: Record<string, string> = {};
     for (const field of form?.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-binding]') ?? [])
@@ -648,8 +708,9 @@ define('plugins.name', ([id], element) => {
     const body: NotificationNameRequest = { channel: id, binding };
     void run(`name:${id}`, async () => {
         shell.patchNotifications(await here().api.call<NotificationsInfo>('notification.name', body, 'write'));
-        for (const key of [...drafts.keys()]) if (key.startsWith(draftKey(id, 'binding:'))) drafts.delete(key);
-        return t('plugins.channel.named');
+        dropBinding(id);
+        if (changingChannel.value === id) changingChannel.value = null;
+        return t(again ? 'plugins.channel.changed' : 'plugins.channel.named');
     });
 });
 define('plugins.test', ([id]) => {
@@ -677,6 +738,10 @@ define('plugins.history', ([kind]) => {
         return;
     }
     history.value = { kind, runs: null };
+    readHistory(kind);
+});
+/** Reads a kind's runs whole for its History, drawn as it was until they come. */
+function readHistory(kind: string): void {
     const made = visits;
     void here()
         .api.call<Page<SubscriptionRun>>('subscription.runs', { kind })
@@ -689,7 +754,7 @@ define('plugins.history', ([kind]) => {
                 if (made === visits) failure.value = messageOf(error);
             }
         });
-});
+}
 define('plugins.allKinds', () => (allKinds.value = !allKinds.value));
 /** A filter of the list ticked or not; Coming soon ticked has the descriptions of what is coming read. */
 define('plugins.filter', ([filter], element) => {
@@ -726,7 +791,7 @@ define('plugins.rewind', () => {
     const asked = rewind.value;
     if (asked === null || asked.kind === '' || !/^\d{4}-\d{2}-\d{2}$/.test(asked.since)) return;
     const since = startOfDay(asked.since);
-    void run('rewind', async () => {
+    void run('rewind', async (visit) => {
         const answer = await here().api.call<SubscriptionKind>(
             'subscription.rewind',
             { kind: asked.kind, since },
@@ -734,6 +799,10 @@ define('plugins.rewind', () => {
         );
         subscribedKinds.value = subscribedKinds.value.map((each) => (each.kind === answer.kind ? answer : each));
         rewind.value = null;
+        // Once its lines are taken again the kind reads as it did before, its cursor where it stood, so its runs are read
+        // again whatever the kind says, here or the next time the page is shown.
+        readAt.delete(answer.kind);
+        if (visit.here()) followRewound(answer.kind);
         return t('plugins.rewind.done', { kinds: kindWords(asked.kind) });
     });
 });
@@ -945,9 +1014,11 @@ function missingWords(missing: LeftToDo, plugin: ListedPlugin): string {
         case 'http':
             return asked.own !== true
                 ? t('plugins.missing.http', { host: asked.entry })
-                : addressed(plugin) || (plugin.capabilities.http?.requested.length ?? 0) === 0
-                  ? t('plugins.missing.ownHost')
-                  : t('plugins.missing.ownServer', { hosts: joined(plugin.capabilities.http!.requested) });
+                : asked.orFile === true
+                  ? t('plugins.missing.ownHostOrFile')
+                  : addressed(plugin) || (plugin.capabilities.http?.requested.length ?? 0) === 0
+                    ? t('plugins.missing.ownHost')
+                    : t('plugins.missing.ownServer', { hosts: joined(plugin.capabilities.http!.requested) });
         case 'exec':
             return t('plugins.missing.exec', { program: asked.entry });
         default:
@@ -1875,9 +1946,10 @@ function ownHostRow(plugin: ListedPlugin, each: Asked): Html {
     return html`<div class="pl-line-row" role="group" aria-label="${title}">
         <div class="pl-wrap">
             <div>${title}</div>
+            ${each.orFile === true ? html`<div class="pl-hint">${t('plugins.ask.ownHostOrFile')}</div>` : null}
             <div class="pl-hint">${t(addressed(plugin) ? 'plugins.ask.ownHostHint' : 'plugins.ask.ownServerHint')}</div>
         </div>
-        ${each.granted ? null : html`<span class="pillc amber">${t('plugins.access.notAllowed')}</span>`}
+        ${each.granted ? null : accessPill(each)}
         <span class="pl-acts pl-own">
             <input
                 id="pl-own-host-${id}"
@@ -1891,7 +1963,12 @@ function ownHostRow(plugin: ListedPlugin, each: Asked): Html {
                 aria-label="${t('plugins.ask.ownHostField')}"
                 value="${typed}"
             />
-            <button class="btn ${each.granted ? '' : 'p'}" type="button" ${pressing} ${act('plugins.grantOwnHost', id)}>
+            <button
+                class="btn ${each.granted || each.optional ? '' : 'p'}"
+                type="button"
+                ${pressing}
+                ${act('plugins.grantOwnHost', id)}
+            >
                 ${t('plugins.act.allow')}
             </button>
         </span>
@@ -1920,23 +1997,104 @@ function channelView(facts: PluginFacts, n: number | null): Html {
         channel.on ? t('plugins.channel.on') : t('plugins.channel.off'),
         n,
         html`<div class="pl-line-row">
-            <div>
-                <div>${t('plugins.channel.send')}</div>
-                <div class="pl-hint">${t('plugins.channel.hint')}</div>
+                <div>
+                    <div>${t('plugins.channel.send')}</div>
+                    <div class="pl-hint">${t('plugins.channel.hint')}</div>
+                </div>
+                <button
+                    class="btn"
+                    type="button"
+                    role="switch"
+                    aria-checked="${channel.on ? 'true' : 'false'}"
+                    aria-label="${t('plugins.channel.send')}"
+                    ${busy.value !== null ? html`disabled` : null}
+                    ${act('plugins.switch', facts.plugin.id, !channel.on)}
+                >
+                    ${channel.on ? t('plugins.channel.turnOff') : t('plugins.channel.turnOn')}
+                </button>
             </div>
-            <button
-                class="btn"
-                type="button"
-                role="switch"
-                aria-checked="${channel.on ? 'true' : 'false'}"
-                aria-label="${t('plugins.channel.send')}"
-                ${busy.value !== null ? html`disabled` : null}
-                ${act('plugins.switch', facts.plugin.id, !channel.on)}
-            >
-                ${channel.on ? t('plugins.channel.turnOff') : t('plugins.channel.turnOn')}
-            </button>
-        </div>`,
+            ${changeView(facts)}`,
     );
+}
+
+/**
+ * Change on a named channel, where its binding has a field: the fields it was named with, empty, with the sentence that
+ * they replace what is set whole, and Save, which names it again. None where the runtime cannot name one.
+ */
+function changeView(facts: PluginFacts): Html | null {
+    const id = facts.plugin.id;
+    const fields = bindingFields(facts.plugin);
+    if (fields.length === 0 || facts.plugin.config === undefined) return null;
+    const pressing = busy.value !== null ? html`disabled` : null;
+    if (changingChannel.value !== id)
+        return html`<div class="pl-line-row">
+            <div>
+                <div>${t('plugins.channel.where')}</div>
+                <div class="pl-hint">${t('plugins.channel.whereHint')}</div>
+            </div>
+            <button class="btn" type="button" ${pressing} ${act('plugins.channelChange', id)}>
+                ${t('plugins.channel.change')}
+            </button>
+        </div>`;
+    return html`<div class="pl-body" data-binding-form>
+        <p>${t('plugins.channel.changeLede')}</p>
+        ${bindingFieldsView(id, fields)}
+        <div class="pl-acts">
+            <button class="btn p" type="button" ${pressing} ${act('plugins.name', id)}>
+                ${t('plugins.settings.save')}
+            </button>
+            <button class="btn" type="button" ${pressing} ${act('plugins.channelKeep', id)}>
+                ${t('plugins.act.cancel')}
+            </button>
+        </div>
+    </div>`;
+}
+
+/** A field for each text a channel's binding takes, with what is typed in it and its help. */
+function bindingFieldsView(id: string, fields: readonly BindingField[]): Html {
+    return html`<div class="pl-fields">
+        ${fields.map((field) => {
+            const fieldId = `pl-binding-${id}-${field.name}`;
+            const slot = `binding:${field.name}`;
+            const typed = draftOf(id, slot);
+            const helpId = `${fieldId}-help`;
+            const described = field.help === undefined ? null : html`aria-describedby="${helpId}"`;
+            return html`<label for="${fieldId}"
+                    >${field.label}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
+                >
+                ${
+                    field.values === null
+                        ? html`<input
+                              id="${fieldId}"
+                              class="inp"
+                              type="text"
+                              autocomplete="off"
+                              ${described}
+                              data-binding="${field.name}"
+                              data-input="plugins.draft"
+                              ${argsOf(id, slot)}
+                              value="${typed}"
+                          />`
+                        : html`<select
+                              id="${fieldId}"
+                              class="sel"
+                              ${described}
+                              data-binding="${field.name}"
+                              data-input="plugins.draft"
+                              ${argsOf(id, slot)}
+                          >
+                              <option value=""></option>
+                              ${field.values.map(
+                                  (value) =>
+                                      html`<option value="${value}" ${value === typed ? html`selected` : null}>
+                                          ${value}
+                                      </option>`,
+                              )}
+                          </select>`
+                }
+                ${field.help === undefined ? null : html`<div class="pl-hint pl-field-help" id="${helpId}">${field.help}</div>`}`;
+        })}
+    </div>`;
 }
 
 /** The texts a channel's binding asks for, and the act that names the plugin as a channel with them. */
@@ -1945,51 +2103,7 @@ function namingView(facts: PluginFacts): Html {
     const fields = bindingFields(facts.plugin);
     return html`<div class="pl-body" data-binding-form>
         <p>${t('plugins.channel.nameLede', { name: nameOf(facts.plugin) })}</p>
-        ${
-            fields.length === 0
-                ? null
-                : html`<div class="pl-fields">
-                      ${fields.map((field) => {
-                          const fieldId = `pl-binding-${id}-${field.name}`;
-                          const slot = `binding:${field.name}`;
-                          const typed = draftOf(id, slot);
-                          return html`<label for="${fieldId}"
-                                  >${field.label}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
-                              >
-                              ${
-                                  field.values === null
-                                      ? html`<input
-                                            id="${fieldId}"
-                                            class="inp"
-                                            type="text"
-                                            autocomplete="off"
-                                            data-binding="${field.name}"
-                                            data-input="plugins.draft"
-                                            ${argsOf(id, slot)}
-                                            value="${typed}"
-                                        />`
-                                      : html`<select
-                                            id="${fieldId}"
-                                            class="sel"
-                                            data-binding="${field.name}"
-                                            data-input="plugins.draft"
-                                            ${argsOf(id, slot)}
-                                        >
-                                            <option value=""></option>
-                                            ${field.values.map(
-                                                (value) =>
-                                                    html`<option
-                                                        value="${value}"
-                                                        ${value === typed ? html`selected` : null}
-                                                    >
-                                                        ${value}
-                                                    </option>`,
-                                            )}
-                                        </select>`
-                              }`;
-                      })}
-                  </div>`
-        }
+        ${fields.length === 0 ? null : bindingFieldsView(id, fields)}
         <div>
             <button
                 class="btn p"
@@ -2065,7 +2179,7 @@ function writesView(facts: PluginFacts, n: number | null): Html {
         kind.waiting_on.length > 0
             ? { words: t('plugins.writes.held'), tone: 'red' }
             : kind.in_flight?.retry_at != null
-              ? { words: t('plugins.writes.retrying'), tone: 'red' }
+              ? retryingWords(kind, id)
               : kind.lag > 0
                 ? { words: t('plugins.writes.waiting', { n: String(kind.lag) }), tone: 'amber' }
                 : { words: t('plugins.writes.upToDate'), tone: 'green' };
@@ -2162,6 +2276,18 @@ function writesView(facts: PluginFacts, n: number | null): Html {
     );
 }
 
+/**
+ * A kind whose run is tried again: in red where this plugin's handler failed it, else held by the plugin whose handler did,
+ * by its name where it is known.
+ */
+function retryingWords(kind: SubscriptionKind, id: string): { words: string; tone: string } {
+    const by = failerOfKind(kind, retryFailers.value);
+    if (by === id) return { words: t('plugins.writes.retrying'), tone: 'red' };
+    return by === null
+        ? { words: t('plugins.writes.retrying'), tone: 'amber' }
+        : { words: t('plugins.writes.heldBy', { name: nameOfId(by) }), tone: 'amber' };
+}
+
 function runsView(runs: SubscriptionRun[] | null, id: string, now: Date): Html {
     if (runs === null) return html`<p class="pl-hint">${t('plugins.runs.reading')}</p>`;
     if (runs.length === 0) return html`<p class="pl-hint">${t('plugins.runs.none')}</p>`;
@@ -2171,11 +2297,18 @@ function runsView(runs: SubscriptionRun[] | null, id: string, now: Date): Html {
 }
 
 /**
- * How a run ended, in the page's word: the failing handler's code where it failed, and for one that succeeded what this
- * plugin's own part of the envelope says it did — written, already written, or skipped and why — never written where it
- * says otherwise; its word as it came where the page has none for it.
+ * How a run ended, in the page's word: failed, with the code, only where this plugin's handler is the one that failed, and
+ * else stopped at the plugin whose handler did, with whether this one had done its part; and for one that succeeded what
+ * this plugin's own part of the envelope says it did — written, already written, or skipped and why — never written where
+ * it says otherwise; its word as it came where the page has none for it.
  */
 function runWords(run: SubscriptionRun, id: string): string {
+    const elsewhere = stoppedElsewhere(run, id);
+    if (elsewhere !== null)
+        return t(elsewhere.done ? 'plugins.runs.stoppedAfter' : 'plugins.runs.stoppedBefore', {
+            name: nameOfId(elsewhere.by),
+            code: elsewhere.code,
+        });
     if (run.failure !== null) return `${t(runKey(run.status))} · ${run.failure.code}`;
     if (run.status !== 'succeeded') return t(runKey(run.status));
     const own = run.envelope?.[id];

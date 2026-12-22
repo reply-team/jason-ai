@@ -232,6 +232,117 @@ public sealed class SubscriberScreenExchangesTests
         Assert.True((await api.RecordAsync<PluginRegistryDto>(Operations.PluginReload, "subscriber-every-kind", new { actor = Ada }, Ct)).LastReload!.Activated);
     }
 
+    /// <summary>
+    /// Two subscribers told one kind, recorded beside the first story (the "shared-chain" exchanges): the shipped HubSpot,
+    /// set up, and after it in the chain the shipped journal forwarder, set up to write a file alone, in a folder granted to
+    /// it, with no host. The person then gives the forwarder an address too and allows its host. A person is put on the
+    /// do-not-contact list: HubSpot's handler succeeds and the receiver answers 503, so the run waits to be tried again for
+    /// the forwarder; tried again, the receiver answers 400, and the run fails in the forwarder. Last the receiver takes
+    /// posts again, the person sends the kind's earlier lines again, and the run succeeds.
+    /// </summary>
+    [Fact]
+    public async Task The_pages_of_two_subscribers_told_one_kind_read_whose_handler_failed_and_the_run_a_rewind_made()
+    {
+        using var hubspot = new FakeHubSpot();
+        hubspot.AddContact(Email);
+        using var receiver = new LoopbackNtfy { Status = 503, Body = "{}" };
+        var clock = new FixedClock(Nine);
+        await using var api = await RuntimeApiFixture.StartAsync(
+            Ct,
+            clock: clock,
+            prepare: paths =>
+            {
+                var folder = Path.Combine(TempDataDir.HomeOf(paths.Root), "jason-lines");
+                var settings = new JsonObject
+                {
+                    ["Dispatcher"] = new JsonObject { ["Enabled"] = false },
+                    ["Plugins"] = new JsonObject
+                    {
+                        ["Config"] = new JsonObject
+                        {
+                            [Id] = new JsonObject { ["token"] = Token },
+                            [Forwarder] = new JsonObject { ["file"] = Path.Combine(folder, "journal.jsonl") },
+                        },
+                        ["Grants"] = new JsonObject
+                        {
+                            [Id] = new JsonObject { ["Http"] = new JsonArray(hubspot.HostKey), ["Api"] = new JsonArray("read"), ["Subscriptions"] = new JsonArray(Suppression) },
+                            [Forwarder] = new JsonObject { ["Files"] = new JsonArray(folder), ["Subscriptions"] = new JsonArray(Suppression) },
+                        },
+                    },
+                };
+                File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+                HubSpotPackageTests.Place(paths, hubspot.HostKey);
+                PlaceShipped(paths, Forwarder);
+            },
+            configureServices: services =>
+            {
+                services.AddSingleton<IPluginHostLocator>(new JasonDllLocator());
+                services.AddSingleton(TestPlugins.SearchPath);
+                services.AddSingleton(_ => ReleasedPlugins.Of());
+            });
+        api.ScrubDurations = true;
+
+        // The forwarder writes a file: a folder and the file are its own, and no host is granted.
+        var listed = await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "shared-chain", new { }, Ct);
+        Assert.Equal([Id, Forwarder], listed.Plugins.Select(each => each.Id));
+        Assert.All(listed.Plugins, each => Assert.Equal(PluginStatus.Valid, each.Status));
+        Assert.Empty(listed.Plugins[1].Capabilities.Http!.Granted);
+        Assert.Single(listed.Plugins[1].Capabilities.Files!.Granted);
+        await api.RecordAsync<SystemInfoResponse>(Operations.SystemInfo, "shared-chain", new { }, Ct);
+        var kind = Assert.Single((await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain", new { }, Ct)).Items);
+        Assert.Equal([Id, Forwarder], kind.Chain);
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "shared-chain", new { kind = Suppression, limit = 1 }, Ct)).Items);
+
+        // An address beside the file, and then its host.
+        await api.RecordAsync<PluginRegistryDto>(Operations.PluginSetConfig, "shared-chain-url", new { plugin_id = Forwarder, key = "url", value = $"{receiver.Server}/jason", actor = Ada }, Ct);
+        await api.RecordAsync<PluginRegistryDto>(Operations.PluginGrant, "shared-chain-host", new { plugin_id = Forwarder, capability = "http", entry = receiver.HostKey, actor = Ada }, Ct);
+        await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "shared-chain-granted", new { }, Ct);
+
+        // HubSpot's handler succeeds, the receiver is away for now: the run waits to be tried again, for the forwarder.
+        await api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = Email, actor = Ada }, Ct);
+        await api.Resolve<SubscriptionRunner>().RunNextAsync(Suppression, Ct);
+        var waiting = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain-retrying", new { }, Ct);
+        Assert.NotNull(Assert.Single(waiting.Items).InFlight!.RetryAt);
+        await RecordRunsAsync("shared-chain-retrying", SubscriptionRunStatus.Running);
+
+        // Tried again, the receiver refuses the line: the run ends failed, in the forwarder.
+        receiver.Status = 400;
+        clock.Advance(TimeSpan.FromSeconds(30));
+        // The runner's own loop wakes when the backoff ends and may take the turn first, so the run is waited for.
+        await api.Resolve<SubscriptionRunner>().RunNextAsync(Suppression, Ct);
+        for (var tries = 0; tries < 400 && await InFlightAsync(); tries++)
+        {
+            await Task.Delay(25, Ct);
+        }
+
+        await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain-failed", new { }, Ct);
+        var failed = await RecordRunsAsync("shared-chain-failed", SubscriptionRunStatus.Failed);
+        Assert.Equal(new SubscriptionFailureDto(Forwarder, "permanent", "forwarder_refused"), failed.Failure);
+        Assert.Equal([(Id, "succeeded"), (Forwarder, "transient"), (Forwarder, "permanent")], failed.Handlers.Select(each => (each!["plugin_id"]!.GetValue<string>(), each["outcome"]!.GetValue<string>())));
+
+        // The receiver takes posts again, and the kind's lines are sent again: the cursor stands where it stood once they are.
+        receiver.Status = 200;
+        clock.Advance(TimeSpan.FromSeconds(30));
+        var again = await api.RecordAsync<SubscriptionKindDto>(Operations.SubscriptionRewind, "shared-chain", new { kind = Suppression, since = "2026-10-01T00:00:00Z", actor = Ada }, Ct);
+        Assert.Equal(1, again.Lag);
+        await api.Resolve<SubscriptionRunner>().RunNextAsync(Suppression, Ct);
+        var settled = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain-sent", new { }, Ct);
+        Assert.Equal(0, Assert.Single(settled.Items).Lag);
+        await RecordRunsAsync("shared-chain-sent", SubscriptionRunStatus.Succeeded);
+
+        async Task<bool> InFlightAsync() =>
+            Assert.Single((await api.PostOkAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, new { }, Ct)).Items).InFlight is not null;
+
+        // The kind's newest run, as the list and a plugin's page read it, and its runs whole, as History does.
+        async Task<SubscriptionRunDto> RecordRunsAsync(string @case, SubscriptionRunStatus status)
+        {
+            var newest = Assert.Single((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, $"{@case}-latest", new { kind = Suppression, limit = 1 }, Ct)).Items);
+            Assert.Equal(status, newest.Status);
+            await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, @case, new { kind = Suppression }, Ct);
+            return newest;
+        }
+    }
+
     private const string Forwarder = "journal-forwarder";
 
     /// <summary>A package the release ships, as it ships.</summary>

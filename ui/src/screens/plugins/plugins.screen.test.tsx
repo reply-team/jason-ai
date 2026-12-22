@@ -6,6 +6,7 @@ import { Console } from '../../console/console';
 import { attention } from '../../console/needs';
 import * as consoleCampaigns from '../../console/campaigns';
 import { draftsHeld, hostHeld, listHeld, resetPluginsPage } from '../../console/plugins-page';
+import { pluginRegistry } from '../../console/plugins-state';
 import { chats, lines, setup, setupError } from '../../console/state';
 import { activatePlugins } from '../../platform/plugin';
 import { mode } from '../../platform/mode';
@@ -1138,6 +1139,74 @@ describe('an installation the old desktop cards set up', () => {
     });
 });
 
+describe('a named channel changed from its page', () => {
+    // Slack as the old desktop cards named it. The runtime never answers what a binding holds, so the fields open empty.
+    const form = () => section('Notifications to Slack');
+    const button = (name: string) => within(form()).queryByRole('button', { name });
+    const field = () => within(form()).getByLabelText<HTMLInputElement>('Channel (required)');
+    const calls = (fake: FakeApi) => fake.calls.filter((each) => each.operation.startsWith('notification.'));
+
+    async function openChange(): Promise<FakeApi> {
+        const { fake } = inDesktop(chatDesktop(), 'desktop-cards');
+        await listShows('Slack');
+        fireEvent.click(within(row('Slack')).getByRole('button', { name: 'Open' }));
+        await waitFor(() => expect(button('Change')).toBeTruthy());
+        expect(form().querySelector('[data-binding]')).toBeNull();
+        fireEvent.click(button('Change')!);
+        await waitFor(() => expect(field()).toBeTruthy());
+        return fake;
+    }
+
+    it('opens the fields empty, says they replace what is set whole, and names the channel again', async () => {
+        const fake = await openChange();
+        fake.answer('notification.name', 'notification.name/desktop-cards-unnamed-slack');
+        expect(field().value).toBe('');
+        expect(words(form())).toContain(
+            'replaces what the channel is set to now, whole: a field left empty is not kept',
+        );
+        expect(button('Change')).toBeNull();
+        fireEvent.input(field(), { target: { value: '#sales' } });
+        fireEvent.click(button('Save')!);
+        await waitFor(() => expect(words(page())).toContain('The channel is changed.'));
+        // One act and no other: the switch is not asked for, so it stands as it stood.
+        expect(calls(fake).map((each) => [each.operation, each.body])).toEqual([
+            ['notification.name', { channel: 'slack', binding: { channel: '#sales' } }],
+        ]);
+        expect(form().querySelector('[data-binding]')).toBeNull();
+        expect(within(form()).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(button('Change')!);
+        await waitFor(() => expect(field().value).toBe(''));
+    });
+
+    it('asks nothing on Cancel, and forgets what was typed', async () => {
+        const fake = await openChange();
+        fireEvent.input(field(), { target: { value: '#sales' } });
+        fireEvent.click(button('Cancel')!);
+        await waitFor(() => expect(button('Change')).toBeTruthy());
+        expect(form().querySelector('[data-binding]')).toBeNull();
+        expect(draftsHeld()).toBe(0);
+        expect(calls(fake)).toEqual([]);
+        fireEvent.click(button('Change')!);
+        await waitFor(() => expect(field().value).toBe(''));
+    });
+
+    it('keeps the form open with what was typed where the runtime refuses it, and closes it with the visit', async () => {
+        const fake = await openChange();
+        fake.answerAnyRequest('notification.name', 'notification.name/binding-invalid');
+        fireEvent.input(field(), { target: { value: 'not a channel' } });
+        fireEvent.click(button('Save')!);
+        const { message } = (fixtures['notification.name/binding-invalid'].response as { error: { message: string } })
+            .error;
+        await waitFor(() => expect(words(within(page()).getByRole('alert'))).toContain(message));
+        expect(field().value).toBe('not a channel');
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('Slack')).toBeTruthy());
+        fireEvent.click(within(row('Slack')).getByRole('button', { name: 'Open' }));
+        await waitFor(() => expect(button('Change')).toBeTruthy());
+        expect(form().querySelector('[data-binding]')).toBeNull();
+    });
+});
+
 describe('an installation the old desktop cards set up, with Slack named as no channel', () => {
     // The same file with Slack's channel taken out (DesktopCardSettingsTests): Slack placed and given its token, never
     // named as a channel, beside the journal forwarder and its three settings.
@@ -1163,6 +1232,27 @@ describe('an installation the old desktop cards set up, with Slack named as no c
         );
         await waitFor(() => expect(words(page())).toContain('Named as a channel.'));
         expect(within(form()).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('draws a binding field’s own description as its help, and none where the manifest has none', async () => {
+        story();
+        await openOwn('Slack', 'slack');
+        const field = () => within(section('Notifications to Slack')).getByLabelText<HTMLInputElement>(/^Channel/);
+        expect(field().hasAttribute('aria-describedby')).toBe(false);
+        // No shipped notification plugin describes its binding's fields; the runtime passes the schema on as it is written,
+        // so the recorded answer is taken with a description in Slack's.
+        const registry = structuredClone(pluginRegistry.value!);
+        const schema = registry.plugins.find((each) => each.id === 'slack')!.binding_schema as {
+            properties: { channel: { description?: string } };
+        };
+        schema.properties.channel.description = 'A channel’s name or its id.';
+        flush(() => {
+            pluginRegistry.value = registry;
+        });
+        await waitFor(() => expect(field().hasAttribute('aria-describedby')).toBe(true));
+        expect(document.getElementById(field().getAttribute('aria-describedby')!)?.textContent).toBe(
+            'A channel’s name or its id.',
+        );
     });
 
     it('keeps what is typed in the channel’s form when the page is drawn again', async () => {
@@ -2097,4 +2187,167 @@ describe('a subscriber told about every kind', () => {
         expect(words(own)).toContain('For a server of your own, type its host');
         expect(words(own)).not.toContain('the address you saved');
     });
+});
+
+describe('two subscribers told one kind', () => {
+    // A fifth story (SubscriberScreenExchangesTests, "shared-chain"): HubSpot, set up, and after it in one kind's chain the
+    // journal forwarder, set up to write a file alone, in a folder allowed to it, with no host. The fake answers the kind
+    // and its runs as the runtime stood at each stage: before any run; with HubSpot's handler done and the forwarder's
+    // receiver away, so the run is to be tried again; once the receiver refused the line; and once the line was sent again.
+    type Stage = '' | '-retrying' | '-failed' | '-sent';
+
+    function inSharedStory(stage: () => Stage, addressed = true): { fake: FakeApi } {
+        mode.value = 'live';
+        const runs = (body: object): FixtureName | undefined =>
+            (
+                [
+                    `subscription.runs/shared-chain${stage()}`,
+                    `subscription.runs/shared-chain${stage()}-latest`,
+                ] as FixtureName[]
+            ).find((name) => name in fixtures && matches(fixtures[name].request as object, body));
+        const fake = new FakeApi()
+            .answer('system.info', 'system.info/shared-chain')
+            .answer('approval.list', 'approval.list/empty')
+            .answer('decision.list', 'decision.list/empty')
+            .answer('campaign.list', 'campaign.list/screen')
+            .answer('campaign.summary', 'campaign.summary/all')
+            .answer('route.list', 'route.list/empty')
+            .answer('ui.tokens', 'ui.tokens/two')
+            .answer('plugin.set_config', 'plugin.set_config/shared-chain-url')
+            .answer('plugin.grant', 'plugin.grant/shared-chain-host')
+            .answer('subscription.rewind', 'subscription.rewind/shared-chain')
+            .answerAnyRequest(
+                'plugin.list',
+                addressed ? 'plugin.list/shared-chain-granted' : 'plugin.list/shared-chain',
+            )
+            .answerAnyRequest('subscription.list', () => `subscription.list/shared-chain${stage()}` as FixtureName)
+            .answerAnyRequest('subscription.runs', runs);
+        watch(agentHeads(fake));
+        activatePlugins(browserPlugins);
+        localStorage.clear();
+        location.hash = '';
+        route.value = { screen: 'attention' };
+        session.clear();
+        localStorage.setItem(
+            'jason.ui.session',
+            JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
+        );
+        render(<Console api={fake} desktop={chatDesktop()} stream={stubStream().stream} />);
+        return { fake };
+    }
+
+    const fact = 'Someone was put on do-not-contact';
+    const told = () =>
+        within(section('What it writes'))
+            .getAllByRole('row')
+            .find((each) => each.querySelector('td')?.textContent === fact)!;
+    const cells = () => [...told().querySelectorAll('td')].map((each) => words(each));
+    const listed = (fake: FakeApi) => fake.calls.filter((each) => each.operation === 'subscription.list').length;
+    const own = () => within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+    const stateWord = () => page().querySelector('.pl-title .pillc')!.textContent;
+
+    async function open(name: string): Promise<void> {
+        await listShows(name);
+        fireEvent.click(within(row(name)).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
+    }
+
+    it('reads a forwarder that writes a file alone as set up, and asks for a host once it is given an address', async () => {
+        const { fake } = inSharedStory(() => '', false);
+        await listShows('Journal forwarder');
+        expect(within(row('Journal forwarder')).getByText('Working')).toBeTruthy();
+        await open('Journal forwarder');
+        expect(words(section('Access'))).toContain('Complete');
+        expect(words(own())).toContain('Only where it posts to an address: a file it writes needs no host.');
+        expect(within(own()).getByText('Not allowed').className).toContain('gray');
+        expect(within(own()).getByRole('button', { name: 'Allow' }).className).not.toContain(' p');
+
+        const { value } = fixtures['plugin.set_config/shared-chain-url'].request;
+        const url = within(section('Settings')).getByRole('group', { name: 'Receiver URL' });
+        fireEvent.input(within(url).getByLabelText('Receiver URL'), { target: { value } });
+        fireEvent.click(within(url).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(stateWord()).toBe('Needs setup'));
+        expect(words(own())).not.toContain('Only where it posts to an address');
+        expect(within(own()).getByText('Not allowed').className).toContain('amber');
+        fireEvent.click(within(own()).getByRole('button', { name: 'Allow' }));
+        await waitFor(() => expect(fake.sent('plugin.grant')).toMatchObject({ plugin_id: 'journal-forwarder' }));
+        await waitFor(() => expect(stateWord()).toBe('Working'));
+    });
+
+    it('says on HubSpot’s page whose failure holds a line, and on the forwarder’s that it is its own', async () => {
+        inSharedStory(() => '-retrying');
+        await listShows('Journal forwarder');
+        await waitFor(() => expect(within(row('Journal forwarder')).getByText('Cannot deliver')).toBeTruthy());
+        expect(within(row('HubSpot')).getByText('Working')).toBeTruthy();
+        await open('HubSpot');
+        expect(cells()[1]).toBe('Held by Journal forwarder');
+        expect(told().querySelector('.pillc')!.className).not.toContain('red');
+        expect(words(page())).toContain('failed in Journal forwarder, a plugin told the same facts');
+        await open('Journal forwarder');
+        expect(cells()[1]).toBe('Tried again');
+    });
+
+    it('never says failed on HubSpot’s page of a run the forwarder failed, its History included', async () => {
+        inSharedStory(() => '-failed');
+        await listShows('HubSpot');
+        await waitFor(() => expect(within(row('Journal forwarder')).getByText('Cannot deliver')).toBeTruthy());
+        expect(within(row('HubSpot')).getByText('Working')).toBeTruthy();
+        await open('HubSpot');
+        const stopped = 'done here, then stopped at Journal forwarder · forwarder_refused';
+        await waitFor(() => expect(cells()[3]).toBe(stopped));
+        fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
+        await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
+        expect(words(within(section('What it writes')).getByRole('listitem'))).toContain(stopped);
+        expect(words(section('What it writes'))).not.toContain('failed');
+        await open('Journal forwarder');
+        await waitFor(() => expect(cells()[3]).toBe('failed · forwarder_refused'));
+    });
+
+    /** Sends the kind's earlier facts again from the page shown. */
+    async function sendAgain(fake: FakeApi): Promise<void> {
+        fireEvent.click(within(section('What it writes')).getByRole('button', { name: 'Send earlier facts…' }));
+        const ask = () => within(page()).getByRole('group', { name: 'Send earlier facts again' });
+        await waitFor(() => ask());
+        fireEvent.change(within(ask()).getByLabelText('Which facts'), { target: { value: 'suppression_added' } });
+        fireEvent.input(within(ask()).getByLabelText('Recorded since'), { target: { value: '2026-10-01' } });
+        const send = () => within(ask()).getByRole('button', { name: 'Send again' });
+        await waitFor(() => expect(send().hasAttribute('disabled')).toBe(false));
+        fireEvent.click(send());
+        await waitFor(() => expect(fake.sent('subscription.rewind')).toMatchObject({ kind: 'suppression_added' }));
+        await waitFor(() => expect(words(page())).toContain(`Sent again: ${fact}.`));
+    }
+
+    it('reads the state again once the facts sent again were taken, and then reads no more', async () => {
+        let stage: Stage = '-failed';
+        const { fake } = inSharedStory(() => stage);
+        await open('Journal forwarder');
+        await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+        fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
+        await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
+        // The kind reads as it did before the act once its line was taken again: its cursor stands where it stood.
+        stage = '-sent';
+        await sendAgain(fake);
+        await waitFor(() => expect(stateWord()).toBe('Working'), { timeout: 4000 });
+        expect(cells().slice(1, 4)).toEqual(['Up to date', expect.any(String), 'written']);
+        // The History open on it holds the new run too, and nothing is read once the run ended.
+        await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(2), {
+            timeout: 4000,
+        });
+        const before = listed(fake);
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+        expect(listed(fake)).toBe(before);
+    }, 20_000);
+
+    it('reads nothing more for facts sent again once the person leaves the page', async () => {
+        const { fake } = inSharedStory(() => '-retrying');
+        await open('Journal forwarder');
+        await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+        await sendAgain(fake);
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const before = listed(fake);
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+        expect(listed(fake)).toBe(before);
+    }, 20_000);
 });

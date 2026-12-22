@@ -128,7 +128,14 @@ public static class ApiFixtures
     // about every kind by the star and granted no host, beside the shipped ntfy, granted nothing; plugin.list, system.info
     // and subscription.list subscriber-every-kind (every kind the forwarder declares), subscription.runs
     // subscriber-every-kind (the newest run of one of them, none), and plugin.reload subscriber-every-kind (the page's
-    // Reload, nothing moved).
+    // Reload, nothing moved). Beside both, the "shared-chain" files: HubSpot, set up, and after it in one kind's
+    // chain the journal forwarder, set up to write a file alone, in a folder granted to it. plugin.list, system.info,
+    // subscription.list and subscription.runs shared-chain (no run yet), plugin.set_config shared-chain-url and plugin.grant
+    // shared-chain-host (an address given to the forwarder too, then its host), plugin.list shared-chain-granted, then
+    // subscription.list|runs shared-chain-retrying (HubSpot's handler succeeded, the receiver away, the run to be tried
+    // again), shared-chain-failed (the receiver refusing it), subscription.rewind shared-chain and
+    // subscription.list|runs shared-chain-sent (the line sent again, and taken), the runs whole each time and, as
+    // -latest, the newest alone.
     //
     // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
     // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
@@ -625,6 +632,7 @@ public static class ApiFixtures
         "operation.describe/on-a-channel",
         "operation.describe/unknown-channel",
         "plugin.grant/plugins-page-chat-host",
+        "plugin.grant/shared-chain-host",
         "plugin.grant/subscriber-host",
         "plugin.grant/subscriber-kinds",
         "plugin.grant/subscriber-read",
@@ -640,6 +648,8 @@ public static class ApiFixtures
         "plugin.list/plugins-page-refused",
         "plugin.list/reply-unavailable",
         "plugin.list/settings",
+        "plugin.list/shared-chain",
+        "plugin.list/shared-chain-granted",
         "plugin.list/subscriber-before",
         "plugin.list/subscriber-every-kind",
         "plugin.list/subscriber-granted",
@@ -655,6 +665,7 @@ public static class ApiFixtures
         "plugin.set_config/settings-token",
         "plugin.set_config/settings-undeclared",
         "plugin.set_config/settings-white-space",
+        "plugin.set_config/shared-chain-url",
         "plugin.set_config/subscriber-teams-url",
         "plugin.unset_config/settings-token",
         "preference.list/mode-automatic-voice-unset",
@@ -753,6 +764,10 @@ public static class ApiFixtures
         "subscription.list/one-kind",
         "subscription.list/plugins-page",
         "subscription.list/settings",
+        "subscription.list/shared-chain",
+        "subscription.list/shared-chain-failed",
+        "subscription.list/shared-chain-retrying",
+        "subscription.list/shared-chain-sent",
         "subscription.list/subscriber-before",
         "subscription.list/subscriber-every-kind",
         "subscription.list/subscriber-failed",
@@ -763,12 +778,20 @@ public static class ApiFixtures
         "subscription.list/subscriber-written",
         "subscription.rewind/not-human",
         "subscription.rewind/plugins-page-sent",
+        "subscription.rewind/shared-chain",
         "subscription.rewind/since-without-offset",
         "subscription.rewind/to-a-line",
         "subscription.runs/plugins-page-reply",
         "subscription.runs/plugins-page-sent",
         "subscription.runs/plugins-page-sent-latest",
         "subscription.runs/plugins-page-suppression",
+        "subscription.runs/shared-chain",
+        "subscription.runs/shared-chain-failed",
+        "subscription.runs/shared-chain-failed-latest",
+        "subscription.runs/shared-chain-retrying",
+        "subscription.runs/shared-chain-retrying-latest",
+        "subscription.runs/shared-chain-sent",
+        "subscription.runs/shared-chain-sent-latest",
         "subscription.runs/subscriber-bounce",
         "subscription.runs/subscriber-every-kind",
         "subscription.runs/subscriber-failed",
@@ -808,6 +831,7 @@ public static class ApiFixtures
         "system.info/released-plugin-not-installed",
         "system.info/send-modes-set",
         "system.info/settings",
+        "system.info/shared-chain",
         "system.info/subscriber",
         "system.info/subscriber-every-kind",
         "system.info/subscriber-granted",

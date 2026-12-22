@@ -687,6 +687,7 @@ export const en = {
     'plugins.missing.channel': 'name it as a notification channel',
     'plugins.missing.http': 'allow it to reach {host}',
     'plugins.missing.ownHost': 'allow it to reach the host it posts to',
+    'plugins.missing.ownHostOrFile': 'allow it to reach the host it posts to or name a file in a folder you allow',
     'plugins.missing.ownServer': 'allow it to reach {hosts} or a server of your own',
     'plugins.missing.exec': 'allow it to run {program}',
     'plugins.missing.subscription': 'allow it to be told “{fact}”',
@@ -760,6 +761,7 @@ export const en = {
         'Type the host of the address you saved: the name after its two slashes, up to the next one.',
     'plugins.ask.ownServerHint':
         'For a server of your own, type its host: the name after the two slashes of its address, with its port where it has one.',
+    'plugins.ask.ownHostOrFile': 'Only where it posts to an address: a file it writes needs no host.',
     'plugins.ask.ownHostField': 'Host',
     'plugins.ask.star': 'Allow all: {what}',
     'plugins.ask.starHint': 'One grant (*) covers each of these; Take back here takes back all of them.',
@@ -790,6 +792,12 @@ export const en = {
         'Name {name} as a channel, and Jason sends it a notification when something waits on you.',
     'plugins.channel.name': 'Name it as a channel',
     'plugins.channel.named': 'Named as a channel.',
+    'plugins.channel.where': 'Where they go',
+    'plugins.channel.whereHint': 'Jason does not show what is set, only that the channel is named.',
+    'plugins.channel.change': 'Change',
+    'plugins.channel.changeLede':
+        'What you type here replaces what the channel is set to now, whole: a field left empty is not kept.',
+    'plugins.channel.changed': 'The channel is changed.',
     'plugins.channel.placeholder':
         'This version of Jason cannot name {name} as a notification channel from here. Its guide says how to name it in Jason’s settings file.',
     'plugins.check': 'Check',
@@ -819,6 +827,7 @@ export const en = {
     'plugins.writes.waiting': '{n} waiting',
     'plugins.writes.held': 'Held back',
     'plugins.writes.retrying': 'Tried again',
+    'plugins.writes.heldBy': 'Held by {name}',
     'plugins.writes.none': 'It is told about nothing yet: allow it the facts it asks for under Access.',
     'plugins.writes.nothingWaiting': 'Nothing is waiting',
     'plugins.writes.waitingAll': '{n} waiting',
@@ -836,6 +845,8 @@ export const en = {
     'plugins.runs.alreadyWritten': 'already written',
     'plugins.runs.skipped': 'skipped',
     'plugins.runs.failed': 'failed',
+    'plugins.runs.stoppedAfter': 'done here, then stopped at {name} · {code}',
+    'plugins.runs.stoppedBefore': 'stopped at {name} before it came here · {code}',
     'plugins.runs.running': 'running',
     'plugins.runs.superseded': 'replaced by a later run',
     'plugins.rewind.lede':

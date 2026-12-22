@@ -8,13 +8,13 @@ import type {
     SubscriptionKind,
     SubscriptionRun,
 } from '../api/types';
-import { deliveryOf, type Delivery } from './plugins-contract';
+import { deliveryOf, placesSet, type Delivery } from './plugins-contract';
 
 // The Plugins page's reading of what the runtime says, pure: which state word a plugin takes, what it still needs from the
 // person, and what it asks for, entry by entry. Every fact is the runtime's (`plugin.list`, `system.info`,
 // `subscription.list`, `subscription.runs`); nothing here is kept or asked.
 
-/** The state words, in the order the first that applies is taken. */
+/** The state words, in the order the first that applies is taken; Off, for a channel turned off, comes before Cannot deliver. */
 export const stateOrder = ['needs_setup', 'cannot_deliver', 'unavailable', 'off', 'working'] as const;
 export type PluginState = (typeof stateOrder)[number];
 
@@ -50,6 +50,11 @@ export interface Asked {
      * once any host is, declared or the person's own, and the one need of reaching a host while none is.
      */
     own?: boolean;
+    /**
+     * On that field, for a plugin that can also write to a file and has no address set: a file in a folder allowed to it
+     * stands in for a host, and once it has both, no host is needed.
+     */
+    orFile?: boolean;
     /** The kinds row: every kind the manifest declares, those allowed, whether by a star, and those allowed one by one. */
     kinds?: { requested: string[]; granted: string[]; star: boolean; own: string[] };
 }
@@ -107,7 +112,24 @@ export interface PluginFacts {
 const sameEntry = (capability: Capability, a: string, b: string): boolean =>
     capability === 'http' ? a.toLowerCase() === b.toLowerCase() : a === b;
 
-function grantOf(list: CapabilityGrant | null, capability: Capability, anyHost = false): Asked[] {
+/**
+ * Whether a file can stand in for the host of a plugin that says `any_granted_host`: `needless` where it can add to a file
+ * (`files.append`), a folder is granted to it, a setting names the file and no address is set; `instead` where it could
+ * but one of the first two is missing; `no` where an address is set, it writes no file, or the runtime says no settings.
+ */
+function fileFor(plugin: ListedPlugin): 'needless' | 'instead' | 'no' {
+    const { any_granted_host, files } = plugin.capabilities;
+    const places = any_granted_host === true && files?.append === true ? placesSet(plugin) : null;
+    if (places === null || places.address) return 'no';
+    return places.other && files!.granted.length > 0 ? 'needless' : 'instead';
+}
+
+function grantOf(
+    list: CapabilityGrant | null,
+    capability: Capability,
+    anyHost = false,
+    file: ReturnType<typeof fileFor> = 'no',
+): Asked[] {
     if (list === null) return [];
     const star = list.granted.includes('*');
     const declared = (entry: string) => list.requested.some((each) => sameEntry(capability, each, entry));
@@ -145,9 +167,10 @@ function grantOf(list: CapabilityGrant | null, capability: Capability, anyHost =
                   entry: '',
                   granted: list.granted.length > 0,
                   grantedBy: null,
-                  optional: false,
+                  optional: list.granted.length === 0 && file === 'needless',
                   grantable: true,
                   own: true,
+                  ...(file === 'no' ? {} : { orFile: true }),
               },
           ]
         : [];
@@ -194,7 +217,7 @@ export function askedOf(plugin: ListedPlugin): Asked[] {
               ]
             : [];
     const by: Record<Capability, Asked[]> = {
-        http: grantOf(caps.http, 'http', caps.any_granted_host === true),
+        http: grantOf(caps.http, 'http', caps.any_granted_host === true, fileFor(plugin)),
         exec: grantOf(exec, 'exec'),
         api: grantOf(caps.api, 'api'),
         subscriptions: kindsOf(caps.subscriptions),
@@ -229,10 +252,14 @@ export function failerOf(runs: readonly SubscriptionRun[], run: string): string 
 }
 
 /** Who failed a kind's run that is tried again: read from its runs, else the one plugin of its chain, else unknown. */
-const failerOfKind = (kind: SubscriptionKind, failers: Readonly<Record<string, string>>): string | null =>
+export const failerOfKind = (kind: SubscriptionKind, failers: Readonly<Record<string, string>>): string | null =>
     failers[kind.kind] ?? (kind.chain.length === 1 ? kind.chain[0]! : null);
 
-/** The one state word a plugin takes, the first that applies, and what stands behind it. */
+/**
+ * The one state word a plugin takes, the first that applies, and what stands behind it. A channel turned off, or one while
+ * every notification is, delivers nothing: it is Off whatever its last delivery did, and that failure stands behind
+ * nothing; a binding it does not take still does, since the channel cannot be turned on until it is mended.
+ */
 export function standingOf(facts: PluginFacts): Standing {
     const { plugin, channel } = facts;
     const missing: Missing[] = [
@@ -247,10 +274,12 @@ export function standingOf(facts: PluginFacts): Standing {
     const other = mine === undefined ? retrying[0] : undefined;
     const last = channel === null ? null : deliveryOf(channel, facts.tested ?? null);
     const lastFailed = runFailedOf(facts);
+    const notificationsOff = plugin.kind === 'notification' && !facts.notificationsOn;
+    const off = notificationsOff || (channel !== null && !channel.on);
     const undelivered: Undelivered | null =
         channel?.readiness === 'binding_invalid'
             ? { what: 'binding', detail: channel.readiness_detail ?? null }
-            : last?.outcome === 'failed'
+            : last?.outcome === 'failed' && !off
               ? { what: 'failed', reason: last.reason ?? last.code, at: last.at }
               : mine !== undefined
                 ? { what: 'retrying', kind: mine.kind, at: mine.in_flight?.retry_at ?? null }
@@ -259,24 +288,24 @@ export function standingOf(facts: PluginFacts): Standing {
         other === undefined
             ? null
             : { kind: other.kind, at: other.in_flight?.retry_at ?? null, by: failerOfKind(other, facts.failers) };
-    const notificationsOff = plugin.kind === 'notification' && !facts.notificationsOn;
     const problems = plugin.status === 'unavailable' ? plugin.problems.map((each) => each.message) : [];
     const state: PluginState =
         missing.length > 0
             ? 'needs_setup'
-            : undelivered !== null
+            : undelivered !== null && !off
               ? 'cannot_deliver'
               : plugin.status === 'unavailable'
                 ? 'unavailable'
-                : notificationsOff || (channel !== null && !channel.on)
+                : off
                   ? 'off'
                   : 'working';
     return { state, missing, undelivered, shared, notificationsOff, problems, update: newerOf(facts.released) };
 }
 
 /**
- * The first kind it is told about whose last run that decides it, failed at this plugin's handler: a run still running, or
- * one this plugin skipped, leaves it so, and only a later run it wrote, or had already written, ends it.
+ * The first kind it is told about whose last run that decides it, failed at this plugin's handler: a run still running, one
+ * this plugin skipped, or one another plugin failed before this one was handed the line leaves it so, and only a later run
+ * it did its part of ends it.
  */
 function runFailedOf(facts: PluginFacts): Undelivered | null {
     for (const kind of facts.kinds) {
@@ -287,12 +316,26 @@ function runFailedOf(facts: PluginFacts): Undelivered | null {
     return null;
 }
 
+/** Whether a plugin's handler did its part of a run: the last time it was handed the line, it succeeded. */
+const didItsPart = (run: SubscriptionRun, id: string): boolean =>
+    run.handlers.filter((each) => each.plugin_id === id).at(-1)?.outcome === 'succeeded';
+
 /**
- * Whether a run decides a plugin's state: one that failed, or one that succeeded where the plugin's own part of the
- * envelope says it wrote, or had already written; a part that says no word is read as written, as the page reads it.
+ * Where a run failed at another plugin of the chain, that plugin, its failure's code, and whether this one had done its
+ * part before; null for any other run. Such a run is never this plugin's failure.
+ */
+export function stoppedElsewhere(run: SubscriptionRun, id: string): { by: string; code: string; done: boolean } | null {
+    if (run.failure === null || run.failure.plugin_id === id) return null;
+    return { by: run.failure.plugin_id, code: run.failure.code, done: didItsPart(run, id) };
+}
+
+/**
+ * Whether a run decides a plugin's state: one that failed at it, or at another plugin once this one had done its part (one
+ * it was never handed decides nothing); or one that succeeded where the plugin's own part of the envelope says it wrote,
+ * or had already written; a part that says no word is read as written, as the page reads it.
  */
 function decides(run: SubscriptionRun, id: string): boolean {
-    if (run.status === 'failed') return true;
+    if (run.status === 'failed') return stoppedElsewhere(run, id)?.done ?? true;
     if (run.status !== 'succeeded') return false;
     const own = run.envelope?.[id];
     const outcome = typeof own === 'object' && own !== null ? (own as { outcome?: unknown }).outcome : undefined;

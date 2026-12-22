@@ -143,6 +143,17 @@ describe('a channel named with its binding', () => {
         for (const title of ['', '  ', 7]) expect(label('chat', { title }), String(title)).toBe('Chat');
     });
 
+    it('says under a field what the schema’s own description says of it, and nothing where it has none', () => {
+        const help = (property: object) =>
+            bindingFields(
+                plugin(undefined, { type: 'object', properties: { chat: { type: 'string', ...property } } }),
+            )[0]?.help;
+        expect(help({ description: ' The chat’s id, as @userinfobot gives it. ' })).toBe(
+            'The chat’s id, as @userinfobot gives it.',
+        );
+        for (const description of [undefined, '', '  ', 7]) expect(help({ description })).toBeUndefined();
+    });
+
     it('asks for a text the shipped Slack, Telegram and ntfy take as a number or a text', () => {
         // Their manifests as the runtime answered them (DesktopCardSettingsTests): each required target is typed
         // [integer, string], since the settings file reads an id of digits back as a number.

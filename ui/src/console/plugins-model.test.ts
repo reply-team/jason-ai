@@ -24,6 +24,7 @@ import {
     searchWords,
     shownOf,
     standingOf,
+    stoppedElsewhere,
     waitingOnPerson,
     type Asked,
     type ListRow,
@@ -146,14 +147,17 @@ describe('the state word', () => {
         ]);
     });
 
-    it('takes the first that applies: Cannot deliver over Unavailable over Off over Working', () => {
+    it('takes the first that applies: Cannot deliver over Unavailable over Off over Working, a channel turned off never the first', () => {
         const failed = channel({ on: false, outcome: 'failed', reason: 'refused', at: '2026-10-16T09:00:00.000Z' });
         const unavailable = {
             ...allowed,
             status: 'unavailable',
             problems: [{ code: 'x', path: null, message: 'Fix it.' }],
         };
-        expect(standingOf(facts({ plugin: unavailable, channel: failed })).state).toBe('cannot_deliver');
+        expect(standingOf(facts({ plugin: unavailable, channel: { ...failed, on: true } })).state).toBe(
+            'cannot_deliver',
+        );
+        expect(standingOf(facts({ plugin: unavailable, channel: failed })).state).toBe('unavailable');
         expect(standingOf(facts({ plugin: unavailable, channel: channel({ on: false }) }))).toMatchObject({
             state: 'unavailable',
             problems: ['Fix it.'],
@@ -165,6 +169,24 @@ describe('the state word', () => {
             what: 'binding',
             detail: null,
         });
+    });
+
+    it('is Off for a channel turned off, whatever its last delivery or its last test did', () => {
+        const at = '2026-10-16T09:00:00.000Z';
+        const failed = channel({ on: false, outcome: 'failed', reason: 'refused', at });
+        const off = standingOf(facts({ plugin: allowed, channel: failed }));
+        expect([off.state, off.undelivered]).toEqual(['off', null]);
+        const test = { outcome: 'failed', code: 'unauthorized', reason: null, at, test: true };
+        expect(standingOf(facts({ plugin: allowed, channel: channel({ on: false }), tested: test })).state).toBe('off');
+        const silent = facts({ plugin: allowed, channel: { ...failed, on: true }, notificationsOn: false });
+        expect(standingOf(silent).state).toBe('off');
+        // A binding it does not take is still said on its page, since the channel cannot be turned on until it is mended.
+        const refused = standingOf(
+            facts({ plugin: allowed, channel: channel({ on: false, readiness: 'binding_invalid' }) }),
+        );
+        expect([refused.state, refused.undelivered?.what]).toEqual(['off', 'binding']);
+        // Turned on again, the failure is said again.
+        expect(standingOf(facts({ plugin: allowed, channel: { ...failed, on: true } })).state).toBe('cannot_deliver');
     });
 
     it('is Cannot deliver after a failed test newer than the last real delivery, and Working once a later one arrives', () => {
@@ -502,6 +524,38 @@ describe('a subscriber whose last run of a kind failed', () => {
         });
         expect(of([other]).state).toBe('working');
     });
+
+    // The chain told both, the forwarder first or HubSpot first: the run the other one failed ends HubSpot's own failure
+    // only where HubSpot's handler succeeded in it.
+    const byForwarder = (id: string, handlers: SubscriptionRun['handlers']) =>
+        run({
+            id,
+            status: 'failed',
+            handlers,
+            failure: { plugin_id: 'journal-forwarder', class: 'permanent', code: 'forwarder_refused' },
+        });
+    const ended = (plugin_id: string, outcome: string) => ({ plugin_id, started_at: 'a', outcome, duration_ms: 3 });
+    const reached = byForwarder('sbr_3', [ended('hubspot', 'succeeded'), ended('journal-forwarder', 'permanent')]);
+    const notReached = byForwarder('sbr_3', [ended('journal-forwarder', 'permanent')]);
+
+    it('keeps its own failure through a later run that another plugin failed before it was reached', () => {
+        expect(of([notReached, refused]).undelivered).toMatchObject({
+            what: 'run_failed',
+            reason: 'hubspot_unauthorized',
+        });
+        expect(of([reached, refused]).state).toBe('working');
+        expect(knownEnough([notReached], ['hubspot'])).toBe(false);
+        expect(knownEnough([reached], ['hubspot', 'journal-forwarder'])).toBe(true);
+    });
+
+    it('says whose failure stopped a run, and whether this plugin had done its part of it', () => {
+        const by = { by: 'journal-forwarder', code: 'forwarder_refused' };
+        expect(stoppedElsewhere(reached, 'hubspot')).toEqual({ ...by, done: true });
+        expect(stoppedElsewhere(notReached, 'hubspot')).toEqual({ ...by, done: false });
+        expect(stoppedElsewhere(reached, 'journal-forwarder')).toBeNull();
+        expect(stoppedElsewhere(refused, 'hubspot')).toBeNull();
+        expect(stoppedElsewhere(written, 'hubspot')).toBeNull();
+    });
 });
 
 describe('a host of the person’s own, as Access counts it', () => {
@@ -563,6 +617,90 @@ describe('a host of the person’s own, as Access counts it', () => {
             ['prod-12.westus.logic.azure.com', true, true, false],
             ['', true, false, true],
         ]);
+    });
+});
+
+describe('a host for a plugin that can write to a file instead', () => {
+    // The manifest of the shipped journal forwarder: an address, a token and a file, none of them required.
+    const entry = (key: string, secret = false) => ({
+        key,
+        label: key,
+        secret,
+        required: false,
+        help: null,
+        variable: null,
+        destination_key: null,
+    });
+    const declared = [entry('url'), entry('token', true), entry('file')];
+    const forwarder = (over: { set?: string[]; hosts?: string[]; folders?: string[]; append?: boolean }) =>
+        plugin({
+            ...forwarderByUrl,
+            capabilities: {
+                ...forwarderByUrl.capabilities,
+                http: { requested: ['localhost:8787'], granted: over.hosts ?? [] },
+                files: { append: over.append ?? true, granted: over.folders ?? [] },
+            },
+            config: { declared, set: over.set ?? [], variables: [], missing: [] },
+        });
+    const own = (over: Parameters<typeof forwarder>[0]) => askedOf(forwarder(over)).find((each) => each.own)!;
+    const state = (over: Parameters<typeof forwarder>[0]) => standingOf(facts({ plugin: forwarder(over) })).state;
+
+    it('is optional once it has a file and a folder to write it in, and no address', () => {
+        const file = { set: ['file'], folders: ['/srv/lines'] };
+        expect(own(file)).toMatchObject({ optional: true, granted: false, orFile: true });
+        expect(state(file)).toBe('working');
+        expect(state({ ...file, set: ['file', 'token'] })).toBe('working');
+    });
+
+    it('is a need once an address is set, beside a file or alone, until a host is allowed', () => {
+        const both = { set: ['url', 'file'], folders: ['/srv/lines'] };
+        expect(own(both)).toMatchObject({ optional: false, granted: false });
+        expect(own(both).orFile).toBeUndefined();
+        expect(state(both)).toBe('needs_setup');
+        expect(state({ ...both, hosts: ['hooks.example.com'] })).toBe('working');
+        expect(state({ set: ['url'] })).toBe('needs_setup');
+    });
+
+    it('counts an address or a file its granted variable gives as set', () => {
+        const byVariable = (name: string, set: string[]) => {
+            const given = forwarder({ set, folders: ['/srv/lines'] });
+            const config = given.config!;
+            return standingOf(
+                facts({
+                    plugin: {
+                        ...given,
+                        config: {
+                            ...config,
+                            declared: declared.map((each) =>
+                                each.key === name ? { ...each, variable: 'GIVEN' } : each,
+                            ),
+                            variables: ['GIVEN'],
+                        },
+                    },
+                }),
+            ).state;
+        };
+        expect(byVariable('url', ['file'])).toBe('needs_setup');
+        expect(byVariable('file', [])).toBe('working');
+    });
+
+    it('is a need while it could write nothing either: no file named, or no folder allowed', () => {
+        for (const over of [
+            {},
+            { set: ['file'] },
+            { folders: ['/srv/lines'] },
+            { set: ['token'], folders: ['/srv'] },
+        ]) {
+            expect(state(over)).toBe('needs_setup');
+            expect(own(over)).toMatchObject({ optional: false, orFile: true });
+        }
+    });
+
+    it('is a need for a plugin that writes no file, and where the runtime says nothing of its settings', () => {
+        expect(state({ set: ['file'], folders: ['/srv/lines'], append: false })).toBe('needs_setup');
+        const older = forwarder({ folders: ['/srv/lines'] });
+        delete older.config;
+        expect(standingOf(facts({ plugin: older })).state).toBe('needs_setup');
     });
 });
 
