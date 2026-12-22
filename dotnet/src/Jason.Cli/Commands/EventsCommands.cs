@@ -57,16 +57,10 @@ public static class EventsCommands
             Description = "The account, by the id jason events sources lists (evs_...).",
             Required = true,
         };
-        var from = new Option<string?>("--from")
-        {
-            Description = "Where the span begins, as ISO-8601 UTC — for example 2026-08-01T00:00:00Z.",
-            Required = true,
-        };
-        var to = new Option<string?>("--to")
-        {
-            Description = "Where the span ends, not included, as ISO-8601 UTC; no later than now.",
-            Required = true,
-        };
+        var from = VerbOptions.Moment("--from", "Where the span begins.");
+        from.Required = true;
+        var to = VerbOptions.Moment("--to", "Where the span ends, not included; no later than now.");
+        to.Required = true;
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();
         command.Options.Add(source);

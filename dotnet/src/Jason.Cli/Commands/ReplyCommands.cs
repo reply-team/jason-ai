@@ -33,11 +33,8 @@ public static class ReplyCommands
         var plugin = new Option<string>("--plugin") { Description = "The plugin whose conversation the reply is in.", Required = true };
         var thread = new Option<string>("--thread") { Description = "The provider's identifier of the thread.", Required = true };
         var message = new Option<string>("--message") { Description = "The provider's identifier of the reply within the thread.", Required = true };
-        var messageAt = new Option<string>("--message-at")
-        {
-            Description = "When the reply arrived, as ISO-8601 UTC — for example 2026-09-14T10:00:00Z.",
-            Required = true,
-        };
+        var messageAt = VerbOptions.Moment("--message-at", "When the reply arrived.");
+        messageAt.Required = true;
         var category = new Option<string>("--category")
         {
             Description = "What kind of reply this is, as a word of the skills' vocabulary — for example interested or not_now.",
@@ -109,9 +106,9 @@ public static class ReplyCommands
             + "and in how many threads. A reply is counted under its latest verdict and dated by its own moment; a reply nobody has "
             + "judged is not counted, so this is not campaign activity's replied.");
         var ids = CampaignCommands.CampaignIds();
-        var since = VerbOptions.Moment("--since", "The window's start, included, as ISO-8601 UTC, or now.");
+        var since = VerbOptions.MomentOrNow("--since", "The window's start, included.");
         since.Required = true;
-        var until = VerbOptions.Moment("--until", "The window's end, not included, as ISO-8601 UTC, or now.");
+        var until = VerbOptions.MomentOrNow("--until", "The window's end, not included.");
         until.Required = true;
         var human = VerbOptions.Human();
         command.Arguments.Add(ids);
