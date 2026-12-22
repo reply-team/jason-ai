@@ -51,7 +51,7 @@ public static partial class ChannelRules
     /// <summary>A UTF-8 decoder that refuses what is no UTF-8, rather than writing a replacement character in its place.</summary>
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    /// <summary>The vocabulary is open: an unknown channel is accepted, it simply has no rule beyond "a non-empty string".</summary>
+    /// <summary>The vocabulary is open: a contact may have an unknown channel, which simply has no rule beyond "a non-empty string"; the do-not-contact register takes one by hand only once a contact has it.</summary>
     public static bool IsKnown(string channel) => KnownChannels.Contains(channel);
 
     /// <summary>A channel name trimmed and lower-cased; null when there is none, or it is not of the form, and why.</summary>

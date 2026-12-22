@@ -156,6 +156,136 @@ public class SuppressionServiceTests
         Assert.Equal(("value", "invalid"), (Assert.Single(listing.Details!).Field, Assert.Single(listing.Details!).Code));
     }
 
+    /// <summary>
+    /// An entry on a channel no contact has stops nothing, and an entry that stops nothing must not be taken: somebody who
+    /// put a company's domain on the register, or mistyped the channel, would believe a person is out of reach.
+    /// </summary>
+    [Theory]
+    [Critical(Family.S1, "the register takes no entry that stops nothing")]
+    [InlineData("domain", "example.com", "domain")]
+    [InlineData("emails", "ada@example.com", "emails")]
+    [InlineData(" E_Mail ", "ada@example.com", "e_mail")]
+    public async Task An_add_on_a_channel_jason_does_not_know_is_refused_and_leaves_nothing(string channel, string value, string named)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        await StoreAsync(db, "email", "ada@example.com");
+        var service = NewService(db, new FixedClock(Noon));
+
+        var refused = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.AddAsync(new SuppressionAddRequest(channel, value, null, "asked to be left alone"), TestContext.Current.CancellationToken));
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal(("channel", "unknown"), (detail.Field, detail.Code));
+        Assert.Equal(
+            $"Jason knows no channel '{named}': channel is email, phone, whatsapp or linkedin, or one that a contact here has. An entry stops one value of one channel, never a whole domain. For a channel of your own, add a contact with it first.",
+            detail.Message);
+        await using var fresh = database.Open();
+        Assert.Empty(await fresh.Suppressions.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await fresh.Journal.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The four channels with a rule are taken with no contact stored: a stop may come before the person does.</summary>
+    [Theory]
+    [InlineData("Email", "ada@example.com")]
+    [InlineData("phone", "+15555550100")]
+    [InlineData("WhatsApp", "+15555550100")]
+    [InlineData("linkedin", "https://www.linkedin.com/in/ada-example")]
+    public async Task An_add_on_a_known_channel_needs_no_contact(string channel, string value)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+
+        var added = await NewService(db, new FixedClock(Noon)).AddAsync(new SuppressionAddRequest(channel, value, null, null), TestContext.Current.CancellationToken);
+
+        Assert.Equal(channel.ToLowerInvariant(), added.Channel);
+    }
+
+    /// <summary>
+    /// A channel of the person's own is taken once a contact here has it, whatever value is given and however the name is
+    /// typed, an archived contact's too: they are stored, and a restore puts them back in reach.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_add_on_a_channel_a_stored_contact_has_is_taken(bool archived)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        await StoreAsync(db, "telegram", "@ada", archived);
+
+        var added = await NewService(db, new FixedClock(Noon)).AddAsync(new SuppressionAddRequest(" Telegram", "@grace", null, null), TestContext.Current.CancellationToken);
+
+        Assert.Equal(("telegram", "@grace"), (added.Channel, added.Value));
+    }
+
+    /// <summary>
+    /// An entry made before the refusal is still there to be found: an add of its very pair answers it, as any repeated add
+    /// does, and it is listed and lifted by its channel. It opens the channel to no other value.
+    /// </summary>
+    [Fact]
+    public async Task An_entry_already_on_an_unknown_channel_is_answered_listed_and_lifted()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var service = NewService(db, new FixedClock(Noon));
+        db.Suppressions.Add(new Suppression { PublicId = "sup_left", Channel = "domain", Value = "example.com", Reason = "the whole company", CreatedAt = Noon.UtcDateTime });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var again = await service.AddAsync(new SuppressionAddRequest("Domain", " example.com ", null, "asked twice"), TestContext.Current.CancellationToken);
+        Assert.Equal(("sup_left", "the whole company"), (again.Id, again.Reason));
+        Assert.Empty(await db.Journal.ToListAsync(TestContext.Current.CancellationToken));
+
+        var other = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.AddAsync(new SuppressionAddRequest("domain", "example.org", null, null), TestContext.Current.CancellationToken));
+        Assert.Equal(("channel", "unknown"), (Assert.Single(other.Details!).Field, Assert.Single(other.Details!).Code));
+
+        var listed = await service.ListAsync(new SuppressionListRequest("domain", "example.com", null, null), TestContext.Current.CancellationToken);
+        Assert.Equal("sup_left", Assert.Single(listed.Items).Id);
+        var removed = await service.RemoveAsync(new SuppressionRemoveRequest("domain", "example.com", null, "it stopped nothing"), TestContext.Current.CancellationToken);
+        Assert.Equal(new SuppressionRemovedDto("domain", "example.com", true), removed);
+    }
+
+    /// <summary>One answer names every problem the add has, the unknown channel beside the missing value.</summary>
+    [Fact]
+    public async Task An_unknown_channel_and_a_missing_value_are_named_at_once()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+
+        var refused = await Assert.ThrowsAsync<ValidationException>(() =>
+            NewService(db, new FixedClock(Noon)).AddAsync(new SuppressionAddRequest("domain", " ", null, null), TestContext.Current.CancellationToken));
+
+        Assert.Equal(["channel unknown", "value required"], refused.Details!.Select(detail => $"{detail.Field} {detail.Code}").Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The runtime's own entries, an opt-out's and a bounce's, are staged with the act that made them and never pass the
+    /// refusal of a person's add: a stop the runtime owes is written whatever its channel is called.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S1, "the runtime's own stop is never refused for its channel")]
+    public async Task The_runtime_s_own_entry_is_taken_on_a_channel_no_contact_has()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var clock = new FixedClock(Noon);
+
+        var staged = await SuppressionService.StageAsync(db, new JournalWriter(clock), Noon.UtcDateTime, Actors.OptOut, [("signal", "@ada")], "Said stop.", TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, staged);
+        Assert.Equal("signal", Assert.Single(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken)).Channel);
+    }
+
+    private static async Task StoreAsync(JasonDbContext db, string channel, string value, bool archived = false)
+    {
+        var contact = new Contact { PublicId = "cnt_01K52JR0000000000000000001", CreatedAt = Noon.UtcDateTime, UpdatedAt = Noon.UtcDateTime, ArchivedAt = archived ? Noon.UtcDateTime : null };
+        contact.Channels.Add(new ContactChannel { Channel = channel, Value = value, IsPrimary = true });
+        db.Contacts.Add(contact);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task A_channel_and_a_value_are_both_required_and_both_are_checked_at_once()
     {

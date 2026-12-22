@@ -59,6 +59,7 @@ public partial class RuntimeApiDocTests
         var section = System.Text.RegularExpressions.Regex.Replace(Section(Page(), "### `suppression`"), @"\s+", " ");
 
         Assert.Contains("One entry stops one value of one channel: one email address, one phone number, one profile. A whole domain is not something the register holds", section, StringComparison.Ordinal);
+        Assert.Contains("A channel that is none of `email`, `phone`, `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`", section, StringComparison.Ordinal);
     }
 
     [Fact]

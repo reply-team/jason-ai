@@ -221,6 +221,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `jason update apply` again, which would plan from the latest stable release and not from the candidate. The refusal now
   says that a candidate is installed by its own installer: on Windows `jason-desktop-windows-x64-setup.exe`, on macOS by
   replacing Jason.app with the one on its disk image. A refusal of a stable version keeps its advice.
+- **`jason suppression add` now refuses a channel Jason does not know**, such as `domain`, where it took it and stopped nothing.
 
 ## Upgrading from 0.52.4
 

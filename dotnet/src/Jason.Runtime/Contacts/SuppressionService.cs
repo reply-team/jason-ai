@@ -35,7 +35,8 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// Idempotent: an existing pair answers with the entry that is already there and writes no second chronicle line. That
     /// holds of a pair another writer — an opt-out's stop, a bounce's — puts on the register between this one's read and its
     /// save: the register's index of a pair refuses the save, and the add answers the entry that writer saved, with nothing
-    /// it staged left on the context.
+    /// it staged left on the context. A channel no contact has and Jason has no rule for is refused, since an entry there
+    /// stops nothing while it looks like one that does; a pair already on the register is answered before that is asked.
     /// </summary>
     public async Task<SuppressionDto> AddAsync(SuppressionAddRequest request, CancellationToken cancellationToken)
     {
@@ -44,13 +45,21 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
         var actor = Actors.Resolve(request.Actor);
         var errors = new ValidationErrors();
         var (channel, value) = Normalize(request.Channel, request.Value, errors);
-        errors.ThrowIfAny();
-
-        var existing = await FindAsync(channel!, value!, cancellationToken).ConfigureAwait(false);
-        if (existing is not null)
+        if (channel is not null && value is not null
+            && await FindAsync(channel, value, cancellationToken).ConfigureAwait(false) is { } existing)
         {
             return ToDto(existing);
         }
+
+        if (channel is not null && !await StopsSomebodyAsync(channel, cancellationToken).ConfigureAwait(false))
+        {
+            errors.Add(
+                "channel",
+                "unknown",
+                $"Jason knows no channel '{channel}': channel is email, phone, whatsapp or linkedin, or one that a contact here has. An entry stops one value of one channel, never a whole domain. For a channel of your own, add a contact with it first.");
+        }
+
+        errors.ThrowIfAny();
 
         var suppression = Stage(db, journal, clock.GetUtcNow().UtcDateTime, actor, channel!, value!, request.Reason, out var line);
         try
@@ -77,6 +86,7 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// with the act that made them or not at all: the same entry and the same <c>suppression_added</c> line as
     /// <see cref="AddAsync"/> writes, and none for a pair already there. The values are taken as they stand, so they are a
     /// stored channel's, which the register's rule already keys; each entry is dated <paramref name="at"/>, the act's moment.
+    /// No channel is refused here: a stop the runtime owes is written whatever its channel is called.
     /// </summary>
     internal static async Task<int> StageAsync(
         JasonDbContext db,
@@ -252,6 +262,14 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// </summary>
     private async Task<Suppression?> LeftAsItStoodAsync(string channel, string? raw, CancellationToken cancellationToken) =>
         string.IsNullOrWhiteSpace(raw) ? null : await FindAsync(channel, raw.Trim(), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Whether an entry on this channel could stop anybody: it is one of the four with a rule, or a stored contact has it,
+    /// an archived one included. The contacts are asked by the channel's half of their (channel, value) index.
+    /// </summary>
+    private async Task<bool> StopsSomebodyAsync(string channel, CancellationToken cancellationToken) =>
+        ChannelRules.IsKnown(channel)
+        || await db.ContactChannels.AnyAsync(held => held.Channel == channel, cancellationToken).ConfigureAwait(false);
 
     private Task<Suppression?> FindAsync(string channel, string value, CancellationToken cancellationToken) =>
         db.Suppressions.FirstOrDefaultAsync(suppression => suppression.Channel == channel && suppression.Value == value, cancellationToken);

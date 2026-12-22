@@ -36,6 +36,9 @@ public class SuppressionCommandsTests
 
         Assert.Contains("One entry stops one value of one channel: one email address, one phone number, one profile.", add.Description, StringComparison.Ordinal);
         Assert.Contains("A whole domain is not something the register holds.", add.Description, StringComparison.Ordinal);
+        Assert.Equal(
+            "The channel the value belongs to: email, phone, whatsapp or linkedin, or one that a contact here has. Any other is refused.",
+            add.Options.Single(each => each.Name == "--channel").Description);
     }
 
     [Fact]
