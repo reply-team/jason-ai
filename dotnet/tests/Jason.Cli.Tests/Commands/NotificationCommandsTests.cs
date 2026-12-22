@@ -192,6 +192,26 @@ public class NotificationCommandsTests
         Assert.Contains(said, cli.Error.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Windows PowerShell 5.1 takes the inner double quotes out of a native command's argument, so
+    /// <c>--binding '{"topic":"my-alerts"}'</c> arrives as <c>{topic:my-alerts}</c>. The refusal of a binding that is not a
+    /// JSON object names the file option, which carries the binding past any shell's quoting.
+    /// </summary>
+    [Theory]
+    [InlineData("{topic:my-alerts}")]
+    [InlineData("[\"jason\"]")]
+    public async Task Name_refusing_a_binding_that_is_no_json_object_names_the_binding_file(string binding)
+    {
+        using var cli = new CliRun(Report);
+
+        var exit = await cli.RunAsync("notification", "name", "ntfy", "--binding", binding, "--actor", "human:person-1");
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Equal(0, cli.Requests);
+        Assert.Contains("Windows PowerShell 5.1", cli.Error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("give the binding from a file with --binding-file <path>, or - for standard input.", cli.Error.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Test_posts_the_channel_the_reason_and_the_actor()
     {
