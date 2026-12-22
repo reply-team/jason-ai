@@ -46,8 +46,6 @@ export const activePanel = signal<string | null>(null);
 /** Why the conversations could not be listed or one opened, in the desktop's words; null when nothing failed. */
 export const conversationsFailure = signal<string | null>(null);
 
-/** How often the console moves its clock on, in milliseconds. */
-export const tickEvery = 30_000;
 /** The moment ages are counted from, moved on by the console every half minute. */
 export const clock = signal(Date.now());
 

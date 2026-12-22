@@ -50,15 +50,10 @@ export interface Rewound {
 export function followRewound(page: Rewound): {
     start: (kind: string) => void;
     readDone: () => void;
-    /** Whether a kind is followed: its History is read again once it ended, and not before. */
-    follows: (kind: string) => boolean;
-    /** Whether the next read is due within so many milliseconds, so the page's quiet read leaves it to this one. */
-    dueWithin: (ms: number) => boolean;
     stop: () => void;
 } {
     const followed = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let due = 0;
     let step = 0;
     let reads = 0;
     const stop = () => {
@@ -71,7 +66,6 @@ export function followRewound(page: Rewound): {
         const next = reads < mostReads ? nextRead(kinds, step, Date.now()) : null;
         if (next === null) return stop();
         step = next.step;
-        due = Date.now() + next.wait;
         timer = setTimeout(() => {
             timer = undefined;
             reads++;
@@ -101,8 +95,6 @@ export function followRewound(page: Rewound): {
             if (followed.size === 0) stop();
             else if (timer === undefined) wait();
         },
-        follows: (kind) => followed.has(kind),
-        dueWithin: (ms) => timer !== undefined && due - Date.now() <= ms,
         stop,
     };
 }
