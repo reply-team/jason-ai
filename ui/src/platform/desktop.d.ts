@@ -926,6 +926,13 @@ export interface DesktopSetup {
      * the way to bring them together; null otherwise.
      */
     versionsDiffer: string | null;
+    /**
+     * Always empty: sent for a page of an earlier version, which drew its plugin cards from it. This page reads the
+     * plugins from the runtime.
+     */
+    plugins: [];
+    /** Always null: sent for a page of an earlier version, which read it inside those cards. */
+    settingsRefused: null;
 }
 
 /**

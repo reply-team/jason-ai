@@ -178,6 +178,8 @@ export const setupFound: DesktopSetup = {
     runtimeVersion: '0.34.0',
     bundleVersion: '0.34.0',
     versionsDiffer: null,
+    plugins: [],
+    settingsRefused: null,
 };
 
 /** One Reply account as a desktop of this version answers it: a profile the Reply CLI holds, not signed in, unless told. */

@@ -449,6 +449,13 @@ export interface SetupState {
      * answers.
      */
     versionsDiffer: string | null;
+    /**
+     * Always empty, for a page of an earlier version, which drew its plugin cards from it unguarded: this desktop serves
+     * one where its first start left that UI in place. The Plugins page reads the plugins from the runtime instead.
+     */
+    plugins: [];
+    /** Always null, nothing refused, for the same page, which read it inside those cards alone. */
+    settingsRefused: null;
 }
 
 export interface SetupDeps {
@@ -1026,6 +1033,8 @@ export class Setup {
             runtimeVersion,
             bundleVersion: this.#deps.bundleVersion,
             versionsDiffer: versionsDifferSentence(runtimeVersion, this.#deps.bundleVersion, this.#deps.runtimeIsOurs?.() ?? false, this.#deps.updateKey?.() ?? null, this.#deps.deb ?? false),
+            plugins: [],
+            settingsRefused: null,
         };
     }
 
