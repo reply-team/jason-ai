@@ -29,18 +29,18 @@ public class UiDocTests
     public void The_page_names_it(string text) => Assert.Contains(text, Page(), StringComparison.Ordinal);
 
     /// <summary>
-    /// What pairs Jason Desktop's window again once every token is revoked is a new start of the application. A pairing
-    /// link differs from the page the window shows only after its #, so opening it there, at Reload or after the runtime
-    /// came back on the same port, loads nothing and its ticket is never read.
+    /// Jason Desktop's window is paired again once every token is revoked by Reload, by a runtime that came back, or by a
+    /// new start. On the same port the link differs from the page the window shows only after its #, so nothing is loaded:
+    /// the page takes the ticket from its changed address (<c>Session.follow</c> in <c>ui/src/api/session.ts</c>).
     /// </summary>
     [Fact]
-    public void The_page_says_a_window_unpaired_by_revoke_all_is_paired_by_opening_the_desktop_again()
+    public void The_page_says_what_pairs_a_window_unpaired_by_revoke_all_again()
     {
         var page = Page();
 
-        Assert.Contains("To pair the window again, quit Jason Desktop and open it again.", page, StringComparison.Ordinal);
-        Assert.Contains("**Reload** in its View menu does not pair it, and neither does a restart of the runtime on the same port", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("or at **Reload** in its View menu", page, StringComparison.Ordinal);
+        Assert.Contains("until the desktop pairs it again: at **Reload** in its View menu, once the runtime has restarted, or at its next start", page, StringComparison.Ordinal);
+        Assert.Contains("it takes the new pairing where it stands, and what you typed stays", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("does not pair it", page, StringComparison.Ordinal);
     }
 
     [Fact]

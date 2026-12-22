@@ -41,6 +41,7 @@ export function App({
         void session.bootstrap().finally(() => {
             ready.value = true;
         });
+        return session.follow();
     }, []);
     useEffect(() => {
         if (ready.value && session.paired.value) void shell.load(client);

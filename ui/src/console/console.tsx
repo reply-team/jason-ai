@@ -885,9 +885,18 @@ export function Console({ api, desktop, stream }: { api?: Api; desktop: JasonDes
     const [ready, setReady] = useState(false);
     useEffect(() => {
         void session.bootstrap().finally(() => setReady(true));
+        return session.follow();
     }, []);
     if (!ready) return null;
-    if (!session.paired.value) return <PairAgain />;
+    if (!session.paired.value)
+        // Its styles are the browser shell's, which reach only what stands in `.harness` (`harness.css`).
+        return (
+            <div className="jc-console">
+                <div className="harness">
+                    <PairAgain />
+                </div>
+            </div>
+        );
     return (
         <ApiProvider api={client}>
             <Shell api={client} desktop={desktop} stream={stream} />

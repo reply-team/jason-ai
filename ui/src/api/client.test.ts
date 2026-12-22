@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tooLong from '../../../docs/api/fixtures/campaign.update/new-agent-name-too-long.json';
-import { ApiError, HttpApi } from './client';
-import type { Session } from './session';
+import { ApiError, HttpApi, Unpaired } from './client';
+import { Session } from './session';
 
 // The client against a stand-in fetch: a refusal becomes an ApiError that keeps what the runtime said, its details too.
 
@@ -22,6 +22,41 @@ function refusing(): void {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+});
+
+describe('a token the runtime refuses', () => {
+    /** Answers `ok` for `takes` alone, and 401 for any other token, after `before` ran. */
+    function taking(takes: string | null, before: () => void = () => undefined): string[] {
+        const presented: string[] = [];
+        vi.stubGlobal('fetch', async (_url: string, init: { headers: Record<string, string> }) => {
+            const token = init.headers['authorization']!.replace('Bearer ', '');
+            presented.push(token);
+            before();
+            return new Response('{"ok":true}', { status: token === takes ? 200 : 401 });
+        });
+        return presented;
+    }
+
+    function holding(token: string): Session {
+        const session = new Session();
+        session.token.value = token;
+        return session;
+    }
+
+    it('unpairs the page when it is the token the page holds', async () => {
+        const session = holding('old');
+        taking(null);
+        await expect(new HttpApi(session).call('system.info')).rejects.toBeInstanceOf(Unpaired);
+        expect(session.paired.value).toBe(false);
+    });
+
+    it('asks again with the token the page was paired with meanwhile, and keeps that pairing', async () => {
+        const session = holding('old');
+        const presented = taking('new', () => (session.token.value = 'new'));
+        await expect(new HttpApi(session).call('system.info')).resolves.toEqual({ ok: true });
+        expect(presented).toEqual(['old', 'new']);
+        expect(session.token.value).toBe('new');
+    });
 });
 
 describe('a refusal the runtime answers', () => {

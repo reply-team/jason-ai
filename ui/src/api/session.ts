@@ -4,6 +4,9 @@ import type { UiSession } from './types';
 
 const key = 'jason.ui.session';
 
+/** The address of a pairing link that names no item, as the runtime writes it: it pairs the page and shows nothing. */
+const bareLink = '#/attention';
+
 type Stored = Pick<UiSession, 'token' | 'token_id' | 'actor_id' | 'instance_id'>;
 
 /** The pairing this browser holds: in localStorage for the runtime's origin, read on load, cleared on a 401. */
@@ -27,8 +30,28 @@ export class Session {
         }
     }
 
+    /**
+     * Pairs the page already drawn when a link is opened in it. Such a link differs from the page's address after the #
+     * alone, so the page is not loaded again and only its address changes: the desktop's Reload and a runtime restarted
+     * on the same port open one so. An address with no ticket is the page's own and is left alone. A link that names no
+     * item puts back the address it replaced, so the page stays where it was, with what is typed in it. Heard in the
+     * capture phase, before the router reads the address. Answers the way to stop.
+     */
+    follow(): () => void {
+        const arrived = (event: HashChangeEvent) => {
+            const { ticket, hash } = splitTicket(location.hash);
+            if (!ticket) return;
+            // The runtime may be gone again by now: the page keeps what it has, as when the ticket is refused.
+            void this.bootstrap().catch(() => undefined);
+            if (hash !== bareLink) return;
+            const before = splitTicket(new URL(event.oldURL).hash).hash;
+            history.replaceState(null, '', location.pathname + location.search + before);
+        };
+        addEventListener('hashchange', arrived, true);
+        return () => removeEventListener('hashchange', arrived, true);
+    }
+
     async pair(ticket: string): Promise<void> {
-        const previous = this.tokenId.value;
         const response = await fetch('/ui/session', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -36,6 +59,8 @@ export class Session {
         });
         if (!response.ok) return;
         const session = (await response.json()) as UiSession;
+        // Read only now: another link may have paired the page while the door answered this one.
+        const previous = this.tokenId.value;
         this.store(session);
         tellDesktop(session.token_id);
         if (previous && previous !== session.token_id) await revoke(previous, session.token);

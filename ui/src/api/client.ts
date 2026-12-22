@@ -39,6 +39,10 @@ export class HttpApi implements Api {
             body: JSON.stringify(payload),
         });
         if (response.status === 401) {
+            // A page paired again while this was asked holds another token by now, and the one refused was ended for it.
+            // The runtime reads the token before anything else, so nothing was done and asking again repeats nothing.
+            const held = this.session.token.value;
+            if (held !== null && held !== token) return this.call<T>(operation, body, kind);
             this.session.clear();
             throw new Unpaired();
         }
