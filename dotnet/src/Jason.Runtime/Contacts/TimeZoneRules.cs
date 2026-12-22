@@ -11,7 +11,7 @@ public static class TimeZoneRules
 {
     /// <summary>
     /// Trimmed id when it names an IANA zone, null when absent, null plus a recorded error when it does not. The id is kept
-    /// as given, also where the system knows the zone by its older id alone (<see cref="IanaZones"/>).
+    /// as given, also where the system knows the zone by its other id alone (<see cref="IanaZones"/>).
     /// </summary>
     public static string? Normalize(string? raw, string field, ValidationErrors errors, IanaZones? zones = null)
     {

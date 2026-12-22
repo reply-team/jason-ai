@@ -67,9 +67,24 @@ public class TimeZoneRulesTests
         Assert.Equal(older, TimeZoneRules.Find(id, OlderSystem.Zones).Id);
     }
 
+    /// <summary>An older id is taken where the system dropped it for the new one, kept as given, and found again by it.</summary>
+    [Theory]
+    [InlineData("Europe/Kiev", "Europe/Kyiv")]
+    [InlineData("America/Godthab", "America/Nuuk")]
+    [InlineData("Pacific/Enderbury", "Pacific/Kanton")]
+    public void An_older_id_is_accepted_where_the_system_knows_the_zone_only_by_its_new_one(string older, string id)
+    {
+        var errors = new ValidationErrors();
+
+        Assert.Equal(older, TimeZoneRules.Normalize(older, "time_zone", errors, NewerSystem.Zones));
+        Assert.False(errors.Any);
+        Assert.Equal(id, TimeZoneRules.Find(older, NewerSystem.Zones).Id);
+    }
+
     /// <summary>A zone in the table the system knows under neither id is refused, as a new zone with no older id is.</summary>
     [Theory]
     [InlineData("Europe/Kyiv")]
+    [InlineData("Europe/Kiev")]
     [InlineData("America/Ciudad_Juarez")]
     public void A_zone_the_system_knows_under_no_id_is_refused(string id)
     {
@@ -104,5 +119,18 @@ internal static class OlderSystem
         IanaZones.Renamed.ContainsKey(id) ? null
         : TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone
         : IanaZones.Renamed.Values.Contains(id) ? TimeZoneInfo.CreateCustomTimeZone(id, TimeSpan.FromHours(2), id, id)
+        : null);
+}
+
+/// <summary>
+/// A system that dropped the older ids, as current Debian and Ubuntu do, which keep them in a package of their own: it
+/// knows each renamed zone by its new id alone, a stand-in under that id where this one does not know it.
+/// </summary>
+internal static class NewerSystem
+{
+    public static IanaZones Zones { get; } = new(id =>
+        IanaZones.Renamed.Values.Contains(id) ? null
+        : TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone
+        : IanaZones.Renamed.ContainsKey(id) ? TimeZoneInfo.CreateCustomTimeZone(id, TimeSpan.FromHours(2), id, id)
         : null);
 }

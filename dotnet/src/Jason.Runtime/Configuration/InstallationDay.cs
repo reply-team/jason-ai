@@ -20,7 +20,7 @@ public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOpti
         var configured = runtime.Current.TimeZone;
         if (!string.IsNullOrWhiteSpace(configured) && ZoneOf(configured, zones) is { } named)
         {
-            // Named as it is written: a zone found by its older id says that one of itself.
+            // Named as it is written: a zone found by its other id says that one of itself.
             return LocalDay.Of(utcNow, named, TimeZoneRules.IsUtc(configured) ? "UTC" : configured);
         }
 
@@ -34,7 +34,7 @@ public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOpti
     /// The id is held to the zone's own spelling, ordinal: Windows and macOS find <c>asia/tokyo</c> where Linux does not, so
     /// a spelling another system would refuse is refused on every system, and a day is named the same everywhere. The text
     /// is held as written, white space around it included, so it is taken only where the zone's resolved id equals it, or
-    /// equals the older id of a renamed zone this system knows by that one alone (<see cref="IanaZones"/>).
+    /// equals the other id of a renamed zone this system knows by that one alone (<see cref="IanaZones"/>).
     /// </summary>
     public static TimeZoneInfo? ZoneOf(string id, IanaZones? zones = null)
     {
@@ -46,7 +46,7 @@ public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOpti
 
         return (zones ?? IanaZones.Machine).Find(id) is { HasIanaId: true } zone
             && (string.Equals(zone.Id, id, StringComparison.Ordinal)
-                || string.Equals(zone.Id, IanaZones.Renamed.GetValueOrDefault(id), StringComparison.Ordinal))
+                || string.Equals(zone.Id, IanaZones.OtherIdOf(id), StringComparison.Ordinal))
             ? zone
             : null;
     }

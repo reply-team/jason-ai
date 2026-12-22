@@ -229,6 +229,23 @@ public class RuntimeTimeZoneTests
         Assert.Null(InstallationDay.ZoneOf("europe/kyiv", OlderSystem.Zones));
     }
 
+    /// <summary>
+    /// A setting written with the older id, on a machine that knew no other, stands on a system that dropped it: the day is
+    /// counted in the zone and named as written, and that name names the zone again.
+    /// </summary>
+    [Fact]
+    public void An_older_id_counts_the_day_and_names_it_as_written_where_the_system_knows_only_the_new_one()
+    {
+        var settings = TestOptions.RuntimeSettings(new TestOptionsMonitor<RuntimeOptions>(new RuntimeOptions { TimeZone = "Europe/Kiev" }));
+
+        var day = new InstallationDay(TimeProvider.System, settings, NewerSystem.Zones).Of(new DateTime(2026, 1, 6, 22, 30, 0, DateTimeKind.Utc));
+
+        Assert.Equal("Europe/Kiev", day.TimeZone);
+        Assert.Equal(new DateOnly(2026, 1, 7), day.Date);
+        Assert.Equal("Europe/Kyiv", InstallationDay.ZoneOf(day.TimeZone, NewerSystem.Zones)?.Id);
+        Assert.Null(InstallationDay.ZoneOf("europe/kiev", NewerSystem.Zones));
+    }
+
     /// <summary>The names a refused setting may print as typed: the section's and the setting's own.</summary>
     [Fact]
     public void The_vocabulary_names_the_setting()

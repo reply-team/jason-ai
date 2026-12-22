@@ -42,7 +42,7 @@ public class PlatformTests
         }
     }
 
-    /// <summary>The system is asked by the id given first, and by the older one only where it does not know that.</summary>
+    /// <summary>The system is asked by the id given first, and by the zone's other one, the older or the newer, only where it does not know that.</summary>
     [Fact]
     public void An_id_the_system_knows_is_never_looked_up_by_another()
     {
@@ -58,5 +58,11 @@ public class PlatformTests
         Assert.Null(zones.Find("Pacific/Kanton"));
 
         Assert.Equal(["Europe/Kyiv", "Mars/Olympus", "Pacific/Kanton", "Pacific/Enderbury"], asked);
+
+        asked.Clear();
+        Assert.NotNull(zones.Find("Europe/Kiev"));
+        Assert.Null(zones.Find("Pacific/Enderbury"));
+
+        Assert.Equal(["Europe/Kiev", "Europe/Kyiv", "Pacific/Enderbury", "Pacific/Kanton"], asked);
     }
 }
