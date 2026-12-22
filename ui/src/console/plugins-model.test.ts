@@ -571,6 +571,22 @@ describe('a subscriber whose last run of a kind failed', () => {
         expect(stoppedElsewhere(refused, 'hubspot')).toBeNull();
         expect(stoppedElsewhere(written, 'hubspot')).toBeNull();
     });
+
+    it('says a line it handled was then stopped at another plugin, and still works, until a later run succeeded', () => {
+        const stopped = { kind: 'suppression_added', by: 'journal-forwarder' };
+        expect(of([reached, written])).toMatchObject({ state: 'working', undelivered: null, stopped });
+        expect(of([run({ id: 'sbr_4', status: 'running', ended_at: null }), reached, written]).stopped).toEqual(
+            stopped,
+        );
+        expect(of([run({ id: 'sbr_4', status: 'superseded' }), reached, written]).stopped).toEqual(stopped);
+        expect(of([run({ id: 'sbr_4', status: 'succeeded' }), reached]).stopped).toBeNull();
+        const skipped = run({ id: 'sbr_4', status: 'succeeded', envelope: { hubspot: { outcome: 'skipped' } } });
+        expect(of([skipped, reached, written]).stopped).toBeNull();
+        // Before it came here, the line was no part of its work; and its own failure is said as its own.
+        expect(of([notReached, written]).stopped).toBeNull();
+        expect(of([refused, reached]).stopped).toBeNull();
+        expect(of([]).stopped).toBeNull();
+    });
 });
 
 describe('a host of the person’s own, as Access counts it', () => {
