@@ -103,6 +103,12 @@ export function compareVersions(a: string, b: string): number {
     return aParts.length - bParts.length;
 }
 
+/** Whether one version of Jason comes before another; a build after a plus, which names the commit, is no part of either. */
+export function comesBefore(version: string, other: string): boolean {
+    const bare = (each: string) => each.split('+')[0] ?? each;
+    return compareVersions(bare(version), bare(other)) < 0;
+}
+
 function splitPre(version: string): [string, string | undefined] {
     const hyphen = version.indexOf('-');
     return hyphen < 0 ? [version, undefined] : [version.slice(0, hyphen), version.slice(hyphen + 1)];

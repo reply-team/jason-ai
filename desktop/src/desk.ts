@@ -255,7 +255,7 @@ export class Desk {
         if (act === 'restart') {
             const moved = this.deps.packageMoved?.() ?? null;
             if (!byKey) this.deps.restart?.();
-            else if (moved !== null) void this.box(restartQuestion(moved)).then((chosen) => chosen === 0 && this.deps.restart?.());
+            else if (moved !== null) void this.box(restartQuestion(moved, process.platform)).then((chosen) => chosen === 0 && this.deps.restart?.());
             return;
         }
         const { updates } = this.deps;

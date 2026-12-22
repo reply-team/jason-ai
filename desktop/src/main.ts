@@ -6,7 +6,7 @@
  */
 
 import './standard-streams.ts';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, nativeTheme, Notification, protocol, safeStorage, session, shell, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, nativeTheme, Notification, protocol, safeStorage, session, shell, type MessageBoxOptions, type WebContents } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { existsSync, readFileSync, rmSync, watchFile } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -32,11 +32,12 @@ import { bringForward, LoginItem, openedAtLogin, RuntimeAutostart, showsOnSecond
 import { childEnvironment, keptAsideOf, launcherOf, linuxPackage, mountOf, recordAppImage, updaterOf, withoutMount, type LinuxPackage } from './linux-package.ts';
 import { commandFolder, isProgramFile, PathCommand, type PathCommandDeps } from './path-command.ts';
 import { wrapperTarget } from './command-line.ts';
+import { earlierRuntimeDoor, earlierRuntimeQuestion, newPageSentence, type RestartAnswer } from './update-earlier-runtime.ts';
 import { ownRuntimeDeps, stopOwnRuntime, whoseRuntime } from './own-runtime.ts';
 import { atFirstPairing, Repairer } from './repair.ts';
 import { applicationFolder, failedStartNotice, keptLine, readRollback, rollbackVersions, settleFailedStart, settleStart } from './rollback.ts';
 import { refuseStart, sandboxRefusal } from './sandbox.ts';
-import { debFile, packageMovedTo, previousRelease, restartOnce, updateKeyWords, Updater } from './updates.ts';
+import { debFile, packageMovedTo, previousRelease, restartOnce, runtimeBehind, updateKeyWords, Updater } from './updates.ts';
 import { applyExits, asksForWindow, handedData, openAfterRequest, requestOf, updatingWords, requestSupport, takeRequest, UpdateRequests, updateStart, windowOpenUpdate, type UpdateStart } from './update-request.ts';
 import { carriedRuntimeStart, refuseBusy, requestUpdater, runUpdateApply, runUpdateSettle, runUpdateUsage } from './update-start.ts';
 import { loopbackOrigin, runtimeOrigin } from './descriptor.ts';
@@ -61,7 +62,7 @@ import { Setup } from './setup.ts';
 import { runtimeVersionIn } from './setup-model.ts';
 import { rolesMoments } from './roles-moments.ts';
 import { SkillsGate } from './skills-gate.ts';
-import { askBox } from './reply-senders.ts';
+import { askBox, boxEnds } from './reply-senders.ts';
 import { codexAsker, ModelLists } from './model-lists.ts';
 import { accountShell, handedPath, loginPath, shellPath } from './shell-path.ts';
 import { placedRemoval, removalOffered } from './remove-placed.ts';
@@ -422,9 +423,10 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         cli,
         log,
         load: async (link) => void (await current?.loadURL(link)),
+        leave: async () => void (current === null ? undefined : await showStarting(current, newPageSentence, false)),
         paired: () => {
             begin();
-            if (form?.form === 'deb') void readRuntimeAgain().catch(() => undefined);
+            if (restarts) void readRuntimeAgain().catch(() => undefined).then(resumeSetup);
         },
     });
     // On Linux the session starts the launcher: the AppImage file itself, whose mount lasts only while it runs.
@@ -533,7 +535,8 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
     // version.json is looked at once a minute; once it names another version, the update item offers the restart, and one
     // notice says so too, whose click restarts: the old build's runtime stopped, then Jason started again, whose start
     // finishes the update (`machine-setup.ts`). A start that finds this application's runtime of an older build, the system
-    // having updated the package while no window was open, offers the same.
+    // having updated the package while no window was open, offers the same. So does a start on macOS, where a new application
+    // was dragged over the old one: its set-up asked first, and is held until the restart (`update-earlier-runtime.ts`).
     // Once its runtime has stopped, the window goes quiet as an update's install makes it (`beforeInstall`): the repairer
     // would otherwise start the old build's runtime again while the relaunch waits for a set-up that is running.
     const packageRestart = {
@@ -549,7 +552,16 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
     // The runtime this start found, and whether this application's jason started it (`whoseRuntime`), once the start knows.
     let runtimeVersion: string | null = null;
     let runtimeIsOurs = false;
-    const packageMoved = (): string | null => (form?.form === 'deb' ? packageMovedTo(form, version, bundleVersion(packaged), { version: runtimeVersion, ours: runtimeIsOurs }) : null);
+    const onMac = process.platform === 'darwin' && app.isPackaged;
+    const restarts = form?.form === 'deb' || onMac;
+    const packageMoved = (): string | null =>
+        form?.form === 'deb' ? packageMovedTo(form, version, bundleVersion(packaged), { version: runtimeVersion, ours: runtimeIsOurs }) : onMac ? runtimeBehind(version, { version: runtimeVersion, ours: runtimeIsOurs }) : null;
+    // A set-up held for the earlier runtime runs once that runtime is this version's, restarted in a terminal say; the page
+    // it then replaces on disk is the one the window shows, so the window loads it anew (`Repairer.loadAnew`).
+    const resumeSetup = () => {
+        if (packageMoved() !== null) return;
+        void machineSetup?.resume().then((ran) => (ran ? repairer.loadAnew() : undefined));
+    };
     // Held for as long as the window runs: a notice nothing refers to is collected, and its click with it.
     let packageNotice: Notification | null = null;
     let packageTold = false;
@@ -562,8 +574,10 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         packageTold = true;
         desk.renderMenu();
         toPage('updates.changed');
+        // Asked over the window at this very start: the item says it from here on.
+        if (restartAsked) return;
         if (Notification.isSupported()) {
-            packageNotice = new Notification({ title: windowTitle, body: `Your system updated Jason to ${moved}. Restart Jason and its runtime to finish the update.` });
+            packageNotice = new Notification({ title: windowTitle, body: onMac ? `Jason’s runtime is still an earlier version. Restart Jason and its runtime to finish the update to ${moved}.` : `Your system updated Jason to ${moved}. Restart Jason and its runtime to finish the update.` });
             packageNotice.on('click', () => void restartIfOwed());
             packageNotice.show();
         }
@@ -579,8 +593,9 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         toPage('updates.changed');
     };
     const restartIfOwed = async () => {
-        if (form?.form === 'deb') await readRuntimeAgain().catch(() => undefined);
+        if (restarts) await readRuntimeAgain().catch(() => undefined);
         if (packageMoved() !== null) await restartPackage();
+        else resumeSetup();
     };
     const desk = new Desk({
         window: () => current,
@@ -685,6 +700,8 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         runtimeIsOurs: () => runtimeIsOurs,
         updateKey,
         deb: form?.form === 'deb',
+        restarts,
+        packagesHeld: () => (onMac ? packageMoved() : null),
         settings: () => settings,
         // The mark of a profile being made for the agents' roles, kept with the rest of this run's own settings.
         saveSettings: (next) => saveSettings(paths.settings, next, (kept) => (settings = kept)),
@@ -697,15 +714,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         // Claude Code's and Codex's own files are where this process's environment and home say; only names leave them.
         ownServers: { env: process.env, home },
         // A box is closed, and read as a no, when its window is hidden or closed.
-        confirm: (box) =>
-            askBox(current, (window, options, signal) => dialog.showMessageBox(window, { ...options, buttons: [...options.buttons], signal }), box, (window, abort) => {
-                window.once('hide', abort);
-                window.once('close', abort);
-                return () => {
-                    window.removeListener('hide', abort);
-                    window.removeListener('close', abort);
-                };
-            }),
+        confirm: (box) => askOver(current, box),
         // A link the Reply CLI made goes from here to the person's browser, the navigation lock's one way out, and is
         // kept nowhere.
         openLink: toBrowser,
@@ -831,7 +840,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
             await machineSetup?.settled();
             await machineSetup?.afterLive();
         },
-        update: () => setup.updateReplyAtStart(),
+        update: async () => (machineSetup?.held === true ? setup.endStartCheck() : setup.updateReplyAtStart()),
         failed: () => log.warn('reply_start_update', { Outcome: 'failed' }),
         end: () => setup.endStartCheck(),
         waitMs: liveWaitMs,
@@ -839,6 +848,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
     });
     try {
         await showStarting(window, 'Starting Jason…', false);
+        windowUp(window);
         if (uncopied !== null) {
             desk.notStarted();
             await showStarting(window, uncopied, true);
@@ -853,7 +863,15 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         // The machine set-up this start runs, where it runs one, is waited for at most `liveWaitMs` before the installation is
         // brought up, the window saying meanwhile what is being done. Past it Live goes on and the routine is left to end; a
         // runtime it stops then, of a command-line install it retires, is started again from the carried jason by the set-up
-        // itself (`machine-setup.ts`), as one it stops in time is.
+        // itself (`machine-setup.ts`), as one it stops in time is. Where a runtime of an earlier version runs under a Mac's
+        // new application, the person is asked first, over this page, and their answer is waited for with no bound.
+        await machineSetup?.askedWithin(liveWaitMs);
+        // Held, the item offers the restart from here on, whatever becomes of this start; where nobody was asked, a notice does.
+        const held = machineSetup?.state;
+        if (held?.state === 'held') {
+            [runtimeVersion, runtimeIsOurs] = [held.runtime, true];
+            offerPackageRestart();
+        }
         if (machineSetup?.state.state === 'running') await showStarting(window, settingUpSentence, false);
         await machineSetup?.settledWithin(liveWaitMs);
 
@@ -874,6 +892,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
                                 bundle,
                                 bundleVersion: version,
                                 gate: skillsGate,
+                                held: machineSetup?.held === true,
                                 settings,
                                 saveSettings: (next) => saveSettings(paths.settings, next, (kept) => (settings = kept)),
                             }),
@@ -930,6 +949,8 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
             settleStart(rollback, app.getVersion(), true, log);
             repairer.pairedWith(readText(paths.runFile));
             begin();
+            // The runtime a held set-up waited for ended by itself, and the start brought this version's up.
+            resumeSetup();
         } catch (error) {
             desk.notStarted();
             const step = error instanceof StartFailed ? error.step : 'load';
@@ -1074,6 +1095,7 @@ async function runDemo(_links: LinkPost): Promise<void> {
         log.error('demo_unshown', {});
         if (current !== null) await showStarting(current, unshown, true);
     }
+    windowUp(window);
 }
 
 // Electron's own files follow the data directory, before anything opens: its profile, the page's storage and its own
@@ -1105,6 +1127,30 @@ let windowRequests: UpdateRequests | null = null;
 // The machine set-up of a windowed start on macOS and Windows (`machine-setup.ts`): made once the single-instance lock is
 // held, run once Electron is ready, before the Demo's or Live's run goes on; null on Linux and for every other start.
 let machineSetup: MachineSetup | null = null;
+// The window a start shows, once its run has something on it: what the set-up's question is asked over (`askRestart`).
+let windowUp!: (window: BrowserWindow) => void;
+const startWindow = new Promise<BrowserWindow>((resolve) => {
+    windowUp = resolve;
+});
+// Whether this start asked the person to restart the earlier version's runtime, over its window.
+let restartAsked = false;
+
+/**
+ * Asks to restart a runtime of an earlier version (`update-earlier-runtime.ts`) over the window this start shows. A box closed or
+ * hidden with its window is Later; a window out of view, as at a start the computer made at sign-in, is asked over never.
+ */
+async function askRestart(runtime: string, version: string): Promise<RestartAnswer> {
+    const window = await startWindow;
+    if (window.isDestroyed() || !window.isVisible()) return 'unshown';
+    restartAsked = true;
+    return (await askOver(window, earlierRuntimeQuestion(runtime, version))) ? 'restart' : 'later';
+}
+
+/** A box over the window, yes only for its first button: closed, and read as a no, with that window (`boxEnds`). */
+function askOver<Box extends Omit<MessageBoxOptions, 'buttons'> & { buttons: readonly string[] }>(over: BrowserWindow | null, box: Box): Promise<boolean> {
+    return askBox(over, (window, options, signal) => dialog.showMessageBox(window, { ...options, buttons: [...options.buttons], signal }), box, boxEnds(process.platform));
+}
+
 // The login shell's own PATH, asked once a start: the window's run and the machine set-up read the same answer.
 let shellAsked: Promise<string | null> | null = null;
 function askedShell(): Promise<string | null> {
@@ -1157,6 +1203,9 @@ function makeMachineSetup(log: Logger): MachineSetup | null {
         finishingStep: async () => finishingOf(await cli.run(finishArguments, { timeoutMs: noLimit })),
         // The note that a start is owed, read at every start of a window, Demo or Live; the desktop writes none.
         startOwed: desktopPaths(runOn.person).startOwed,
+        // On macOS alone a new application can be dragged over the old one while the old one's runtime runs: asked about
+        // before anything is placed. Every other system's installer stops the runtime first, or is the deb's offer.
+        ...(process.platform === 'darwin' ? { earlier: earlierRuntimeDoor(ownRuntimeDeps(process.platform, executable, desktopPaths(runOn.person).runFile, cli), bundleVersion(bundle), { ask: askRestart, refused: (why) => dialog.showErrorBox(windowTitle, why) }) } : {}),
     });
 }
 if (unsandboxed !== null) {

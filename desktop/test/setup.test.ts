@@ -2242,12 +2242,12 @@ test('a sign-in places only what is missing of Jason’s Reply plugin and its gr
 });
 
 test('Make default, only while Jason has no global default, places what is missing of the plugin and its grant, reads the routes again and has the runtime name the account by its profile, under the person’s name, asking nothing; while a default is set, whatever its plugin or account, at the click or by the time it is placed, it is refused in the desktop’s sentence and the runtime names nobody', async (t) => {
-    const make = async (env: Record<string, string>, settings: unknown, options: { person?: string | null; named?: string } = {}) => {
+    const make = async (env: Record<string, string>, settings: unknown, options: { person?: string | null; named?: string; held?: string } = {}) => {
         const b = replyBench(t, twoSignIns, env);
         writeInstallationSettings(b, settings);
         const boxes: ReplyBox[] = [];
         const log = memoryLog();
-        const setup = new Setup({ ...setupDeps(b, log), ...(options.person === undefined ? {} : { person: options.person }), confirm: (box) => (boxes.push(box), Promise.resolve(true)) });
+        const setup = new Setup({ ...setupDeps(b, log), ...(options.person === undefined ? {} : { person: options.person }), ...(options.held === undefined ? {} : { runtimeVersion: () => '0.33.0', packagesHeld: () => options.held ?? null }), confirm: (box) => (boxes.push(box), Promise.resolve(true)) });
         await setup.status();
         const from = b.record().length;
         const answer = await setup.makeDefault({ type: 'reply', name: options.named ?? 'outbound' });
@@ -2267,6 +2267,12 @@ test('Make default, only while Jason has no global default, places what is missi
     // No default: what is missing is placed, as the plugin list says, the routes read again, then the runtime names the
     // account by its profile.
     assert.deepEqual(await make({ STUB_REPLY_PLUGIN: 'absent' }, {}), { answer: 'done', routes: named, runs: ['route list', 'plugin list', 'plugin install reply', 'plugin reload', 'route list', set] });
+    // While the runtime is still an earlier version, which may refuse this version's package: nothing is placed or changed.
+    assert.deepEqual(await make({ STUB_REPLY_PLUGIN: 'absent' }, {}, { held: '0.34.0' }), {
+        answer: "Jason’s Reply plugin could not be placed or loaded, so nothing was changed. Jason’s runtime is still 0.33.0, and the plugins this application places are for Jason 0.34.0. Choose Restart Jason and Its Runtime to Finish the Update to 0.34.0 in the desktop's Jason menu, or in the menu of its icon in the tray, then try again.",
+        routes: undefined,
+        runs: ['route list', 'plugin list'],
+    });
     assert.deepEqual((await make({}, {})).runs, ['route list', 'plugin list', 'plugin reload', 'route list', set], 'listed and not granted: the grant alone, and its load');
     assert.deepEqual((await make({ STUB_REPLY_PLUGIN: 'unavailable' }, granted)).runs, ['route list', 'plugin list', 'plugin reload', 'route list', set], 'listed and granted, but not valid: the load alone');
     assert.deepEqual((await make({}, granted)).runs, ['route list', 'plugin list', 'route list', set], 'all in place: the route alone');
