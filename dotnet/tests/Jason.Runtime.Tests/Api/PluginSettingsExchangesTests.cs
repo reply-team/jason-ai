@@ -1,18 +1,23 @@
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Discovery;
 using Jason.Contracts.Plugins;
+using Jason.Runtime.Plugins.Registry;
 using Jason.Runtime.Tests.Plugins;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Jason.Runtime.Tests.Api;
 
 /// <summary>
 /// A person gives a plugin's settings their values and takes one out, recorded as one story: a subscriber whose manifest
-/// declares a secret token, a region and a switch, with the region already in the settings file, beside a notification
-/// plugin whose one setting is read, for a destination, by the key its template makes. The plugins are read; the token is
-/// given a value and the switch one of its own texts; the destination's setting is given a value by the key its template
-/// makes; a key the manifest does not declare, a text the switch does not list and a value with white space at an end
-/// are refused; last the token is taken out. Both packages are stand-ins whose manifests are written here, so the files
+/// declares a secret token, a region, a switch and a choice, with the region already in the settings file, beside a
+/// notification plugin whose one setting is read, for a destination, by the key its template makes. The plugins are read,
+/// with what the Plugins page reads beside them as it opens; the token is given a value and the switch one of its own
+/// texts; the destination's setting is given a value by the key its template makes; a key the manifest does not declare,
+/// a text the switch does not list and a value with white space at an end are refused; the token is taken out; last the
+/// choice is given the second of its values, as the page saves a pick. Both packages are stand-ins whose manifests are written here, so the files
 /// never move with a shipped package.
 /// </summary>
 public class PluginSettingsExchangesTests
@@ -52,6 +57,10 @@ public class PluginSettingsExchangesTests
           - key: create_contacts
             label: Create a contact where none matches
             values: ["true", "false"]
+          - key: tier
+            label: Plan tier
+            help: The CRM plan the account is on, which sets the fields it takes.
+            values: [standard, premium]
 
         """;
 
@@ -110,6 +119,7 @@ public class PluginSettingsExchangesTests
         await using var api = await RuntimeApiFixture.StartAsync(
             Ct,
             clock: new FixedClock(Nine),
+            configureServices: services => services.AddSingleton(_ => ReleasedPlugins.Of()),
             prepare: paths =>
             {
                 File.WriteAllText(paths.UserSettingsFile, Settings, new UTF8Encoding(false));
@@ -120,6 +130,16 @@ public class PluginSettingsExchangesTests
         var listed = await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "settings", new { }, Ct);
         Assert.Equal(["region"], Set(listed, Crm));
         Assert.Equal(["token"], Missing(listed, Crm));
+        Assert.Null(listed.Plugins.Single(each => each.Id == Crm).Config.Declared!.Single(each => each.Key == "tier").Value);
+
+        // What the Plugins page reads beside the plugins as it opens: the runtime's report, the subscribed kinds and the
+        // channels' tests.
+        var info = await api.RecordAsync<SystemInfoResponse>(Operations.SystemInfo, "settings", new { }, Ct);
+        Assert.Empty(info.ReleasedPlugins!);
+        await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "settings", new { }, Ct);
+        var tested = await api.RecordAsync<Page<JsonObject>>(
+            Operations.JournalList, "settings-tested", new { kind = "notification_tested", limit = 50 }, Ct);
+        Assert.Empty(tested.Items);
 
         var token = await api.RecordAsync<PluginRegistryDto>(
             Operations.PluginSetConfig, "settings-token", new { plugin_id = Crm, key = "token", value = "placeholder-value", actor = Ada }, Ct);
@@ -151,6 +171,11 @@ public class PluginSettingsExchangesTests
             Operations.PluginUnsetConfig, "settings-token", new { plugin_id = Crm, key = "token", actor = Ada }, Ct);
         Assert.Equal(["create_contacts", "region"], Set(unset, Crm));
         Assert.Equal(["token"], Missing(unset, Crm));
+
+        var chosen = await api.RecordAsync<PluginRegistryDto>(
+            Operations.PluginSetConfig, "settings-choice", new { plugin_id = Crm, key = "tier", value = "premium", actor = Ada }, Ct);
+        Assert.Equal(["create_contacts", "region", "tier"], Set(chosen, Crm));
+        Assert.Equal("premium", chosen.Plugins.Single(each => each.Id == Crm).Config.Declared!.Single(each => each.Key == "tier").Value);
     }
 
     private static IReadOnlyList<string> Set(PluginRegistryDto registry, string id) => registry.Plugins.Single(each => each.Id == id).Config.Set;

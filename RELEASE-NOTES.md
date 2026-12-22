@@ -105,19 +105,20 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
 - **A Plugins page takes a plugin from its installation to a working channel.** The console, in Jason Desktop and in a
-  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you. The
-  list shows each installed plugin with one state word, **Needs setup**, **Cannot deliver**, **Unavailable**, **Off** or
-  **Working**, those that wait on you first, a line saying what is left to do or what happened last, and one act: Set up,
-  Fix, Open, Turn on or Update. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
-  value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
+  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you, by
+  their state or for an update the release publishes. The list shows each installed plugin with one state word, **Needs
+  setup**, **Cannot deliver**, **Unavailable**, **Off** or **Working**, in that order, a line saying what is left to do
+  or what happened last, and one act: Set up, Fix, Open, Turn on or Update. A plugin's own page walks through its
+  **Settings** (**Save**, **Replace** and **Clear**; a value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
   all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel** and **Send a test**,
   and **Check**, what its last notification did, and for a subscriber what it writes: each kind with its last run and how
   it ended, a run's history, and **Send earlier facts**, which sends one kind you choose since a day, after a
   confirmation that names the other plugins that kind's chain holds. A subscriber whose last run failed reads **Cannot
   deliver** with the failure's code, and a run the plugin skipped never reads `written`. Where a plugin may reach a host of
   your own, as Microsoft Teams, ntfy and the journal forwarder may, **Allow a host of your own** grants it from the page.
-  In Jason Desktop, **Install**, **Update**, **Update all** and **Remove** act on the packages this release publishes, and
-  the page offers those not installed yet and names some of the plugins still to come from the catalog; in a browser, each
+  In Jason Desktop, **Install**, **Update** and **Update all** act on the packages this release publishes, **Remove** on
+  any installed package, and one this release does not publish is said as one that cannot be put back from the page; the
+  page offers those not installed yet and names some of the plugins still to come from the catalog; in a browser, each
   package shows the command `jason plugin install <id>`. In Jason Desktop, **Find a plugin in a new chat** opens a chat
   that asks what you want Jason to work with, where the AI suggests a plugin from the catalog and installs one only on
   your yes. Every other act is a command a person or an agent could type, and

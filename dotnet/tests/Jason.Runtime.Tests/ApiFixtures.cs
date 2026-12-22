@@ -142,14 +142,16 @@ public static class ApiFixtures
     // saved again) and notification.name desktop-cards-unnamed-slack (Slack named with the channel #sales).
     //
     // The "settings" files are a person giving a plugin's settings their values, recorded as one story
-    // (PluginSettingsExchangesTests): two stand-in packages, crm-sync (a subscriber that declares a secret token, a region
-    // and a switch, its region already in the settings file) and team-room (a notification plugin whose one setting is
-    // read, for a destination, by the key its template makes). plugin.list settings, plugin.set_config settings-token (the
+    // (PluginSettingsExchangesTests): two stand-in packages, crm-sync (a subscriber that declares a secret token, a region,
+    // a switch and a choice of two plan tiers, its region already in the settings file) and team-room (a notification
+    // plugin whose one setting is read, for a destination, by the key its template makes), with a release that publishes
+    // no package. plugin.list|system.info|subscription.list settings and journal.list settings-tested (what the Plugins
+    // page reads as it opens), plugin.set_config settings-token (the
     // token given a value), settings-switch (the switch one of its own texts) and settings-destination (the key the
     // template makes for the destination sales), then three refused: settings-undeclared (a key the manifest does not
     // declare), settings-not-allowed (a text the switch does not list) and settings-white-space (a value with white space
-    // at an end); last plugin.unset_config settings-token (the token taken out). The value given is placeholder-value,
-    // and no answer holds it.
+    // at an end); then plugin.unset_config settings-token (the token taken out); last plugin.set_config settings-choice
+    // (the choice given premium, the second of its values). The value given is placeholder-value, and no answer holds it.
     //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
@@ -585,6 +587,7 @@ public static class ApiFixtures
         "journal.list/person-sent-from-the-account",
         "journal.list/plugins-page-tested",
         "journal.list/search-first",
+        "journal.list/settings-tested",
         "journal.list/subscriber-tested",
         "journal.list/subscriber-untested",
         "journal.list/summer",
@@ -645,6 +648,7 @@ public static class ApiFixtures
         "plugin.reload/subscriber-every-kind",
         "plugin.revoke/plugins-page-chat-host",
         "plugin.set_config/desktop-cards-unnamed-forwarder-url",
+        "plugin.set_config/settings-choice",
         "plugin.set_config/settings-destination",
         "plugin.set_config/settings-not-allowed",
         "plugin.set_config/settings-switch",
@@ -748,6 +752,7 @@ public static class ApiFixtures
         "subscription.list/desktop-cards-unnamed",
         "subscription.list/one-kind",
         "subscription.list/plugins-page",
+        "subscription.list/settings",
         "subscription.list/subscriber-before",
         "subscription.list/subscriber-every-kind",
         "subscription.list/subscriber-failed",
@@ -802,6 +807,7 @@ public static class ApiFixtures
         "system.info/released-plugin-differs",
         "system.info/released-plugin-not-installed",
         "system.info/send-modes-set",
+        "system.info/settings",
         "system.info/subscriber",
         "system.info/subscriber-every-kind",
         "system.info/subscriber-granted",

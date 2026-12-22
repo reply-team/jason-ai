@@ -108,6 +108,20 @@
                 "false"
               ],
               "value": null
+            },
+            {
+              "key": "tier",
+              "label": "Plan tier",
+              "secret": false,
+              "required": false,
+              "help": "The CRM plan the account is on, which sets the fields it takes.",
+              "variable": null,
+              "destination_key": null,
+              "values": [
+                "standard",
+                "premium"
+              ],
+              "value": null
             }
           ],
           "set": [
