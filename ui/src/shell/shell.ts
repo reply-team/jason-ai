@@ -36,6 +36,23 @@ export async function reloadOnFocus(api: Api): Promise<void> {
 }
 
 /**
+ * Reads `system.info` for a page that is shown, nobody having asked: the answer is kept only where what `shown` takes of
+ * it is not what the page holds, so nothing is drawn again for an answer that changes nothing there. It fails as `load`
+ * does, and is dropped where a switch's answer overtook it.
+ */
+export async function loadQuietly(api: Api, shown: (of: SystemInfo) => unknown): Promise<void> {
+    const began = patched;
+    try {
+        const answer = await api.call<SystemInfo>('system.info');
+        const held = info.value;
+        if (patched !== began) return;
+        if (held === null || JSON.stringify(shown(held)) !== JSON.stringify(shown(answer))) info.value = answer;
+    } catch (error) {
+        if (error instanceof Unpaired) session.clear();
+    }
+}
+
+/**
  * Reads `system.info` into the page. A read that fails keeps the last answer, so the page keeps what it shows; an unpaired
  * one ends the session. A read a switch's answer overtook (`patchNotifications`) is dropped.
  */
