@@ -762,7 +762,9 @@ describe('Reply accounts, one card per profile', () => {
         );
         const desktop = inDesktop(none);
         desktop.actAnswers.set('setup.makeDefault', [
-            refusal('Jason is not running, so nothing was changed. Start it with jason runtime start in a terminal, then try again.'),
+            refusal(
+                'Jason is not running, so nothing was changed. Start it with jason runtime start in a terminal, then try again.',
+            ),
             { done: true },
         ]);
         const page = await openAccounts('.reply-account');
