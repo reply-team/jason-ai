@@ -269,9 +269,13 @@
     font-weight: 600;
     text-align: left;
 }
+/* One line under the name, cut with an ellipsis where the text is longer; its whole text is the element's title. */
 .jc-console .harness .plugins-page .pl-desc {
     color: var(--mute);
     font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .jc-console .harness .plugins-page .pl-kind {
     min-width: 0;

@@ -388,7 +388,7 @@ export const nameOf = (plugin: { id: string; name: string | null }): string => p
 export const notInstalled = (released: readonly ReleasedPlugin[] | null): ReleasedPlugin[] =>
     (released ?? []).filter((each) => each.state === 'not_installed');
 
-/** How many installed plugins wait on the person (`asksToAct`), as the sidebar and the list say it. */
+/** How many installed plugins wait on the person (`asksToAct`), as the sidebar says it. */
 export const waitingOnPerson = (all: readonly PluginFacts[]): number =>
     all.filter((facts) => asksToAct(standingOf(facts))).length;
 

@@ -5,7 +5,7 @@ import { session } from '../../api/session';
 import { Console } from '../../console/console';
 import { attention } from '../../console/needs';
 import * as consoleCampaigns from '../../console/campaigns';
-import { draftsHeld, hostHeld, resetPluginsPage } from '../../console/plugins-page';
+import { draftsHeld, hostHeld, listHeld, resetPluginsPage } from '../../console/plugins-page';
 import { chats, lines, setup, setupError } from '../../console/state';
 import { activatePlugins } from '../../platform/plugin';
 import { mode } from '../../platform/mode';
@@ -59,6 +59,7 @@ afterEach(() => cleanup());
 function inDesktop(
     desktop: StubDesktop = chatDesktop(),
     story: 'plugins-page' | 'desktop-cards' | 'desktop-cards-unnamed' | 'settings' = 'plugins-page',
+    before: (fake: FakeApi) => void = () => undefined,
 ): { fake: FakeApi; desktop: StubDesktop; stream: StubStream } {
     mode.value = 'live';
     const fake = new FakeApi()
@@ -82,6 +83,7 @@ function inDesktop(
             'subscription.runs/plugins-page-reply',
             'subscription.runs/plugins-page-suppression',
         );
+    before(fake);
     watch(agentHeads(fake));
     activatePlugins(browserPlugins);
     localStorage.clear();
@@ -452,6 +454,136 @@ const catalogOf: DesktopPluginCatalog = {
         })),
     ],
 };
+
+/** What `jason plugin info` prints for one package, as the desktop answers it. */
+const infoOf = (id: string, name: string, description: string) => ({
+    catalog: catalogOf.catalog,
+    id,
+    name,
+    description,
+    state: 'ready' as const,
+    kind: 'notification',
+    author: null,
+    source_type: null,
+    category: null,
+    tags: [],
+    version: '1.0.0',
+    digest: 'sha256:0000',
+    license: 'MIT',
+    stars: null,
+    repo: null,
+    path: null,
+    url: null,
+    operations: [],
+    capabilities: null,
+    install_command: `jason plugin install ${id}`,
+});
+
+describe('the list, after its review', () => {
+    it('draws a row’s description on one line, cut with an ellipsis, and keeps the whole text in its title', async () => {
+        const long = `Sends Jason’s notifications as a push to a phone. ${'It carries a count and where to look. '.repeat(8)}`;
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.pluginInfo', infoOf('pager-push', 'Pager push', long));
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() => expect(row('Pager push').querySelector('.pl-desc')).not.toBeNull());
+        const desc = row('Pager push').querySelector<HTMLElement>('.pl-desc')!;
+        expect(desc.getAttribute('title')).toBe(long);
+        const css = readFileSync('src/console/plugins.css', 'utf8');
+        const at = css.indexOf('.plugins-page .pl-desc {');
+        const rule = css.slice(at, css.indexOf('}', at));
+        expect(at).toBeGreaterThan(-1);
+        for (const each of ['white-space: nowrap', 'overflow: hidden', 'text-overflow: ellipsis'])
+            expect(rule, each).toContain(each);
+    });
+
+    it('does not carry a Remove confirmation asked on a plugin’s page into the list', async () => {
+        inDesktop(chatDesktop());
+        await openPlugin('CRM notes', 'crm-notes');
+        fireEvent.click(within(page()).getByRole('button', { name: 'Remove' }));
+        expect(within(page()).getByRole('group', { name: 'Remove CRM notes' })).toBeTruthy();
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('CRM notes')).toBeTruthy());
+        expect(within(page()).queryByRole('group', { name: 'Remove CRM notes' })).toBeNull();
+    });
+
+    it('asks the desktop for a description it refused once for the visit, not at every tick', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.pluginInfo', {
+            error: {
+                code: 'plugin_catalog_unreachable',
+                message: 'The plugin catalog could not be reached.',
+                retryable: true,
+            },
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        const infoCalls = () => desktop.calls.filter((each) => each.name === 'setup.pluginInfo').length;
+        await waitFor(() => expect(infoCalls()).toBe(1));
+        fireEvent.click(filter('Coming soon'));
+        await waitFor(() => expect(infoCalls()).toBe(8));
+        fireEvent.click(filter('Coming soon'));
+        fireEvent.click(filter('Coming soon'));
+        fireEvent.click(within(page()).queryByRole('button', { name: 'Show them' }) ?? filter('Coming soon'));
+        for (let each = 0; each < 5; each++) await flush(async () => undefined);
+        expect(infoCalls()).toBe(8);
+    });
+
+    it('holds neither the search nor the filters once the screen is taken off', async () => {
+        inDesktop(chatDesktop());
+        await openPlugins();
+        expect(listHeld()).toBe(false);
+        fireEvent.input(search(), { target: { value: 'chat' } });
+        fireEvent.click(filter('Working'));
+        expect(listHeld()).toBe(true);
+        flush(() => void (session.token.value = null));
+        expect(document.querySelector('.plugins-page')).toBeNull();
+        expect(listHeld()).toBe(false);
+    });
+
+    it('says a coming-soon plugin matches the search where Coming soon is unticked, and counts only those that match', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            ...catalogOf,
+            plugins: catalogOf.plugins.map((each) =>
+                each.id === 'salesforce' || each.id === 'apollo' ? { ...each, tags: ['sales'] } : each,
+            ),
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() => expect(words(page())).toContain('7 more are coming soon. Show them'));
+        fireEvent.input(search(), { target: { value: 'gmail' } });
+        expect(names()).toEqual([]);
+        expect(words(page())).toContain('1 coming-soon plugin matches. Show them');
+        expect(words(page())).not.toContain('No plugin matches');
+        fireEvent.input(search(), { target: { value: 'sales' } });
+        expect(words(page())).toContain('2 coming-soon plugins match. Show them');
+        // A match among what is shown: the quiet line counts the hidden rows that match, not all seven.
+        fireEvent.input(search(), { target: { value: 'pager' } });
+        expect(names()).toEqual(['Pager push']);
+        expect(words(page())).not.toContain('coming soon');
+        fireEvent.input(search(), { target: { value: 'nothing-of-this-name' } });
+        expect(words(page())).toContain('No plugin matches “nothing-of-this-name”.');
+        // Shown, they are drawn as their filter draws them.
+        fireEvent.input(search(), { target: { value: 'gmail' } });
+        fireEvent.click(within(page()).getByRole('button', { name: 'Show them' }));
+        expect(names()).toEqual(['Gmail']);
+    });
+
+    it('says no plugin is installed where there is nothing installed, nothing in the release and no catalog', async () => {
+        const desktop = stubDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', { ...stubCatalog, plugins: [] });
+        inDesktop(desktop, 'desktop-cards-unnamed', (fake) => fake.answer('plugin.list', 'plugin.list/none'));
+        await waitFor(() => {
+            fireEvent.click(pluginsRow());
+            expect(page()).not.toBeNull();
+            expect(words(page())).toContain('No plugin is installed.');
+        });
+        expect(words(page())).not.toContain('No plugin matches');
+    });
+});
 
 describe('the package acts and the catalog, by the desktop', () => {
     it('offers Install only for what the release publishes, with the catalog’s description, and counts what is coming', async () => {

@@ -65,7 +65,7 @@ import { beginsForPlugin, pluginChatOffer } from './plugins-chat';
 import { packageActs, refused } from './plugins-seam';
 import { kindRuns, pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
 import { info } from '../shell/shell';
-import { here, messageOf } from './state';
+import { here, messageOf, mounted } from './state';
 import { readUnavailable } from './unavailable';
 
 // The Plugins page and a plugin's own page: what each installed plugin is, the one state word that says whether it works
@@ -82,6 +82,8 @@ const catalog = signal<{ read: DesktopPluginCatalog } | { refused: string } | nu
 const descriptions = signal<Readonly<Record<string, string>>>({});
 /** The ids whose description is being asked of the desktop now, so none is asked twice at once. */
 const describing = new Set<string>();
+/** The ids whose description the desktop refused or answered empty in this visit: not asked again until it ends. */
+const unasked = new Set<string>();
 /**
  * The list's filters ticked in this visit: every one but Coming soon as a visit starts. Kept in this module's memory alone,
  * never stored, and set again when the visit ends (`leave`).
@@ -120,6 +122,15 @@ const draftKey = (id: string, field: string): string => `${id}\u0000${field}`;
 const draftOf = (id: string, field: string): string => drafts.get(draftKey(id, field)) ?? '';
 /** How many fields' drafts the page holds now, read by its tests: none once a visit ends, the screen taken off included. */
 export const draftsHeld = (): number => drafts.size;
+/** Whether the list holds a search typed or a filter set other than the visit's start, read by its tests. */
+export const listHeld = (): boolean => {
+    const first = defaultFilters();
+    return (
+        searched.peek() !== '' ||
+        ticked.peek().size !== first.size ||
+        [...first].some((each) => !ticked.peek().has(each))
+    );
+};
 /** Whether the page holds a host typed in the field for one of the person's own, read by its tests. */
 export const hostHeld = (): boolean => (typedHost.peek()?.host ?? '') !== '';
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
@@ -163,6 +174,7 @@ export function resetPluginsPage(): void {
     catalog.value = null;
     descriptions.value = {};
     describing.clear();
+    unasked.clear();
     ticked.value = defaultFilters();
     searched.value = '';
     allKinds.value = false;
@@ -238,6 +250,7 @@ export function followPlugins(): () => void {
         stop();
         visits++;
         drafts.clear();
+        forgetList();
         const held = typedHost.peek();
         if (held !== null) held.host = '';
     };
@@ -249,7 +262,14 @@ function leave(): void {
     if (said.value !== null) said.value = null;
     if (failure.value !== null) failure.value = null;
     if (typedHost.value !== null) typedHost.value = null;
+    if (removing.value !== null) removing.value = null;
     drafts.clear();
+    unasked.clear();
+    forgetList();
+}
+
+/** The search typed and the filters ticked go: every filter but Coming soon is ticked again. */
+function forgetList(): void {
     if (searched.value !== '') searched.value = '';
     const first = defaultFilters();
     if (ticked.value.size !== first.size || [...first].some((each) => !ticked.value.has(each))) ticked.value = first;
@@ -392,7 +412,12 @@ async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
     const read = catalogRead();
     if (info === null || read === null) return;
     for (const { id } of allRows().filter((each) => each.at === at)) {
-        if (descriptions.value[id] !== undefined || describing.has(id) || !read.plugins.some((each) => each.id === id))
+        if (
+            descriptions.value[id] !== undefined ||
+            describing.has(id) ||
+            unasked.has(id) ||
+            !read.plugins.some((each) => each.id === id)
+        )
             continue;
         describing.add(id);
         const described = await info(id).catch(() => null);
@@ -400,6 +425,7 @@ async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
         if (mine !== mounts) return;
         if (described !== null && !refused(described) && described.description !== '')
             descriptions.value = { ...descriptions.value, [id]: described.description };
+        else unasked.add(id);
     }
 }
 
@@ -1156,7 +1182,7 @@ function rowView(row: ListRow, now: Date): Html {
             <span class="pl-mark" aria-hidden="true">${row.name.slice(0, 1).toUpperCase()}</span>
             <div class="pl-wrap">
                 <div class="pl-name">${name}</div>
-                ${row.description === null ? null : html`<div class="pl-desc">${row.description}</div>`}
+                ${row.description === null ? null : html`<div class="pl-desc" title="${row.description}">${row.description}</div>`}
             </div>
         </div>
         <div class="pl-kind">${row.kind === null ? null : kindWord(row.kind)}</div>
@@ -1168,6 +1194,9 @@ function rowView(row: ListRow, now: Date): Html {
 }
 
 export function pluginsView(): Html {
+    // The screen taken off clears the search and the filters (`followPlugins`), which asks for one more drawing with no
+    // console behind it: nothing is drawn then.
+    if (!mounted()) return html``;
     const at = route.value;
     const id = at.screen === 'plugins' ? at.id : undefined;
     if (id !== undefined) return pluginView(id);
@@ -1181,7 +1210,12 @@ export function pluginsView(): Html {
     const update = acts().update;
     const pressing = busy.value !== null ? html`disabled` : null;
     const listed = catalog.value;
-    const soon = counts.coming_soon;
+    // The coming-soon rows the list holds back while Coming soon is unticked, and that the words typed find.
+    const hidden = ticked.value.has('coming_soon')
+        ? 0
+        : shownOf(rows, new Set<ListFilter>(['coming_soon']), words, kindWord).length;
+    // Nothing else answers the search: the hidden rows that match are its answer.
+    const onlyHidden = shown.length === 0 && words.length > 0 && hidden > 0;
     return html`<div class="pl-page">
         <header class="pl-head">
             <div>
@@ -1249,25 +1283,35 @@ export function pluginsView(): Html {
                                     </ul>`;
                       })}
                       ${
-                          shown.length > 0
+                          shown.length > 0 || onlyHidden
                               ? null
                               : html`<p class="pl-soon" role="status">
                                     ${
-                                        words.length === 0
-                                            ? t('plugins.filters.none')
-                                            : t(
-                                                  beginsForPlugin(here().desktop)
-                                                      ? 'plugins.search.noneChat'
-                                                      : 'plugins.search.none',
-                                                  { text: searched.value.trim() },
-                                              )
+                                        rows.length === 0
+                                            ? t('plugins.list.none')
+                                            : words.length === 0
+                                              ? t('plugins.filters.none')
+                                              : t(
+                                                    beginsForPlugin(here().desktop)
+                                                        ? 'plugins.search.noneChat'
+                                                        : 'plugins.search.none',
+                                                    { text: searched.value.trim() },
+                                                )
                                     }
                                 </p>`
                       }
                       ${
-                          soon > 0 && !ticked.value.has('coming_soon')
-                              ? html`<p class="pl-soon">
-                                    ${t(soon === 1 ? 'plugins.soon.one' : 'plugins.soon.many', { n: String(soon) })}
+                          hidden > 0
+                              ? html`<p class="pl-soon" ${onlyHidden ? html`role="status"` : null}>
+                                    ${
+                                        onlyHidden
+                                            ? t(hidden === 1 ? 'plugins.soon.matchOne' : 'plugins.soon.matchMany', {
+                                                  n: String(hidden),
+                                              })
+                                            : t(hidden === 1 ? 'plugins.soon.one' : 'plugins.soon.many', {
+                                                  n: String(hidden),
+                                              })
+                                    }
                                     <button class="pl-link" type="button" ${act('plugins.showSoon')}>
                                         ${t('plugins.soon.show')}
                                     </button>
@@ -1645,8 +1689,11 @@ function optionRow(id: string, setting: DeclaredSetting): Html {
                 aria-label="${entry.label}"
             >
                 ${
-                    // Until a value is in force or picked, none is shown: the first is never chosen for the person.
-                    shown === null ? html`<option value="" selected>${t('plugins.settings.choose')}</option>` : null
+                    // Until a value in the list is in force or picked, none is shown: the first is never chosen for the
+                    // person, and Save never writes a value nobody picked.
+                    shown === null || !values.includes(shown)
+                        ? html`<option value="" selected>${t('plugins.settings.choose')}</option>`
+                        : null
                 }
                 ${values.map(
                     (value) =>
