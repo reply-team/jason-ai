@@ -1722,7 +1722,7 @@ writes only files of its own, its log, its records and the chat's instructions.
   up, and Jason asks again each time it starts. A part of the runtime that was not used before the drag may fail until the
   restart, since its file is now the new version's. Until the restart:
   - the window shows the UI that runtime serves. One of 0.52.4 or earlier has no Plugins page, and its Connect shows no
-    notification channels here, so change a channel in a terminal;
+    notification channels here, so change a channel in `settings.json` or a terminal;
   - the update item, in the menu and in Settings, says "Restart Jason and Its Runtime to Finish the Update to
     `<version>`", the foot of Connect says the two versions, and `jason status` says the runtime is the earlier one and is
     not ready;
