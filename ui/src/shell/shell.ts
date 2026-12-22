@@ -49,12 +49,14 @@ export async function reloadOnFocus(api: Api): Promise<void> {
 
 /**
  * Reads `system.info` for a page that is shown, nobody having asked: the answer is kept only where what `shown` takes of
- * it is not what the page holds, so nothing is drawn again for an answer that changes nothing there. It fails as `load`
- * does, and is dropped where a switch's answer overtook it.
+ * it is not what the page holds, or another start of the runtime gave it, so nothing is drawn again for an answer that
+ * changes nothing there. It fails as `load` does, and is dropped where a switch's answer overtook it.
  */
 export async function loadQuietly(api: Api, shown: (of: SystemInfo) => unknown): Promise<void> {
     const differs = (held: SystemInfo | null, answer: SystemInfo) =>
-        held === null || JSON.stringify(shown(held)) !== JSON.stringify(shown(answer));
+        held === null ||
+        held.instance_id !== answer.instance_id ||
+        JSON.stringify(shown(held)) !== JSON.stringify(shown(answer));
     await read(api, differs).catch(() => undefined);
 }
 
