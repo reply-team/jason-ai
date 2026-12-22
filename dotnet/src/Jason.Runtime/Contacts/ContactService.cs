@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
-using Jason.Contracts.Channels;
 using Jason.Contracts.Ids;
 using Jason.Runtime.Campaigns;
 using Jason.Runtime.Domain;
@@ -47,7 +46,7 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
 
         var errors = new ValidationErrors();
         string? channel = null;
-        IReadOnlyList<string>? values = null;
+        string? value = null;
         if (!string.IsNullOrWhiteSpace(request.Channel))
         {
             channel = ChannelValidation.Name(request.Channel, "channel", errors);
@@ -61,8 +60,7 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
             }
             else if (channel is not null)
             {
-                _ = ChannelValidation.Value(channel, request.Value, "value", errors);
-                values = ChannelRules.StoredAs(channel, request.Value);
+                value = ChannelValidation.Value(channel, request.Value, "value", errors);
             }
         }
 
@@ -113,9 +111,9 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
 
         if (channel is not null)
         {
-            query = values is null
+            query = value is null
                 ? query.Where(contact => contact.Channels.Any(entry => entry.Channel == channel))
-                : query.Where(contact => contact.Channels.Any(entry => entry.Channel == channel && values.Contains(entry.Value)));
+                : query.Where(contact => contact.Channels.Any(entry => entry.Channel == channel && entry.Value == value));
         }
 
         if (request.Order == ContactListOrder.Activity)

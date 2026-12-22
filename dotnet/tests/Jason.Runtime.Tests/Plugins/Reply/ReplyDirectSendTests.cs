@@ -3,11 +3,8 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Operations;
 using Jason.Runtime.Dispatch;
-using Jason.Runtime.Journal;
-using Jason.Runtime.Persistence;
 using Jason.Runtime.Tests.Dispatch;
 using Jason.Runtime.Tests.Routing;
-using Microsoft.EntityFrameworkCore;
 
 namespace Jason.Runtime.Tests.Plugins.Reply;
 
@@ -26,9 +23,6 @@ public class ReplyDirectSendTests
 
     private const string Address = "marta@example.com";
     private const string Mailbox = "ann@example.com";
-
-    /// <summary>The same address as it was stored when it was pasted with a zero-width space.</summary>
-    private const string Marked = "marta​@example.com";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -146,79 +140,6 @@ public class ReplyDirectSendTests
         Assert.Empty(account.Sent);
     }
 
-    /// <summary>
-    /// A contact stored before the marks nobody sees were dropped from an address still holds one with them. The package is
-    /// handed the address as it is keyed, so the person is sent to and answered, whether Reply holds them under the address
-    /// with the mark or without it; what is stored of the contact, its pin and the lines about it are as they were.
-    /// </summary>
-    [Theory]
-    [InlineData(Marked, true)]
-    [InlineData(Address, true)]
-    [InlineData(Address, false)]
-    public async Task A_person_stored_with_a_mark_in_their_address_is_sent_to_and_answered(string heldAtReply, bool pinned)
-    {
-        var thread = ReplyConversationListTests.Thread(501, "2026-10-03T07:41:09Z");
-        thread["contact"]!["email"] = heldAtReply;
-        using var account = new ReplyAccount().WithContact(1001, heldAtReply, "Marta").WithSender(12, "email", "Ann Owner", Mailbox).WithThread(thread);
-        using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
-        await using var started = await ReplyPlugins.StartAsync(
-            Ct,
-            paths =>
-            {
-                var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
-                settings["Dispatcher"] = JsonNode.Parse(Idle);
-                StartlessTriggers.Narrow(settings);
-                File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString());
-                TestRoutes.WriteGlobal(paths, TestRoutes.GlobalDefault(ReplyPlugins.PluginId));
-            });
-        var api = await DispatchHarness.ScannedOnceAsync(started, Ct);
-        var (campaign, contact) = await WorkAsync(api);
-        await using (var db = Open(api))
-        {
-            var stored = await db.Contacts.Include(person => person.Channels).SingleAsync(person => person.PublicId == contact, Ct);
-            stored.Channels.Single().Value = Marked;
-            if (pinned)
-            {
-                stored.ExternalIds.Add(new ExternalId
-                {
-                    PluginId = ReplyPlugins.PluginId,
-                    Kind = "contact",
-                    Value = "1001",
-                    RecordedAt = DateTime.UtcNow,
-                    RecordedByAttemptId = "att_01K5B7Q2WE5X3M9T0YH4C6RDN0",
-                });
-            }
-
-            await db.SaveChangesAsync(Ct);
-        }
-
-        var sent = await SendAsync(api, campaign, contact, Message());
-        Assert.Equal("sent", (string?)sent.Result!["items"]![0]!["status"]);
-        Assert.Single(account.Sent);
-
-        var answered = await SendAsync(
-            api,
-            campaign,
-            contact,
-            new JsonObject { ["channel"] = "email", ["thread"] = new JsonObject { ["external_id"] = "501" }, ["body"] = "Thursday works." },
-            "conversation.reply");
-        Assert.Equal("sent", (string?)answered.Result!["items"]![0]!["status"]);
-        Assert.Single(account.OutboundIn(501));
-
-        await using var after = Open(api);
-        var kept = await after.Contacts.AsNoTracking().Include(person => person.Channels).Include(person => person.ExternalIds).SingleAsync(Ct);
-        Assert.Equal(Marked, kept.Channels.Single().Value);
-        var pin = Assert.Single(kept.ExternalIds);
-        Assert.Equal(("contact", "1001", null), (pin.Kind, pin.Value, pin.DivergedValue));
-
-        // The chronicle names the person by their id: no line of it says the address, in either spelling.
-        var lines = await after.Journal.AsNoTracking().ToListAsync(Ct);
-        Assert.Contains(lines, line => line.Kind == JournalKinds.ApprovalRequested);
-        Assert.DoesNotContain(lines, line => line.New?.ToJsonString().Contains("example.com", StringComparison.Ordinal) == true);
-    }
-
-    private static JasonDbContext Open(RuntimeApiFixture api) => new(JasonDbContext.CreateOptions(api.Paths.DatabaseFile));
-
     private static JsonObject Message() => new()
     {
         ["channel"] = "email",
@@ -242,9 +163,9 @@ public class ReplyDirectSendTests
     }
 
     /// <summary>A send, parked by the claim for a person, approved, and claimed again: the item as it ended.</summary>
-    private static async Task<WorkItemDto> SendAsync(RuntimeApiFixture api, string campaign, string contact, JsonObject arguments, string operation = "message.send")
+    private static async Task<WorkItemDto> SendAsync(RuntimeApiFixture api, string campaign, string contact, JsonObject arguments)
     {
-        var item = await CreateAsync(api, campaign, operation, arguments, contact);
+        var item = await CreateAsync(api, campaign, "message.send", arguments, contact);
         Assert.Equal(0, (await api.Resolve<ScanRunner>().ScanOnceAsync(Ct)).Claimed);
 
         var approval = Assert.Single((await api.PostOkAsync<Page<ApprovalSummaryDto>>(Operations.ApprovalList, new { }, Ct)).Items);

@@ -2061,46 +2061,6 @@ public partial class ClaimerTests
     }
 
     /// <summary>
-    /// The same for an address: a mark nobody sees, pasted with it, made it another address than the one on the register,
-    /// and the send went out. Whichever side carries the mark, given today or stored before the rule dropped it, the claim
-    /// refuses the work.
-    /// </summary>
-    [Theory]
-    [InlineData("marta@example.test", "marta\u200B@example.test", true)]
-    [InlineData("marta\u200B@example.test", "marta@example.test", true)]
-    [InlineData("marta@example.test", "marta\u200B@example.test", false)]
-    [Critical(Family.F1, "the register at the claim, an invisible mark on either side")]
-    public async Task A_stop_of_an_address_refuses_work_about_a_person_whose_address_carries_a_mark_nobody_sees(string entry, string given, bool today)
-    {
-        using var database = new TestDatabase();
-        await using var db = database.Open();
-        var clock = new FixedClock(new DateTimeOffset(Noon));
-        var register = new SuppressionService(db, new JournalWriter(clock), clock);
-        await register.AddAsync(new SuppressionAddRequest("email", entry, null, "said stop"), Ct);
-        using var harness = new Harness(
-            plugin: TestPlugins.Loaded("stand-in-provider", ["list_membership.add"]),
-            route: new Route("stand-in-provider", null, null),
-            register: register);
-        var campaign = WorkItemFactory.NewCampaign(now: Noon);
-        db.Campaigns.Add(campaign);
-        var contact = new Contact { PublicId = PublicId.New("cnt"), FirstName = "Marta", CreatedAt = Noon, UpdatedAt = Noon };
-        var stored = today ? ChannelValidation.Value("email", given, "channels[0].value", new Jason.Runtime.Domain.ValidationErrors())! : given;
-        contact.Channels.Add(new ContactChannel { Channel = "email", Value = stored, IsPrimary = true });
-        db.Contacts.Add(contact);
-        var item = WorkItemFactory.NewProviderOp(campaign, "list_membership.add", Noon);
-        item.Contact = contact;
-        item.Context = new JsonObject
-        {
-            [WorkItemService.InputKey] = new JsonObject { ["list"] = new JsonObject { ["external_id"] = "9" }, ["channel"] = "email" },
-        };
-        db.WorkItems.Add(item);
-        await db.SaveChangesAsync(Ct);
-
-        Assert.Empty(await harness.Claimer.ClaimAsync(db, 4, Ct));
-        Assert.Equal("suppressed", (await db.Attempts.AsNoTracking().SingleAsync(Ct)).Error!.Code);
-    }
-
-    /// <summary>
     /// The claim itself, not only the query beneath it: in a paused campaign it schedules the provider's pause and the
     /// record that somebody said stop, and holds an add, which is control and auto like them and still waits. Each sits
     /// in a paused campaign of its own, so the one-per-campaign rule cannot hide a disagreement.

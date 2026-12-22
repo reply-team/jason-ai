@@ -91,11 +91,10 @@ public class MembershipEndpointTests
 
     /// <summary>
     /// A list pasted out of a page carries marks nobody sees. A part of a name that holds nothing else is no name and is
-    /// left out, as a blank one is, so the row still lands; a name with one beside its letters stays as it was given; and
-    /// an address with one is the address without it, so the row is matched with the person already there.
+    /// left out, as a blank one is, so the row still lands; a name with one beside its letters stays as it was given.
     /// </summary>
     [Fact]
-    public async Task An_imported_row_with_marks_nobody_sees_lands_without_a_name_of_them_and_is_matched_by_its_address()
+    public async Task An_imported_row_whose_name_shows_nothing_lands_without_it()
     {
         await using var fixture = await RuntimeApiFixture.StartAsync(Ct);
         var campaignId = SeedCampaign(fixture);
@@ -105,58 +104,17 @@ public class MembershipEndpointTests
             new
             {
                 campaign_id = campaignId,
-                match_by = "email",
                 contacts = new object[]
                 {
-                    new { first_name = "\u200B", last_name = "Hop\u200Bper", channels = new[] { new { channel = "email", value = "grace\u200B@example.test" } } },
-                    new { first_name = "Grace", channels = new[] { new { channel = "email", value = "grace@example.test" } } },
+                    new { first_name = "\u200B", last_name = "Hop\u200Bper", company = "\u2060", title = " \u200D ", channels = new[] { new { channel = "email", value = "grace@example.test" } } },
                 },
             },
             Ct);
 
-        Assert.Equal([AddContactsItemStatus.Added, AddContactsItemStatus.AlreadyMember], result.Items.Select(item => item.Status));
-        Assert.Equal(result.Items[0].ContactId, result.Items[1].ContactId);
-        var kept = await fixture.PostOkAsync<ContactDto>(Operations.ContactGet, new { contact_id = result.Items[0].ContactId }, Ct);
-        Assert.Equal((null, "Hop\u200Bper", "grace@example.test"), (kept.FirstName, kept.LastName, Assert.Single(kept.Channels).Value));
-    }
-
-    /// <summary>
-    /// A contact stored before the marks were dropped keeps the address as it was given. The same file sent again finds
-    /// that contact, by the address as the file writes it, whatever its case; a second contact of one person would be
-    /// written to twice.
-    /// </summary>
-    [Fact]
-    public async Task A_file_with_marks_sent_again_finds_the_contact_it_made_before_the_marks_were_dropped()
-    {
-        await using var fixture = await RuntimeApiFixture.StartAsync(Ct);
-        var campaignId = SeedCampaign(fixture);
-        var stored = SeedContact(fixture, "grace​@example.test");
-
-        var again = await fixture.PostOkAsync<AddContactsResult>(
-            Operations.CampaignAddContacts,
-            new
-            {
-                campaign_id = campaignId,
-                match_by = "email",
-                contacts = new object[] { new { first_name = "Grace", channels = new[] { new { channel = "email", value = " Grace​@Example.test" } } } },
-            },
-            Ct);
-
-        var row = Assert.Single(again.Items);
-        Assert.Equal((AddContactsItemStatus.Added, stored, false), (row.Status, row.ContactId, row.ContactCreated));
-
-        var listed = await fixture.PostOkAsync<Page<ContactDto>>(Operations.ContactList, new { channel = "email", value = "grace​@example.test" }, Ct);
-        Assert.Equal(stored, Assert.Single(listed.Items).Id);
-    }
-
-    private static string SeedContact(RuntimeApiFixture fixture, string email)
-    {
-        using var db = new JasonDbContext(JasonDbContext.CreateOptions(fixture.Paths.DatabaseFile));
-        var contact = new Contact { PublicId = PublicId.New("cnt"), CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
-        contact.Channels.Add(new ContactChannel { Channel = "email", Value = email, IsPrimary = true });
-        db.Contacts.Add(contact);
-        db.SaveChanges();
-        return contact.PublicId;
+        var row = Assert.Single(result.Items);
+        Assert.Equal(AddContactsItemStatus.Added, row.Status);
+        var kept = await fixture.PostOkAsync<ContactDto>(Operations.ContactGet, new { contact_id = row.ContactId }, Ct);
+        Assert.Equal((null, "Hop\u200Bper", null, null), (kept.FirstName, kept.LastName, kept.Company, kept.Title));
     }
 
     /// <summary>

@@ -13,9 +13,6 @@ namespace Jason.Runtime.Routing;
 /// </remarks>
 public interface ISuppressionCheck
 {
-    /// <summary>
-    /// The value is a stored channel's, as it stands: normalized, by the rule of the day it was stored, so the register is
-    /// asked for its key too.
-    /// </summary>
+    /// <summary>Both parts are already normalized — channel values are stored canonical, and so are suppressions.</summary>
     Task<bool> IsSuppressedAsync(JasonDbContext db, string channel, string value, CancellationToken cancellationToken);
 }

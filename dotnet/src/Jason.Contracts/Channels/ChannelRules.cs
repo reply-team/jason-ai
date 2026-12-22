@@ -104,29 +104,11 @@ public static partial class ChannelRules
     /// than it was given — a letter outside ASCII written as its escapes, a query kept — and that value still names its
     /// person. Two rules bound a key whatever the value's length: LinkedIn's, by the canonical start and at most 100 code
     /// points of the name, and the one phone and WhatsApp share, by E.164's sixteen characters. An email address, and a
-    /// value on a channel without a rule, is keyed whole however long it is. The LinkedIn re-key calls this, and so does
-    /// the register, asked about a contact's stored value or given it. Null
+    /// value on a channel without a rule, is keyed whole however long it is; only the LinkedIn re-key calls this today. Null
     /// where there is no channel name or no value, or the rule refuses the value.
     /// </summary>
     public static string? KeyOfStored(string? channel, string? value) =>
         NormalizeChannelName(channel, out _) is { } name && !string.IsNullOrWhiteSpace(value) ? ByRule(name, value.Trim()) : null;
-
-    /// <summary>
-    /// The texts a stored value may stand under for a value given, to look it up by: its key first, then the text the rule
-    /// before kept for the same value, where that is another. Until an email address was keyed without the marks nobody
-    /// sees it was kept with them, and what was stored then was not re-keyed, so the same list given again finds the people
-    /// it made only by the address as the list writes it. Empty where the rule refuses the value.
-    /// </summary>
-    public static IReadOnlyList<string> StoredAs(string channel, string? given)
-    {
-        if (NormalizeValue(channel, given, out _) is not { } key)
-        {
-            return [];
-        }
-
-        var before = channel == Email ? given!.Trim().ToLowerInvariant() : key;
-        return before == key ? [key] : [key, before];
-    }
 
     /// <summary>The form a channel's values take, as a refusal says it: never the value refused.</summary>
     public static string RuleOf(string channel) => channel switch
@@ -164,14 +146,9 @@ public static partial class ChannelRules
         _ => trimmed,
     };
 
-    /// <summary>
-    /// A mailbox, not a header: a display name, a second address or any whitespace means the caller sent the wrong thing. A
-    /// mark nobody sees, pasted along with an address, is not part of it (<see cref="HiddenText.TakenOutOf"/>): kept, it
-    /// would make another address of one that reads the same, and a stop for the one would not hold for the other.
-    /// </summary>
-    private static string? NormalizeEmail(string given)
+    /// <summary>A mailbox, not a header: a display name, a second address or any whitespace means the caller sent the wrong thing.</summary>
+    private static string? NormalizeEmail(string value)
     {
-        var value = HiddenText.TakenOutOf(given).Trim();
         if (value.Any(char.IsWhiteSpace) || !MailAddress.TryCreate(value, out var address))
         {
             return null;

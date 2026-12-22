@@ -1,7 +1,5 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Jason.Contracts.Api;
-using Jason.Contracts.Channels;
 using Jason.Runtime.Domain;
 
 namespace Jason.Runtime.Contacts;
@@ -61,24 +59,6 @@ public abstract partial record MatchKey
             ByCustomField byField => Scalar(draft.Custom, byField.Field),
             _ => null,
         };
-    }
-
-    /// <summary>
-    /// The texts a stored contact may hold for the key value <see cref="ValueOf"/> took from a row: the value, and for a
-    /// channel the text the row's own spelling was stored under before (<see cref="ChannelRules.StoredAs"/>).
-    /// </summary>
-    public IReadOnlyList<string> StoredAs(ContactInput row, string value)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-
-        return this is ByChannel byChannel
-            ? [.. (row.Channels ?? [])
-                .Where(given => given is not null && ChannelRules.NormalizeChannelName(given.Channel, out _) == byChannel.Channel)
-                .Select(given => ChannelRules.StoredAs(byChannel.Channel, given.Value))
-                .Where(texts => texts.Contains(value))
-                .SelectMany(texts => texts)
-                .Distinct(StringComparer.Ordinal)]
-            : [value];
     }
 
     /// <summary>Only a scalar identifies anybody: an object or an array under the key is not a key value.</summary>

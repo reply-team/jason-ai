@@ -58,24 +58,6 @@ public class CanonicalInputTests
         Assert.Equal("home@example.test", (string?)channel!["value"]);
     }
 
-    /// <summary>
-    /// An address stored with a mark nobody sees is handed as its key, which is what the plugin contract says a value is.
-    /// A value of any other channel, and an address the rule refuses now, is handed as it is stored.
-    /// </summary>
-    [Theory]
-    [InlineData("email", "ada​@example.test", "ada@example.test")]
-    [InlineData("email", "ada@example.test", "ada@example.test")]
-    [InlineData("email", "ada", "ada")]
-    [InlineData("linkedin", "https://uk.linkedin.com/in/Ada-Example/", "https://uk.linkedin.com/in/Ada-Example/")]
-    [InlineData("phone", "+1 555 555 0100", "+1 555 555 0100")]
-    [InlineData("telegram", "@ada​", "@ada​")]
-    public void A_stored_address_is_handed_as_its_key_and_any_other_value_as_it_is_stored(string channel, string stored, string handed)
-    {
-        var input = CanonicalInput.Compose(Contract(ListMembershipAdd), Facts(ListMembershipAdd, Arguments(channel), ContactWith((channel, stored, true))));
-
-        Assert.Equal(handed, (string?)Assert.Single(input["contacts"]![0]!["channels"]!.AsArray())!["value"]);
-    }
-
     [Fact]
     public void An_operation_that_uses_no_contact_is_composed_without_one()
     {

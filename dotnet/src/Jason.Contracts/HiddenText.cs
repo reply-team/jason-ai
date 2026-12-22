@@ -4,14 +4,12 @@ using System.Text;
 namespace Jason.Contracts;
 
 /// <summary>
-/// The characters a person does not see in a text, in one place: what a name may not hold, when a name shows nothing at
-/// all, and what an address is compared without. Read in whole characters, not UTF-16 units, so one outside the Basic
-/// Multilingual Plane counts too.
+/// The characters a person does not see in a text, in one place: what a name may not hold, and when a name shows nothing
+/// at all. Read in whole characters, not UTF-16 units, so one outside the Basic Multilingual Plane counts too.
 /// </summary>
 /// <remarks>
-/// The zero-width joiner and non-joiner are the exception every rule here makes room for, since Persian, the Indic scripts
-/// and emoji write one word with them. Alone they show nothing, and between letters that are not joined by them they say
-/// nothing either.
+/// The zero-width joiner and non-joiner are the exception, since Persian, the Indic scripts and emoji write one word with
+/// them. Alone they show nothing.
 /// </remarks>
 public static class HiddenText
 {
@@ -34,37 +32,6 @@ public static class HiddenText
     /// </summary>
     public static bool IsAllOf(string? text) =>
         text is null || text.EnumerateRunes().All(rune => Rune.IsWhiteSpace(rune) || Rune.IsControl(rune) || IsFormat(rune) || IsDrawnAsNothing(rune));
-
-    /// <summary>
-    /// The text without its format characters, for a value that is compared: two spellings that look alike are then one. A
-    /// joiner stays only between two characters outside ASCII, where a script may spell with it; beside a Latin letter, a
-    /// digit or a sign of an address it says nothing. A control character is not taken out: a line break between two
-    /// values is no mark inside one. What is left is unchanged by a second pass.
-    /// </summary>
-    public static string TakenOutOf(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        var runes = text.EnumerateRunes().ToList();
-        if (!runes.Exists(IsFormat))
-        {
-            return text;
-        }
-
-        var kept = new List<Rune>(runes.Count);
-        for (var at = 0; at < runes.Count; at++)
-        {
-            var rune = runes[at];
-            if (!IsFormat(rune) || (IsJoiner(rune) && Spells(kept.LastOrDefault()) && at + 1 < runes.Count && Spells(runes[at + 1])))
-            {
-                kept.Add(rune);
-            }
-        }
-
-        return string.Concat(kept);
-    }
-
-    /// <summary>A character a joiner may stand beside: one outside ASCII that is itself seen.</summary>
-    private static bool Spells(Rune rune) => !rune.IsAscii && !IsFormat(rune);
 
     private static bool IsFormat(Rune rune) => Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format;
 

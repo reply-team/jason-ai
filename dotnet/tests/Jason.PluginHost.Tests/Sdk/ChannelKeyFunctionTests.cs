@@ -17,7 +17,6 @@ public sealed class ChannelKeyFunctionTests : IDisposable
     [InlineData("host.channelKey('linkedin', 'https://uk.linkedin.com/in/Marta-Example//?trk=feed')", "https://www.linkedin.com/in/marta-example")]
     [InlineData("host.channelKey('LinkedIn', 'linkedin.com/in/J%C3%96RN-Example')", "https://www.linkedin.com/in/jörn-example")]
     [InlineData("host.channelKey('email', ' Marta@Example.com ')", "marta@example.com")]
-    [InlineData("host.channelKey('email', 'marta\\u200b@example.com')", "marta@example.com")]
     [InlineData("host.channelKey('phone', '+1 (604) 555-0100')", "+16045550100")]
     [InlineData("host.channelKey('telegram', ' @marta ')", "@marta")]
     public void A_value_the_runtime_keys_is_answered_with_its_key(string call, string key)

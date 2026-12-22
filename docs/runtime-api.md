@@ -355,9 +355,7 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
   by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
-  that do not show is left out, as a blank one is. An `email` value is kept in lower case and without the invisible
-  marks pasted along with it, a zero-width space say, so it is the same address to a match and to the do-not-contact
-  list as one typed by hand.
+  that do not show is left out, as a blank one is.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -844,9 +842,7 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   number, one profile. A whole domain is not something the register holds. A channel that is none of `email`, `phone`,
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
   entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
-  own, the contact comes first. An email address is one entry whatever its case and whatever invisible marks were
-  pasted along with it. An entry made before Jason dropped those marks, with one in its address, does not stop the
-  address without it: add the address again, and the new entry does. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  own, the contact comes first. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by

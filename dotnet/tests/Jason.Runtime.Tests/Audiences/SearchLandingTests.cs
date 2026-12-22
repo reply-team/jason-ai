@@ -119,39 +119,6 @@ public sealed class SearchLandingTests
     }
 
     /// <summary>
-    /// A person stored before the invisible marks of an address were dropped is found by the address as the provider still
-    /// writes it. The clean address is asked about first, so where a contact holds that one, it is the person.
-    /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_person_stored_with_a_mark_in_their_address_is_known_by_the_address_as_the_provider_writes_it(bool cleanHeldToo)
-    {
-        const string marked = "ada​@quayside.example";
-        using var scene = await Scene.AcceptedAsync();
-        int expected;
-        await using (var db = scene.Open())
-        {
-            var old = Known(marked, "email");
-            var clean = Known("ada@quayside.example", "email");
-            db.Contacts.Add(old);
-            if (cleanHeldToo)
-            {
-                db.Contacts.Add(clean);
-            }
-
-            await db.SaveChangesAsync(Ct);
-            expected = cleanHeldToo ? clean.Id : old.Id;
-        }
-
-        await scene.ReadAsync(Page("in_progress", found: 1, cursor: "after-1", hasMore: false, Person("p-9", "Ada", "Lin", null, ("email", marked))));
-
-        await using var after = scene.Open();
-        Assert.Equal(cleanHeldToo ? 2 : 1, await after.Contacts.CountAsync(Ct));
-        Assert.Equal(expected, (await after.CampaignContacts.AsNoTracking().SingleAsync(Ct)).ContactId);
-    }
-
-    /// <summary>
     /// The landing reads who is known inside the transaction that saves it, so an import into the same campaign at that
     /// moment waits for it rather than falling between the read and the save. A person new to the directory, in the page
     /// and in the import, is one contact and one member, never two; a person the directory knows and the campaign does not
