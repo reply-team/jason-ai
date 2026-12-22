@@ -14,7 +14,7 @@
   "response": {
     "error": {
       "code": "config_key_undeclared",
-      "message": "crm-sync's manifest declares no setting 'colour', so nothing was written; it declares: token, region, create_contacts, tier.",
+      "message": "crm-sync's manifest declares no such setting, so nothing was written; it declares: token, region, create_contacts, tier.",
       "retryable": false
     }
   }

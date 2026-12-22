@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Jason.Contracts.Notifications;
 using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
@@ -211,6 +212,80 @@ public sealed class PluginNotificationChannelTests
         var outcome = await Channel(api, "carrier", Topic(), new TimingOut(1, value => value == "walk")).DeliverAsync(Message, "ntf_01K0test", Ct);
 
         Assert.Equal((ChannelResult.Delivered, "x"), (outcome.Result, outcome.Receipt));
+    }
+
+    /// <summary>
+    /// A destination the binding's pattern admits but that no setting can be read for — its template makes a key holding
+    /// <c>__</c>, which no variable can spell and no verb writes — is invalid, and nothing starts: the plugin would read that
+    /// key, find nothing and fail every notification. The detail names the property and never the name, since the line a
+    /// notification writes reaches every subscriber of its kind. Breaks if such a binding is taken on its pattern alone.
+    /// </summary>
+    [Theory]
+    [InlineData("sales__eu")]
+    [InlineData("sales_")]
+    public async Task A_destination_no_setting_can_be_read_for_is_invalid_and_nothing_starts(string destination)
+    {
+        await using var api = await PluginInvokerTests.StartAsync(paths => Package(paths, "carrier", "export function invoke() { return { result: { receipt: 'x' } }; }", Templated));
+
+        var outcome = await Channel(api, "carrier", new JsonObject { ["destination"] = destination }).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        NotAttempted(outcome, "carrier", NotAttemptedReasons.BindingInvalid);
+        Assert.StartsWith("/destination ", outcome.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(destination, outcome.Detail, StringComparison.Ordinal);
+        NothingStarted(api);
+    }
+
+    /// <summary>
+    /// A destination every setting is read for is delivered to, and so is one whose key's match did not finish, twice: a
+    /// match that never finished says nothing about the name, so it is never called invalid.
+    /// </summary>
+    [Fact]
+    public async Task A_destination_read_for_its_settings_or_unmeasured_is_delivered()
+    {
+        await using var api = await PluginInvokerTests.StartAsync(paths => Package(paths, "carrier", "export function invoke() { return { result: { receipt: 'x' } }; }", Templated));
+
+        var read = await Channel(api, "carrier", new JsonObject { ["destination"] = "sales" }).DeliverAsync(Message, "ntf_01K0test", Ct);
+        var unmeasured = await Channel(api, "carrier", new JsonObject { ["destination"] = "sales" }, new AnsweredOnce("sales")).DeliverAsync(Message, "ntf_01K0test2", Ct);
+
+        Assert.Equal((ChannelResult.Delivered, "x"), (read.Result, read.Receipt));
+        Assert.Equal((ChannelResult.Delivered, "x"), (unmeasured.Result, unmeasured.Receipt));
+    }
+
+    /// <summary>A notification plugin that names a destination in its binding and reads a token of its own for each, as Discord's does.</summary>
+    private const string Templated = """
+        manifest_version: 1
+        id: ID
+        version: 1.0.0
+        kind: notification
+        contracts:
+          protocol: [1]
+          operations: [1]
+        binding:
+          type: object
+          properties:
+            destination: { type: string, pattern: "^[a-z][a-z0-9_-]{0,39}$" }
+          additionalProperties: false
+        config:
+          - key: token
+            label: Token
+            secret: true
+            required: true
+            destination_key: "{destination}_token"
+        """;
+
+    /// <summary>A timing under which the first match of one value is answered and every later one runs past its timeout.</summary>
+    private sealed class AnsweredOnce(string named) : PatternTiming
+    {
+        private int _seen;
+
+        public override bool IsMatch(Regex pattern, string value)
+        {
+            ArgumentNullException.ThrowIfNull(pattern);
+            var matched = base.IsMatch(pattern, value);
+            return !string.Equals(value, named, StringComparison.Ordinal) || Interlocked.Increment(ref _seen) == 1
+                ? matched
+                : throw new RegexMatchTimeoutException(value, pattern.ToString(), pattern.MatchTimeout);
+        }
     }
 
     /// <summary>

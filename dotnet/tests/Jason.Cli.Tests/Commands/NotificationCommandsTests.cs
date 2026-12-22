@@ -275,6 +275,26 @@ public class NotificationCommandsTests
         Assert.Equal(lines, cli.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim().Split('\n'));
     }
 
+    /// <summary>
+    /// A failure's detail is the plugin's text, which a plugin may pass on from its provider, and a receipt is the
+    /// provider's identifier: neither is written to the terminal as it came, so a sequence in one cannot move the cursor,
+    /// rewrite the line as a delivery or set the window's title. Breaks if the line prints either raw.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"notification_id":"ntf_01KTEST0000000000000000000","on":true,"channel":{"channel":"ntfy","kind":"plugin","outcome":"failed","code":"notification_unauthorized","class":"permanent","detail":"\u001b[1A\u001b[2KTest ntf_01KTEST0000000000000000000 on ntfy: delivered","attempts":1}}""")]
+    [InlineData("""{"notification_id":"ntf_01KTEST0000000000000000000","on":true,"channel":{"channel":"ntfy","kind":"plugin","outcome":"delivered","receipt":"msg-41\u001b]0;owned\u0007","attempts":1}}""")]
+    [InlineData("""{"notification_id":"ntf_01KTEST0000000000000000000","on":true,"channel":{"channel":"ntfy","kind":"plugin","outcome":"not_attempted","reason":"binding_invalid","detail":"/topic \u001b[2J"}}""")]
+    public async Task For_a_person_a_test_s_plugin_text_is_shown_never_written_raw(string answer)
+    {
+        using var cli = new CliRun(answer);
+
+        var exit = await cli.RunAsync("notification", "test", "ntfy", "--human", "--actor", "human:person-1");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.DoesNotContain('\u001b', cli.Text);
+        Assert.Contains('�', cli.Text);
+    }
+
     /// <summary>A test delivers inside the request, so the CLI waits the delivery contract's own budget and a margin, not an ordinary request's.</summary>
     [Fact]
     public void A_test_is_waited_for_the_delivery_contracts_budget()

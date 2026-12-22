@@ -34,7 +34,8 @@ public static class NotificationRenderers
     /// <summary>
     /// What one channel did with a test, in a line: delivered, with the plugin's receipt where it gave one; failed, with
     /// the code, the class and the detail; not shown by the operating system, or not tried, with the reason. A channel
-    /// turned off is said to be off on a second line, since it was tried all the same.
+    /// turned off is said to be off on a second line, since it was tried all the same. The detail is the plugin's text and
+    /// the receipt the provider's, so the line is shown by the one rule the human views hold for text somebody else wrote.
     /// </summary>
     public static string? Test(string json)
     {
@@ -53,7 +54,7 @@ public static class NotificationRenderers
         };
         return RenderText.Lines(
         [
-            $"Test {answer.NotificationId} on {channel.Channel}: {said}",
+            RenderText.Shown($"Test {answer.NotificationId} on {channel.Channel}: {said}")!,
             .. answer.On ? Array.Empty<string>() : [$"{channel.Channel} is turned off, so no notification but a test reaches it; jason notification enable {channel.Channel} turns it on."],
         ]);
     }
