@@ -718,6 +718,10 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                     if (wasOpen) void shell.load(api);
                     wasOpen = true;
                 }
+                // Open, the runtime answers; closed, it does not, but where it answered by refusing the resume.
+                if (state.status === 'open') shell.answering.value = true;
+                if (state.status === 'waiting')
+                    shell.answering.value = state.fresh && state.last === null && before.last !== null;
                 streamState.value = state;
             }),
             journal.onLine((line) => {

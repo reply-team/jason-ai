@@ -115,13 +115,12 @@ export class JournalStream {
     private async refused(): Promise<void> {
         const answers = await this.options.reachable().catch(() => false);
         if (this.current.status === 'stopped') return;
-        if (answers) this.set({ last: null, fresh: true });
-        this.again();
+        this.again(answers ? { last: null, fresh: true } : {});
     }
 
-    private again(): void {
+    private again(change: Partial<StreamState> = {}): void {
         if (this.current.status === 'stopped') return;
-        this.set({ status: 'waiting' });
+        this.set({ ...change, status: 'waiting' });
         this.timer = this.options.later(() => this.connect(), retryDelay(this.failures++));
     }
 

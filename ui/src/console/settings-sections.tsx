@@ -4,7 +4,6 @@ import { Painted } from './painted';
 import { modelsView } from './connect';
 import { t } from '../platform/i18n';
 import * as shell from '../shell/shell';
-import { streamState } from './state';
 import { RuntimeCard } from '../screens/system/runtime-card';
 
 const models = () => html`<h2>${svg('plug', 16, 'settings-icon')} <span>${t('settings.models')}</span></h2>`;
@@ -20,8 +19,7 @@ export function LiveSettingsSections() {
             </section>
             {info !== null && (
                 <div data-section="runtime">
-                    {/* The journal's stream waits as soon as the runtime is gone, and is open again once it answers. */}
-                    <RuntimeCard info={info} now={new Date()} answering={streamState.value.status !== 'waiting'} />
+                    <RuntimeCard info={info} now={new Date()} answering={shell.answering.value} />
                 </div>
             )}
         </>
