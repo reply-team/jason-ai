@@ -232,7 +232,10 @@ describe('Needs you', () => {
         );
         await waitFor(() => expect(needs().querySelector('.needs-empty')).toBeTruthy());
         // The desktop refuses the agent, so Needs you stays: the card asked what the sidebar's button asks.
-        desktop.refuse.set('chat.createAgent', 'Jason is not running. Start it, then try again.');
+        desktop.refuse.set(
+            'chat.createAgent',
+            'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+        );
         fireEvent.click(
             within(needs().querySelector<HTMLElement>('.card.needs-empty')!).getByRole('button', {
                 name: 'New GTM agent',

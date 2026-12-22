@@ -644,6 +644,7 @@ export const en = {
     'plugins.reload.accepted': 'The last reload was accepted.',
     'plugins.reload.rejected':
         'The last reload was refused, so the plugins loaded before it are still the ones in force:',
+    'plugins.reload.none': 'The last load was refused, and nothing is loaded:',
     'plugins.reload.done': 'Reloaded.',
     'plugins.act.setUp': 'Set up',
     'plugins.act.fix': 'Fix',

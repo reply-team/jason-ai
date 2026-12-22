@@ -3,7 +3,7 @@ import { t } from '../platform/i18n';
 import { mode } from '../platform/mode';
 import { earlier } from '../platform/window-desktop';
 import type { SessionHost } from './conversation-items';
-import { here } from './state';
+import { here, messageOf } from './state';
 
 // An agent's folder in the system's file manager, from the agent's "…" and the menu on a row of the sidebar: through Open in's
 // own bridge (`openIn.open('files', …)`), which opens the folder the runtime recorded for the agent and never takes a path
@@ -79,10 +79,9 @@ export async function openFolder(campaignId: string): Promise<void> {
     const openIn = earlier(here().desktop).openIn;
     if (openIn === undefined) return;
     folderRefusal.value = null;
-    folderRefusal.value = await openIn.open('files', campaignId, { keep: false }).then(
-        (answer) => (answer === null ? null : answer.refused),
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    );
+    folderRefusal.value = await openIn
+        .open('files', campaignId, { keep: false })
+        .then((answer) => (answer === null ? null : answer.refused), messageOf);
 }
 
 /**
@@ -93,8 +92,7 @@ export async function openSession(campaignId: string, host: SessionHost['id']): 
     const openIn = earlier(here().desktop).openIn;
     if (openIn === undefined) return;
     folderRefusal.value = null;
-    folderRefusal.value = await openIn.open(host, campaignId, { keep: false }).then(
-        (answer) => (answer === null ? null : answer.refused),
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    );
+    folderRefusal.value = await openIn
+        .open(host, campaignId, { keep: false })
+        .then((answer) => (answer === null ? null : answer.refused), messageOf);
 }

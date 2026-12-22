@@ -237,8 +237,8 @@ test('a runtime that is not running is said so when the campaign is read, as whe
         chatFolder: () => 'C:\\data\\desktop\\chat',
         continueFlags,
     });
-    assert.deepEqual(await down.targets('cmp_01'), { refused: "Jason's runtime is not running." });
-    assert.deepEqual(await down.open('vscode', 'cmp_01'), { refused: "Jason's runtime is not running." });
+    assert.deepEqual(await down.targets('cmp_01'), { refused: 'Jason is not running. Start it with jason runtime start in a terminal, then try again.' });
+    assert.deepEqual(await down.open('vscode', 'cmp_01'), { refused: 'Jason is not running. Start it with jason runtime start in a terminal, then try again.' });
     const known = bench({ campaigns: {} });
     assert.deepEqual(await known.openIn.open('vscode', 'cmp_01'), { refused: 'That agent is not in this installation.' });
     assert.deepEqual(await known.openIn.targets('cmp_01'), { refused: 'That agent is not in this installation.' });
@@ -594,7 +594,7 @@ test('a refusal of the CLI is said in the CLI’s own sentence; a runtime that i
         [{ cliExit: 1, cliOut: '{"error":{"code":"host_cannot_resume","message":"Codex has no way this jason knows to continue one of its own conversations, so nothing was started."}}' }, 'Codex has no way this jason knows to continue one of its own conversations, so nothing was started.'],
         [{ cliExit: 1, cliOut: '{"error":{"code":"terminal_not_found","message":"No terminal was found on this computer, so nothing was started."}}' }, 'No terminal was found on this computer, so nothing was started.'],
         [{ cliExit: 2, cliOut: '', cliErr: "--here opens at the folder this command runs in; it is not taken with --campaign or --project.\nRun 'jason --help' for usage.\n" }, '--here opens at the folder this command runs in; it is not taken with --campaign or --project.'],
-        [{ cliExit: 3, cliOut: '{"error":{"code":"runtime_unreachable","message":"No runtime answered."}}' }, "Jason's runtime is not running."],
+        [{ cliExit: 3, cliOut: '{"error":{"code":"runtime_unreachable","message":"No runtime answered."}}' }, 'Jason is not running. Start it with jason runtime start in a terminal, then try again.'],
         [{ cliExit: 1, cliOut: 'not json' }, 'A terminal could not be opened.'],
         [{ cliExit: -1, cliOut: '', cliErr: 'spawn ENOENT' }, 'A terminal could not be opened.'],
     ];

@@ -579,6 +579,15 @@ describe('Notifications in Settings inside the desktop', () => {
 });
 
 describe('The page’s system.info', () => {
+    it('keeps the answer of another start of the runtime, though nothing the page shows of it differs', async () => {
+        const fake = new Reporting(null);
+        await shell.load(fake);
+        shell.info.value = { ...shell.info.value!, instance_id: 'rt_0' };
+        const { instance_id } = fixtures['system.info/with-ui'].response;
+        await shell.loadQuietly(fake, (of) => of.notifications);
+        expect(shell.info.value.instance_id).toBe(instance_id);
+    });
+
     it('keeps the last answer when a load fails, and drops a load a switch’s answer overtook', async () => {
         const fake = new Reporting(report([toastChannel({ outcome: 'delivered', at: noon })]));
         await shell.load(fake);

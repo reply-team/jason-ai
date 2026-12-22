@@ -433,7 +433,10 @@ describe('where each kind goes', () => {
         flush(() => here().dock.show('campaigns'));
         await waitFor(() => expect(inFront()).toBe('Agents'));
         // The desktop refuses the agent, so nothing opens: the action asked what the sidebar's button asks.
-        desktop.refuse.set('chat.createAgent', 'Jason is not running. Start it, then try again.');
+        desktop.refuse.set(
+            'chat.createAgent',
+            'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+        );
         fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
         await waitFor(() => expect(box()).not.toBeNull());
         type('new gtm');
