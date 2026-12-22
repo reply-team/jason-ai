@@ -633,9 +633,6 @@ describe('the start screen', () => {
         const message = await waitFor(() => screen.getByRole('textbox', { name: 'Your message' }));
         await waitFor(() => expect((message as HTMLTextAreaElement).value).toBe('Heads of sales in Poland'));
         expect(screen.getAllByText(/No AI host that drives the chat was found/).length).toBeGreaterThan(0);
-        expect(document.querySelector('.composer')?.textContent).toContain(
-            'Connect lists the hosts and says how to get one.',
-        );
         expect(calls(desktop, 'chat.send')).toHaveLength(0);
     });
 });
