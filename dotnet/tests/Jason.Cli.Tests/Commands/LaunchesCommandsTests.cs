@@ -1,6 +1,8 @@
 using System.Net;
 using Jason.Cli;
+using Jason.Cli.Human;
 using Jason.Contracts.Api;
+using Jason.Contracts.Time;
 
 namespace Jason.Cli.Tests.Commands;
 
@@ -138,6 +140,17 @@ public class LaunchesCommandsTests
         Assert.Equal(["scout", "none", "default"], Cells(lines, "scout"));
         Assert.DoesNotContain(lines, line => line.Contains("lifted", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("Held at a daily limit now: 2 items.", lines);
+    }
+
+    /// <summary>A day named by a renamed zone's id is read on that zone's clock where the machine knows the older id alone.</summary>
+    [Fact]
+    public void A_moment_is_on_the_zone_s_clock_where_the_machine_knows_only_its_older_id()
+    {
+        var kyiv = TimeZoneInfo.CreateCustomTimeZone("Europe/Kiev", TimeSpan.FromHours(2), "Kyiv", "Kyiv");
+        var moment = new DateTimeOffset(2026, 1, 6, 22, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal("00:00", LaunchesRenderers.Clock(moment, "Europe/Kyiv", new IanaZones(id => id == kyiv.Id ? kyiv : null)));
+        Assert.Equal("2026-01-06 22:00:00 UTC", LaunchesRenderers.Clock(moment, "Europe/Kyiv", new IanaZones(_ => null)));
     }
 
     /// <summary>With a campaign: the lift that stands, and the runs each role started there today beside its limit.</summary>
