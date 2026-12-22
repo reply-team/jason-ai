@@ -230,10 +230,15 @@ describe('New GTM agent', () => {
     it('says why a click made no agent, with Try again that sends the same click, and opens nothing meanwhile', async () => {
         const { desktop } = await renderAt();
         const before = activePanel.value;
-        desktop.refuse.set('chat.createAgent', 'Jason is not running. Start it, then try again.');
+        desktop.refuse.set(
+            'chat.createAgent',
+            'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+        );
         click();
         const alert = await waitFor(() => side().getByRole('alert'));
-        expect(alert.textContent).toContain('Jason is not running. Start it, then try again.');
+        expect(alert.textContent).toContain(
+            'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+        );
         expect(activePanel.value).toBe(before);
         expect(conversations.value.filter((each) => each.campaignId !== null)).toEqual([]);
         desktop.refuse.delete('chat.createAgent');
@@ -390,7 +395,10 @@ describe('A message Start holds, when the click makes no agent', () => {
             fireEvent.keyDown(startBox, { key: 'Enter' });
             await waitFor(() => expect(startWaiting.value).toBe('Founders of seed-stage fintechs'));
             if (how === 'refused')
-                desktop.refuse.set('chat.createAgent', 'Jason is not running. Start it, then try again.');
+                desktop.refuse.set(
+                    'chat.createAgent',
+                    'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+                );
             else desktop.chat.createAgent = () => Promise.reject(new Error('The desktop could not be reached.'));
             click();
             await waitFor(() => side().getByRole('alert'));

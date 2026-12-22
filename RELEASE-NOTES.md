@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.9
+# Jason 0.52.5-rc.10
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -225,6 +225,20 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   here has**, such as `domain`, since such an entry stopped nobody; a channel a contact here has is still taken, so a
   script that puts its own channel on the register before the contacts must bring the contacts first. An earlier `domain`
   entry stays listed and stops nobody: lift it with `jason suppression remove`.
+- **Jason no longer guesses at a date.** `01/02/2027 10:00` was read as January 2, a bare `10:00` as today and `2 Jan` as a
+  day of 2002, with no warning. Every date and time you or an agent gives, on the command line and through the Runtime
+  API, is now read as ISO-8601 alone, and anything else is refused with an example of what to write.
+- **After a refused plugin reload, `jason status` and the Plugins page say how many plugins are still in force;** after a
+  start that loaded none, both say that nothing is loaded.
+- **While Jason is stopped, Jason Desktop says that it is not running and how to start it,** and Settings no longer shows it
+  as running.
+- **After `jason ui revoke --all`, Reload, or a restart of the runtime, pairs Jason Desktop's window again** and comes back
+  to the page it showed.
+- **On a machine with no npm, Connect and Start say how to get it,** so that Claude Code or Codex can be installed from there.
+- **`Europe/Kyiv`, `America/Nuuk` and `Pacific/Kanton`, and their older names, are taken as time zones** wherever the system
+  knows either name, Windows 10 and current Debian and Ubuntu among them.
+- **A campaign or a project can no longer be given a name nobody can see,** and renaming an agent in the window drops an
+  invisible mark pasted along with its name.
 
 ## Upgrading from 0.52.4
 
@@ -254,6 +268,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   ([Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md)).
 - **The six new plugins are not placed for you.** Place one with `jason plugin install <id>`: `discord`, `hubspot`,
   `pushover`, `teams`, `resend-email` or `pipedrive`.
+- **A script that gives Jason a date in another form than ISO-8601 is now refused.** Write `2027-01-02`, `2027-01-02T10:00`
+  or `2027-01-02T10:00:00Z`; one with no offset is read as UTC, as before, and `jason subscription rewind --since` and
+  `jason logs --since` still ask for the offset. White space around the value and a comma before the fraction are refused too.
 - **This version does not migrate the database.**
 
 ## Known issues

@@ -1264,7 +1264,10 @@ function removeAsk(id: string, name: string): Html {
     </div>`;
 }
 
-/** The line under the header: how many plugins are loaded and since when, and whether the last reload was accepted. */
+/**
+ * The line under the header: how many plugins are loaded and since when, and whether the last reload was accepted. A
+ * refused reload keeps the plugins loaded before it; a start that was refused has none to keep.
+ */
 function reloadLine(registry: PluginRegistry, now: Date): Html {
     const loaded = t(registry.plugins.length === 1 ? 'plugins.reload.loaded.one' : 'plugins.reload.loaded.many', {
         n: String(registry.plugins.length),
@@ -1274,7 +1277,7 @@ function reloadLine(registry: PluginRegistry, now: Date): Html {
     if (last === null || last.activated)
         return html`<p class="pl-reload">${loaded} ${last === null ? null : t('plugins.reload.accepted')}</p>`;
     return html`<div class="note am" role="alert">
-        <p>${loaded} ${t('plugins.reload.rejected')}</p>
+        <p>${registry.plugins.length === 0 ? t('plugins.reload.none') : `${loaded} ${t('plugins.reload.rejected')}`}</p>
         <ul class="pl-reasons">
             ${refusals(last).map((each) => html`<li>${each}</li>`)}
         </ul>

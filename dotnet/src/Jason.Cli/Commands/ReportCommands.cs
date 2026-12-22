@@ -32,8 +32,8 @@ public static class ReportCommands
         var summary = new Option<string?>("--summary") { Description = "One sentence a person reading the campaign later would need." };
         var provider = new Option<string?>("--provider") { Description = "The provider it went through, if there was one." };
         var account = new Option<string?>("--account") { Description = "The account it acted as, named by identity. Never a credential." };
-        var occurredAt = new Option<string?>("--occurred-at") { Description = "When it happened, ISO-8601. Say so in --unknown if you do not know." };
-        var observedAt = new Option<string?>("--observed-at") { Description = "When you saw that it had happened, ISO-8601." };
+        var occurredAt = VerbOptions.Moment("--occurred-at", "When it happened; say so in --unknown if you do not know.");
+        var observedAt = VerbOptions.Moment("--observed-at", "When you saw that it had happened.");
         var campaign = new Option<string?>("--campaign") { Description = "The campaign it concerns, if it concerns one." };
         var contact = new Option<string?>("--contact") { Description = "The person it reached, if Jason knows them." };
         var workItem = new Option<string?>("--work-item") { Description = "The work item it relates to, if there is one." };
@@ -116,7 +116,7 @@ public static class ReportCommands
         var contact = new Option<string?>("--contact") { Description = "Only reports about one person." };
         var workItem = new Option<string?>("--work-item") { Description = "Only reports about one work item." };
         var operation = new Option<string?>("--operation") { Description = "Only reports naming one operation." };
-        var since = new Option<string?>("--since") { Description = "Only reports received at or after this time, ISO-8601." };
+        var since = VerbOptions.Moment("--since", "Only reports received at or after this moment.");
         var limit = VerbOptions.Limit();
         var cursor = VerbOptions.Cursor();
         var human = VerbOptions.Human();

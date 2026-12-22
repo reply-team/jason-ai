@@ -1,5 +1,6 @@
 using System.Globalization;
 using Jason.Contracts.Api;
+using Jason.Contracts.Time;
 
 namespace Jason.Cli.Human;
 
@@ -53,17 +54,10 @@ public static class LaunchesRenderers
     /// A moment on the clock of the zone the day is counted in, as a person there reads it; where this machine does not know
     /// the zone, the moment in UTC.
     /// </summary>
-    private static string Clock(DateTimeOffset moment, string zone)
-    {
-        try
-        {
-            return TimeZoneInfo.ConvertTime(moment, TimeZoneInfo.FindSystemTimeZoneById(zone)).ToString("HH:mm", CultureInfo.InvariantCulture);
-        }
-        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return RenderText.Moment(moment);
-        }
-    }
+    internal static string Clock(DateTimeOffset moment, string zone, IanaZones? zones = null) =>
+        (zones ?? IanaZones.Machine).Find(zone) is { } known
+            ? TimeZoneInfo.ConvertTime(moment, known).ToString("HH:mm", CultureInfo.InvariantCulture)
+            : RenderText.Moment(moment);
 
     private static string Who(ActorRef? actor) =>
         actor is null ? "-" : actor.Id is null ? RenderText.Snake(actor.Type) : $"{RenderText.Snake(actor.Type)}:{RenderText.Shown(actor.Id)}";

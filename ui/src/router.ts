@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals-react';
+import { splitTicket } from './api/session';
 import { campaignIdsLimit } from './api/types';
 import { parseStage, type Stage } from './screens/people/standing';
 
@@ -324,8 +325,15 @@ export function replace(to: Route): void {
     if (typeof history !== 'undefined') history.replaceState(null, '', href(to));
 }
 
+/** Goes where the page's address says. */
+export function readAddress(): void {
+    route.value = parseRoute(location.hash);
+}
+
 if (typeof addEventListener !== 'undefined') {
     addEventListener('hashchange', () => {
-        route.value = parseRoute(location.hash);
+        // A pairing link opened in this page: the session takes the ticket out of the address, and decides where the page
+        // goes (`Session.follow`).
+        if (!splitTicket(location.hash).ticket) readAddress();
     });
 }

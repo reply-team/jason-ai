@@ -71,7 +71,7 @@ public static class JournalCommands
         var workItem = new Option<string?>("--work-item") { Description = "Only entries about this work item, as wi_...." };
         var contact = new Option<string?>("--contact") { Description = "Only entries about this person, as cnt_...." };
         var kinds = VerbOptions.Repeatable("--kind", "Only entries of this kind; repeat it for several kinds.");
-        var since = new Option<string?>("--since") { Description = "Only entries at or after this moment, as ISO-8601 UTC — for example 2026-09-14T10:00:00Z." };
+        var since = VerbOptions.Moment("--since", "Only entries at or after this moment.");
         var limit = VerbOptions.Limit();
         var cursor = VerbOptions.Cursor();
         var human = VerbOptions.Human();

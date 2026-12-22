@@ -248,6 +248,9 @@ public class ReportSubmitHostileInputTests
     [InlineData("yesterday")]
     [InlineData("2026-13-45T99:00:00Z")]
     [InlineData("")]
+    [InlineData("01/02/2027 10:00")]
+    [InlineData("10:00")]
+    [InlineData("2 Jan")]
     public async Task A_time_that_is_not_a_time_is_refused(string text)
     {
         using var database = new TestDatabase();
@@ -258,7 +261,8 @@ public class ReportSubmitHostileInputTests
 
         var refused = await Assert.ThrowsAsync<ValidationException>(() => ReportedWorld.Service(db).SubmitAsync(submission, Ct));
 
-        Assert.Contains(refused.Details!, detail => detail.Field == "occurred_at");
+        var said = Assert.Single(refused.Details!, detail => detail.Field == "occurred_at");
+        Assert.Equal(("invalid", "occurred_at must be an ISO-8601 timestamp, such as 2027-01-02T10:00:00Z."), (said.Code, said.Message));
     }
 
     /// <summary>

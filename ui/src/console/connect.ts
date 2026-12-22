@@ -1553,9 +1553,27 @@ function program(host: DesktopHost, busy: Html | null): Html {
     </div>`;
 }
 
+/** The programs the desktop installs with npm on a click, besides the Reply CLI, which its own card speaks of. */
+const npmPrograms: ReadonlySet<string> = new Set(['claude', 'codex']);
+
+/**
+ * Where a program the desktop installs with npm is not here and none can be installed, npm is missing: what to install,
+ * from where, and what to do after, as the Reply card says it of its CLI. Null where there is nothing to say.
+ */
+function noNpm(hosts: readonly DesktopHost[]): Html | null {
+    const missing = hosts.filter((each) => npmPrograms.has(each.id) && !each.found);
+    if (missing.length === 0 || missing.some((each) => each.install)) return null;
+    const one = missing.length === 1;
+    return html`<div class="meta no-npm">
+        ${missing.map((each) => each.label).join(' and ')} ${one ? 'is' : 'are'} installed from here with npm, and npm
+        was not found on this computer. Install Node.js from nodejs.org, which brings npm, then quit Jason and open it
+        again: this card will offer to install ${one ? 'it' : 'them'}.
+    </div>`;
+}
+
 /**
  * The hosts not found, on one quiet line that names them: those that can be installed first, each followed by its own
- * Install button, then the others.
+ * Install button, then the others; and under it, where npm is missing, how to get it.
  */
 function notFound(hosts: readonly DesktopHost[], busy: Html | null): Html | null {
     if (hosts.length === 0) return null;
@@ -1579,6 +1597,7 @@ function notFound(hosts: readonly DesktopHost[], busy: Html | null): Html | null
                         }</span
                     >`,
         )}
+        ${noNpm(hosts)}
     </div>`;
 }
 
@@ -2264,6 +2283,8 @@ export const replyDismissed = signal<readonly string[]>([]);
 /** The AI card alone, for a screen that needs an AI before it goes on: the hosts, found or not, and what they ask. */
 export function aiCardView(): Html {
     const state = setup.value;
+    const programs = state?.hosts.filter((each) => each.kind === 'program') ?? [];
+    const npm = noNpm(programs);
     const busy = setupBusy.value;
     const failure = setupError.value;
     const disabled = busy === null ? null : html`disabled`;
@@ -2274,7 +2295,8 @@ export function aiCardView(): Html {
             ${failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
             ${
                 state
-                    ? state.hosts.filter((each) => each.kind === 'program').map((each) => program(each, disabled))
+                    ? html`${programs.map((each) => program(each, disabled))}
+                      ${npm === null ? null : html`<div class="setrow"><div class="grow">${npm}</div></div>`}`
                     : failure
                       ? null
                       : html`<div class="empty">Reading what is set up…</div>`

@@ -19,7 +19,7 @@ export function LiveSettingsSections() {
             </section>
             {info !== null && (
                 <div data-section="runtime">
-                    <RuntimeCard info={info} now={new Date()} />
+                    <RuntimeCard info={info} now={new Date()} answering={shell.answering.value} />
                 </div>
             )}
         </>

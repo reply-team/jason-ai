@@ -59,8 +59,8 @@ public static class WorkItemCommands
         var contact = new Option<string?>("--contact") { Description = "The contact the work is about, as cnt_..., when it is about one." };
         var executionProfile = new Option<string?>("--execution-profile") { Description = "The execution profile the attempt should run under." };
         var priority = new Option<int?>("--priority") { Description = "Higher is claimed first; the runtime defaults to 0." };
-        var notBefore = new Option<string?>("--not-before") { Description = "Do not start before this moment, as ISO-8601 UTC — for example 2026-09-14T10:00:00Z." };
-        var dueAt = new Option<string?>("--due-at") { Description = "Expire the item if it has not started by this moment, as ISO-8601 UTC." };
+        var notBefore = VerbOptions.Moment("--not-before", "Do not start before this moment.");
+        var dueAt = VerbOptions.Moment("--due-at", "Expire the item if it has not started by this moment.");
         var timeout = new Option<int?>("--timeout") { Description = "The total budget of one attempt in seconds; the kind's default applies when absent." };
         var heartbeat = new Option<int?>("--heartbeat") { Description = "How often the executor must prove it is alive, in seconds; 0 turns the check off." };
         var maxAttempts = new Option<int?>("--max-attempts") { Description = "How many attempts a retriable failure is worth." };
@@ -226,8 +226,8 @@ public static class WorkItemCommands
         private readonly Option<string?> _role = new("--role") { Description = "Only items for this role." };
         private readonly Option<bool> _eligible = new("--eligible") { Description = "Only items the dispatcher would claim right now." };
         private readonly Option<bool> _notEligible = new("--not-eligible") { Description = "Only items the dispatcher would not claim right now." };
-        private readonly Option<string?> _since = VerbOptions.Moment("--since", "Only items whose ordered time (created, due or finished, as --order says) is at or after this moment, as ISO-8601 UTC, or now. An item without that time is left out.");
-        private readonly Option<string?> _until = VerbOptions.Moment("--until", "Only items whose ordered time is before this moment, as ISO-8601 UTC, or now.");
+        private readonly Option<string?> _since = VerbOptions.MomentOrNow("--since", "Only items whose ordered time (created, due or finished, as --order says) is at or after this moment; an item without that time is left out.");
+        private readonly Option<string?> _until = VerbOptions.MomentOrNow("--until", "Only items whose ordered time is before this moment.");
         private readonly Option<string?> _order = Choice<WorkItemListOrder>.Only(new Option<string?>("--order") { Description = "created (the default, oldest first), due (soonest first, undated last) or finished (newest first; open items are left out)." });
         private readonly Option<string?> _block = new("--block") { Description = "Only the items this provider block holds, as blk_...: those whose open wait names it." };
 
@@ -266,8 +266,8 @@ public static class WorkItemCommands
         var id = WorkItemId();
         var set = new Option<string?>("--set") { Description = "Top-level context keys to write, as a JSON object." };
         var unset = VerbOptions.Repeatable("--unset", "A top-level context key to remove. Repeat the option for more than one.");
-        var notBefore = new Option<string?>("--not-before") { Description = "The new earliest start, as ISO-8601 UTC." };
-        var dueAt = new Option<string?>("--due-at") { Description = "The new expiry, as ISO-8601 UTC. Moving it forward reopens an expired item." };
+        var notBefore = VerbOptions.Moment("--not-before", "The new earliest start.");
+        var dueAt = VerbOptions.Moment("--due-at", "The new expiry; moving it forward reopens an expired item.");
         var priority = new Option<int?>("--priority") { Description = "The new priority." };
         var timeout = new Option<int?>("--timeout") { Description = "The new attempt budget in seconds." };
         var heartbeat = new Option<int?>("--heartbeat") { Description = "The new heartbeat interval in seconds." };
@@ -555,10 +555,7 @@ public static class WorkItemCommands
             + "out to wait for --until alone.");
         var all = new Option<bool>("--all") { Description = "Release when every item named with --on has ended. The default when items are named." };
         var any = new Option<bool>("--any") { Description = "Release when any one item named with --on has ended." };
-        var until = new Option<string?>("--until")
-        {
-            Description = "Release at this moment at the latest, as ISO-8601 UTC — for example 2026-09-14T10:00:00Z. Required when no item is named.",
-        };
+        var until = VerbOptions.Moment("--until", "Release at this moment at the latest; required when no item is named.");
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();
         command.Arguments.Add(id);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Jason.Contracts.Time;
 using Jason.Runtime.Contacts;
 
 namespace Jason.Runtime.Configuration;
@@ -11,15 +12,16 @@ namespace Jason.Runtime.Configuration;
 /// clock, is counted from midnight to midnight as it is.
 /// </summary>
 /// <remarks>The zone is read through its seam at each call, so an edit applies at the next scan, as the limits do.</remarks>
-public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOptions> runtime)
+public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOptions> runtime, IanaZones? zones = null)
 {
     /// <summary>The day <paramref name="utcNow"/> falls in, in the installation's zone as it stands now.</summary>
     public LocalDay Of(DateTime utcNow)
     {
         var configured = runtime.Current.TimeZone;
-        if (!string.IsNullOrWhiteSpace(configured) && ZoneOf(configured) is { } named)
+        if (!string.IsNullOrWhiteSpace(configured) && ZoneOf(configured, zones) is { } named)
         {
-            return LocalDay.Of(utcNow, named, NameOf(named));
+            // Named as it is written: a zone found by its other id says that one of itself.
+            return LocalDay.Of(utcNow, named, TimeZoneRules.IsUtc(configured) ? "UTC" : configured);
         }
 
         var local = clock.LocalTimeZone;
@@ -31,9 +33,10 @@ public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOpti
     /// held to (<see cref="TimeZoneRules"/>), so a Windows id, which names a different vocabulary on every machine, is none.
     /// The id is held to the zone's own spelling, ordinal: Windows and macOS find <c>asia/tokyo</c> where Linux does not, so
     /// a spelling another system would refuse is refused on every system, and a day is named the same everywhere. The text
-    /// is held as written, white space around it included, so it is taken only where the zone's resolved id equals it.
+    /// is held as written, white space around it included, so it is taken only where the zone's resolved id equals it, or
+    /// equals the other id of a renamed zone this system knows by that one alone (<see cref="IanaZones"/>).
     /// </summary>
-    public static TimeZoneInfo? ZoneOf(string id)
+    public static TimeZoneInfo? ZoneOf(string id, IanaZones? zones = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         if (id is "UTC" or "Etc/UTC")
@@ -41,7 +44,9 @@ public sealed class InstallationDay(TimeProvider clock, LiveSettings<RuntimeOpti
             return TimeZoneInfo.Utc;
         }
 
-        return TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId && string.Equals(zone.Id, id, StringComparison.Ordinal)
+        return (zones ?? IanaZones.Machine).Find(id) is { HasIanaId: true } zone
+            && (string.Equals(zone.Id, id, StringComparison.Ordinal)
+                || string.Equals(zone.Id, IanaZones.OtherIdOf(id), StringComparison.Ordinal))
             ? zone
             : null;
     }

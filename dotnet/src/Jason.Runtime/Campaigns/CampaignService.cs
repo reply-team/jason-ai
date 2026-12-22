@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Ids;
 using Jason.Contracts.Json;
@@ -734,9 +735,12 @@ public sealed class CampaignService(
     private static string RequireId(string? publicId) =>
         string.IsNullOrWhiteSpace(publicId) ? throw DomainErrors.Required("campaign_id") : publicId.Trim();
 
-    private static void ValidateName(string? name, ValidationErrors errors)
+    private const string HiddenInName = "name must hold no control character and no format character but a joiner.";
+
+    /// <summary>The one rule of a campaign's name and a project's: text a person can read, of a bounded length.</summary>
+    internal static void ValidateName(string? name, ValidationErrors errors)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (name is null || HiddenText.IsAllOf(name))
         {
             errors.Add("name", "required", "name is required.");
             return;
@@ -747,11 +751,11 @@ public sealed class CampaignService(
             errors.Add("name", "too_long", string.Create(CultureInfo.InvariantCulture, $"name must be at most {MaxNameLength} characters."));
         }
 
-        // A name is printed to people wherever the campaign is listed, and a control character inside one would act on
-        // their terminal rather than be read.
-        if (name.Trim().Any(char.IsControl))
+        // A name is printed to people wherever the campaign is listed. A control character inside one would act on their
+        // terminal rather than be read, and a mark nobody sees would hide or turn around the text beside it.
+        if (HiddenText.IsIn(name.Trim()))
         {
-            errors.Add("name", "invalid", "name must hold no control character.");
+            errors.Add("name", "invalid", HiddenInName);
         }
     }
 

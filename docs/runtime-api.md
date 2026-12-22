@@ -137,7 +137,13 @@ so in one line on stderr, naming the variable and never its value.
   not take; inside a free-form object, such as a context or a patch's `set`, it is a key of its own beside the one it
   resembles; and among the arguments a work item carries for its operation, it is a name the operation's schema does
   not declare.
-- **Timestamps are ISO-8601 in UTC**, as `2026-10-26T09:00:00.000Z`.
+- **Timestamps are ISO-8601 in UTC**, as `2026-10-26T09:00:00.000Z`. A request may write one shorter: a date,
+  `2026-10-26`, or a date and a time to the minute, the second or a fraction of it, with a `T` or a space between
+  them, and `Z`, an offset such as `+02:00`, `+0200` or `+02`, or neither. One with neither is read as UTC, but in two
+  places, which refuse it: `subscription.rewind`, since what is handed again is decided by it, and an operation's own
+  arguments, a send's `send_after` say, which are held to their contract's `date-time` and so also want the `T`, the
+  seconds and an offset's colon. Nothing else is taken, and nothing is guessed: `01/02/2027`, `10:00` and `2 Jan` are
+  refused, and the refusal shows a moment written as it should be.
 - **Ids are prefixed ULIDs**, and the prefix says what an id names. Among them: `cmp_` a campaign, `cnt_` a contact,
   `wi_` a work item, `att_` an attempt, `apr_` an approval, `dec_` a question, `blk_` a block, `jrn_` a journal entry,
   `rpt_` a report, `prj_` a project, `aud_` a campaign's audience, `rol_` a role, `prf_` an execution profile, `sup_` a do-not-contact entry, `uit_` a
@@ -236,8 +242,10 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `campaign`
 
 - `campaign.create`: Jason's campaign; the provider's campaign is a `provider_op` work item. Takes a caller's
-  `idempotency_key`. A name is printed to people, so one holding a control character is refused, `validation_failed`
-  with the detail `invalid` on `name`, here and by `campaign.update`.
+  `idempotency_key`. A name is printed to people, so one holding a control character, or a format character that hides
+  or turns around the text beside it (a zero-width space, a right-to-left override), is refused, `validation_failed`
+  with the detail `invalid` on `name`, here and by `campaign.update`; the two zero-width joiners stay, since some
+  scripts and emoji are written with them. A name of nothing but characters that do not show is no name: `required`.
 - `campaign.get`: Jason's campaign, read without calling a provider. Every answer that carries a campaign whole says, in
   `deep_review_due_at`, the next moment of its deep review's grid: written when it goes live and moved by each deep
   review the summon makes, null until it next goes live where it has none, and taken by no request; only an active campaign is reviewed
@@ -331,7 +339,7 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `project`
 
 - `project.create`: makes a project; the same create sent again is refused as `project_exists`, naming the project the
-  first one made.
+  first one made. The name is held to what a campaign's is, here and by `project.update`.
 - `project.get`: the project, by exactly one of `project_id` and `slug`.
 - `project.list`: every project, in the order they were made.
 - `project.update`: renames a project; the slug and the folder stay as they are.
@@ -346,7 +354,8 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `contact`
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
-  by `contact.update` and in a row of `campaign.add_contacts`.
+  by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
+  that do not show is left out, as a blank one is.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and

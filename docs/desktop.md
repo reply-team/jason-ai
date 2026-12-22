@@ -139,7 +139,7 @@ one more than the highest number such a name carries, archived agents included, 
 moment so its row comes at the top of **Agents**, marked, and survives a restart. Its place opens on its Chat, which asks Start's question about it, "Who
 should New agent 3 reach?", with Start's box, its menus, the AI card where no AI is connected, and the chips; the first
 message goes in that agent's own conversation. A draft with no brief and no one in it offers no Start yet. A click that
-made no agent says why in the sidebar, "Jason is not running. Start it, then try again." or "Jason could not make the
+made no agent says why in the sidebar, "Jason is not running. Start it with jason runtime start in a terminal, then try again." or "Jason could not make the
 agent: …", with **Try again**, which repeats the same click, so a click makes one agent at most. The Dashboard's,
 Search's and Needs you's New GTM agent do the same. **New chat**, the plus over **Chats**, makes a chat about no agent directly, as Ctrl+N (⌘N) does, and such
 a chat says so on a line at its top, "Chat · no agent", from before its first message; a chat begun to find a plugin
@@ -578,9 +578,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 
 ## Connect
 
-- **Agent hosts.** The cards detect the agent hosts (Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor CLI and GitHub Copilot CLI), `reply` and `node`. A missing program is explained with its install
-  command and a link, and the command runs on a click when `npm` is present, and a missing program is never installed
-  without one; an installed Reply CLI older than the one Jason needs is updated at a start (below, Reply). Node itself is
+- **Agent hosts.** The cards detect the agent hosts (Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor CLI and GitHub Copilot CLI), `reply` and `node`. A missing program is named as not found. Claude Code,
+  Codex and the Reply CLI have an **Install** button where `npm` is present, which installs the program with it; where `npm` is
+  missing the card says to install Node.js from nodejs.org, which brings it, then to quit Jason and open it again. The other
+  hosts are only named: each is installed by its own instructions. A missing program is never installed
+  without a click; an installed Reply CLI older than the one Jason needs is updated at a start (below, Reply). Node itself is
   never installed. The desktop never signs in to a host: sign in once by running the host in a terminal, and the chat uses that
   sign-in; a host that does not drive the chat, Gemini CLI say, runs campaign work alone, and that work uses it.
   Under Claude Code and Codex, Connect names the MCP servers set up in your own settings for each: Claude Code's user

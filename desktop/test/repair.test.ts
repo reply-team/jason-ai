@@ -108,7 +108,7 @@ test('a call from the page at the old origin is refused once the run file names 
     assert.equal(refusalOf(oldPage, origin()), 'other_origin');
     assert.equal(refusalOf(newPage, origin()), null);
     s.gone();
-    assert.equal(refusalOf(newPage, origin()), 'other_origin');
+    assert.equal(refusalOf(newPage, origin()), 'no_runtime');
 });
 
 test('a pairing that fails is logged by its exit and tried again on a later look, not on every one', async (t) => {
