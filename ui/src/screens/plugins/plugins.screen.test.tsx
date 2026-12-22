@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act as flush, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { session } from '../../api/session';
@@ -25,7 +26,6 @@ import { callsBeyondStart, FakeApi, matches, watch } from '../../test/fake-api';
 import { fixtures, type FixtureName } from '../../test/fixtures';
 import { when } from '../../time/format';
 import { agentHeads } from '../../test/agent-head';
-import pluginsCss from '../../console/plugins.css?raw';
 
 // The Plugins page against one recorded story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a
 // channel and granted nothing yet, beside crm-notes, a subscriber granted what it asks for, which the release publishes
@@ -753,6 +753,7 @@ describe('a plugin with a choice among its settings', () => {
             expect(save.parentElement, label).toBe(field.parentElement);
         }
         /** The body of the page's rule for a selector, written alone: empty where there is none. */
+        const pluginsCss = readFileSync('src/console/plugins.css', 'utf8');
         const rule = (selector: string) => {
             const at = pluginsCss.indexOf(`.plugins-page ${selector} {`);
             return at < 0 ? '' : pluginsCss.slice(at, pluginsCss.indexOf('}', at));

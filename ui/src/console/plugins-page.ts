@@ -1420,7 +1420,7 @@ function settingRow(id: string, setting: DeclaredSetting): Html {
     return html`<div class="pl-line-row" role="group" aria-label="${entry.label}">
         ${labelOf(setting)}
         <span class="pillc ${state.tone}">${state.words}</span>
-        <span class="pl-acts">
+        <span class="pl-acts pl-field">
             <input
                 id="${fieldId}"
                 class="inp"
@@ -1535,7 +1535,7 @@ function optionRow(id: string, setting: DeclaredSetting): Html {
         <span class="pillc ${current !== null ? 'green' : setting.missing ? 'amber' : 'gray'}">
             ${current ?? t('plugins.settings.notSet')}
         </span>
-        <span class="pl-acts">
+        <span class="pl-acts pl-field">
             <select
                 id="${fieldId}"
                 class="sel"

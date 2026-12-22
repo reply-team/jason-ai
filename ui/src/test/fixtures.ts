@@ -2393,7 +2393,10 @@ export const fixtures = {
     'plugin.list/settings': pluginListSettings satisfies Exchange<object, PluginRegistry>,
     'system.info/settings': systemInfoSettings satisfies Exchange<object, SystemInfo>,
     'subscription.list/settings': subscriptionListSettings satisfies Exchange<object, Page<SubscriptionKind>>,
-    'journal.list/settings-tested': journalListSettingsTested satisfies Exchange<JournalListRequest, Page<JournalEntry>>,
+    'journal.list/settings-tested': journalListSettingsTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
     'plugin.set_config/settings-choice': pluginSetConfigSettingsChoice satisfies Exchange<
         PluginSetConfigRequest & { actor: ActorRef },
         PluginRegistry
