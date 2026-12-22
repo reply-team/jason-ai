@@ -41,9 +41,6 @@ export function agentActor(account: unknown): string | null {
     return usableAccount(account) ? `human:${account}` : null;
 }
 
-/** What a click says while the runtime is not there to make the agent, or its list could not be read whole. */
-export const agentRuntimeAway = 'Jason is not running. Start it, then try again.';
-
 /** What a click its page made wrongly says: never a create. */
 export const notAClick = 'That click is not one the desktop can make an agent for.';
 

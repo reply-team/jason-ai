@@ -714,8 +714,14 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                     // One that resumes after no line sends nothing of what came before it: a rewind may be among it.
                     if (state.last === null) forgetRuns();
                     if (wasOpen || !unavailableRead()) void readUnavailable(api);
+                    // The runtime that answers again may be another start of it, with an instance and a version of its own.
+                    if (wasOpen) void shell.load(api);
                     wasOpen = true;
                 }
+                // Open, the runtime answers; closed, it does not, but where it answered by refusing the resume.
+                if (state.status === 'open') shell.answering.value = true;
+                if (state.status === 'waiting')
+                    shell.answering.value = state.fresh && state.last === null && before.last !== null;
                 streamState.value = state;
             }),
             journal.onLine((line) => {
@@ -742,6 +748,10 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                 }, reloadDelay);
             }),
         ];
+        // A read answered while the stream waits for its next try has it try at once, so the next stop is heard too.
+        const answered = effect(() => {
+            if (shell.answering.value) untracked(() => journal.tryNow());
+        });
         journal.start();
         void desktop.links
             .take()
@@ -754,6 +764,7 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
         }, tickEvery);
         return () => {
             pluginsFollowed();
+            answered();
             journal.stop();
             for (const stop of stops) stop();
             clearInterval(tick);

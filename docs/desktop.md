@@ -139,7 +139,7 @@ one more than the highest number such a name carries, archived agents included, 
 moment so its row comes at the top of **Agents**, marked, and survives a restart. Its place opens on its Chat, which asks Start's question about it, "Who
 should New agent 3 reach?", with Start's box, its menus, the AI card where no AI is connected, and the chips; the first
 message goes in that agent's own conversation. A draft with no brief and no one in it offers no Start yet. A click that
-made no agent says why in the sidebar, "Jason is not running. Start it, then try again." or "Jason could not make the
+made no agent says why in the sidebar, "Jason is not running. Start it with jason runtime start in a terminal, then try again." or "Jason could not make the
 agent: …", with **Try again**, which repeats the same click, so a click makes one agent at most. The Dashboard's,
 Search's and Needs you's New GTM agent do the same. **New chat**, the plus over **Chats**, makes a chat about no agent directly, as Ctrl+N (⌘N) does, and such
 a chat says so on a line at its top, "Chat · no agent", from before its first message; a chat begun to find a plugin

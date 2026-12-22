@@ -368,6 +368,15 @@ describe.each(['live', 'demo'] as const)('Open in, in %s', (kept) => {
         expect(first.textContent).toBe(sentence);
     });
 
+    it('says a refusal of the desktop in its own words, without the window’s wrapper', async () => {
+        const desktop = chatDesktop();
+        const sentence = 'Jason is not running. Start it with jason runtime start in a terminal, then try again.';
+        desktop.openIn.targets = () =>
+            Promise.reject(new Error(`Error invoking remote method 'jason:openIn.targets': Error: ${sentence}`));
+        await renderConsole(kept, desktop);
+        await waitFor(() => expect(document.querySelector('.open-in-problem')?.textContent).toBe(sentence));
+    });
+
     it('reads the places again when the arrow is opened, and recovers after a refusal', async () => {
         const desktop = chatDesktop();
         desktop.refuse.set('openIn.targets', 'Jason’s folder is not there yet; it is made with the first agent.');
