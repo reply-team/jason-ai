@@ -443,10 +443,10 @@ export interface SetupState {
     bundleVersion: string;
     /**
      * When the runtime is another version than the one the desktop carries, the sentence that says so and names the way
-     * to one version: Check for Updates when the runtime runs from the jason the desktop carries, which `jason update`
-     * refuses to change, and `jason update` when it is another installation's; on the deb the restart item or `jason
-     * runtime restart`, or the system's update where this desktop is behind; null when they are one version or no runtime
-     * answers.
+     * to one version: Check for Updates when the runtime is newer than this desktop; when it is older, `jason runtime
+     * restart` where it runs from the jason the desktop carries, and `jason update` where it is another installation's; on
+     * the deb the restart item too, and the system's update where this desktop is behind; null when they are one version or
+     * no runtime answers.
      */
     versionsDiffer: string | null;
     /**
@@ -656,12 +656,13 @@ export function settingsUnreadable(stdout: string): string | null {
 }
 
 /**
- * Pure: what the system screen says when the runtime and the desktop are two versions. A runtime that runs from the jason
- * the desktop carries is brought to one version by the desktop's own update, since `jason update` refuses to change a
- * carried file; another installation's runtime older than this desktop by `jason update`; and one newer than this desktop
- * by the desktop's own update too, since it is this desktop that is behind, and updating the other installation brings
- * nothing. The deb (`deb`) has no such update of its own: the system updates it, and this application's own runtime of an
- * older build is brought up by the restart the start offers (`packageMovedTo`), or the CLI's.
+ * Pure: what the system screen says when the runtime and the desktop are two versions. A runtime newer than this desktop,
+ * whosever it is, is met by the desktop's own update, since it is this desktop that is behind. An older one that runs from
+ * the jason the desktop carries is the old build still running behind a file already replaced, as when Jason is dragged
+ * from its disk image over a running one: no update is left to find, and `jason runtime restart` starts the new build.
+ * Another installation's older one is brought up by `jason update`. The deb (`deb`) has no such update of its own: the
+ * system updates it, and this application's own runtime of an older build is brought up by the restart the start offers
+ * (`packageMovedTo`), or the CLI's.
  */
 export function versionsDifferSentence(runtimeVersion: string | null, bundleVersion: string, ours: boolean, key: string | null, deb = false): string | null {
     // A build after a plus names the commit, not another version.
@@ -675,7 +676,7 @@ export function versionsDifferSentence(runtimeVersion: string | null, bundleVers
     if (deb && desktopBehind) return `${said} Update Jason Desktop through your system, with Software Updater or \`sudo apt update && sudo apt upgrade\` in a terminal, to bring them to one version.`;
     if (deb && ours) return `${said} Choose Restart Jason and Its Runtime to Finish the Update to ${bundleVersion} ${menus}, or run \`jason runtime restart\`, to bring them to one version.`;
     const menu = `Choose Check for Updates… ${menus}`;
-    const way = ours || desktopBehind ? (key === null ? menu : `${menu}, or press ${key},`) : 'Run `jason update`';
+    const way = desktopBehind ? (key === null ? menu : `${menu}, or press ${key},`) : ours ? 'Run `jason runtime restart`' : 'Run `jason update`';
     return `${said} ${way} to bring them to one version.`;
 }
 

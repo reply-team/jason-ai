@@ -1,8 +1,9 @@
 # The Pipedrive plugin
 
-What Jason did and what came back, written down on the Pipedrive person it concerns: for each message Jason sent, each
-reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the person in
-[Pipedrive](https://www.pipedrive.com). Facts and classification only, never a reply's text.
+What Jason did and what came back, written down on the Pipedrive person it concerns: for each message Jason sent, once a
+read of its status finds it sent ([when that is](#what-it-does)), each reply, Jason's verdict on a reply, each bounce and
+each opt-out, one note on the person in [Pipedrive](https://www.pipedrive.com). Facts and classification only, never a
+reply's text.
 
 **Proven against a real Pipedrive account for its main path: notes written to real persons.** Its tests run against a
 stand-in that answers in the shapes Pipedrive's API reference gives; what that reference leaves open is listed under
@@ -18,10 +19,10 @@ whether it already wrote this fact on that person, and if not adds one note:
 
 | Journal kind | The note says |
 |---|---|
-| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. |
+| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. Written once a read of the send finds it sent (below). |
 | `provider_send_observed` | A message went in the provider's campaign behind the Jason campaign, read from the account. |
 | `message_bounce_observed` | A message Jason sent bounced: hard or soft, with the provider's own word for it; where the bounce stops the address, that Jason stopped writing to it. |
-| `inbound_reply_observed` | The person wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does. |
+| `inbound_reply_observed` | The person wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does ([one limit](#a-line-that-comes-again)). |
 | `reply_classified` | The verdict on a reply: its category, what the reply is, how sure the verdict is, and what is to be done. It is called a verdict recorded by a person where a person recorded it, and Jason's verdict otherwise; one recorded under Jason's chat marker is Jason's, and says it is not a person's own verdict. |
 | `suppression_added` | The address was put on Jason's do-not-contact list. |
 
@@ -30,6 +31,23 @@ a type, and a fact Jason observed is neither. The note's time (`add_time`) is th
 bounced or arrived, in UTC and in the format Pipedrive's notes reference gives for it, "YYYY-MM-DD HH:MM:SS"
 ([Pipedrive's reference](https://developers.pipedrive.com/docs/api/v1/Notes#addNote), *Add a note*, `add_time`), and its
 last line is a marker such as `jason:line:jrn_01K…` that the plugin finds the note by when the same line comes again.
+
+**When a sent message is noted.** A message sent straight away gets no note until somebody asks Jason to check it; one
+scheduled for a set time is checked about 15 minutes after that time, and again later while it has not gone yet. The exact
+rule: the line `message_sent_observed` is written when a read of the send's status
+([`message.status`](../../docs/contracts/operations/message.status.md)) finds it sent. Jason makes that read by itself for a
+send the provider took for a named later moment and could still cancel, in an active campaign, first
+`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set), and of an email a bounce may be about. Any
+other send, one timed by the provider's own schedule among them, waits for a role or a person to ask. An answer Jason sends
+in a thread (`conversation.reply`) gets no note. To ask, name the send by its work item's id, which
+`jason workitem list --campaign <cmp_id of the campaign>` shows:
+
+```sh
+jason workitem create <cmp_id of the campaign> --kind provider_op --operation message.status --input '{"send":"<wi_id of the send>"}'
+```
+
+Windows PowerShell 5.1 strips the quotes inside the JSON, and the command is refused with nothing made. There, write
+`{"context":{"input":{"send":"<wi_id of the send>"}}}` into a file and pass it with `--file <path>` in place of `--input`.
 
 **Which person.** The person is found by Pipedrive's search, exactly, on the email field, and counts as found only where
 one of its addresses is the address Jason holds, without regard to case. Pipedrive lets two persons hold one address.
@@ -198,8 +216,9 @@ have gone to. A person made this way carries no note of an earlier opt-out: an o
 person for was skipped, and Jason's do-not-contact register is kept per channel, so a person whose email address is on
 it may still be sent a step of another channel, and that step may make the Pipedrive person.
 
-**Bringing in earlier sends.** Sends from before you turned creating on made no person. To bring them in, do both steps,
-in this order:
+**Bringing in earlier sends.** Sends from before you turned creating on made no person. Only a send whose status was read and found
+sent has a line to rewind; ask for the read of the others first ([how](#what-it-does)). To
+bring them in, do both steps, in this order:
 
 1. Rewind `message_sent_observed` to the first send you want written, and let it catch up (`jason subscription list`
    shows where the kind stands).
@@ -209,7 +228,7 @@ in this order:
    ([below](#a-line-that-comes-again)): the check reads every note of the person, eight pages of 100 at most, so this
    duplicates nothing on a person that was there before.
 
-Step 1 alone leaves a person for every address Jason wrote to since that point, among them people who have opted out or
+Step 1 alone leaves a person for everybody those lines name since that point, among them people who have opted out or
 bounced since, with no note of that, because those lines were skipped while the person did not exist; and the plugin does
 not consult Jason's do-not-contact register before it creates. Pipedrive's own automations may take a new person for a new
 lead, so do not leave the persons between the two steps longer than you must.
@@ -320,6 +339,9 @@ remains possible only in these cases:
 
 A note written twice says the same true thing twice, on a timeline only your team reads.
 
+One more limit is no second note but a wrong one: with a provider that moves a thread for Jason's own answer and does
+not say who moved it, a note may say that the person wrote back; Reply does not move it.
+
 ## Not yet proven against a real Pipedrive account
 
 Each of these is what Pipedrive's pages do not state, and the one step on a real account that settles it:
@@ -342,7 +364,8 @@ Each of these is what Pipedrive's pages do not state, and the one step on a real
    the answer must carry `additional_data.pagination` with `more_items_in_collection`, or it is unreadable. Step: write
    the first fact about a person with no note, and see it `written`.
 7. **One note for one send seen twice.** Whether a provider's identifier for a message read from a send's status equals
-   the one its events give. Step: send one message through a provider whose events Jason reads, and count the notes.
+   the one its events give. Step: send one message through a provider whose events Jason reads, ask for the read of its
+   status ([how](#what-it-does)), and count the notes.
 8. **How soon the search and the list show a person just made.** Pipedrive's persons search is "a wrapper of
    /v1/itemSearch", its search index, and its pages say nothing of how far that lags behind a person just created. They say
    nothing of the list of persons either. The plugin reads the list because it is another path than the search, and takes
