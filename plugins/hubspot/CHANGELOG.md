@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.5
+
+Words only. The README says when a message Jason sent gets its note: once a read of the send's status finds it sent. Jason makes that read by itself for a send taken for a named later moment, about a quarter of an hour after that moment; a message sent at once is noted when a role or a person asks for the read, with the command that does it, or when Jason makes one to look into a bounce; an answer in a thread has no such read and gets no note. It said "for each message Jason sent" with no condition. What the plugin does is unchanged.
+
 ## 1.1.4
 
 Words only. The help of `create_contacts` and the README say that a contact is made for a message Jason sent by any channel, at the person's email address, and that a contact made this way carries no note of an earlier opt-out. The README's step 2 gives the token on the Plugins page or with `jason plugin set-config hubspot token` first, says that both write it to the settings file and what to do where standard input is no terminal, and keeps the variable of the runtime's environment as the way that keeps the token out of that file. What the plugin does is unchanged.

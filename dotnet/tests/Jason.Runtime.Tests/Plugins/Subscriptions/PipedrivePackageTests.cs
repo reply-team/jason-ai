@@ -1474,7 +1474,7 @@ public sealed class PipedrivePackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.1.4", plugin.Manifest.Version);
+        Assert.Equal("1.1.5", plugin.Manifest.Version);
         Assert.Equal(["api.pipedrive.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -1529,8 +1529,8 @@ public sealed class PipedrivePackageTests
 
     /// <summary>
     /// The package's README says first what a real Pipedrive account has proven, installs it from the
-    /// release by <c>jason plugin install pipedrive</c>, says that the address is sent to Pipedrive in the search, which
-    /// person a note goes to where several hold the address and while that holds, that two sends to one new address can make
+    /// release by <c>jason plugin install pipedrive</c>, says when a message Jason sent gets its note, that the address is
+    /// sent to Pipedrive in the search, which person a note goes to where several hold the address and while that holds, that two sends to one new address can make
     /// two persons only where neither the search nor the list shows the person just made, and both refusals of a grant; names every failure code and
     /// every skip reason <c>main.js</c> can give; and keeps the list of what is not yet proven against a real account, each
     /// item with its step.
@@ -1545,6 +1545,11 @@ public sealed class PipedrivePackageTests
         var opening = readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)];
         Assert.Contains("**Proven against a real Pipedrive account for its main path: notes written to real persons.**", opening, StringComparison.Ordinal);
         Assert.Contains("jason plugin install pipedrive", readme, StringComparison.Ordinal);
+        Assert.Contains("for each message Jason sent, once a read of its status finds it sent", flat, StringComparison.Ordinal);
+        Assert.Contains("Jason makes that read by itself for a send the provider took for a named later moment", flat, StringComparison.Ordinal);
+        Assert.Contains("(`Dispatcher:DeferredReadGraceSeconds`, 900 seconds unless set)", flat, StringComparison.Ordinal);
+        Assert.Contains("--kind provider_op --operation message.status --input '{\"send\":\"<wi_id of the send>\"}'", flat, StringComparison.Ordinal);
+        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it gets no note.", flat, StringComparison.Ordinal);
         Assert.Contains("The person's email address is sent to Pipedrive in the query of the search request, as Pipedrive's own API asks", flat, StringComparison.Ordinal);
         Assert.Contains("the note goes to the one with the lowest id, every time", flat, StringComparison.Ordinal);
         Assert.Contains("this holds while the persons holding the address do not change", flat, StringComparison.Ordinal);

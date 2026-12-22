@@ -1,8 +1,9 @@
 # The Pipedrive plugin
 
-What Jason did and what came back, written down on the Pipedrive person it concerns: for each message Jason sent, each
-reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the person in
-[Pipedrive](https://www.pipedrive.com). Facts and classification only, never a reply's text.
+What Jason did and what came back, written down on the Pipedrive person it concerns: for each message Jason sent, once a
+read of its status finds it sent ([when that is](#what-it-does)), each reply, Jason's verdict on a reply, each bounce and
+each opt-out, one note on the person in [Pipedrive](https://www.pipedrive.com). Facts and classification only, never a
+reply's text.
 
 **Proven against a real Pipedrive account for its main path: notes written to real persons.** Its tests run against a
 stand-in that answers in the shapes Pipedrive's API reference gives; what that reference leaves open is listed under
@@ -18,7 +19,7 @@ whether it already wrote this fact on that person, and if not adds one note:
 
 | Journal kind | The note says |
 |---|---|
-| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. |
+| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. Written once a read of the send finds it sent (below). |
 | `provider_send_observed` | A message went in the provider's campaign behind the Jason campaign, read from the account. |
 | `message_bounce_observed` | A message Jason sent bounced: hard or soft, with the provider's own word for it; where the bounce stops the address, that Jason stopped writing to it. |
 | `inbound_reply_observed` | The person wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does. |
@@ -30,6 +31,18 @@ a type, and a fact Jason observed is neither. The note's time (`add_time`) is th
 bounced or arrived, in UTC and in the format Pipedrive's notes reference gives for it, "YYYY-MM-DD HH:MM:SS"
 ([Pipedrive's reference](https://developers.pipedrive.com/docs/api/v1/Notes#addNote), *Add a note*, `add_time`), and its
 last line is a marker such as `jason:line:jrn_01K…` that the plugin finds the note by when the same line comes again.
+
+**When a sent message is noted.** Its line, `message_sent_observed`, is written when a read of the send's status finds it
+sent, not at the send itself. Jason makes that read by itself for a send the provider took for a named later moment and
+could still cancel, in an active campaign, about a quarter of an hour after that moment
+(`Dispatcher:DeferredReadGraceSeconds`, 900 seconds unless set). A message sent at once, or at a time the provider's own
+schedule chose, is noted when a role or a person asks for that read
+([`message.status`](../../docs/contracts/operations/message.status.md)), or when Jason makes one to look into a bounce. An
+answer in a thread (`conversation.reply`) has no such read, so it gets no note. To ask for the read yourself:
+
+```sh
+jason workitem create <cmp_id of the campaign> --kind provider_op --operation message.status --input '{"send":"<wi_id of the send>"}'
+```
 
 **Which person.** The person is found by Pipedrive's search, exactly, on the email field, and counts as found only where
 one of its addresses is the address Jason holds, without regard to case. Pipedrive lets two persons hold one address.
@@ -209,7 +222,7 @@ in this order:
    ([below](#a-line-that-comes-again)): the check reads every note of the person, eight pages of 100 at most, so this
    duplicates nothing on a person that was there before.
 
-Step 1 alone leaves a person for every address Jason wrote to since that point, among them people who have opted out or
+Step 1 alone leaves a person for everybody those lines name since that point, among them people who have opted out or
 bounced since, with no note of that, because those lines were skipped while the person did not exist; and the plugin does
 not consult Jason's do-not-contact register before it creates. Pipedrive's own automations may take a new person for a new
 lead, so do not leave the persons between the two steps longer than you must.

@@ -1,8 +1,9 @@
 # The HubSpot plugin
 
-What Jason did and what came back, written down on the HubSpot contact it concerns: for each message Jason sent, each
-reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the contact's timeline in
-[HubSpot](https://www.hubspot.com). Facts and classification only, never a reply's text.
+What Jason did and what came back, written down on the HubSpot contact it concerns: for each message Jason sent, once a
+read of its status finds it sent ([when that is](#what-it-does)), each reply, Jason's verdict on a reply, each bounce and
+each opt-out, one note on the contact's timeline in [HubSpot](https://www.hubspot.com). Facts and classification only,
+never a reply's text.
 
 **Proven against a real HubSpot account for its main path: notes written to real contacts.** Its tests run against a
 stand-in that answers in the shapes HubSpot's API reference gives; what that reference leaves open is listed under
@@ -18,7 +19,7 @@ it already wrote this fact on that contact, and if not adds one note:
 
 | Journal kind | The note says |
 |---|---|
-| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. |
+| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. Written once a read of the send finds it sent (below). |
 | `provider_send_observed` | A message went in the provider's campaign behind the Jason campaign, read from the account. |
 | `message_bounce_observed` | A message Jason sent bounced: hard or soft, with the provider's own word for it; where the bounce stops the address, that Jason stopped writing to it. |
 | `inbound_reply_observed` | The contact wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does. |
@@ -27,6 +28,18 @@ it already wrote this fact on that contact, and if not adds one note:
 
 The note's moment on the timeline is the fact's own (when the message went, bounced or arrived), and its last line is a
 marker such as `jason:line:jrn_01K…` that the plugin finds the note by when the same line comes again.
+
+**When a sent message is noted.** Its line, `message_sent_observed`, is written when a read of the send's status finds it
+sent, not at the send itself. Jason makes that read by itself for a send the provider took for a named later moment and
+could still cancel, in an active campaign, about a quarter of an hour after that moment
+(`Dispatcher:DeferredReadGraceSeconds`, 900 seconds unless set). A message sent at once, or at a time the provider's own
+schedule chose, is noted when a role or a person asks for that read
+([`message.status`](../../docs/contracts/operations/message.status.md)), or when Jason makes one to look into a bounce. An
+answer in a thread (`conversation.reply`) has no such read, so it gets no note. To ask for the read yourself:
+
+```sh
+jason workitem create <cmp_id of the campaign> --kind provider_op --operation message.status --input '{"send":"<wi_id of the send>"}'
+```
 
 **What it never does.** It never reads or writes a reply's text: no kind it takes carries one, and the one Runtime API
 operation it calls is `contact.get`, for the address of the person a line names, which every kind but `suppression_added`
@@ -181,7 +194,7 @@ in this order:
    contacts step 1 made. A fact whose note already exists is found and not written again, as for any line that comes
    again ([below](#a-line-that-comes-again)), so this duplicates nothing on a contact that was there before.
 
-Step 1 alone leaves a contact for every address Jason wrote to since that point, among them people who have opted out or
+Step 1 alone leaves a contact for every person those lines name since that point, among them people who have opted out or
 bounced since, with no note of that, because those lines were skipped while the contact did not exist; and the plugin does
 not consult Jason's do-not-contact register before it creates. HubSpot's own workflows may take a new contact for a new
 lead, so do not leave the contacts between the two steps longer than you must.
