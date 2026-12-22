@@ -80,6 +80,11 @@ import { readUnavailable } from './unavailable';
 const catalog = signal<{ read: DesktopPluginCatalog } | { refused: string } | null>(null);
 /** The catalog's description of each package it offers, by id, as the desktop's `pluginInfo` answered it. */
 const descriptions = signal<Readonly<Record<string, string>>>({});
+/**
+ * The description of each plugin that was installed while the console runs, by id, as its manifest gave it: what its row
+ * keeps once it is removed, until the catalog's is read.
+ */
+const manifested = signal<Readonly<Record<string, string>>>({});
 /** The ids whose description is being asked of the desktop now, so none is asked twice at once. */
 const describing = new Set<string>();
 /** The ids whose description the desktop refused or answered empty in this visit: not asked again until it ends. */
@@ -137,7 +142,7 @@ export const hostHeld = (): boolean => (typedHost.peek()?.host ?? '') !== '';
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
 const removing = signal<string | null>(null);
-/** The page's reads in order: an answer to an earlier read never overwrites a later one's. */
+/** The page's reads that take the catalog too, in order: only the last one asked reads it, once its plugins are read. */
 let reads = 0;
 /** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
 let catalogReads = 0;
@@ -173,6 +178,7 @@ export function resetPluginsPage(): void {
     visits++;
     catalog.value = null;
     descriptions.value = {};
+    manifested.value = {};
     describing.clear();
     unasked.clear();
     ticked.value = defaultFilters();
@@ -197,30 +203,41 @@ const acts = () => packageActs(here().desktop);
 /**
  * Reads what the page draws: the plugins (with the routes the mode strip reads beside them) and the runtime's report;
  * what is read beside the plugins follows each answer of them (`followPlugins`). The desktop's catalog is read beside
- * them, never awaited: once a visit, and again after an install or an update, never after every act.
+ * them, never awaited: once a visit, and again after an install or an update, never after every act. An act that reads the
+ * plugins again without it, before the visit's own read ended, does not take the visit's catalog away.
  */
 export async function readPlugins(options: { catalog: boolean } = { catalog: true }): Promise<void> {
-    const mine = ++reads;
+    const mine = options.catalog ? ++reads : null;
     const api = here().api;
     await Promise.all([readUnavailable(api), shell.load(api)]);
-    if (mine !== reads) return;
-    if (options.catalog) void readCatalog();
+    if (mine !== null && mine === reads) void readCatalog();
 }
 
 /**
  * Follows the plugins the console keeps, for as long as the console runs, whichever screen is shown: each time it keeps
  * a new answer of them — its own read as it starts, on a reload the journal says or when its stream opens again, the
  * Plugins page's read, or the registry a grant, a revoke, a reload or a setting answered — it reads what is drawn beside
- * them (`readBesideSoon`), so the count beside Plugins in the sidebar holds the same facts the page does. The function it
- * returns stops it.
+ * them (`readBesideSoon`), so the count beside Plugins in the sidebar holds the same facts the page does, and it keeps each
+ * installed plugin's description, for its row once it is removed, here or by a command elsewhere. The function it returns
+ * stops it.
  */
 export function followPluginFacts(): () => void {
     return effect(() => {
         const registry = pluginRegistry.value;
         untracked(() => {
-            if (registry !== null) readBesideSoon();
+            if (registry === null) return;
+            keepDescriptions(registry);
+            readBesideSoon();
         });
     });
+}
+
+/** Keeps the description of each plugin installed now, over what an earlier version of it said. */
+function keepDescriptions(registry: PluginRegistry): void {
+    const next = { ...manifested.value };
+    for (const { id, description } of registry.plugins)
+        if (description !== null && description !== '') next[id] = description;
+    manifested.value = next;
 }
 
 /**
@@ -407,7 +424,8 @@ async function readCatalog(): Promise<void> {
 
 /**
  * Asks the desktop, one at a time, the description of each row of one kind that the catalog holds and whose description
- * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept.
+ * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept. It
+ * is asked for a plugin removed while the console runs too, whose own manifest's stands in only until it comes.
  */
 async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
     const mine = mounts;
@@ -950,7 +968,7 @@ function sharedWords(shared: NonNullable<Standing['shared']>, now: Date): string
         : t('plugins.line.retryingOther', { ...words, name: nameOfId(shared.by) });
 }
 
-/** The one line under a plugin's state word on the list. */
+/** What the list's one line says of an installed plugin, under its description. */
 function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
     switch (standing.state) {
         case 'needs_setup':
@@ -1131,6 +1149,7 @@ const allRows = (): ListRow[] =>
         shell.info.value?.released_plugins ?? null,
         catalogRead()?.plugins ?? null,
         descriptions.value,
+        manifested.value,
     );
 
 /** A kind as the list says it, the word a search finds it by; nothing for a kind the page has no word for. */
@@ -1154,7 +1173,11 @@ const groupWords: Readonly<Record<ListGroup, MessageKey>> = {
     coming_soon: 'plugins.group.comingSoon',
 };
 
-/** One row of the list: its name and description, its kind, its state and its line, and its acts. */
+/**
+ * One row of the list: its name, its description and one line under them, its kind, its chips alone, and its acts. The
+ * line says what is left to do or what happened last, that a package is in this version, or, while an act on the row
+ * runs, that it does. The description and the line are each cut where the row has no room, their whole text the title.
+ */
 function rowView(row: ListRow, now: Date): Html {
     const running = runningOn(row);
     // The name of an installed plugin opens its page.
@@ -1162,20 +1185,26 @@ function rowView(row: ListRow, now: Date): Html {
         row.at === 'installed'
             ? html`<button class="pl-link" type="button" ${act('plugins.open', row.id)}>${row.name}</button>`
             : row.name;
-    const state =
+    const chips =
         row.at === 'installed'
             ? html`${pill(row.standing)}
-                  ${
-                      row.standing.update === null
-                          ? null
-                          : html`<span class="pillc blue"
-                                >${t('plugins.updateMark', { version: row.standing.update })}</span
-                            >`
-                  }
-                  <div class="pl-line">${lineOf(row.facts, row.standing, now)}</div>`
+              ${
+                  row.standing.update === null
+                      ? null
+                      : html`<span class="pillc blue"
+                            >${t('plugins.updateMark', { version: row.standing.update })}</span
+                        >`
+              }`
+            : row.at === 'coming_soon'
+              ? html`<span class="pillc gray">${t('plugins.state.comingSoon')}</span>`
+              : null;
+    const line =
+        running ??
+        (row.at === 'installed'
+            ? lineOf(row.facts, row.standing, now)
             : row.at === 'not_installed'
-              ? html`<div class="pl-line">${t('plugins.row.inRelease')}</div>`
-              : html`<span class="pillc gray">${t('plugins.state.comingSoon')}</span>`;
+              ? t('plugins.row.inRelease')
+              : null);
     return html`<li
         class="pl-row"
         data-at="${row.at}"
@@ -1186,12 +1215,11 @@ function rowView(row: ListRow, now: Date): Html {
             <div class="pl-wrap">
                 <div class="pl-name">${name}</div>
                 ${row.description === null ? null : html`<div class="pl-desc" title="${row.description}">${row.description}</div>`}
+                ${line === null ? null : html`<div class="pl-line" title="${line}" ${running === null ? null : html`role="status"`}>${line}</div>`}
             </div>
         </div>
         <div class="pl-kind">${row.kind === null ? null : kindWord(row.kind)}</div>
-        <div class="pl-what pl-wrap">
-            ${state} ${running === null ? null : html`<div class="pl-line" role="status">${running}</div>`}
-        </div>
+        <div class="pl-what">${chips}</div>
         ${rowActs(row)} ${row.at === 'installed' && removing.value === row.id ? removeAsk(row.id, row.name) : null}
     </li>`;
 }
@@ -1212,6 +1240,9 @@ export function pluginsView(): Html {
     const behind = rows.filter((each) => each.at === 'installed' && each.standing.update !== null).length;
     const update = acts().update;
     const pressing = busy.value !== null ? html`disabled` : null;
+    // Whether the quiet Update keeps its column: by the whole list, never by the rows drawn, so a search or a filter moves
+    // no button; and where no desktop places a package, for the command that stands across the acts' columns.
+    const second = acts().install === null || rows.some((each) => rowActsOf(each, update !== null).update);
     const listed = catalog.value;
     // The coming-soon rows the list holds back while Coming soon is unticked, and that the words typed find.
     const hidden = ticked.value.has('coming_soon')
@@ -1275,7 +1306,11 @@ export function pluginsView(): Html {
         ${
             registry === null
                 ? null
-                : html`<section class="pl-card pl-list" aria-label="${t('plugins.list')}">
+                : html`<section
+                      class="pl-card pl-list"
+                      aria-label="${t('plugins.list')}"
+                      ${second ? html`data-second` : null}
+                  >
                       ${listGroups.map((group) => {
                           const inGroup = shown.filter((each) => groupOfRow(each) === group);
                           return inGroup.length === 0
@@ -1919,7 +1954,7 @@ function namingView(facts: PluginFacts): Html {
                           const slot = `binding:${field.name}`;
                           const typed = draftOf(id, slot);
                           return html`<label for="${fieldId}"
-                                  >${field.name}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
+                                  >${field.label}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
                               >
                               ${
                                   field.values === null

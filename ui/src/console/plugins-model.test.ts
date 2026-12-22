@@ -602,7 +602,14 @@ describe('the guide a plugin’s page links to', () => {
                 site: 'https://reply.io',
             });
         }
-        for (const version of ['0.52.5-dev', '0.0.0-recorded', '0.52.5+abc', null])
+        // The runtime answers its version with the commit it was built from after a plus; a tag names none.
+        const commit = '+e9566ccd0f3c4f0c8d6a1b2c3d4e5f60718293a4';
+        for (const version of ['0.52.5', '0.52.5-rc.5'])
+            expect(
+                guideOf(facts({ plugin: ntfy, released: released('ntfy') }), version + commit).guide,
+                version + commit,
+            ).toBe(`${tag(version)}ntfy`);
+        for (const version of ['0.52.5-dev', `0.53.0-dev${commit}`, '0.0.0-recorded', commit, null])
             expect(guideOf(facts({ plugin: ntfy, released: released('ntfy') }), version), String(version)).toEqual({
                 guide: `${folder}ntfy`,
                 site: null,

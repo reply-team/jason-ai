@@ -103,6 +103,8 @@ describe('the chat for finding a plugin', () => {
         const created = calls(desktop, 'chat.create').map((each) => each.args);
         expect(created.filter((args) => args.length > 0)).toEqual([[undefined, 'plugin']]);
         expect(created.at(-1)).toEqual([undefined, 'plugin']);
+        // Its line at the top says what the chat is for.
+        expect(screen.getByText('Chat · finding a plugin').className).toBe('chat-whose');
         // The line is the page's own: no turn ran and no message went as the person's, and none of a plain chat's
         // suggestions stands under it.
         expect(calls(desktop, 'chat.send')).toEqual([]);

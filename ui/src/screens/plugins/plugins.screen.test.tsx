@@ -381,20 +381,96 @@ describe('the list', () => {
         };
         expect(rule('.pl-row')).toMatch(/display: grid/);
         expect(rule('.pl-row')).toMatch(
-            /grid-template-columns: [^;]*var\(--pl-act\) var\(--pl-quiet\) var\(--pl-quiet\);/,
+            /grid-template-columns: minmax\(0, 1fr\) var\(--pl-kind\) var\(--pl-state\) var\(--pl-act\) var\(--pl-second\) var\(--pl-quiet\);/,
         );
         expect(rule('.pl-act-main .btn')).toMatch(/width: 100%/);
+        expect(rule('.pl-act-main .btn')).toMatch(/justify-content: center/);
+        // The kind stands on one line in a column wide enough for it.
+        expect(rule('.pl-kind')).toMatch(/white-space: nowrap/);
         const narrow = css.slice(css.indexOf('@container plugins-list'));
         expect(rule('.pl-row', narrow)).toMatch(
-            /grid-template-columns: var\(--pl-act\) var\(--pl-quiet\) var\(--pl-quiet\)/,
+            /grid-template-columns: var\(--pl-act\) var\(--pl-second\) var\(--pl-quiet\)/,
         );
         expect(rule('.pl-list')).toMatch(/container: plugins-list \/ inline-size/);
+        // The fixed columns take 648 px with the row's mark, gaps and padding: below this width a row is stacked, so the
+        // text beside them always has some 120 px.
+        expect(narrow).toMatch(/^@container plugins-list \(max-width: 772px\)/);
         // In a narrow window the parts of a row's text go above the acts, which keep their columns; the tools and the
         // filters wrap.
         for (const part of ['.pl-who', '.pl-kind', '.pl-what']) expect(narrow).toContain(part);
         for (const selector of ['.pl-tools', '.pl-filterline', '.pl-filters'])
             expect(rule(selector), selector).toMatch(/flex-wrap: wrap/);
         expect(rule('.pl-row > .pl-confirm')).toMatch(/grid-column: 1 \/ -1/);
+    });
+
+    it('keeps the quiet Update’s column by the whole list, so a search or a filter that hides its row moves no button', async () => {
+        inDesktop(chatDesktop(), 'plugins-page', (fake) =>
+            fake
+                .answerAnyRequest('plugin.list', 'plugin.list/reply-unavailable')
+                .answerAnyRequest('system.info', 'system.info/released-plugin-behind'),
+        );
+        await listShows('Reply');
+        const list = () => page().querySelector<HTMLElement>('.pl-list')!;
+        const quiet = () => page().querySelectorAll('.pl-act-second .pl-quiet').length;
+        // Unavailable, and published newer: Fix, with Update beside it.
+        expect(quiet()).toBe(1);
+        expect(list().hasAttribute('data-second')).toBe(true);
+        fireEvent.input(search(), { target: { value: 'nothing like it' } });
+        await waitFor(() => expect(quiet()).toBe(0));
+        expect(list().hasAttribute('data-second')).toBe(true);
+        fireEvent.input(search(), { target: { value: '' } });
+        await waitFor(() => expect(quiet()).toBe(1));
+        for (const label of ['Cannot deliver', 'Update available']) fireEvent.click(filter(label));
+        await waitFor(() => expect(quiet()).toBe(0));
+        expect(list().hasAttribute('data-second')).toBe(true);
+    });
+
+    it('keeps no column for the quiet Update where no row of the list has one', async () => {
+        inDesktop();
+        await openPlugins();
+        expect(page().querySelector('.pl-list')!.hasAttribute('data-second')).toBe(false);
+        const css = readFileSync('src/console/plugins.css', 'utf8');
+        const at = css.indexOf('.pl-list:not([data-second]) .pl-row {');
+        expect(at).toBeGreaterThan(-1);
+        expect(css.slice(at, css.indexOf('}', at))).toContain('--pl-second: 0px');
+    });
+
+    it('keeps a row to its name, its description and one line under them, with the chips alone in their column', async () => {
+        const desktop = chatDesktop();
+        let installed: () => void = () => undefined;
+        const install = desktop.setup.installPlugin.bind(desktop.setup);
+        desktop.setup.installPlugin = (id: string) =>
+            new Promise((resolve) => (installed = () => resolve(install(id)))) as ReturnType<typeof install>;
+        inDesktop(desktop);
+        await openPlugins();
+        const chips = (name: string) => [...row(name).querySelector('.pl-what')!.children].map((each) => words(each));
+        const under = (name: string) => {
+            const lines = [...row(name).querySelectorAll<HTMLElement>('.pl-who .pl-line')];
+            expect(lines, name).toHaveLength(1);
+            // One line, cut where the row has no room: its whole text is its title.
+            expect(lines[0]!.title).toBe(words(lines[0]!));
+            return lines[0]!;
+        };
+        expect(chips('Team chat')).toEqual(['Needs setup']);
+        expect(words(under('Team chat'))).toBe('Left to do: allow it to reach chat.example.org.');
+        expect(under('Team chat').previousElementSibling?.className).toBe('pl-desc');
+        expect(chips('CRM notes')).toEqual(['Working', 'Update 1.0.3']);
+        expect(words(under('CRM notes'))).toBe('Writes 3 kinds of facts. Nothing is waiting.');
+        expect(chips('pager-push')).toEqual([]);
+        // Nothing at all in the cell, so a narrow window, which stacks the cells, keeps no line for it (`:empty`).
+        expect(row('pager-push').querySelector('.pl-what')!.childNodes).toHaveLength(0);
+        expect(words(under('pager-push'))).toBe('In this version of Jason');
+        // While an act runs, the same line says so, so the row keeps its height.
+        fireEvent.click(within(row('pager-push')).getByRole('button', { name: 'Install' }));
+        await waitFor(() => expect(words(under('pager-push'))).toBe('Installing…'));
+        expect(under('pager-push').getAttribute('role')).toBe('status');
+        installed();
+        await waitFor(() => expect(words(under('pager-push'))).toBe('In this version of Jason'));
+        const css = readFileSync('src/console/plugins.css', 'utf8');
+        const at = css.indexOf('.plugins-page .pl-who .pl-line {');
+        expect(at).toBeGreaterThan(-1);
+        for (const each of ['white-space: nowrap', 'overflow: hidden', 'text-overflow: ellipsis'])
+            expect(css.slice(at, css.indexOf('}', at)), each).toContain(each);
     });
 
     it('says when the plugins were loaded and that the last reload was accepted, and reloads them', async () => {
@@ -501,6 +577,111 @@ describe('the list, after its review', () => {
         expect(at).toBeGreaterThan(-1);
         for (const each of ['white-space: nowrap', 'overflow: hidden', 'text-overflow: ellipsis'])
             expect(rule, each).toContain(each);
+    });
+
+    it('keeps a plugin’s description on its row when it is removed from the list, also with the catalog unreadable', async () => {
+        let removed = false;
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            error: {
+                code: 'plugin_catalog_unreachable',
+                message: 'The plugin catalog could not be reached.',
+                retryable: true,
+            },
+        });
+        inDesktop(desktop, 'plugins-page', (fake) =>
+            fake
+                .answerAnyRequest('plugin.list', () =>
+                    removed ? 'plugin.list/none' : 'plugin.list/card-accounts-reply',
+                )
+                .answerAnyRequest('system.info', () =>
+                    removed ? 'system.info/released-plugin-not-installed' : 'system.info/released-plugin-current',
+                ),
+        );
+        await listShows('Reply');
+        const told = words(row('Reply').querySelector('.pl-desc')!);
+        expect(told).toContain("Jason's canonical provider operations");
+        fireEvent.click(within(row('Reply')).getByRole('button', { name: 'Remove' }));
+        removed = true;
+        fireEvent.click(
+            within(within(page()).getByRole('group', { name: 'Remove Reply' })).getByRole('button', { name: 'Remove' }),
+        );
+        await waitFor(() => expect(groups()).toEqual(['Not installed']));
+        const left = page().querySelector<HTMLElement>('.pl-row')!;
+        expect(left.dataset['at']).toBe('not_installed');
+        expect(words(left.querySelector('.pl-desc')!)).toBe(told);
+        // It was known already: nothing is asked of the desktop for it.
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo')).toEqual([]);
+    });
+
+    it('describes a removed plugin as the catalog does once it is asked, at the next visit, and as its manifest did until then', async () => {
+        let removed = false;
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            ...catalogOf,
+            plugins: [{ id: 'reply', name: 'Reply', state: 'ready', kind: 'provider', tags: [] }],
+        });
+        desktop.pluginAnswers.set('setup.pluginInfo', infoOf('reply', 'Reply', 'Reply, as the catalog describes it.'));
+        inDesktop(desktop, 'plugins-page', (fake) =>
+            fake
+                .answerAnyRequest('plugin.list', () =>
+                    removed ? 'plugin.list/none' : 'plugin.list/card-accounts-reply',
+                )
+                .answerAnyRequest('system.info', () =>
+                    removed ? 'system.info/released-plugin-not-installed' : 'system.info/released-plugin-current',
+                ),
+        );
+        await listShows('Reply');
+        fireEvent.click(within(row('Reply')).getByRole('button', { name: 'Remove' }));
+        removed = true;
+        fireEvent.click(
+            within(within(page()).getByRole('group', { name: 'Remove Reply' })).getByRole('button', { name: 'Remove' }),
+        );
+        await waitFor(() => expect(groups()).toEqual(['Not installed']));
+        expect(words(row('Reply').querySelector('.pl-desc')!)).toContain("Jason's canonical provider operations");
+        flush(() => void (route.value = { screen: 'attention' }));
+        await waitFor(() => expect(document.querySelector('.plugins-page')).toBeNull());
+        await listShows('Reply');
+        await waitFor(() =>
+            expect(words(row('Reply').querySelector('.pl-desc')!)).toBe('Reply, as the catalog describes it.'),
+        );
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo').map((each) => each.args)).toEqual([
+            ['reply'],
+        ]);
+    });
+
+    it('describes what is not installed on a first visit, also where an act read the plugins again before the visit’s own read ended', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.pluginInfo', infoOf('pager-push', 'Pager push', 'A push to your phone.'));
+        const { fake } = inDesktop(desktop);
+        await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
+        const answer = fake.hold('system.info');
+        await openPlugins();
+        fireEvent.click(within(row('CRM notes')).getByRole('button', { name: 'Remove' }));
+        fireEvent.click(
+            within(within(page()).getByRole('group', { name: 'Remove CRM notes' })).getByRole('button', {
+                name: 'Remove',
+            }),
+        );
+        // The removal read the plugins again while the visit's own read still waits for the runtime's report.
+        await waitFor(() => expect(callsBeyondStart(fake, 'plugin.list')).toHaveLength(2));
+        answer();
+        await waitFor(() => expect(row('Pager push')).toBeTruthy());
+        await waitFor(() => expect(words(row('Pager push'))).toContain('A push to your phone.'));
+    });
+
+    it('draws a package the catalog does not list by its id, with no line of description and nothing asked for one', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            ...catalogOf,
+            plugins: catalogOf.plugins.filter((each) => each.id !== 'pager-push'),
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() => expect(words(page())).toContain('more are coming soon'));
+        expect(row('pager-push').querySelector('.pl-desc')).toBeNull();
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo')).toEqual([]);
     });
 
     it('does not carry a Remove confirmation asked on a plugin’s page into the list', async () => {
@@ -932,8 +1113,8 @@ describe('an installation the old desktop cards set up', () => {
         const forwarder = row('Journal forwarder');
         expect(within(forwarder).getByText('Needs setup')).toBeTruthy();
         // One thing left to do, and only that: no setting, no host and no channel.
-        expect(words(forwarder)).toMatch(
-            / Left to do: allow it to be told the \d+ kinds of facts it asks for\. Set up Remove$/,
+        expect(words(forwarder.querySelector('.pl-who .pl-line')!)).toMatch(
+            /^Left to do: allow it to be told the \d+ kinds of facts it asks for\.$/,
         );
         // The forwarder alone waits: the release publishes none of the four, so none is counted for an update.
         expect(groups()).toEqual(['Needs you', 'Installed']);
@@ -973,7 +1154,8 @@ describe('an installation the old desktop cards set up, with Slack named as no c
         fake.answer('notification.name', 'notification.name/desktop-cards-unnamed-slack');
         await openOwn('Slack', 'slack');
         const form = () => section('Notifications to Slack');
-        const field = () => within(form()).getByLabelText<HTMLInputElement>(/^channel/);
+        // Its label is a person's word; what is sent is the binding's own key.
+        const field = () => within(form()).getByLabelText<HTMLInputElement>('Channel (required)');
         fireEvent.input(field(), { target: { value: '#sales' } });
         fireEvent.click(within(form()).getByRole('button', { name: 'Name it as a channel' }));
         await waitFor(() =>
@@ -986,7 +1168,7 @@ describe('an installation the old desktop cards set up, with Slack named as no c
     it('keeps what is typed in the channel’s form when the page is drawn again', async () => {
         const { fake } = story();
         await openOwn('Slack', 'slack');
-        const field = () => within(section('Notifications to Slack')).getByLabelText<HTMLInputElement>(/^channel/);
+        const field = () => within(section('Notifications to Slack')).getByLabelText<HTMLInputElement>(/^Channel/);
         fireEvent.input(field(), { target: { value: '#sales' } });
         const typed = field();
         // Another row's Save, with nothing typed in it, says so: the page is drawn again, the form with it.
@@ -1797,7 +1979,7 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(document.querySelector('.plugins-page')).toBeNull();
     });
 
-    it('lets a long host wrap in its cell, on the list and on a plugin’s page, never under the row’s button', async () => {
+    it('lets a long host wrap in its cell on a plugin’s page, and cuts it in the list’s one line, never under the row’s button', async () => {
         // A layout is not drawn by the screen tests' DOM: what is checked is that the cells carry the class whose rule wraps
         // a word anywhere (plugins.css); a browser draws it.
         inSubscriberStory(() => null);
@@ -1809,8 +1991,10 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(own.firstElementChild!.classList.contains('pl-wrap')).toBe(true);
         fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
         await waitFor(() => expect(row('Microsoft Teams')).toBeTruthy());
-        for (const name of ['HubSpot', 'Microsoft Teams'])
-            expect(row(name).querySelector('.pl-what')!.classList.contains('pl-wrap'), name).toBe(true);
+        for (const name of ['HubSpot', 'Microsoft Teams']) {
+            const line = row(name).querySelector<HTMLElement>('.pl-who .pl-line')!;
+            expect(line.title, name).toBe(words(line));
+        }
     });
 });
 

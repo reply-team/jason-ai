@@ -635,10 +635,11 @@ which is only another place for a value; a folder to write in; a host its manife
 one of your own, is enough, and none allowed is the one thing asked; and the journal kinds it asks to be told about,
 once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
 tried again for a kind several plugins are told about, those runs say which plugin failed, and only that one is Cannot deliver; the others, and
-every one while that is not known, say on their own page that a plugin told the same facts failed. A line under the
-word says what is left to do or what happened last, and a mark says **Update x.y.z** where the running release publishes
-a newer package. A package not installed says it is in this version of Jason, and an entry coming soon says
-**Coming soon**.
+every one while that is not known, say on their own page that a plugin told the same facts failed. One line under
+the description says what is left to do or what happened last, cut as the description is, its whole text the line's
+title, and a mark with the word, under it in a wide window, says **Update x.y.z** where the running release publishes
+a newer package. A package not installed says on that line that it is in this version of Jason, and an entry coming soon
+says **Coming soon** where the others have their word.
 
 Above the list, a search field narrows it as you type: the text is cut into words, and a row stays when every word is
 found, case ignored, anywhere inside its name, its id, its description, its kind's word or the catalog's keywords for
@@ -647,8 +648,9 @@ no row says so, or, where only entries coming soon that Coming soon leaves out m
 **Show them**. On the same line, at its right, **Find a plugin in a new chat**, with "Tell Jason what you need and it
 suggests a plugin." under it, opens a new chat about no campaign, begun to find a plugin: Jason Desktop starts it with
 the word `plugin`, its turns tell the agent to offer one as the skill `offering-a-plugin` says and to install one only
-on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. It is drawn only where
-the desktop's seam names that word (`chat.begins`), so an earlier desktop and a browser tab draw none; where it is drawn,
+on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. The line at its top
+says "Chat · finding a plugin", where a plain chat's says "Chat · no agent". The button is drawn only where
+the desktop's seam names that word (`chat.begins`), so an earlier desktop draws none; where it is drawn,
 a search that leaves no row names it. Under it, six filters, each with its count over the whole list: **Needs setup**, **Cannot deliver**
 (Cannot deliver and Unavailable), **Update available** (an installed plugin the release publishes newer, whatever its
 state), **Working** (Working and Off, a row whose own word still says Off), **Not installed** and **Coming soon**. A row
@@ -668,9 +670,10 @@ plugin's own page, **Update** (an update and nothing to set up or fix) brings it
 rest of the installed) opens its page, and **Install** places a package not installed; an entry coming soon has none. A
 row of Needs you with an update has **Update** beside its act as a quiet one, and every installed row ends with
 **Remove**, quiet and always shown, behind the same confirmation and the same words as on the plugin's own page. The
-main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
-empty where a row has none; in a narrow window the acts go under the row's text, still at their widths. While an
-act runs, its row says so and the other acts that change anything wait. The filters' line ends with **Update all (n)**
+name, the description and the line take the room the row's other columns leave: its kind, its state word, and its acts.
+The main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
+empty where a row has none, and with no room kept for the quiet Update where no row of the whole list, shown or not, has one; in a narrow window, where the text would have too little room, the acts go under it, still at their widths. While an
+act runs, its row says so on its one line and the other acts that change anything wait. The filters' line ends with **Update all (n)**
 and **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line says how many plugins are loaded
 since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's own
 sentence, and the page reads the plugins again, so that line is an alert with each reason the runtime gave.
@@ -708,7 +711,8 @@ plugin that takes no settings (ntfy, whose server its channel names), the host o
 address on that page, the field holds that address's host, and what you type in it stays there while the page is drawn
 again, until the page shown changes: another plugin's page, the list or another screen, or the screen is taken off, as
 when the console asks to be paired again. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
-schema that take a text, a target typed as a number or a text included, what is typed in them kept as a setting's is, and
+schema that take a text, a target typed as a number or a text included, each labelled by the schema's `title` for it, else by its key in
+words ("Channel"), and sent under the key itself, what is typed in them kept as a setting's is, and
 **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
 channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
 test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with
@@ -743,7 +747,10 @@ own say, is asked and said as one that cannot be put back from the page; its set
 removal made from the list stays on the list. The catalog is read once each time the page is shown, and again after an
 install or an update; the description of each package not installed is asked of it one at a time (`jason plugin info`),
 and that of each entry coming soon once Coming soon is ticked, and a description read is kept while the console runs; one
-the desktop refused or answered empty is not asked again until the visit ends.
+the desktop refused or answered empty is not asked again until the visit ends. The row of a plugin
+removed while the console runs keeps the description its manifest gave until the catalog's is read, at the next visit, or
+for as long as the catalog cannot be read or does not list it; any other package has no line of description until
+the catalog's is read.
 Where the catalog cannot be read, the installed plugins and the release's packages are still drawn, nothing is coming
 soon, and one quiet line under the list says the catalog could not be read. In a desktop of an earlier
 version, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`,
