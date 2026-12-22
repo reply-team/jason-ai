@@ -748,6 +748,10 @@ import subscriptionListSubscriberEveryKind from '../../../docs/api/fixtures/subs
 import subscriptionRunsSubscriberEveryKind from '../../../docs/api/fixtures/subscription.runs/subscriber-every-kind.json';
 import pluginReloadSubscriberEveryKind from '../../../docs/api/fixtures/plugin.reload/subscriber-every-kind.json';
 import notificationNameBindingInvalid from '../../../docs/api/fixtures/notification.name/binding-invalid.json';
+import pluginListSharedChainRemoved from '../../../docs/api/fixtures/plugin.list/shared-chain-removed.json';
+import subscriptionListSharedChainRemoved from '../../../docs/api/fixtures/subscription.list/shared-chain-removed.json';
+import subscriptionRunsSharedChainRemovedLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-removed-latest.json';
+import subscriptionRunsSharedChainRemovedEarlier from '../../../docs/api/fixtures/subscription.runs/shared-chain-removed-earlier.json';
 import pluginListSharedChain from '../../../docs/api/fixtures/plugin.list/shared-chain.json';
 import pluginListSharedChainGranted from '../../../docs/api/fixtures/plugin.list/shared-chain-granted.json';
 import systemInfoSharedChain from '../../../docs/api/fixtures/system.info/shared-chain.json';
@@ -2519,6 +2523,19 @@ export const fixtures = {
         Page<SubscriptionRun>
     >,
     'notification.name/binding-invalid': notificationNameBindingInvalid satisfies Exchange<object, ErrorEnvelope>,
+    'plugin.list/shared-chain-removed': pluginListSharedChainRemoved satisfies Exchange<object, PluginRegistry>,
+    'subscription.list/shared-chain-removed': subscriptionListSharedChainRemoved satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/shared-chain-removed-latest': subscriptionRunsSharedChainRemovedLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-removed-earlier': subscriptionRunsSharedChainRemovedEarlier satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
     'plugin.list/shared-chain': pluginListSharedChain satisfies Exchange<object, PluginRegistry>,
     'plugin.list/shared-chain-granted': pluginListSharedChainGranted satisfies Exchange<object, PluginRegistry>,
     'system.info/shared-chain': systemInfoSharedChain satisfies Exchange<object, SystemInfo>,

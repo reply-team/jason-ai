@@ -354,6 +354,15 @@ describe('a run tried again', () => {
         });
         const crm = plugin({ id: 'crm', kind: 'subscriber' });
         expect(standingOf(facts({ plugin: crm, kinds: [alone] })).state).toBe('cannot_deliver');
+        // Its runs, once read, say who failed: a plugin removed since, or nobody it names.
+        const read = (by: string | null) =>
+            standingOf(facts({ plugin: crm, kinds: [alone], failers: { message_sent_observed: by } }));
+        expect(read('journal-forwarder')).toMatchObject({
+            state: 'working',
+            undelivered: null,
+            shared: { by: 'journal-forwarder' },
+        });
+        expect(read(null)).toMatchObject({ state: 'working', shared: { by: null } });
     });
 
     it('finds the failing plugin in the run’s handlers', () => {
@@ -525,8 +534,8 @@ describe('a subscriber whose last run of a kind failed', () => {
         expect(of([other]).state).toBe('working');
     });
 
-    // The chain told both, the forwarder first or HubSpot first: the run the other one failed ends HubSpot's own failure
-    // only where HubSpot's handler succeeded in it.
+    // The chain told both, the forwarder first or HubSpot first: a run the other one failed never ends HubSpot's own
+    // failure, since a failed run answers no envelope, so nothing says whether HubSpot wrote or only skipped the line.
     const byForwarder = (id: string, handlers: SubscriptionRun['handlers']) =>
         run({
             id,
@@ -538,14 +547,20 @@ describe('a subscriber whose last run of a kind failed', () => {
     const reached = byForwarder('sbr_3', [ended('hubspot', 'succeeded'), ended('journal-forwarder', 'permanent')]);
     const notReached = byForwarder('sbr_3', [ended('journal-forwarder', 'permanent')]);
 
-    it('keeps its own failure through a later run that another plugin failed before it was reached', () => {
+    it('keeps its own failure through a later run that another plugin failed, reached or not, until one succeeded', () => {
         expect(of([notReached, refused]).undelivered).toMatchObject({
             what: 'run_failed',
             reason: 'hubspot_unauthorized',
         });
-        expect(of([reached, refused]).state).toBe('working');
+        expect(of([reached, refused]).undelivered).toMatchObject({
+            what: 'run_failed',
+            reason: 'hubspot_unauthorized',
+        });
+        expect(of([run({ id: 'sbr_4', status: 'succeeded' }), reached, refused]).state).toBe('working');
+        expect(of([reached, written]).state).toBe('working');
         expect(knownEnough([notReached], ['hubspot'])).toBe(false);
-        expect(knownEnough([reached], ['hubspot', 'journal-forwarder'])).toBe(true);
+        expect(knownEnough([reached], ['hubspot', 'journal-forwarder'])).toBe(false);
+        expect(knownEnough([reached, written], ['hubspot', 'journal-forwarder'])).toBe(true);
     });
 
     it('says whose failure stopped a run, and whether this plugin had done its part of it', () => {

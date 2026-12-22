@@ -1,0 +1,28 @@
+{
+  "operation": "subscription.list",
+  "case": "shared-chain-removed",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "kind": "suppression_added",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_1",
+        "head": "jrn_2",
+        "lag": 1,
+        "waiting_on": [],
+        "in_flight": {
+          "run": "sbr_3",
+          "line": "jrn_2",
+          "started_at": "2026-10-16T09:00:00.000Z",
+          "retry_at": "2026-10-16T09:01:30.000Z"
+        },
+        "rest_until": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

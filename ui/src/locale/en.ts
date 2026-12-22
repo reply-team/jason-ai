@@ -675,6 +675,7 @@ export const en = {
         'A run about “{fact}” failed in a plugin told the same facts, and is tried again {when}.',
     'plugins.line.noDetail': 'no reason was given.',
     'plugins.line.off': 'Set up, and switched off.',
+    'plugins.line.offBinding': 'Switched off, and its channel is named in a way it does not take: {detail}',
     'plugins.line.notificationsOff': 'Jason’s notifications are turned off as a whole, so it sends nothing.',
     'plugins.line.delivered': 'Last notification delivered {when}.',
     'plugins.line.nothingSent': 'Nothing sent yet.',
@@ -797,7 +798,7 @@ export const en = {
     'plugins.channel.change': 'Change',
     'plugins.channel.changeLede':
         'What you type here replaces what the channel is set to now, whole: a field left empty is not kept.',
-    'plugins.channel.changed': 'The channel is changed.',
+    'plugins.channel.changed': 'The channel is changed. Send a test to see that it arrives there.',
     'plugins.channel.placeholder':
         'This version of Jason cannot name {name} as a notification channel from here. Its guide says how to name it in Jason’s settings file.',
     'plugins.check': 'Check',
@@ -845,7 +846,7 @@ export const en = {
     'plugins.runs.alreadyWritten': 'already written',
     'plugins.runs.skipped': 'skipped',
     'plugins.runs.failed': 'failed',
-    'plugins.runs.stoppedAfter': 'done here, then stopped at {name} · {code}',
+    'plugins.runs.stoppedAfter': 'handled here, then stopped at {name} · {code}',
     'plugins.runs.stoppedBefore': 'stopped at {name} before it came here · {code}',
     'plugins.runs.running': 'running',
     'plugins.runs.superseded': 'replaced by a later run',

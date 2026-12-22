@@ -99,8 +99,11 @@ export interface PluginFacts {
     released: ReleasedPlugin | null;
     /** The subscribed kinds whose chain holds it; empty before a read. */
     kinds: SubscriptionKind[];
-    /** For a kind whose run is tried again, the plugin whose handler failed, where its runs were read and say it. */
-    failers: Readonly<Record<string, string>>;
+    /**
+     * For a kind whose run is tried again, the plugin whose handler failed, as that run says it, null where the run names
+     * none; a kind whose run was not read is absent.
+     */
+    failers: Readonly<Record<string, string | null>>;
     /** The declared settings the runtime says are missing, by their labels; empty while it says nothing of settings. */
     settingsMissing: string[];
     /** The channel's newest test, where the page read one: the newer of it and the last real notification decides. */
@@ -251,9 +254,15 @@ export function failerOf(runs: readonly SubscriptionRun[], run: string): string 
     return failed?.plugin_id ?? found.failure?.plugin_id ?? null;
 }
 
-/** Who failed a kind's run that is tried again: read from its runs, else the one plugin of its chain, else unknown. */
-export const failerOfKind = (kind: SubscriptionKind, failers: Readonly<Record<string, string>>): string | null =>
-    failers[kind.kind] ?? (kind.chain.length === 1 ? kind.chain[0]! : null);
+/**
+ * Who failed a kind's run that is tried again: what the run says where it was read, which may be a plugin removed since,
+ * and only where it was not, the one plugin of a chain of one; else unknown.
+ */
+export function failerOfKind(kind: SubscriptionKind, failers: Readonly<Record<string, string | null>>): string | null {
+    const read = failers[kind.kind];
+    if (read !== undefined) return read;
+    return kind.chain.length === 1 ? kind.chain[0]! : null;
+}
 
 /**
  * The one state word a plugin takes, the first that applies, and what stands behind it. A channel turned off, or one while
@@ -304,8 +313,8 @@ export function standingOf(facts: PluginFacts): Standing {
 
 /**
  * The first kind it is told about whose last run that decides it, failed at this plugin's handler: a run still running, one
- * this plugin skipped, or one another plugin failed before this one was handed the line leaves it so, and only a later run
- * it did its part of ends it.
+ * this plugin skipped, or one another plugin failed leaves it so, and only a later run it wrote, or had already written,
+ * ends it.
  */
 function runFailedOf(facts: PluginFacts): Undelivered | null {
     for (const kind of facts.kinds) {
@@ -316,26 +325,29 @@ function runFailedOf(facts: PluginFacts): Undelivered | null {
     return null;
 }
 
-/** Whether a plugin's handler did its part of a run: the last time it was handed the line, it succeeded. */
-const didItsPart = (run: SubscriptionRun, id: string): boolean =>
+/**
+ * Whether a plugin's handler was done with a run's line: the last time it was handed it, it succeeded, having written or
+ * skipped it, which only the envelope tells apart, and a failed run answers none.
+ */
+const handled = (run: SubscriptionRun, id: string): boolean =>
     run.handlers.filter((each) => each.plugin_id === id).at(-1)?.outcome === 'succeeded';
 
 /**
- * Where a run failed at another plugin of the chain, that plugin, its failure's code, and whether this one had done its
- * part before; null for any other run. Such a run is never this plugin's failure.
+ * Where a run failed at another plugin of the chain, that plugin, its failure's code, and whether this one had handled
+ * the line before; null for any other run. Such a run is never this plugin's failure.
  */
 export function stoppedElsewhere(run: SubscriptionRun, id: string): { by: string; code: string; done: boolean } | null {
     if (run.failure === null || run.failure.plugin_id === id) return null;
-    return { by: run.failure.plugin_id, code: run.failure.code, done: didItsPart(run, id) };
+    return { by: run.failure.plugin_id, code: run.failure.code, done: handled(run, id) };
 }
 
 /**
- * Whether a run decides a plugin's state: one that failed at it, or at another plugin once this one had done its part (one
- * it was never handed decides nothing); or one that succeeded where the plugin's own part of the envelope says it wrote,
- * or had already written; a part that says no word is read as written, as the page reads it.
+ * Whether a run decides a plugin's state: one that failed at it, never one that failed at another plugin, since nothing
+ * says there whether this one wrote the line or skipped it; or one that succeeded where the plugin's own part of the
+ * envelope says it wrote, or had already written; a part that says no word is read as written, as the page reads it.
  */
 function decides(run: SubscriptionRun, id: string): boolean {
-    if (run.status === 'failed') return stoppedElsewhere(run, id)?.done ?? true;
+    if (run.status === 'failed') return run.failure?.plugin_id === id;
     if (run.status !== 'succeeded') return false;
     const own = run.envelope?.[id];
     const outcome = typeof own === 'object' && own !== null ? (own as { outcome?: unknown }).outcome : undefined;
@@ -366,7 +378,7 @@ export function factsOf(
     notifications: Pick<NotificationsInfo, 'enabled' | 'channels'> | null,
     released: readonly ReleasedPlugin[] | null,
     kinds: readonly SubscriptionKind[],
-    failers: Readonly<Record<string, string>>,
+    failers: Readonly<Record<string, string | null>>,
     settingsMissing: (plugin: ListedPlugin) => string[] = () => [],
     runs: Readonly<Record<string, readonly SubscriptionRun[]>> = {},
 ): PluginFacts[] {

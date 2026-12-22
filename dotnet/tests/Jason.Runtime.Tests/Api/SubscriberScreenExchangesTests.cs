@@ -238,13 +238,15 @@ public sealed class SubscriberScreenExchangesTests
     /// it, with no host. The person then gives the forwarder an address too and allows its host. A person is put on the
     /// do-not-contact list: HubSpot's handler succeeds and the receiver answers 503, so the run waits to be tried again for
     /// the forwarder; tried again, the receiver answers 400, and the run fails in the forwarder. Last the receiver takes
-    /// posts again, the person sends the kind's earlier lines again, and the run succeeds.
+    /// posts again, the person sends the kind's earlier lines again, and the run succeeds; then one more run waits for the
+    /// forwarder, and the person removes it.
     /// </summary>
     [Fact]
     public async Task The_pages_of_two_subscribers_told_one_kind_read_whose_handler_failed_and_the_run_a_rewind_made()
     {
         using var hubspot = new FakeHubSpot();
         hubspot.AddContact(Email);
+        hubspot.AddContact(Other);
         using var receiver = new LoopbackNtfy { Status = 503, Body = "{}" };
         var clock = new FixedClock(Nine);
         await using var api = await RuntimeApiFixture.StartAsync(
@@ -329,6 +331,22 @@ public sealed class SubscriberScreenExchangesTests
         var settled = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain-sent", new { }, Ct);
         Assert.Equal(0, Assert.Single(settled.Items).Lag);
         await RecordRunsAsync("shared-chain-sent", SubscriptionRunStatus.Succeeded);
+
+        // Another line fails in the forwarder for now, and the person removes the forwarder while its run waits to be tried
+        // again: the kind's chain holds HubSpot alone, and the run still says whose handler failed.
+        receiver.Status = 503;
+        await api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = Other, actor = Ada }, Ct);
+        await api.Resolve<SubscriptionRunner>().RunNextAsync(Suppression, Ct);
+        Directory.Delete(api.Paths.PluginPackageDirectory(Forwarder), recursive: true);
+        Assert.True((await api.PostOkAsync<PluginRegistryDto>(Operations.PluginReload, new { actor = Ada }, Ct)).LastReload!.Activated);
+        Assert.Equal([Id], (await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "shared-chain-removed", new { }, Ct)).Plugins.Select(each => each.Id));
+        var left = Assert.Single((await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain-removed", new { }, Ct)).Items);
+        Assert.Equal([Id], left.Chain);
+        Assert.NotNull(left.InFlight!.RetryAt);
+        // The waiting run decides nothing, so the page reads the one before it too.
+        var paused = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "shared-chain-removed-latest", new { kind = Suppression, limit = 1 }, Ct);
+        Assert.Equal(Forwarder, Assert.Single(paused.Items).Handlers[^1]!["plugin_id"]!.GetValue<string>());
+        await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "shared-chain-removed-earlier", new { kind = Suppression, limit = 1, cursor = paused.NextCursor }, Ct);
 
         async Task<bool> InFlightAsync() =>
             Assert.Single((await api.PostOkAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, new { }, Ct)).Items).InFlight is not null;

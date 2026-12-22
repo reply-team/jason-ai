@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { act as flush, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
 import { Console } from '../../console/console';
 import { attention } from '../../console/needs';
@@ -12,6 +12,7 @@ import { activatePlugins } from '../../platform/plugin';
 import { mode } from '../../platform/mode';
 import { browserPlugins } from '../../plugins';
 import { route } from '../../router';
+import { info, patchNotifications } from '../../shell/shell';
 import * as classicCampaigns from '../campaigns/store';
 import {
     chatDesktop,
@@ -1165,9 +1166,15 @@ describe('a named channel changed from its page', () => {
             'replaces what the channel is set to now, whole: a field left empty is not kept',
         );
         expect(button('Change')).toBeNull();
+        // A test would go where the channel is set to now, not to what is being typed, so it waits for the form.
+        const test = () => within(section('Check')).getByRole('button', { name: 'Send a test' });
+        expect(test().hasAttribute('disabled')).toBe(true);
         fireEvent.input(field(), { target: { value: '#sales' } });
         fireEvent.click(button('Save')!);
-        await waitFor(() => expect(words(page())).toContain('The channel is changed.'));
+        await waitFor(() =>
+            expect(words(page())).toContain('The channel is changed. Send a test to see that it arrives there.'),
+        );
+        expect(test().hasAttribute('disabled')).toBe(false);
         // One act and no other: the switch is not asked for, so it stands as it stood.
         expect(calls(fake).map((each) => [each.operation, each.body])).toEqual([
             ['notification.name', { channel: 'slack', binding: { channel: '#sales' } }],
@@ -1176,6 +1183,28 @@ describe('a named channel changed from its page', () => {
         expect(within(form()).getByRole('switch').getAttribute('aria-checked')).toBe('true');
         fireEvent.click(button('Change')!);
         await waitFor(() => expect(field().value).toBe(''));
+    });
+
+    it('does not say Set up of a channel turned off whose binding it does not take', async () => {
+        inDesktop(chatDesktop(), 'desktop-cards');
+        await listShows('Slack');
+        const line = () => words(row('Slack').querySelector('.pl-who .pl-line')!);
+        // The recorded report, with Slack's channel turned off and, as the runtime says of a binding it refuses, not ready.
+        const report = (over: object) =>
+            flush(() => {
+                const now = info.value!.notifications!;
+                patchNotifications({
+                    ...now,
+                    channels: now.channels.map((each) => (each.channel === 'slack' ? { ...each, ...over } : each)),
+                });
+            });
+        report({ on: false });
+        await waitFor(() => expect(line()).toBe('Set up, and switched off.'));
+        report({ readiness: 'binding_invalid', readiness_detail: '/channel required' });
+        await waitFor(() =>
+            expect(line()).toBe('Switched off, and its channel is named in a way it does not take: /channel required'),
+        );
+        expect(within(row('Slack')).getByText('Off')).toBeTruthy();
     });
 
     it('asks nothing on Cancel, and forgets what was typed', async () => {
@@ -2194,7 +2223,7 @@ describe('two subscribers told one kind', () => {
     // journal forwarder, set up to write a file alone, in a folder allowed to it, with no host. The fake answers the kind
     // and its runs as the runtime stood at each stage: before any run; with HubSpot's handler done and the forwarder's
     // receiver away, so the run is to be tried again; once the receiver refused the line; and once the line was sent again.
-    type Stage = '' | '-retrying' | '-failed' | '-sent';
+    type Stage = '' | '-retrying' | '-failed' | '-sent' | '-removed';
 
     function inSharedStory(stage: () => Stage, addressed = true): { fake: FakeApi } {
         mode.value = 'live';
@@ -2203,6 +2232,7 @@ describe('two subscribers told one kind', () => {
                 [
                     `subscription.runs/shared-chain${stage()}`,
                     `subscription.runs/shared-chain${stage()}-latest`,
+                    `subscription.runs/shared-chain${stage()}-earlier`,
                 ] as FixtureName[]
             ).find((name) => name in fixtures && matches(fixtures[name].request as object, body));
         const fake = new FakeApi()
@@ -2216,9 +2246,12 @@ describe('two subscribers told one kind', () => {
             .answer('plugin.set_config', 'plugin.set_config/shared-chain-url')
             .answer('plugin.grant', 'plugin.grant/shared-chain-host')
             .answer('subscription.rewind', 'subscription.rewind/shared-chain')
-            .answerAnyRequest(
-                'plugin.list',
-                addressed ? 'plugin.list/shared-chain-granted' : 'plugin.list/shared-chain',
+            .answerAnyRequest('plugin.list', () =>
+                stage() === '-removed'
+                    ? 'plugin.list/shared-chain-removed'
+                    : addressed
+                      ? 'plugin.list/shared-chain-granted'
+                      : 'plugin.list/shared-chain',
             )
             .answerAnyRequest('subscription.list', () => `subscription.list/shared-chain${stage()}` as FixtureName)
             .answerAnyRequest('subscription.runs', runs);
@@ -2279,6 +2312,10 @@ describe('two subscribers told one kind', () => {
         await listShows('Journal forwarder');
         await waitFor(() => expect(within(row('Journal forwarder')).getByText('Cannot deliver')).toBeTruthy());
         expect(within(row('HubSpot')).getByText('Working')).toBeTruthy();
+        // Its row says it too, where it would say what it writes.
+        expect(words(row('HubSpot').querySelector('.pl-who .pl-line')!)).toContain(
+            'failed in Journal forwarder, a plugin told the same facts',
+        );
         await open('HubSpot');
         expect(cells()[1]).toBe('Held by Journal forwarder');
         expect(told().querySelector('.pillc')!.className).not.toContain('red');
@@ -2293,7 +2330,7 @@ describe('two subscribers told one kind', () => {
         await waitFor(() => expect(within(row('Journal forwarder')).getByText('Cannot deliver')).toBeTruthy());
         expect(within(row('HubSpot')).getByText('Working')).toBeTruthy();
         await open('HubSpot');
-        const stopped = 'done here, then stopped at Journal forwarder · forwarder_refused';
+        const stopped = 'handled here, then stopped at Journal forwarder · forwarder_refused';
         await waitFor(() => expect(cells()[3]).toBe(stopped));
         fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
         await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
@@ -2301,6 +2338,16 @@ describe('two subscribers told one kind', () => {
         expect(words(section('What it writes'))).not.toContain('failed');
         await open('Journal forwarder');
         await waitFor(() => expect(cells()[3]).toBe('failed · forwarder_refused'));
+    });
+
+    it('does not blame HubSpot for a run the forwarder failed, once the forwarder is removed', async () => {
+        inSharedStory(() => '-removed');
+        await listShows('HubSpot');
+        await waitFor(() => expect(words(row('HubSpot'))).toContain('failed in journal-forwarder'));
+        expect(within(row('HubSpot')).getByText('Working')).toBeTruthy();
+        expect(pluginsRow().querySelector('.count')).toBeNull();
+        await open('HubSpot');
+        expect(cells()[1]).toBe('Held by journal-forwarder');
     });
 
     /** Sends the kind's earlier facts again from the page shown. */
@@ -2336,6 +2383,57 @@ describe('two subscribers told one kind', () => {
         const before = listed(fake);
         await new Promise((resolve) => setTimeout(resolve, 4500));
         expect(listed(fake)).toBe(before);
+    }, 20_000);
+
+    it('follows a run that ends long after the facts were sent, past the moment it was tried again at', async () => {
+        // The recorded run is tried again at 09:00:30; it ends more than two minutes after the act.
+        vi.useFakeTimers({ now: new Date('2026-10-16T09:00:05Z'), shouldAdvanceTime: true });
+        try {
+            let stage: Stage = '-retrying';
+            const { fake } = inSharedStory(() => stage);
+            await open('Journal forwarder');
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            await sendAgain(fake);
+            await vi.advanceTimersByTimeAsync(130_000);
+            expect(stateWord()).toBe('Cannot deliver');
+            stage = '-sent';
+            await vi.advanceTimersByTimeAsync(60_000);
+            await waitFor(() => expect(stateWord()).toBe('Working'));
+            expect(cells()[3]).toBe('written');
+        } finally {
+            vi.useRealTimers();
+        }
+    }, 20_000);
+
+    it('keeps following where the runs were refused once, and leaves the History open as it was, with no alert', async () => {
+        let stage: Stage = '-failed';
+        const { fake } = inSharedStory(() => stage);
+        await open('Journal forwarder');
+        await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+        fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
+        await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
+        const back = fake.unreachable('subscription.runs');
+        stage = '-sent';
+        const before = listed(fake);
+        await sendAgain(fake);
+        await waitFor(() => expect(listed(fake)).toBe(before + 1), { timeout: 4000 });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(stateWord()).toBe('Cannot deliver');
+        back();
+        // The newest run is read again; the History's own read is still refused, which nobody pressed. The alert left is
+        // the page's own, of the failure its state word stood for, and goes with it.
+        fake.unreachable('subscription.runs', (body) => !('limit' in body));
+        await waitFor(() => expect(stateWord()).toBe('Working'), { timeout: 6000 });
+        await waitFor(
+            () =>
+                expect(
+                    fake.calls.filter((each) => each.operation === 'subscription.runs' && !('limit' in each.body)),
+                ).toHaveLength(2),
+            { timeout: 6000 },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1);
+        expect(within(page()).queryByRole('alert')).toBeNull();
     }, 20_000);
 
     it('reads nothing more for facts sent again once the person leaves the page', async () => {

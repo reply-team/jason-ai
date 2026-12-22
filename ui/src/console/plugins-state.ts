@@ -21,8 +21,11 @@ export const testedChannels = signal<ReadonlyMap<string, Delivery>>(new Map());
 /** Each subscribed kind's runs, newest first, by the kind, as the Plugins page read them last; a kind not read is absent. */
 export const kindRuns = signal<Readonly<Record<string, readonly SubscriptionRun[]>>>({});
 
-/** For a kind whose run is tried again, the plugin whose handler failed, as that kind's runs said; empty before a read. */
-export const retryFailers = signal<Readonly<Record<string, string>>>({});
+/**
+ * For a kind whose run is tried again, the plugin whose handler failed, as that run said, null where it named none; a kind
+ * whose run was not read is absent.
+ */
+export const retryFailers = signal<Readonly<Record<string, string | null>>>({});
 
 /** Every installed plugin with what was read of it. */
 export const pluginFacts = computed(() =>

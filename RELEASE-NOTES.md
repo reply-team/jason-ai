@@ -114,7 +114,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   **Unavailable**, **Off** or **Working**, a line saying what is left to do or what happened last, one act (Fix, Set
   up, Update or Open) and **Remove**. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
   value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
-  all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel** and **Send a test**,
+  all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel**, **Change** to name it again, and **Send a test**,
   and **Check**, what its last notification did, and for a subscriber what it writes: each kind with its last run and how
   it ended, a run's history, and **Send earlier facts**, which sends one kind you choose since a day, after a
   confirmation that names the other plugins that kind's chain holds. A subscriber whose last run failed reads **Cannot

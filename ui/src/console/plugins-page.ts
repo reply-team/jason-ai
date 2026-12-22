@@ -65,6 +65,7 @@ import {
     type Standing,
 } from './plugins-model';
 import { beginsForPlugin, pluginChatOffer } from './plugins-chat';
+import { followRewound } from './plugins-rewound';
 import { packageActs, refused } from './plugins-seam';
 import { kindRuns, pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
 import { info } from '../shell/shell';
@@ -166,13 +167,8 @@ const readAt = new Map<string, string>();
  */
 let visits = 0;
 
-/**
- * How long after facts were sent again the state is read again, in milliseconds, each wait after the one before: about two
- * minutes in all, and fewer reads the longer the runs take. Nothing is read once they ended, or the visit did.
- */
-const rewoundWaits = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 60_000] as const;
-/** The wait for the next read after facts were sent again; undefined while none is waited for. */
-let rewound: ReturnType<typeof setTimeout> | undefined;
+/** How many times facts were sent again: a read begun before the last one says nothing of what came after it. */
+let rewinds = 0;
 
 /** How many kinds What it writes shows before See all. */
 const fewKinds = 6;
@@ -188,7 +184,7 @@ export function resetPluginsPage(): void {
     reading = false;
     again = false;
     readAt.clear();
-    clearTimeout(rewound);
+    rewound.stop();
     visits++;
     catalog.value = null;
     descriptions.value = {};
@@ -281,7 +277,7 @@ export function followPlugins(): () => void {
     return () => {
         stop();
         visits++;
-        clearTimeout(rewound);
+        rewound.stop();
         drafts.clear();
         forgetList();
         const held = typedHost.peek();
@@ -292,7 +288,7 @@ export function followPlugins(): () => void {
 /** Ends a visit: what an act said in it, the host typed in it, and what was typed in its fields and not saved, go. */
 function leave(): void {
     visits++;
-    clearTimeout(rewound);
+    rewound.stop();
     if (said.value !== null) said.value = null;
     if (failure.value !== null) failure.value = null;
     if (typedHost.value !== null) typedHost.value = null;
@@ -331,7 +327,10 @@ function readBesideSoon(): void {
                 await readBeside(generation);
             } while (again && generation === besideReads);
         } finally {
-            if (generation === besideReads) reading = false;
+            if (generation === besideReads) {
+                reading = false;
+                rewound.readDone();
+            }
         }
     })();
 }
@@ -362,33 +361,21 @@ async function readBeside(generation: number): Promise<void> {
 }
 
 /**
- * Follows a kind whose earlier facts were sent again: its state is read again as `rewoundWaits` says, until its lines are
- * taken and no run is under way, then the History open on it once more; and no more once the visit ends, which clears the
- * wait. The runtime says no word of a run's end, so it is asked.
+ * The kinds whose earlier facts were sent again, followed until their runs ended and were read (`plugins-rewound.ts`), when
+ * the History open on such a kind is read once more; no longer than the visit.
  */
-function followRewound(kind: string, step = 0): void {
-    clearTimeout(rewound);
-    const wait = rewoundWaits[step];
-    if (wait === undefined) return;
-    rewound = setTimeout(() => {
-        if (step === 0) {
-            // Whatever the kind says now, a read under way as the facts were sent again may have said it before them.
-            readAt.delete(kind);
-        } else {
-            const now = subscribedKinds.value.find((each) => each.kind === kind);
-            if (now === undefined) return;
-            if (now.lag === 0 && now.in_flight === null) {
-                if (history.value?.kind === kind) readHistory(kind);
-                return;
-            }
-        }
-        readBesideSoon();
-        followRewound(kind, step + 1);
-    }, wait);
-}
+const rewound = followRewound({
+    kinds: () => subscribedKinds.value,
+    runsRead: (kind) => readAt.get(kind.kind) === JSON.stringify(kind),
+    read: readBesideSoon,
+    ended: (kind) => {
+        if (history.value?.kind === kind) readHistory(kind, false);
+    },
+});
 
 async function readKinds(current: () => boolean): Promise<void> {
     const api = here().api;
+    const sent = rewinds;
     const page = await api.call<Page<SubscriptionKind>>('subscription.list').catch(() => null);
     if (page === null || !current()) return;
     if (JSON.stringify(page.items) !== JSON.stringify(subscribedKinds.value)) subscribedKinds.value = page.items;
@@ -406,18 +393,19 @@ async function readKinds(current: () => boolean): Promise<void> {
     readAt.clear();
     const runs: Record<string, readonly SubscriptionRun[]> = {};
     for (const each of read) {
-        if (each.at !== null) readAt.set(each.kind, each.at);
+        if (each.at !== null && sent === rewinds) readAt.set(each.kind, each.at);
         if (each.runs !== undefined) runs[each.kind] = each.runs;
     }
     const same =
         Object.keys(runs).length === Object.keys(known).length &&
         Object.entries(runs).every(([kind, each]) => known[kind] === each);
     if (!same) kindRuns.value = runs;
-    const failers: Record<string, string> = {};
+    const failers: Record<string, string | null> = {};
     for (const kind of page.items) {
-        if (kind.in_flight?.retry_at == null || kind.chain.length < 2 || runs[kind.kind] === undefined) continue;
-        const failer = failerOf(runs[kind.kind]!, kind.in_flight.run);
-        if (failer !== null) failers[kind.kind] = failer;
+        const run = kind.in_flight?.retry_at == null ? undefined : kind.in_flight.run;
+        // The chain may be another since the run began: a plugin removed meanwhile may be the one that failed it.
+        if (run !== undefined && runs[kind.kind]?.some((each) => each.id === run) === true)
+            failers[kind.kind] = failerOf(runs[kind.kind]!, run);
     }
     if (JSON.stringify(failers) !== JSON.stringify(retryFailers.value)) retryFailers.value = failers;
 }
@@ -740,8 +728,11 @@ define('plugins.history', ([kind]) => {
     history.value = { kind, runs: null };
     readHistory(kind);
 });
-/** Reads a kind's runs whole for its History, drawn as it was until they come. */
-function readHistory(kind: string): void {
+/**
+ * Reads a kind's runs whole for its History, drawn as it was until they come. A refusal closes it and is said only where
+ * the person pressed History (`asked`).
+ */
+function readHistory(kind: string, asked = true): void {
     const made = visits;
     void here()
         .api.call<Page<SubscriptionRun>>('subscription.runs', { kind })
@@ -749,7 +740,7 @@ function readHistory(kind: string): void {
             if (history.value?.kind === kind) history.value = { kind, runs: answer.items };
         })
         .catch((error: unknown) => {
-            if (history.value?.kind === kind) {
+            if (asked && history.value?.kind === kind) {
                 history.value = null;
                 if (made === visits) failure.value = messageOf(error);
             }
@@ -801,8 +792,9 @@ define('plugins.rewind', () => {
         rewind.value = null;
         // Once its lines are taken again the kind reads as it did before, its cursor where it stood, so its runs are read
         // again whatever the kind says, here or the next time the page is shown.
+        rewinds++;
         readAt.delete(answer.kind);
-        if (visit.here()) followRewound(answer.kind);
+        if (visit.here()) rewound.start(answer.kind);
         return t('plugins.rewind.done', { kinds: kindWords(asked.kind) });
     });
 });
@@ -1071,9 +1063,14 @@ function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
         case 'unavailable':
             return standing.problems[0] ?? t('plugins.line.noDetail');
         case 'off':
-            return standing.notificationsOff ? t('plugins.line.notificationsOff') : t('plugins.line.off');
+            if (standing.notificationsOff) return t('plugins.line.notificationsOff');
+            return standing.undelivered?.what === 'binding'
+                ? t('plugins.line.offBinding', {
+                      detail: standing.undelivered.detail ?? t('plugins.line.noDetail'),
+                  })
+                : t('plugins.line.off');
         case 'working':
-            return workingLine(facts, now);
+            return standing.shared === null ? workingLine(facts, now) : sharedWords(standing.shared, now);
     }
 }
 
@@ -2150,7 +2147,7 @@ function checkView(facts: PluginFacts, n: number | null): Html {
                           <button
                               class="btn"
                               type="button"
-                              ${busy.value !== null || channel === null ? html`disabled` : null}
+                              ${busy.value !== null || channel === null || changingChannel.value === facts.plugin.id ? html`disabled` : null}
                               ${act('plugins.test', facts.plugin.id)}
                           >
                               ${t('plugins.check.test')}

@@ -135,7 +135,8 @@ public static class ApiFixtures
     // subscription.list|runs shared-chain-retrying (HubSpot's handler succeeded, the receiver away, the run to be tried
     // again), shared-chain-failed (the receiver refusing it), subscription.rewind shared-chain and
     // subscription.list|runs shared-chain-sent (the line sent again, and taken), the runs whole each time and, as
-    // -latest, the newest alone.
+    // -latest, the newest alone; last plugin.list, subscription.list and subscription.runs shared-chain-removed (another run
+    // waiting on the forwarder, which was removed meanwhile: the newest run, and as -earlier the one before it).
     //
     // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
     // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
@@ -650,6 +651,7 @@ public static class ApiFixtures
         "plugin.list/settings",
         "plugin.list/shared-chain",
         "plugin.list/shared-chain-granted",
+        "plugin.list/shared-chain-removed",
         "plugin.list/subscriber-before",
         "plugin.list/subscriber-every-kind",
         "plugin.list/subscriber-granted",
@@ -766,6 +768,7 @@ public static class ApiFixtures
         "subscription.list/settings",
         "subscription.list/shared-chain",
         "subscription.list/shared-chain-failed",
+        "subscription.list/shared-chain-removed",
         "subscription.list/shared-chain-retrying",
         "subscription.list/shared-chain-sent",
         "subscription.list/subscriber-before",
@@ -788,6 +791,8 @@ public static class ApiFixtures
         "subscription.runs/shared-chain",
         "subscription.runs/shared-chain-failed",
         "subscription.runs/shared-chain-failed-latest",
+        "subscription.runs/shared-chain-removed-earlier",
+        "subscription.runs/shared-chain-removed-latest",
         "subscription.runs/shared-chain-retrying",
         "subscription.runs/shared-chain-retrying-latest",
         "subscription.runs/shared-chain-sent",
