@@ -40,9 +40,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
 - **What Jason did lands on the HubSpot contact.** A new plugin of Jason's own, `hubspot`, adds one note to the HubSpot
   contact for each message Jason sent, once a read of its status finds it sent, each reply and Jason's verdict on it, each
-  bounce and each opt-out, as soon as Jason writes the fact down. Jason makes that read by itself for a send taken for a
-  named later moment, about a quarter of an hour after it; a message sent at once is noted when a role or a person asks
-  for the read, or when Jason makes one to look into a bounce, and an answer in a thread gets no note.
+  bounce and each opt-out, as soon as Jason writes the fact down. A message sent straight away
+  gets no note until a role or a person asks Jason to check it, or Jason checks it after a bounce; one scheduled for a set
+  time is checked about 15 minutes after that time. An answer in a thread is never noted as a message Jason sent.
   It writes facts and classification, never a reply's text. It changes no field a person set
   and deletes nothing in HubSpot. With `create_contacts` on, it creates a contact only for a message Jason sent, by any
   channel, and makes it at the person's email address, with no note of an earlier opt-out; a bounce, a reply, a verdict
@@ -85,7 +85,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [The Resend email plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/resend-email/README.md).
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
   Pipedrive person for each message Jason sent, once a read of its status finds it sent, each reply and Jason's verdict on
-  it, each bounce and each opt-out, as soon as Jason writes the fact down. Which sends Jason reads by itself, and which
+  it, each bounce and each opt-out, as soon as Jason writes the fact down. Which sends Jason checks by itself, and which
   wait for a role or a person to ask, is as for the HubSpot plugin above. It writes facts and
   classification, never a reply's text. It changes no field a person set, deletes nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, by any
   channel, at the person's email address and with no note of an earlier opt-out, and only where you turn `create_persons`
@@ -224,10 +224,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 ## Upgrading from 0.52.4
 
-- **On a Mac, after dragging Jason over one that is running, run `jason runtime restart`.** Whoever installs by dragging
-  Jason from the disk image over one that is running runs `jason runtime restart` afterwards. Until that restart the old
-  runtime goes on running and the plugins this release replaced do not run, Reply included. An update made by Jason
-  Desktop itself stops and replaces the runtime and needs nothing.
+- **On a Mac, whoever installs by dragging Jason from the disk image over one that is running runs `jason runtime restart`
+  afterwards.** Until that restart the old runtime goes on running and the plugins this release replaced do not run, Reply
+  included.
 - **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
   a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or

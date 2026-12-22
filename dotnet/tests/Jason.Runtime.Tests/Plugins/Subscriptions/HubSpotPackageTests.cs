@@ -1087,10 +1087,15 @@ public sealed class HubSpotPackageTests
         Assert.Contains("jason plugin install hubspot", readme, StringComparison.Ordinal);
         var flat = Regex.Replace(readme, "\\s+", " ");
         Assert.Contains("for each message Jason sent, once a read of its status finds it sent", flat, StringComparison.Ordinal);
+        Assert.Contains("A message sent straight away gets no note until somebody asks Jason to check it; one scheduled for a set time is checked about 15 minutes after that time", flat, StringComparison.Ordinal);
         Assert.Contains("Jason makes that read by itself for a send the provider took for a named later moment", flat, StringComparison.Ordinal);
-        Assert.Contains("(`Dispatcher:DeferredReadGraceSeconds`, 900 seconds unless set)", flat, StringComparison.Ordinal);
+        Assert.Contains("`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set)", flat, StringComparison.Ordinal);
         Assert.Contains("--kind provider_op --operation message.status --input '{\"send\":\"<wi_id of the send>\"}'", flat, StringComparison.Ordinal);
-        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("{\"context\":{\"input\":{\"send\":\"<wi_id of the send>\"}}}", flat, StringComparison.Ordinal);
+        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it is never noted as a message Jason sent.", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("it gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("a note may say the contact wrote back when the thread moved by Jason's own answer", flat, StringComparison.Ordinal);
+        Assert.Contains("Only a send whose status was read and found sent has a line to rewind", flat, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(hubspot_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         Assert.Equal(9, codes.Count);

@@ -4,7 +4,7 @@ This package versions independently of the Jason runtime, under SemVer.
 
 ## 1.1.5
 
-Words only. The README says when a message Jason sent gets its note: once a read of the send's status finds it sent. Jason makes that read by itself for a send taken for a named later moment, about a quarter of an hour after that moment; a message sent at once is noted when a role or a person asks for the read, with the command that does it, or when Jason makes one to look into a bounce; an answer in a thread has no such read and gets no note. It said "for each message Jason sent" with no condition. What the plugin does is unchanged.
+Words only. The README says when a message Jason sent gets its note: once a read of the send's status finds it sent. A message sent straight away gets none until a role or a person asks for that read, with the command that does it and its form for Windows PowerShell 5.1, or until Jason makes one after a bounce; one scheduled for a set time is checked about 15 minutes after that time. It said "for each message Jason sent" with no condition. An answer in a thread is never noted as a message Jason sent, and the README lists one more limit: with a provider whose feed does not say who moved a thread, a note may say the contact wrote back when the thread moved by Jason's own answer. Bringing in earlier sends says that only a send found sent by such a read has a line to rewind. What the plugin does is unchanged.
 
 ## 1.1.4
 

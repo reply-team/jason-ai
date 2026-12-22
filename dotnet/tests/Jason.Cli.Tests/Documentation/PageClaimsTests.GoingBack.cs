@@ -145,8 +145,8 @@ public partial class PageClaimsTests
         ("pipedrive", "1.1.3 sha256:365359be4e3be6bb46fa6c09ed1912ae95a504e4a5dbae6acfc63cfaa41a0378"),
         ("hubspot", "1.1.4 sha256:bb0f930b19bef0e8b33703652ee8dab63a0709944f38917daefddad404c531c4"),
         ("pipedrive", "1.1.4 sha256:394f7264636a74a6148685c21e49f5a53895bf6a0b0af97a5fd5a1755d3a6049"),
-        ("hubspot", "1.1.5 sha256:239f9be603ddf023f43bdf9a36ec92c9ea9bd650348a513405636609d8051361"),
-        ("pipedrive", "1.1.5 sha256:2c9690e26d43d53063fdf8c8c9de08f8d1fd330c9a42d47f1c7c3dc18c9de0ec"),
+        ("hubspot", "1.1.5 sha256:27ff0f81a7d23a677e7b37ad0c58412f533fb70729a6cc6ce893a4f3cf589c5e"),
+        ("pipedrive", "1.1.5 sha256:c498747db14eb61e1d19f276deaf6447bad8558c7d9ac785ef02b0891ae2d175"),
     ];
 
     /// <summary>

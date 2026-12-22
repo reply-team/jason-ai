@@ -22,24 +22,29 @@ it already wrote this fact on that contact, and if not adds one note:
 | `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. Written once a read of the send finds it sent (below). |
 | `provider_send_observed` | A message went in the provider's campaign behind the Jason campaign, read from the account. |
 | `message_bounce_observed` | A message Jason sent bounced: hard or soft, with the provider's own word for it; where the bounce stops the address, that Jason stopped writing to it. |
-| `inbound_reply_observed` | The contact wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does. |
+| `inbound_reply_observed` | The contact wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does ([one limit](#a-line-that-comes-again)). |
 | `reply_classified` | The verdict on a reply: its category, what the reply is, how sure the verdict is, and what is to be done. It is called a verdict recorded by a person where a person recorded it, and Jason's verdict otherwise; one recorded under Jason's chat marker is Jason's, and says it is not a person's own verdict. |
 | `suppression_added` | The address was put on Jason's do-not-contact list. |
 
 The note's moment on the timeline is the fact's own (when the message went, bounced or arrived), and its last line is a
 marker such as `jason:line:jrn_01K…` that the plugin finds the note by when the same line comes again.
 
-**When a sent message is noted.** Its line, `message_sent_observed`, is written when a read of the send's status finds it
-sent, not at the send itself. Jason makes that read by itself for a send the provider took for a named later moment and
-could still cancel, in an active campaign, about a quarter of an hour after that moment
-(`Dispatcher:DeferredReadGraceSeconds`, 900 seconds unless set). A message sent at once, or at a time the provider's own
-schedule chose, is noted when a role or a person asks for that read
-([`message.status`](../../docs/contracts/operations/message.status.md)), or when Jason makes one to look into a bounce. An
-answer in a thread (`conversation.reply`) has no such read, so it gets no note. To ask for the read yourself:
+**When a sent message is noted.** A message sent straight away gets no note until somebody asks Jason to check it; one
+scheduled for a set time is checked about 15 minutes after that time, and again later while it has not gone yet. The exact
+rule: the line `message_sent_observed` is written when a read of the send's status
+([`message.status`](../../docs/contracts/operations/message.status.md)) finds it sent. Jason makes that read by itself for a
+send the provider took for a named later moment and could still cancel, in an active campaign, first
+`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set), and of an email a bounce may be about. Any
+other send, one timed by the provider's own schedule among them, waits for a role or a person to ask. An answer in a thread
+(`conversation.reply`) has no such read, so it is never noted as a message Jason sent. To ask, name the send by its work
+item's id, which `jason workitem list --campaign <cmp_id of the campaign>` shows:
 
 ```sh
 jason workitem create <cmp_id of the campaign> --kind provider_op --operation message.status --input '{"send":"<wi_id of the send>"}'
 ```
+
+Windows PowerShell 5.1 strips the quotes inside the JSON, and the command is refused with nothing made. There, write
+`{"context":{"input":{"send":"<wi_id of the send>"}}}` into a file and pass it with `--file <path>` in place of `--input`.
 
 **What it never does.** It never reads or writes a reply's text: no kind it takes carries one, and the one Runtime API
 operation it calls is `contact.get`, for the address of the person a line names, which every kind but `suppression_added`
@@ -184,8 +189,9 @@ shares its note with the message Jason sent where both lines carry the provider'
 `message_sent_observed`, so it creates no contact: in a campaign whose messages a provider's sequence sends, creating makes
 nothing, and a person gets notes only once their contact exists in HubSpot.
 
-**Bringing in earlier sends.** Sends from before you turned creating on made no contact. To bring them in, do both steps,
-in this order:
+**Bringing in earlier sends.** Sends from before you turned creating on made no contact. Only a send whose status was read and found
+sent has a line to rewind; ask for the read of the others first ([how](#what-it-does)). To
+bring them in, do both steps, in this order:
 
 1. Rewind `message_sent_observed` to the first send you want written, and let it catch up (`jason subscription list`
    shows where the kind stands).
@@ -299,6 +305,9 @@ landed and does not yet show in search; and a retry, if `Subscriptions:RetryBack
 waits by the subscription's wait, and a rewind is your later act. A note written twice says the same true thing twice, on
 a timeline only your team reads.
 
+One more limit is no second note but a wrong one: with a provider whose feed does not say who moved a thread, a note may say
+the contact wrote back when the thread moved by Jason's own answer.
+
 ## Not yet proven against a real HubSpot account
 
 Each of these is what HubSpot's pages do not state, and the one step on a real account that settles it:
@@ -332,7 +341,7 @@ Each of these is what HubSpot's pages do not state, and the one step on a real a
    the one its events give. The check also reads only notes within a day of the fact's own moment: where a send's status
    gives no time, `message_sent_observed` takes the moment the status was read, and if that is more than a day from the
    moment the events give, the two kinds make two notes, each true. Step: send one message through a provider whose
-   events Jason reads, and count the notes.
+   events Jason reads, ask for the read of its status ([how](#what-it-does)), and count the notes.
 10. **The path of the notes search.** The plugin searches a contact's notes at `/crm/v3/objects/notes/search`. HubSpot's
     current search page shows a dated path, `/crm/objects/2026-09/notes/search`, and not the v3 one, while the v3 paths
     the plugin's other requests use (the batch read, creating a contact, creating a note) are on their v3 reference pages.

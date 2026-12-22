@@ -1546,10 +1546,15 @@ public sealed class PipedrivePackageTests
         Assert.Contains("**Proven against a real Pipedrive account for its main path: notes written to real persons.**", opening, StringComparison.Ordinal);
         Assert.Contains("jason plugin install pipedrive", readme, StringComparison.Ordinal);
         Assert.Contains("for each message Jason sent, once a read of its status finds it sent", flat, StringComparison.Ordinal);
+        Assert.Contains("A message sent straight away gets no note until somebody asks Jason to check it; one scheduled for a set time is checked about 15 minutes after that time", flat, StringComparison.Ordinal);
         Assert.Contains("Jason makes that read by itself for a send the provider took for a named later moment", flat, StringComparison.Ordinal);
-        Assert.Contains("(`Dispatcher:DeferredReadGraceSeconds`, 900 seconds unless set)", flat, StringComparison.Ordinal);
+        Assert.Contains("`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set)", flat, StringComparison.Ordinal);
         Assert.Contains("--kind provider_op --operation message.status --input '{\"send\":\"<wi_id of the send>\"}'", flat, StringComparison.Ordinal);
-        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("{\"context\":{\"input\":{\"send\":\"<wi_id of the send>\"}}}", flat, StringComparison.Ordinal);
+        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it is never noted as a message Jason sent.", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("it gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("a note may say the person wrote back when the thread moved by Jason's own answer", flat, StringComparison.Ordinal);
+        Assert.Contains("Only a send whose status was read and found sent has a line to rewind", flat, StringComparison.Ordinal);
         Assert.Contains("The person's email address is sent to Pipedrive in the query of the search request, as Pipedrive's own API asks", flat, StringComparison.Ordinal);
         Assert.Contains("the note goes to the one with the lowest id, every time", flat, StringComparison.Ordinal);
         Assert.Contains("this holds while the persons holding the address do not change", flat, StringComparison.Ordinal);
