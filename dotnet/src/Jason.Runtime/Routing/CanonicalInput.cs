@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jason.Contracts.Channels;
 using Jason.Contracts.Json;
 using Jason.Contracts.Operations;
 using Jason.Runtime.Json;
@@ -514,7 +515,7 @@ public static class CanonicalInput
                 : new JsonArray(new JsonObject
                 {
                     ["channel"] = JsonValue.Create(reachable.Channel),
-                    ["value"] = JsonValue.Create(reachable.Value),
+                    ["value"] = JsonValue.Create(Handed(reachable)),
                     ["primary"] = JsonValue.Create(reachable.IsPrimary),
                 });
         }
@@ -522,6 +523,14 @@ public static class CanonicalInput
         person[ExternalIdsKey] = Pins(pins);
         return person;
     }
+
+    /// <summary>
+    /// The value a plugin is handed for a stored channel. An email address is handed as its key: one stored before the
+    /// marks nobody sees were dropped still holds them, and a plugin compares what it is handed, as it stands, with the key
+    /// of the address its provider holds. Every other value is handed as it is stored.
+    /// </summary>
+    private static string Handed(ContactChannel stored) =>
+        stored.Channel == ChannelRules.Email ? ChannelRules.KeyOfStored(stored.Channel, stored.Value) ?? stored.Value : stored.Value;
 
     private static JsonObject Campaign(Campaign campaign, IReadOnlyDictionary<string, string> pins) => new()
     {
