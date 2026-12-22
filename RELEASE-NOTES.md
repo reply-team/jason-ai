@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.6
+# Jason 0.52.5-rc.7
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -114,7 +114,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   **Unavailable**, **Off** or **Working**, a line saying what is left to do or what happened last, one act (Fix, Set
   up, Update or Open) and **Remove**. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
   value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
-  all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel** and **Send a test**,
+  all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel**, **Change** to name it again, and **Send a test**,
   and **Check**, what its last notification did, and for a subscriber what it writes: each kind with its last run and how
   it ended, a run's history, and **Send earlier facts**, which sends one kind you choose since a day, after a
   confirmation that names the other plugins that kind's chain holds. A subscriber whose last run failed reads **Cannot

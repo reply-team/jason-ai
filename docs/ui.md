@@ -624,18 +624,23 @@ shows the plugin's name, by its manifest's name for one installed, which opens i
 for the others, or the release's id where the catalog was not read; one line of description under it, the manifest's or
 the catalog's, cut with an ellipsis where it is longer, its whole text the line's title; its kind in a person's words (**Outreach** for a provider, **Notifications**, **CRM and data** for a
 subscriber); its state; and its acts. An installed plugin takes one state word, the first that applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
-**Cannot deliver** (its channel's last notification or last test failed, the newer of the two, its channel's binding is refused, a run of a kind it is
-told about failed in it and is tried again, or the last run of such a kind that ended failed in it, until a later run of
+**Cannot deliver** (its channel is on and its last notification or last test failed, the newer of the two, or its binding is refused; a run of a kind it is
+told about failed in it and is tried again; or the last run of such a kind that ended failed in it, until a later run of
 that kind wrote, or had already written, as the plugin's own part of the run's envelope says (a run it skipped ends
-nothing), said with the failure's code), **Unavailable** (the runtime's own word, with its repair), **Off** (its
-channel is switched off, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
+nothing, and neither does one that failed in another plugin, since a failed run answers no envelope that would tell
+whether this one wrote or skipped), said with the failure's code), **Unavailable** (the runtime's own word, with its repair), **Off** (its
+channel is switched off, whatever its last delivery did, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
 not yet allowed makes it wait on you, with four exceptions, each of which it works without: an environment variable,
 which is only another place for a value; a folder to write in; a host its manifest names, where the manifest says
 `any_granted_host` (as ntfy, Microsoft Teams and journal-forwarder do), for which any one host allowed, the manifest's or
-one of your own, is enough, and none allowed is the one thing asked; and the journal kinds it asks to be told about,
+one of your own, is enough, and none allowed is the one thing asked, but of a plugin that has a file to write instead
+(it may add to files, a folder is granted to it, a setting that is no secret and no option names the file) and no address
+set, which is a setting whose key is `url` or ends in `_url`: that one works with no host, as journal-forwarder does
+writing a file alone, and asks for one again once it is given an address; and the journal kinds it asks to be told about,
 once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
-tried again for a kind several plugins are told about, those runs say which plugin failed, and only that one is Cannot deliver; the others, and
-every one while that is not known, say on their own page that a plugin told the same facts failed. One line under
+tried again, that run says which plugin failed, and only that one is Cannot deliver, also where the plugin that failed was
+removed since; the others the kind is told to, and every one while that is not known, say on their row, in place of what
+they write, and on their own page that a plugin told the same facts failed, and which where it is known. One line under
 the description says what is left to do or what happened last, cut as the description is, its whole text the line's
 title, and a mark with the word, under it in a wide window, says **Update x.y.z** where the running release publishes
 a newer package. A package not installed says on that line that it is in this version of Jason, and an entry coming soon
@@ -704,7 +709,8 @@ back each kind allowed by itself). Where you granted `*` for another capability,
 Take back, and each entry it covers says **Allowed by Allow all** with none of its own, since `jason plugin revoke` takes
 one entry and never one a star grants. A host of your own allowed beyond the ones the manifest names is a row of its own
 too. Where the manifest says `any_granted_host`, Access ends with **Allow a host of your own**, a field and Allow, which
-asks `plugin.grant` for the host as typed, as `jason plugin grant <id> --http <host>` does; the page holds no rule of its
+asks `plugin.grant` for the host as typed, as `jason plugin grant <id> --http <host>` does; for a plugin that can write a
+file and has no address set, it says it is needed only where the plugin posts to an address; the page holds no rule of its
 own about what a host is, and a host the verb refuses is said in its words. The page never reads back a value it saved,
 so the field is empty when the page is shown, and its help says to type the host of the address you saved, or, for a
 plugin that takes no settings (ntfy, whose server its channel names), the host of your own server; after you save an
@@ -712,21 +718,27 @@ address on that page, the field holds that address's host, and what you type in 
 again, until the page shown changes: another plugin's page, the list or another screen, or the screen is taken off, as
 when the console asks to be paired again. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
 schema that take a text, a target typed as a number or a text included, each labelled by the schema's `title` for it, else by its key in
-words ("Channel"), and sent under the key itself, what is typed in them kept as a setting's is, and
+words ("Channel"), with the schema's own `description` of it under the field where it has one, and sent under the key itself, what is typed in them kept as a setting's is, and
 **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
-channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
+channel's switch (`notification.enable` and `disable`) and, where its binding has such a field, **Change**: the same
+fields, empty, since the runtime never answers what a binding holds, under the sentence that what is typed replaces what
+the channel is set to now whole, so a field left empty is not kept, nor is a key of the binding written by hand. **Save**
+names it again, as `jason notification name` does, with the switch left as it stands, and the page says to send a test,
+since what **Check** says is of the channel as it was; **Send a test** waits while the fields are open; a refusal leaves the fields open
+with what was typed, and **Cancel** changes nothing. Its **Check** says what its last notification did, and **Send a
 test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with
 its outcome beside the last delivery: the newer of the two is the one said, and a test is said as a test. A subscriber has **What it writes**: each journal kind it is
 told about, in a person's words, the first six and then **See all**, with its state (up to date, how many lines wait,
-held back, tried again), when its last run was and how it ended (written, already written or skipped, with its reason,
-as the plugin's own part of the run's envelope says, or failed with the code of the handler that failed; Not yet while
-it has none) and **History**, its runs (`subscription.runs`). The kinds and the channels' tests are read each time the
+held back, tried again, or held by the plugin whose failure the run waits on, by its name, where that is another), when its last run was and how it ended (written, already written or skipped, with its reason,
+as the plugin's own part of the run's envelope says, or failed with the code of its handler's failure; a run another
+plugin of the chain failed is never said as failed here, but as stopped at that plugin, by its name, with the code, and
+whether this one had handled the line before; Not yet while it has none) and **History**, its runs (`subscription.runs`). The kinds and the channels' tests are read each time the
 list or a plugin's page is shown and each time the console reads the plugins again, whichever screen is shown, so the
 count beside Plugins in the sidebar holds the same facts: as it starts, after a grant, a take back, a reload, a reload
 the journal says was made elsewhere, or the stream opening again after a first read that went unanswered, so a fact
 allowed after the page was drawn, or a window opened afresh, shows without leaving it. Of each kind's runs only the
 newest is read (`subscription.runs` with `limit` 1), and the one before it while what was read decides nothing (a run
-still running, one the plugin skipped), up to five; and only for a kind that moved since its runs were last read, so
+still running, one the plugin skipped, one another plugin failed), up to five; and only for a kind that moved since its runs were last read, so
 a subscriber told about every kind costs one read of its kinds, not one of each, when nothing happened. A read of the
 runs that fails keeps what was known of them until the next. History alone reads a kind's runs whole, for the kind it
 opens. What the last act said, or refused, belongs to the page it was made on: it is gone when the page shown changes,
@@ -734,7 +746,12 @@ and an act that answers after the person went to another page, or Back to the li
 what an act made on it said, and what a removal said, which takes you there;
 **Send earlier facts…** asks which one kind and
 since which day, choosing no kind for you, and only then sends those lines again (`subscription.rewind`, as `jason
-subscription rewind --since` does), saying which other plugins the chosen kind's chain holds, which get them too. The page
+subscription rewind --since` does), saying which other plugins the chosen kind's chain holds, which get them too. After it the page reads the kinds again,
+a second later and then at longer waits, for about two minutes, and just after each moment a run is to be tried again at,
+from which the waits begin afresh, until the lines of every kind sent again are taken, no run of theirs is under way and
+their runs were read, thirty reads at most;
+so the state word, the result and a History left open follow without the page being loaded again. A read of these that is
+refused is made again and says nothing, and nothing is read once the page shown changes. The page
 ends with the package's digest and how it stands against the release.
 
 Every act on the page is a verb a person or an agent can type, and the page changes nothing the verb would not: the

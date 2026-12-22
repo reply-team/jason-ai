@@ -747,6 +747,28 @@ import systemInfoSubscriberEveryKind from '../../../docs/api/fixtures/system.inf
 import subscriptionListSubscriberEveryKind from '../../../docs/api/fixtures/subscription.list/subscriber-every-kind.json';
 import subscriptionRunsSubscriberEveryKind from '../../../docs/api/fixtures/subscription.runs/subscriber-every-kind.json';
 import pluginReloadSubscriberEveryKind from '../../../docs/api/fixtures/plugin.reload/subscriber-every-kind.json';
+import notificationNameBindingInvalid from '../../../docs/api/fixtures/notification.name/binding-invalid.json';
+import pluginListSharedChainRemoved from '../../../docs/api/fixtures/plugin.list/shared-chain-removed.json';
+import subscriptionListSharedChainRemoved from '../../../docs/api/fixtures/subscription.list/shared-chain-removed.json';
+import subscriptionRunsSharedChainRemovedLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-removed-latest.json';
+import subscriptionRunsSharedChainRemovedEarlier from '../../../docs/api/fixtures/subscription.runs/shared-chain-removed-earlier.json';
+import pluginListSharedChain from '../../../docs/api/fixtures/plugin.list/shared-chain.json';
+import pluginListSharedChainGranted from '../../../docs/api/fixtures/plugin.list/shared-chain-granted.json';
+import systemInfoSharedChain from '../../../docs/api/fixtures/system.info/shared-chain.json';
+import pluginSetConfigSharedChainUrl from '../../../docs/api/fixtures/plugin.set_config/shared-chain-url.json';
+import pluginGrantSharedChainHost from '../../../docs/api/fixtures/plugin.grant/shared-chain-host.json';
+import subscriptionListSharedChain from '../../../docs/api/fixtures/subscription.list/shared-chain.json';
+import subscriptionListSharedChainRetrying from '../../../docs/api/fixtures/subscription.list/shared-chain-retrying.json';
+import subscriptionListSharedChainFailed from '../../../docs/api/fixtures/subscription.list/shared-chain-failed.json';
+import subscriptionListSharedChainSent from '../../../docs/api/fixtures/subscription.list/shared-chain-sent.json';
+import subscriptionRewindSharedChain from '../../../docs/api/fixtures/subscription.rewind/shared-chain.json';
+import subscriptionRunsSharedChain from '../../../docs/api/fixtures/subscription.runs/shared-chain.json';
+import subscriptionRunsSharedChainRetryingLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-retrying-latest.json';
+import subscriptionRunsSharedChainRetrying from '../../../docs/api/fixtures/subscription.runs/shared-chain-retrying.json';
+import subscriptionRunsSharedChainFailedLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-failed-latest.json';
+import subscriptionRunsSharedChainFailed from '../../../docs/api/fixtures/subscription.runs/shared-chain-failed.json';
+import subscriptionRunsSharedChainSentLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-sent-latest.json';
+import subscriptionRunsSharedChainSent from '../../../docs/api/fixtures/subscription.runs/shared-chain-sent.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -2498,6 +2520,76 @@ export const fixtures = {
     >,
     'subscription.runs/subscriber-failed-latest': subscriptionRunsSubscriberFailedLatest satisfies Exchange<
         { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'notification.name/binding-invalid': notificationNameBindingInvalid satisfies Exchange<object, ErrorEnvelope>,
+    'plugin.list/shared-chain-removed': pluginListSharedChainRemoved satisfies Exchange<object, PluginRegistry>,
+    'subscription.list/shared-chain-removed': subscriptionListSharedChainRemoved satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/shared-chain-removed-latest': subscriptionRunsSharedChainRemovedLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-removed-earlier': subscriptionRunsSharedChainRemovedEarlier satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'plugin.list/shared-chain': pluginListSharedChain satisfies Exchange<object, PluginRegistry>,
+    'plugin.list/shared-chain-granted': pluginListSharedChainGranted satisfies Exchange<object, PluginRegistry>,
+    'system.info/shared-chain': systemInfoSharedChain satisfies Exchange<object, SystemInfo>,
+    'plugin.set_config/shared-chain-url': pluginSetConfigSharedChainUrl satisfies Exchange<
+        PluginSetConfigRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/shared-chain-host': pluginGrantSharedChainHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'subscription.list/shared-chain': subscriptionListSharedChain satisfies Exchange<object, Page<SubscriptionKind>>,
+    'subscription.list/shared-chain-retrying': subscriptionListSharedChainRetrying satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/shared-chain-failed': subscriptionListSharedChainFailed satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/shared-chain-sent': subscriptionListSharedChainSent satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.rewind/shared-chain': subscriptionRewindSharedChain satisfies Exchange<
+        { kind: string; since: string; actor: ActorRef },
+        SubscriptionKind
+    >,
+    'subscription.runs/shared-chain': subscriptionRunsSharedChain satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-retrying-latest': subscriptionRunsSharedChainRetryingLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-retrying': subscriptionRunsSharedChainRetrying satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-failed-latest': subscriptionRunsSharedChainFailedLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-failed': subscriptionRunsSharedChainFailed satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-sent-latest': subscriptionRunsSharedChainSentLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-sent': subscriptionRunsSharedChainSent satisfies Exchange<
+        { kind: string },
         Page<SubscriptionRun>
     >,
     'plugin.list/subscriber-every-kind': pluginListSubscriberEveryKind satisfies Exchange<object, PluginRegistry>,

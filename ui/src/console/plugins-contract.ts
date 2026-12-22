@@ -110,15 +110,38 @@ export function settingsMissing(plugin: ListedPlugin): string[] {
     return (declaredOf(plugin) ?? []).filter((each) => each.missing).map((each) => each.entry.label);
 }
 
+/** An address by its setting's key, the one word a manifest has for it: `url`, or one that ends in `_url`. */
+const addressKey = /(^|_)url$/i;
+
+/**
+ * What a plugin that can write to a file has been told of where its lines go: whether an address holds a value (a
+ * setting whose key is `url` or ends in `_url`), and whether another setting does that is neither a secret nor an option,
+ * as a file's path is. Null where the runtime does not say its settings, or its manifest has no section for them.
+ */
+export function placesSet(plugin: ListedPlugin): { address: boolean; other: boolean } | null {
+    if (plugin.config?.declared == null) return null;
+    const set = (declaredOf(plugin) ?? []).filter((each) => each.set);
+    return {
+        address: set.some((each) => addressKey.test(each.entry.key)),
+        other: set.some((each) => !addressKey.test(each.entry.key) && !each.entry.secret && !isOption(each.entry)),
+    };
+}
+
 /** One text a binding takes, as the plugin's binding schema declares it. */
 export interface BindingField {
     /** The property's key, which the binding is sent under. */
     name: string;
     /** What a person reads: the property's own title, else its key in words. */
     label: string;
+    /** The property's own description, where the schema has one: the author's words, shown as text only. */
+    help?: string;
     required: boolean;
     values: string[] | null;
 }
+
+/** A schema's text for a property, trimmed; null where it has none, or one that is no text. */
+const wordsOf = (value: unknown): string | null =>
+    typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
 /**
  * Whether a binding schema's property takes a text: its type is `string`, or a list of types holding it, as a target
@@ -142,17 +165,15 @@ export function bindingFields(plugin: ListedPlugin): BindingField[] {
     if (schema === null) return [];
     const properties = (schema['properties'] ?? {}) as Record<
         string,
-        { type?: unknown; enum?: unknown; title?: unknown }
+        { type?: unknown; enum?: unknown; title?: unknown; description?: unknown }
     >;
     const required = Array.isArray(schema['required']) ? (schema['required'] as unknown[]) : [];
     return Object.entries(properties)
         .filter(([, property]) => takesText(property.type))
         .map(([name, property]) => ({
             name,
-            label:
-                typeof property.title === 'string' && property.title.trim() !== ''
-                    ? property.title.trim()
-                    : keyWords(name),
+            label: wordsOf(property.title) ?? keyWords(name),
+            ...(wordsOf(property.description) === null ? {} : { help: wordsOf(property.description)! }),
             required: required.includes(name),
             values: Array.isArray(property.enum)
                 ? property.enum.filter((each): each is string => typeof each === 'string')

@@ -1728,7 +1728,9 @@ still grants nothing and is the same warning. `*` still means the declared hosts
 it shows every grant and the word beside the capabilities, and with no grant nothing is granted. A package that says the
 word asks for more than one that does not: it leaves where its requests may go to the person, and the person's grant is
 all that holds it to that place. It suits a plugin whose host is the person's own, such as a receiver, and a plugin that
-talks to one vendor's API has no use for it.
+talks to one vendor's API has no use for it. The [Plugins page](ui.md#plugins) asks for one host of such a plugin before
+it calls it set up, except of one that adds to a file instead: give the setting that holds the address the key `url`, or
+one that ends in `_url`, so the page can tell whether an address is set.
 A fifth list, `Subscriptions`, grants journal kinds out of those the manifest's `subscriptions`
 declares, by the same rules: `*` admits every declared kind, a kind the manifest does not declare
 admits nothing and is a `grant_unrequested` warning at `grants.subscriptions[i]`, and a declared kind

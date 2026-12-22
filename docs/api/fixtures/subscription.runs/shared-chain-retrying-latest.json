@@ -1,0 +1,39 @@
+{
+  "operation": "subscription.runs",
+  "case": "shared-chain-retrying-latest",
+  "request": {
+    "kind": "suppression_added",
+    "limit": 1
+  },
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "id": "sbr_1",
+        "kind": "suppression_added",
+        "line": "jrn_1",
+        "status": "running",
+        "started_at": "2026-10-16T09:00:00.000Z",
+        "ended_at": null,
+        "handlers": [
+          {
+            "plugin_id": "hubspot",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "succeeded",
+            "duration_ms": 250
+          },
+          {
+            "plugin_id": "journal-forwarder",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "transient",
+            "code": "forwarder_unreachable",
+            "duration_ms": 250
+          }
+        ],
+        "failure": null,
+        "envelope": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

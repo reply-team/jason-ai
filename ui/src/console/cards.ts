@@ -165,7 +165,7 @@ export const passiveWords: readonly string[] = [
     'Show the draft',
     'Hide the draft',
     // The Plugins page's: a plugin's own page opened, the list's back link, what is coming soon and a kind's runs shown or
-    // folded, and the question of which earlier facts to send again opened.
+    // folded, and the question of which earlier facts to send again, or a named channel's empty fields, opened.
     'Set up',
     'Fix',
     'Plugins',
@@ -173,6 +173,7 @@ export const passiveWords: readonly string[] = [
     'See all',
     'Show fewer',
     'Send earlier facts',
+    'Change',
 ];
 
 /**

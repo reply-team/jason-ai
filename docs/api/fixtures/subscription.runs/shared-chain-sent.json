@@ -1,0 +1,78 @@
+{
+  "operation": "subscription.runs",
+  "case": "shared-chain-sent",
+  "request": {
+    "kind": "suppression_added"
+  },
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "id": "sbr_2",
+        "kind": "suppression_added",
+        "line": "jrn_1",
+        "status": "succeeded",
+        "started_at": "2026-10-16T09:00:00.000Z",
+        "ended_at": "2026-10-16T09:01:00.000Z",
+        "handlers": [
+          {
+            "plugin_id": "hubspot",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "succeeded",
+            "duration_ms": 250
+          },
+          {
+            "plugin_id": "journal-forwarder",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "succeeded",
+            "duration_ms": 250
+          }
+        ],
+        "failure": null,
+        "envelope": {
+          "hubspot": {
+            "outcome": "already_written",
+            "contact": "501"
+          }
+        }
+      },
+      {
+        "id": "sbr_1",
+        "kind": "suppression_added",
+        "line": "jrn_1",
+        "status": "failed",
+        "started_at": "2026-10-16T09:00:00.000Z",
+        "ended_at": "2026-10-16T09:00:30.000Z",
+        "handlers": [
+          {
+            "plugin_id": "hubspot",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "succeeded",
+            "duration_ms": 250
+          },
+          {
+            "plugin_id": "journal-forwarder",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "transient",
+            "code": "forwarder_unreachable",
+            "duration_ms": 250
+          },
+          {
+            "plugin_id": "journal-forwarder",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "permanent",
+            "code": "forwarder_refused",
+            "duration_ms": 250
+          }
+        ],
+        "failure": {
+          "plugin_id": "journal-forwarder",
+          "class": "permanent",
+          "code": "forwarder_refused"
+        },
+        "envelope": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

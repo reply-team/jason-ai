@@ -925,7 +925,7 @@ ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
 | **Allow a host of your own**, where the manifest says `any_granted_host` | `jason plugin grant <id> --http <host>`, the host as typed |
 | **History**, **Send earlier facts** on a subscriber | `jason subscription runs` and `jason subscription rewind --since` |
 | **Reload** | `jason plugin reload` |
-| **Name it as a channel**, the channel's switch, **Send a test** | `jason notification name`, `enable` or `disable`, and `test` |
+| **Name it as a channel** and **Change** on a named one, the channel's switch, **Send a test** | `jason notification name`, `enable` or `disable`, and `test` |
 
 Only the package acts and the catalog reads are run by the desktop, since placing a package is the command line's and no
 operation of the runtime's: the page asks it to run its own `jason` for them, install and update from the release feed its settings name, and

@@ -1,0 +1,29 @@
+{
+  "operation": "subscription.list",
+  "case": "shared-chain-retrying",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "kind": "suppression_added",
+        "chain": [
+          "hubspot",
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": "jrn_1",
+        "lag": 1,
+        "waiting_on": [],
+        "in_flight": {
+          "run": "sbr_1",
+          "line": "jrn_1",
+          "started_at": "2026-10-16T09:00:00.000Z",
+          "retry_at": "2026-10-16T09:00:30.000Z"
+        },
+        "rest_until": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

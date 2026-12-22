@@ -423,6 +423,7 @@
 /* The field for a host of the person's own takes the room it is given and no more. */
 .jc-console .harness .plugins-page .pl-line-row > .pl-own {
     flex: 1 1 260px;
+    flex-wrap: nowrap;
     min-width: 0;
 }
 .jc-console .harness .plugins-page .pl-own .inp {
@@ -477,6 +478,10 @@
     gap: 8px 12px;
     align-items: center;
     font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-field-help {
+    grid-column: 2;
+    margin-top: -4px;
 }
 .jc-console .harness .plugins-page .pl-fields select,
 .jc-console .harness .plugins-page .pl-fields input {
