@@ -712,7 +712,9 @@ test('where the package updates itself, the item says so, and once the system in
     // Pressable: an item that names the restart and does nothing leaves the person to find Quit and the menu themselves. It
     // names the runtime, which it stops, as the install's item does.
     assert.deepEqual(menuItemOf({ step: 'idle' }, true, false, '0.49.2'), { label: 'Restart Jason and Its Runtime to Finish the Update to 0.49.2', enabled: true, act: 'restart' });
-    assert.deepEqual(menuItemOf({ step: 'idle' }, true, true, '0.49.2'), { label: 'Check for Updates…', enabled: true, act: 'check' }, 'electron-updater’s own steps stand where it installs');
+    // On macOS, where electron-updater installs, a version dragged over a running earlier runtime is finished first.
+    assert.deepEqual(menuItemOf({ step: 'idle' }, true, true, '0.49.2'), { label: 'Restart Jason and Its Runtime to Finish the Update to 0.49.2', enabled: true, act: 'restart' });
+    assert.deepEqual(menuItemOf({ step: 'idle' }, true, true, null), { label: 'Check for Updates…', enabled: true, act: 'check' }, 'electron-updater’s own steps stand where nothing waits');
 });
 
 test('the deb’s restart stops the runtime the old build runs before Jason starts again, and leaves Jason as it is when that runtime does not stop', async () => {

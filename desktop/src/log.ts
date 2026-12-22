@@ -79,6 +79,10 @@ export const templates = {
     machine_setup_later: 'jason install ran at {Why} and found the update lock held; it is run again at the next start',
     machine_setup_unrecorded: 'The record that jason install ran for {Version} could not be written',
     machine_setup_runtime: 'A runtime answered before jason install ran at {Why}, or a start was owed, and none after it; one was started again {Started}',
+    // The earlier version's runtime a start on macOS finds running under a new application (update-earlier-runtime.ts).
+    earlier_runtime_asked: 'The runtime is still {RuntimeVersion} under the application {BundleVersion}; the person was asked to restart it: {Answer}',
+    earlier_runtime_silent: 'The run file names a runtime {RuntimeVersion} of this application, {BundleVersion}, that did not answer; nobody was asked, and the set-up is held',
+    earlier_runtime_kept: 'The earlier runtime was to be restarted and did not stop: {Outcome}; the set-up is held',
     // The note that a start is owed (docs/release-and-update.md §9), paid at a start where the set-up did not run.
     start_owed_paid: 'A start was owed and no runtime answered; one was started from the carried jason {Started}',
     // The carried jason.exe put back from the updater's store at a start (docs/release-and-update.md §7).

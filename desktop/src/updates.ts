@@ -25,7 +25,7 @@
  */
 
 import { nextCheckDelay } from './backoff.ts';
-import { compareVersions } from './host-version.ts';
+import { comesBefore, compareVersions } from './host-version.ts';
 import { itemKeys, keyWords } from './keybindings.ts';
 import type { Timers } from './attention.ts';
 import type { Logger } from './log.ts';
@@ -95,13 +95,14 @@ export interface MenuItem {
 /**
  * The one menu item the updater shows: the next step the person can take, or what is under way; in a build that is not
  * installed none, and where electron-updater is not active (`FeedUpdater.isUpdaterActive`) none either: the package's
- * updates come with the system's. Where the system installed a new version under the running window (`moved`, the
- * version the package's version.json names now), the item offers the restart, the desktop's own and not the updater's:
- * the runtime the old build runs stopped and Jason started again, whose start finishes that update (`restartForPackage`).
+ * updates come with the system's. Where a version is in place and its update is not finished (`moved`: the one the system
+ * installed under the deb's window, or the one running while its own runtime is still an earlier version, on the deb and
+ * on macOS), the item offers the restart, the desktop's own and not the updater's: the runtime the old build runs stopped
+ * and Jason started again, whose start finishes that update (`restartForPackage`). It comes before the updater's own steps.
  */
 export function menuItemOf(state: UpdateState, installed: boolean, active: boolean, moved: string | null = null): MenuItem {
     if (!installed) return { label: 'Updates Come to an Installed Build', enabled: false, act: null };
-    if (!active && moved !== null) return { label: `Restart Jason and Its Runtime to Finish the Update to ${moved}`, enabled: true, act: 'restart' };
+    if (moved !== null) return { label: `Restart Jason and Its Runtime to Finish the Update to ${moved}`, enabled: true, act: 'restart' };
     if (!active) return { label: 'Updates Come Through the Package', enabled: false, act: null };
     switch (state.step) {
         case 'idle':
@@ -311,16 +312,34 @@ export function restartOnce(deps: PackageRestartDeps): () => Promise<void> {
 export function packageMovedTo(form: LinuxPackage | null, running: string | null, onDisk: string | null, runtime: { version: string | null; ours: boolean } | null = null): string | null {
     if (form?.form !== 'deb' || running === null) return null;
     if (onDisk !== null && onDisk !== running) return onDisk;
-    const bare = (version: string) => version.split('+')[0] ?? version;
-    return runtime?.ours === true && runtime.version !== null && compareVersions(bare(runtime.version), bare(running)) < 0 ? running : null;
+    return runtimeBehind(running, runtime);
 }
 
-/** The question the restart item's key asks first, as the install's does: the restart ends a running turn. */
-export function restartQuestion(version: string): { type: 'question'; message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number } {
+/**
+ * Pure: the version running, where the runtime this application's own `jason` started still runs an earlier one, so a
+ * restart finishes the update to it; null for a runtime of this version or a newer one, another installation's, and none
+ * known. The deb's, and on macOS that of an application dragged over the old one (`update-earlier-runtime.ts`).
+ */
+export function runtimeBehind(running: string | null, runtime: { version: string | null; ours: boolean } | null): string | null {
+    return running !== null && runtime?.ours === true && runtime.version !== null && comesBefore(runtime.version, running) ? running : null;
+}
+
+/**
+ * What a restart of the runtime does to its work under way, as the questions asked on macOS say it (`docs/work-execution.md`,
+ * "Stopping and restarting"): the stop kills no agent's run, which reports to the next runtime or is tried again, and an act
+ * at a provider whose answer was lost is settled by its operation's own rule, which may leave it to a person.
+ */
+export const workUnderWay = 'work in progress goes on, is tried again or waits for you';
+
+/** The question the restart item's key asks first, as the install's does: the restart ends a running turn. On macOS the person put the version there. */
+export function restartQuestion(version: string, platform: NodeJS.Platform = 'linux'): { type: 'question'; message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number } {
     return {
         type: 'question',
         message: `Restart Jason and its runtime to finish the update to Jason ${version}?`,
-        detail: 'The runtime stops first, which ends a running turn and the work in progress, and Jason starts again on the version your system installed.',
+        detail:
+            platform === 'darwin'
+                ? `Jason and its runtime start again on the version you installed. That ends a running turn; other ${workUnderWay}.`
+                : 'The runtime stops first, which ends a running turn and the work in progress, and Jason starts again on the version your system installed.',
         buttons: ['Restart', 'Not Now'],
         defaultId: 1,
         cancelId: 1,

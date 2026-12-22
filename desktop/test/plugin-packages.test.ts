@@ -35,7 +35,7 @@ function recordingCli(answer: (args: readonly string[]) => CliResult, gate?: (ar
 
 const printed = (value: unknown, exit = 0): CliResult => ({ exit, stdout: `${JSON.stringify(value)}\n`, stderr: '' });
 
-function setupOn(b: Bench, cli: Cli, options: { feed?: string | null; log?: Logger } = {}) {
+function setupOn(b: Bench, cli: Cli, options: { feed?: string | null; log?: Logger; over?: Partial<ConstructorParameters<typeof Setup>[0]> } = {}) {
     const log = options.log ?? memoryLog();
     return new Setup({
         paths: b.paths,
@@ -47,6 +47,7 @@ function setupOn(b: Bench, cli: Cli, options: { feed?: string | null; log?: Logg
         bundleVersion: '0.52.5',
         runtimeVersion: () => '0.52.5',
         settings: () => ({ feed: options.feed ?? null, skillsDeployedFor: null, theme: null }),
+        ...options.over,
     });
 }
 
@@ -274,4 +275,30 @@ test('the id reaches the jason executable as one argument of its own, through th
         b.record().filter((entry) => entry.name === 'jason').map((entry) => entry.args),
         [['plugin', 'install', 'journal-forwarder']],
     );
+});
+
+test('while the runtime is still the earlier version, Install and Update are refused with the restart to make and run nothing; Remove, the catalog and an entry are what they were', async (t) => {
+    // The packages the carried jason places are this version's, and the earlier runtime refuses them: the plugin replaced
+    // would fail until the runtime is restarted.
+    const b = bench(t);
+    const { cli, ran } = recordingCli(answers);
+    let held: string | null = '0.52.5';
+    const setup = setupOn(b, cli, { over: { runtimeVersion: () => '0.52.4+14315ba2', packagesHeld: () => held } });
+    const refusal = {
+        error: {
+            code: 'runtime_restart_owed',
+            message:
+                "Jason’s runtime is still 0.52.4, and the plugins this application places are for Jason 0.52.5. Choose Restart Jason and Its Runtime to Finish the Update to 0.52.5 in the desktop's Jason menu, or in the menu of its icon in the tray, then try again.",
+            retryable: true,
+        },
+    };
+    assert.deepEqual(await setup.installPlugin('hubspot'), refusal);
+    assert.deepEqual(await setup.updatePlugins(), refusal);
+    assert.deepEqual(await setup.updatePlugins('slack'), refusal);
+    assert.deepEqual(ran, []);
+    assert.deepEqual(await setup.pluginCatalog(), catalog);
+    assert.deepEqual(await setup.pluginInfo('hubspot'), info);
+    assert.deepEqual(await setup.removePlugin('slack'), removed);
+    held = null;
+    assert.deepEqual(await setup.installPlugin('hubspot'), installed);
 });

@@ -226,15 +226,40 @@ export function actBox(act: 'pause' | 'resume' | 'unblock' | 'delete' | 'force' 
     }
 }
 
+/** What a box listens to on its window. */
+interface BoxWindow {
+    once(event: 'hide', listener: () => void): unknown;
+    once(event: 'close', listener: () => void): unknown;
+    removeListener(event: 'hide', listener: () => void): unknown;
+    removeListener(event: 'close', listener: () => void): unknown;
+}
+
+/**
+ * What ends a box with its window: the window hidden or closed. On macOS `hide` is not listened to: Electron says it there
+ * for a window another one merely covers (`windowDidChangeOcclusionState` in its `electron_ns_window_delegate.mm`), and a
+ * box must not go because the person looked at something else first; a window hidden or closed there ends the sheet on it
+ * itself, which answers its cancel button.
+ */
+export const boxEnds =
+    (platform: NodeJS.Platform) =>
+    (window: BoxWindow, abort: () => void): (() => void) => {
+        if (platform !== 'darwin') window.once('hide', abort);
+        window.once('close', abort);
+        return () => {
+            window.removeListener('hide', abort);
+            window.removeListener('close', abort);
+        };
+    };
+
 /**
  * Asks the person on the window with a box: yes only for its first button, and no where there is no window to ask on.
- * A box is closed when its window is hidden or closed (`gone` says when, and answers how to stop listening), and a box
- * closed so is a no whatever it answered, so no box waits unseen while the card's acts are held for it.
+ * A box is closed when its window is hidden or closed (`gone` says when, and answers how to stop listening; `boxEnds` is
+ * main's), and a box closed so is a no whatever it answered, so no box waits unseen while the card's acts are held for it.
  */
-export async function askBox<Window>(
+export async function askBox<Window, Box>(
     window: Window | null,
-    show: (window: Window, options: ReplyBox, signal: AbortSignal) => Promise<{ response: number }>,
-    options: ReplyBox,
+    show: (window: Window, options: Box, signal: AbortSignal) => Promise<{ response: number }>,
+    options: Box,
     gone: (window: Window, abort: () => void) => () => void = () => () => undefined,
 ): Promise<boolean> {
     if (window === null) return false;

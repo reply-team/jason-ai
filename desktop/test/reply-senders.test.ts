@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { loggedCli } from '../src/installation.ts';
 import { fileLogger, type Logger } from '../src/log.ts';
@@ -13,6 +14,7 @@ import {
     senderWords,
     actBox,
     askBox,
+    boxEnds,
     belowMinimumSentence,
     isOpenableLink,
     isReplyId,
@@ -398,6 +400,31 @@ test('the boxes are the main process’s own: they name the sender as the list d
     assert.equal(listening.size, 0);
     assert.equal(await askBox('window', answering(0), actBox('delete', mailbox), gone), true, 'a box answered while its window stays is the answer');
     assert.equal(listening.size, 0);
+});
+
+test('on macOS a box outlives a window that is only covered: Electron says hide for one another window covers, so there close alone ends it; elsewhere hide does too', async () => {
+    const mailbox = { channel: 'email', name: 'Made-up Sales', address: 'sales@example.test' };
+    for (const [platform, ends] of [['darwin', ['close']], ['win32', ['close', 'hide']], ['linux', ['close', 'hide']]] as const) {
+        for (const said of ['hide', 'close'] as const) {
+            const window = new EventEmitter();
+            let answer: (button: number) => void = () => undefined;
+            const asked = askBox(
+                window,
+                (_window, _options, signal) =>
+                    new Promise<{ response: number }>((resolve) => {
+                        answer = (response) => resolve({ response });
+                        signal.addEventListener('abort', () => resolve({ response: 0 }));
+                    }),
+                actBox('delete', mailbox),
+                boxEnds(platform),
+            );
+            assert.deepEqual(window.eventNames().sort(), ends, platform);
+            window.emit(said);
+            answer(0);
+            assert.equal(await asked, !(ends as readonly string[]).includes(said), `${said} on ${platform}`);
+            assert.deepEqual(window.eventNames(), [], 'the listeners go with the box');
+        }
+    }
 });
 
 test('an id is held to Reply’s shape and a LinkedIn account’s name to one plain line of up to a hundred characters', () => {

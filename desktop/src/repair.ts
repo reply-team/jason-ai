@@ -37,6 +37,8 @@ export interface RepairDeps {
     cli: Cli;
     /** Loads the new link into the window. */
     load(link: string): Promise<void>;
+    /** Leaves the runtime's page for one of the window's own, before a link is loaded anew (`loadAnew`). */
+    leave?(): Promise<void>;
     log: Logger;
     clock?: () => number;
     /** Told of every pairing that succeeded, the menu's Reload's included. */
@@ -62,6 +64,7 @@ export class Repairer {
     private paired: RunIdentity | null = null;
     private gone = false;
     private busy = false;
+    private under: Promise<unknown> = Promise.resolve();
     private failedAt: number | null = null;
     private handle: NodeJS.Timeout | null = null;
 
@@ -100,15 +103,35 @@ export class Repairer {
         return now === null ? 'gone' : this.pair(now);
     }
 
-    private async pair(now: RunIdentity): Promise<Look> {
+    /**
+     * Pairs again and loads the page anew, for a page replaced on disk under the window: a pairing link differs from the open
+     * page after its # alone, so on the same port it loads nothing by itself. The page is left only once there is a link to go
+     * to; a load that then fails is tried again on a later look. A pairing under way ends first.
+     */
+    async loadAnew(): Promise<Look> {
+        await this.under;
+        if (this.busy) return 'busy';
+        const now = runIdentity(this.deps.readRunFile());
+        return now === null ? 'gone' : this.pair(now, true);
+    }
+
+    private pair(now: RunIdentity, anew = false): Promise<Look> {
+        const under = this.pairing(now, anew);
+        this.under = under.catch(() => undefined);
+        return under;
+    }
+
+    private async pairing(now: RunIdentity, anew: boolean): Promise<Look> {
         this.busy = true;
         try {
             const pair = await this.deps.cli.run(['ui', 'pair']);
             const link = pair.exit === 0 ? pairingLink(pair.stdout, now.origin) : null;
             if (link === null) return this.failed(now, pair.exit);
             try {
+                if (anew) await this.deps.leave?.();
                 await this.deps.load(link);
             } catch {
+                if (anew) this.paired = null;
                 // The navigation failed (the runtime went between the run file and the load): the window keeps what it
                 // shows, and the pairing waits half a minute like one the CLI refused. -1 is the start's own word for
                 // a load that failed.

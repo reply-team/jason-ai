@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.8
+# Jason 0.52.5-rc.9
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -224,9 +224,17 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 ## Upgrading from 0.52.4
 
-- **On a Mac, whoever installs by dragging Jason from the disk image over one that is running runs `jason runtime restart`
-  afterwards.** Until that restart the old runtime goes on running and the plugins this release replaced do not run, Reply
-  included.
+- **On a Mac, after you drag the new Jason over the old one, Jason asks to restart its runtime.** This is so even when
+  Jason's window is closed, because its runtime goes on in the background. The question comes when the new Jason first
+  opens, before it sets anything up. **Restart** finishes the update. **Later** leaves the old runtime running with the
+  plugins it has and sets up nothing of this release, and the question comes again at the next start; a part of the
+  runtime not used before the drag may fail until then. `jason runtime restart` in a terminal does it by hand. Until the
+  restart, do not run `jason plugin install`, `jason plugin update` or `jason update apply --finish`, and let no agent run
+  them: they place this release's packages under the old runtime, which refuses them. If one was run, `jason runtime
+  restart` mends it. A runtime of an earlier version that shares the data directory but was started from another `jason`,
+  a second Jason.app or a command-line install in a folder of its own, is not asked about on any system: it goes on
+  running, may refuse the plugins this release places, and those run again after `jason runtime restart`.
+  [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
 - **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
   a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or

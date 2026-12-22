@@ -160,7 +160,8 @@ test('the system screen’s sentence names Check for Updates when the runtime is
 });
 
 test('the system screen’s sentence names the restart when the runtime is the desktop’s own older build, which no update of the desktop replaces', () => {
-    // Jason dragged from its disk image over a running one: the application is the new one already, so its check finds nothing.
+    // The file replaced by hand under its running runtime: the application is the new one already, so its check finds nothing.
+    // Where the start offers the restart item, on the deb and on macOS, the sentence names it too (update-earlier-runtime.test.ts).
     for (const [runtime, bundle] of [['0.52.4', '0.52.5'], ['0.52.5-rc.7+7a5ceb70', '0.52.5']] as const) {
         const sentence = versionsDifferSentence(runtime, bundle, true, 'Cmd+Shift+D') ?? '';
         assert.match(sentence, /Run `jason runtime restart` to bring them to one version\./, runtime);
