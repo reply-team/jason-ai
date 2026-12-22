@@ -2811,7 +2811,7 @@ System.CommandLine 2.0.12
   Copyright: © Microsoft Corporation. All rights reserved.
   Source: https://github.com/dotnet/dotnet
 
-YamlDotNet 18.1.0
+YamlDotNet 18.1.2
   Licence: MIT
   Copyright: Copyright (c) Antoine Aubry and contributors
   Source: https://github.com/aaubry/YamlDotNet
@@ -2975,7 +2975,7 @@ Used by:
   Microsoft.Extensions.Options 10.0.12
   Microsoft.Extensions.Primitives 10.0.12
   System.CommandLine 2.0.12
-  YamlDotNet 18.1.0
+  YamlDotNet 18.1.2
 
 MIT License
 
