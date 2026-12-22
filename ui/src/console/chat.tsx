@@ -1914,8 +1914,8 @@ export function ChatPanel({ chatId, headed = false }: { chatId: string; headed?:
                 )}
                 {setup.value && !host && held.length === 0 && !aiCard && (
                     <div className="note am">
-                        No AI host that drives the chat was found on this machine. Connect lists the hosts and installs
-                        one.{' '}
+                        No AI host that drives the chat was found on this machine. Connect lists the hosts and says how
+                        to get one.{' '}
                         <button className="btn sm" type="button" onClick={() => here().dock.show('connect')}>
                             Connect
                         </button>
