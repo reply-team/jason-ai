@@ -20,6 +20,7 @@
  */
 
 import { posix, win32 } from 'node:path';
+import { runtimeAway } from './ipc.ts';
 import type { PlaceIcon } from './open-in-icons.ts';
 import type { JasonOnPath } from './path-command.ts';
 
@@ -413,7 +414,7 @@ function cliCode(stdout: string): string | null {
 function terminalRefusal(answer: { exit: number; stdout: string; stderr: string }): string {
     // A usage error is said on stderr, its first line the sentence; a refusal is the JSON of its error on stdout.
     const usage = answer.exit === 2 ? (answer.stderr.split(/\r?\n/)[0] ?? '').trim() : '';
-    return answer.exit === 3 ? "Jason's runtime is not running." : (cliSentence(answer.stdout) ?? (usage === '' ? null : usage) ?? 'A terminal could not be opened.');
+    return answer.exit === 3 ? runtimeAway : (cliSentence(answer.stdout) ?? (usage === '' ? null : usage) ?? 'A terminal could not be opened.');
 }
 
 export class OpenIn {
@@ -428,7 +429,7 @@ export class OpenIn {
         if (campaignId !== undefined && campaignId !== null) {
             if (typeof campaignId !== 'string' || !campaignIdShape.test(campaignId)) return { refused: 'That is not an agent this desktop knows.' };
             const answer = await this.#deps.cli.run(['campaign', 'get', campaignId]);
-            if (answer.exit === 3) return { refused: "Jason's runtime is not running." };
+            if (answer.exit === 3) return { refused: runtimeAway };
             if (answer.exit !== 0 && cliCode(answer.stdout) === 'not_found') return { refused: 'That agent is not in this installation.' };
             let path: unknown;
             try {
@@ -581,7 +582,7 @@ export class OpenIn {
             // the harness root is also its working folder: it can find no project there.
             const answer = await deps.cli.run(['session', 'open', ...deps.terminalFlags(target, scope)], scope === null ? { cwd: folder } : undefined);
             if (answer.exit !== 0) {
-                refusal = { refused: cliSentence(answer.stdout) ?? (answer.exit === 3 ? "Jason's runtime is not running." : 'A terminal could not be opened.') };
+                refusal = { refused: cliSentence(answer.stdout) ?? (answer.exit === 3 ? runtimeAway : 'A terminal could not be opened.') };
             }
         } else if (target === 'files') {
             const program = fileManager(deps.probes);
