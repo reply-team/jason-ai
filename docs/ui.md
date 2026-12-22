@@ -613,24 +613,24 @@ here: they are the **Notifications** section of Settings.
 ## Plugins
 
 **Plugins** is a place of its own in the console's sidebar, after Accounts, with the number of installed plugins that
-give you a reason to act: one the running release publishes newer, and one that reads **Cannot deliver**, set up and
-stopped working, each counted once. A plugin only not set up yet is not counted, nor one Unavailable or Off, and where
-none is counted no number shows; the list's **Installed** heading says the same number as **n need you**. Its list shows every installed plugin by its manifest's name, its kind in a person's words (**Outreach** for
+wait on you: one whose state word is **Needs setup**, **Cannot deliver** or **Unavailable**, and one the running
+release publishes newer, a plugin that is both counted once; where none waits no number shows, and the list's
+**Installed** heading says the same number as **n need you**. Its list shows every installed plugin by its manifest's name, its kind in a person's words (**Outreach** for
 a provider, **Notifications**, **CRM and data** for a subscriber) and its version, with one state word, the first that
-applies: **Not set up** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
+applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
 **Cannot deliver** (its channel's last notification or last test failed, the newer of the two, its channel's binding is refused, a run of a kind it is
 told about failed in it and is tried again, or the last run of such a kind that ended failed in it, until a later run of
 that kind wrote, or had already written, as the plugin's own part of the run's envelope says (a run it skipped ends
 nothing), said with the failure's code), **Unavailable** (the runtime's own word, with its repair), **Off** (its
 channel is switched off, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
-not yet allowed makes it Not set up, with four exceptions, each of which it works without: an environment variable,
+not yet allowed makes it wait on you, with four exceptions, each of which it works without: an environment variable,
 which is only another place for a value; a folder to write in; a host its manifest names, where the manifest says
 `any_granted_host` (as ntfy, Microsoft Teams and journal-forwarder do), for which any one host allowed, the manifest's or
 one of your own, is enough, and none allowed is the one thing asked; and the journal kinds it asks to be told about,
 once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
 tried again for a kind several plugins are told about, those runs say which plugin failed, and only that one is Cannot deliver; the others, and
 every one while that is not known, say on their own page that a plugin told the same facts failed. The list is in the
-order of those words, Not set up first. A line under the word says what is left to do or what happened last, and a mark says **Update x.y.z**
+order of those words, Needs setup first. A line under the word says what is left to do or what happened last, and a mark says **Update x.y.z**
 where the running release publishes a newer package. Each row has one act: **Set up**, **Fix** or **Open** opens the
 plugin's own page, **Turn on** switches its channel on, and **Update** brings it to the release's version. The head
 carries **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line saying how many plugins are
@@ -646,7 +646,7 @@ window: for a package the running release publishes, the README it carries in th
 the tree of that release's own tag (`v<version>`, a candidate's included), and in `main` only for a build that is no
 release, such as one from a checkout; with the manifest's homepage beside it as **Website** where that is another place
 (Reply's is reply.io); for any other
-package, the `https` address its manifest gives. Then its sections, numbered as steps while it is not set up, in the order its
+package, the `https` address its manifest gives. Then its sections, numbered as steps while it needs setup, in the order its
 kind draws them: a provider's are Settings, Options and Access; a notification plugin's are Settings, Options, Access,
 Notifications to and Check; a subscriber's are What it writes, Options, Settings and Access. **Settings** lists what the manifest declares under `config` ([plugins.md](plugins.md) §3), each with its
 label and help, whether it is required, and whether it is set: **Save** or **Replace** gives it the text typed in its

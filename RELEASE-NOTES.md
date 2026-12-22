@@ -105,12 +105,11 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
 - **A Plugins page takes a plugin from its installation to a working channel.** The console, in Jason Desktop and in a
-  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that give you a reason
-  to act: an update the release publishes, or a plugin that reads **Cannot deliver**; a plugin only not set up yet is not
-  counted, and none shows no number. The list shows each installed plugin with one state word, **Not set up**, **Cannot
-  deliver**, **Unavailable**, **Off** or **Working**, in that order, a line saying what is left to do or what happened
-  last, and one act: Set up, Fix, Open, Turn on or Update. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
-  value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
+  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you, by
+  their state or for an update the release publishes. The list shows each installed plugin with one state word, **Needs
+  setup**, **Cannot deliver**, **Unavailable**, **Off** or **Working**, in that order, a line saying what is left to do
+  or what happened last, and one act: Set up, Fix, Open, Turn on or Update. A plugin's own page walks through its
+  **Settings** (**Save**, **Replace** and **Clear**; a value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
   all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel** and **Send a test**,
   and **Check**, what its last notification did, and for a subscriber what it writes: each kind with its last run and how
   it ended, a run's history, and **Send earlier facts**, which sends one kind you choose since a day, after a

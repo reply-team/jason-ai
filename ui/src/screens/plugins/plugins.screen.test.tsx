@@ -136,17 +136,17 @@ async function openPlugin(name: string, id?: string): Promise<HTMLElement> {
 }
 
 describe('the sidebar', () => {
-    it('has Plugins after Accounts, with the number of plugins a person has a reason to act on', async () => {
+    it('has Plugins after Accounts, with the number of plugins that wait on the person', async () => {
         inDesktop();
-        // CRM notes, which the release publishes newer; Team chat, not set up yet, is not counted.
+        // Team chat, which needs setup, and CRM notes, working, which the release publishes newer.
         await waitFor(() =>
             expect(
                 within(menu())
                     .getByRole('button', { name: /^Plugins/ })
                     .querySelector('.count')?.textContent,
-            ).toBe('1'),
+            ).toBe('2'),
         );
-        expect(pluginsRow().querySelector('.count')?.getAttribute('aria-label')).toBe('1 waiting on you');
+        expect(pluginsRow().querySelector('.count')?.getAttribute('aria-label')).toBe('2 waiting on you');
         const names = within(menu())
             .getAllByRole('button')
             .map((each) => words(each).replace(/ \d+$/, ''));
@@ -155,16 +155,15 @@ describe('the sidebar', () => {
 });
 
 describe('the list', () => {
-    it('puts the plugin not set up first, says what is left to do, and marks a newer version', async () => {
+    it('puts the plugin that needs setup first, says what it waits on, and marks a newer version', async () => {
         inDesktop();
         await openPlugins();
-        expect(words(page())).toContain('What Jason is connected to, and how each connection stands.');
         const items = within(page())
             .getAllByRole('listitem')
             .map((each) => each.querySelector('.pl-name')?.textContent);
         expect(items).toEqual(['Team chat', 'CRM notes']);
         const chat = row('Team chat');
-        expect(within(chat).getByText('Not set up')).toBeTruthy();
+        expect(within(chat).getByText('Needs setup')).toBeTruthy();
         expect(words(chat)).toContain('Notifications · 1.0.1');
         expect(words(chat)).toContain('Left to do: allow it to reach chat.example.org.');
         expect(within(chat).getByRole('button', { name: 'Set up' })).toBeTruthy();
@@ -173,8 +172,8 @@ describe('the list', () => {
         expect(within(crm).getByText('Update 1.0.3')).toBeTruthy();
         expect(words(crm)).toContain('CRM and data · 1.0.2');
         expect(words(crm)).toContain('Writes 3 kinds of facts. Nothing is waiting.');
-        // The one counted is CRM notes, for its update; Team chat is only not set up.
-        expect(words(page().querySelector('.pl-hd')!)).toBe('Installed 1 needs you');
+        // Both are counted: Team chat for its setup, CRM notes for its update.
+        expect(words(page().querySelector('.pl-hd')!)).toBe('Installed 2 need you');
     });
 
     it('says when the plugins were loaded and that the last reload was accepted, and reloads them', async () => {
@@ -425,7 +424,7 @@ describe('the package acts and the catalog, by the desktop', () => {
     });
 });
 
-describe('a plugin not set up', () => {
+describe('a plugin that needs setup', () => {
     it('lists what it asks for as sentences, and allows a host and takes it back', async () => {
         const { fake, desktop } = inDesktop();
         fake.answer('plugin.grant', 'plugin.grant/plugins-page-chat-host').answer(
@@ -522,14 +521,14 @@ describe('an installation the old desktop cards set up', () => {
             expect(words(row(name)), name).not.toContain('Left to do');
         }
         const forwarder = row('Journal forwarder');
-        expect(within(forwarder).getByText('Not set up')).toBeTruthy();
+        expect(within(forwarder).getByText('Needs setup')).toBeTruthy();
         // One thing left to do, and only that: no setting, no host and no channel.
         expect(words(forwarder)).toMatch(
             / Left to do: allow it to be told the \d+ kinds of facts it asks for\. Set up$/,
         );
-        // A plugin only not set up is no reason to act: nothing is counted, so no number shows, here or in the sidebar.
-        expect(words(page().querySelector('.pl-hd')!)).toBe('Installed');
-        expect(pluginsRow().querySelector('.count')).toBeNull();
+        // The forwarder alone waits: the release publishes none of the four, so none is counted for an update.
+        expect(words(page().querySelector('.pl-hd')!)).toBe('Installed 1 needs you');
+        expect(pluginsRow().querySelector('.count')?.textContent).toBe('1');
     });
 
     it('links a plugin that takes no settings to its guide, in that step as in the header', async () => {
