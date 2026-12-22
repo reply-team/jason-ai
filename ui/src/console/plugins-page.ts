@@ -52,6 +52,7 @@ import {
     type PluginState,
     type Standing,
 } from './plugins-model';
+import { pluginChatOffer } from './plugins-chat';
 import { packageActs, refused } from './plugins-seam';
 import { kindRuns, pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
 import { info } from '../shell/shell';
@@ -996,6 +997,7 @@ export function pluginsView(): Html {
                 <h1>${t('plugins.title')}</h1>
                 <p>${t('plugins.lede')}</p>
             </div>
+            ${pluginChatOffer()}
             <div class="pl-acts">
                 ${
                     update !== null && behind > 0
