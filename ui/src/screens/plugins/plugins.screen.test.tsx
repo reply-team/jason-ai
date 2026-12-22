@@ -5,7 +5,7 @@ import { session } from '../../api/session';
 import { Console } from '../../console/console';
 import { attention } from '../../console/needs';
 import * as consoleCampaigns from '../../console/campaigns';
-import { draftsHeld, resetPluginsPage } from '../../console/plugins-page';
+import { draftsHeld, hostHeld, resetPluginsPage } from '../../console/plugins-page';
 import { chats, lines, setup, setupError } from '../../console/state';
 import { activatePlugins } from '../../platform/plugin';
 import { mode } from '../../platform/mode';
@@ -857,6 +857,38 @@ describe('an installation the old desktop cards set up, with Slack named as no c
         expect(field('Bearer token').value).toBe('');
     });
 
+    it('drops the host typed in the field for one of the person’s own when the pairing is lost and the console is shown again', async () => {
+        inDesktop(stubDesktop(), 'desktop-cards-unnamed');
+        await openOwn('Journal forwarder', 'journal-forwarder');
+        const own = () => within(section('Access')).getByRole('group', { name: 'Allow a host of your own' });
+        fireEvent.input(within(own()).getByLabelText<HTMLInputElement>('Host'), {
+            target: { value: 'pasted.example.org' },
+        });
+        expect(hostHeld()).toBe(true);
+        // Taken off for Pair again: the host goes at once, as a field's draft does, not when the screen is shown again.
+        flush(() => void (session.token.value = null));
+        expect(document.querySelector('.plugins-page')).toBeNull();
+        expect(hostHeld()).toBe(false);
+        const drawn: string[] = [];
+        const caught = (records: MutationRecord[]) => {
+            for (const record of records)
+                for (const node of record.addedNodes)
+                    if (node instanceof Element)
+                        for (const input of [node, ...node.querySelectorAll('input')])
+                            if (input.matches('input')) drawn.push(input.getAttribute('value') ?? '');
+        };
+        const watcher = new MutationObserver(caught);
+        watcher.observe(document.body, { subtree: true, childList: true });
+        flush(() => void (session.token.value = 'tok'));
+        expect(route.value).toEqual({ screen: 'plugins', id: 'journal-forwarder' });
+        await waitFor(() => expect(within(own()).getByLabelText<HTMLInputElement>('Host')).toBeTruthy());
+        caught(watcher.takeRecords());
+        watcher.disconnect();
+        expect(drawn.length).toBeGreaterThan(0);
+        expect(drawn).not.toContain('pasted.example.org');
+        expect(within(own()).getByLabelText<HTMLInputElement>('Host').value).toBe('');
+    });
+
     it('says of a package this release does not publish that a removal cannot be put back from here, and promises no reinstall', async () => {
         // The release that recorded this story publishes no package, so none of the four can be installed from the page.
         const { desktop } = story();
@@ -902,7 +934,7 @@ describe('a plugin with a choice among its settings', () => {
 
     it('keeps the pick when the page is drawn again, saves the value picked, and drops a pick not saved once the person leaves', async () => {
         const { fake } = await openCrmSync();
-        expect(choice().value).toBe('standard');
+        expect(choice().value).toBe('');
 
         // A pick not saved is gone once the person leaves and comes back.
         fireEvent.input(choice(), { target: { value: 'premium' } });
@@ -910,7 +942,7 @@ describe('a plugin with a choice among its settings', () => {
         await waitFor(() => expect(row('CRM sync')).toBeTruthy());
         flush(() => void (route.value = { screen: 'plugins', id: 'crm-sync' }));
         await waitFor(() => expect(within(page()).getByRole('heading', { name: 'CRM sync', level: 1 })).toBeTruthy());
-        expect(choice().value).toBe('standard');
+        expect(choice().value).toBe('');
 
         // Picked again, then the page drawn again by another row's Save with nothing typed: the pick stays.
         fireEvent.input(choice(), { target: { value: 'premium' } });
@@ -929,6 +961,16 @@ describe('a plugin with a choice among its settings', () => {
         await waitFor(() => expect(words(page())).toContain('Plan tier is saved.'));
         expect(choice().value).toBe('premium');
         expect(words(tier())).toContain('premium');
+    });
+
+    it('shows no value of a choice none was made of, and a Save before one is made says so and sends nothing', async () => {
+        const { fake } = await openCrmSync();
+        expect(choice().value).toBe('');
+        expect(choice().selectedOptions[0]?.textContent?.trim()).toBe('Choose one');
+        expect(words(tier())).toContain('Not set');
+        fireEvent.click(within(tier()).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(words(page())).toContain('Choose a value for Plan tier first.'));
+        expect(callsBeyondStart(fake, 'plugin.set_config')).toEqual([]);
     });
 
     it('holds a setting’s field and its Save on one line, the field taking the room left', async () => {

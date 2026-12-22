@@ -119,6 +119,8 @@ const draftKey = (id: string, field: string): string => `${id}\u0000${field}`;
 const draftOf = (id: string, field: string): string => drafts.get(draftKey(id, field)) ?? '';
 /** How many fields' drafts the page holds now, read by its tests: none once a visit ends, the screen taken off included. */
 export const draftsHeld = (): number => drafts.size;
+/** Whether the page holds a host typed in the field for one of the person's own, read by its tests. */
+export const hostHeld = (): boolean => (typedHost.peek()?.host ?? '') !== '';
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
@@ -229,11 +231,14 @@ export function followPlugins(): () => void {
     // The screen taken off ends the visit too, also where the address does not change, as when the console is taken off
     // for Pair again: an act that answers later says nothing, and every field typed and not saved goes at once, so no
     // secret typed stays in memory while nothing shows it. What was said goes when the screen is shown again, whose
-    // first place is a change; a signal written here would draw a page that is being taken off.
+    // first place is a change; a signal written here would draw a page that is being taken off, so the host typed in the
+    // field for one of the person's own is emptied where it is held, unannounced, and the next visit's start drops it.
     return () => {
         stop();
         visits++;
         drafts.clear();
+        const held = typedHost.peek();
+        if (held !== null) held.host = '';
     };
 }
 
@@ -540,7 +545,12 @@ define('plugins.setConfig', ([id, key, label], element) => {
     if (field.value === '') {
         if (busy.value !== null) return;
         failure.value = null;
-        said.value = t('plugins.settings.typeFirst', { label });
+        said.value = t(
+            field instanceof HTMLSelectElement ? 'plugins.settings.chooseFirst' : 'plugins.settings.typeFirst',
+            {
+                label,
+            },
+        );
         return;
     }
     setConfig(id, key, field.value, label, field instanceof HTMLInputElement ? field : null);
@@ -1623,6 +1633,10 @@ function optionRow(id: string, setting: DeclaredSetting): Html {
                 ${argsOf(id, `setting:${setting.writeKey}`)}
                 aria-label="${entry.label}"
             >
+                ${
+                    // Until a value is in force or picked, none is shown: the first is never chosen for the person.
+                    shown === null ? html`<option value="" selected>${t('plugins.settings.choose')}</option>` : null
+                }
                 ${values.map(
                     (value) =>
                         html`<option value="${value}" ${value === shown ? html`selected` : null}>${value}</option>`,

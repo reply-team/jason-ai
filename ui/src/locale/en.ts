@@ -722,6 +722,8 @@ export const en = {
     'plugins.settings.off': 'Off',
     'plugins.settings.saved': '{label} is saved. Jason never shows it again.',
     'plugins.settings.typeFirst': 'Type a value for {label} first.',
+    'plugins.settings.choose': 'Choose one',
+    'plugins.settings.chooseFirst': 'Choose a value for {label} first.',
     'plugins.settings.cleared': '{label} is cleared.',
     'plugins.settings.byVariable': 'Given by the variable {name}, which you allowed it to read.',
     'plugins.settings.complete': 'Complete',
