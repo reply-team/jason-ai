@@ -348,7 +348,7 @@ describe('a run tried again', () => {
 });
 
 describe('the list and the count', () => {
-    it('puts what waits on the person first, and counts it', () => {
+    it('puts a plugin not set up first, and counts none that is only not set up', () => {
         const all = factsOf(
             {
                 snapshot: { id: 's', loaded_at: 'a', source: 'startup', plugin_count: 2 },
@@ -362,8 +362,37 @@ describe('the list and the count', () => {
             {},
         );
         expect(ordered(all).map((each) => each.standing.state)).toEqual(['needs_setup', 'working']);
-        expect(waitingOnPerson(all)).toBe(1);
+        expect(waitingOnPerson(all)).toBe(0);
         expect(factsOf(null, null, null, [], {})).toEqual([]);
+    });
+
+    it('counts only a plugin the release publishes newer and one that cannot deliver, each once', () => {
+        const behind: ReleasedPlugin = {
+            id: 'chat',
+            state: 'behind',
+            released: { version: '1.0.3', digest: 'a' },
+            installed: { version: '1.0.2', digest: 'b' },
+        };
+        const failed = channel({ outcome: 'failed', reason: 'refused', at: '2026-10-16T09:00:00.000Z' });
+        const unavailable = { ...allowed, id: 'gone', status: 'unavailable', problems: [] };
+        const all = [
+            facts({ plugin: chat }),
+            facts({ plugin: allowed, channel: channel(), released: behind }),
+            facts({ plugin: { ...allowed, id: 'pager' }, channel: failed }),
+            facts({ plugin: unavailable, channel: channel() }),
+            facts({ plugin: { ...allowed, id: 'quiet' }, channel: channel({ on: false }) }),
+        ];
+        expect(all.map((each) => standingOf(each).state)).toEqual([
+            'needs_setup',
+            'working',
+            'cannot_deliver',
+            'unavailable',
+            'off',
+        ]);
+        expect(waitingOnPerson(all)).toBe(2);
+        // A plugin that cannot deliver and is published newer is one plugin to act on, not two.
+        expect(waitingOnPerson([facts({ plugin: allowed, channel: failed, released: behind })])).toBe(1);
+        expect(waitingOnPerson([facts({ plugin: chat, released: behind })])).toBe(1);
     });
 });
 
