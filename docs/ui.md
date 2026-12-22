@@ -640,7 +640,11 @@ writing a file alone, and asks for one again once it is given an address; and th
 once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
 tried again, that run says which plugin failed, and only that one is Cannot deliver, also where the plugin that failed was
 removed since; the others the kind is told to, and every one while that is not known, say on their row, in place of what
-they write, and on their own page that a plugin told the same facts failed, and which where it is known. One line under
+they write, and on their own page that a plugin told the same facts failed, and which where it is known. Where the last
+run of a kind that ended was handled by this plugin and then failed for good in another of the chain, its row says so, by
+that plugin's name (handled here, then stopped at it), until a later run succeeded; its word stays Working and it counts
+nowhere. Otherwise a subscriber's row says how many kinds of facts it writes, counted from the kinds it was allowed and
+not from all its manifest asks for, and how many lines wait. One line under
 the description says what is left to do or what happened last, cut as the description is, its whole text the line's
 title, and a mark with the word, under it in a wide window, says **Update x.y.z** where the running release publishes
 a newer package. A package not installed says on that line that it is in this version of Jason, and an entry coming soon
@@ -738,8 +742,16 @@ count beside Plugins in the sidebar holds the same facts: as it starts, after a 
 the journal says was made elsewhere, or the stream opening again after a first read that went unanswered, so a fact
 allowed after the page was drawn, or a window opened afresh, shows without leaving it. Of each kind's runs only the
 newest is read (`subscription.runs` with `limit` 1), and the one before it while what was read decides nothing (a run
-still running, one the plugin skipped, one another plugin failed), up to five; and only for a kind that moved since its runs were last read, so
-a subscriber told about every kind costs one read of its kinds, not one of each, when nothing happened. A read of the
+still running, one the plugin skipped, one another plugin failed), up to five. Each time the list or a plugin's page is
+shown, those runs are read again for every kind, and `system.info` with them, never taken from what the page held before.
+While it stays shown they are kept fresh by the console's own half-minute tick: `system.info`, the channels' tests and
+the kinds are read again, three requests whatever the number of plugins, and runs only for a kind that moved since they
+were last read or whose facts the journal's stream says were sent again (`subscription_cursor_rewound`), by the command
+line or an agent say, since such a kind reads as it did before once its lines are taken; while the stream is not open,
+which would say so, the runs of every kind are read. Nothing is read on the tick while the window is hidden, after the page is
+left, while an act or another read is under way, while the reads that follow facts sent again (below) come sooner, or
+while the focus is in a choice or a date on the page, which a new drawing would lose. Such a read draws nothing again where nothing changed, says nothing where it is refused, and leaves
+what is open, typed and focused as it is; a History left open is read again where its kind's runs changed. A read of the
 runs that fails keeps what was known of them until the next. History alone reads a kind's runs whole, for the kind it
 opens. What the last act said, or refused, belongs to the page it was made on: it is gone when the page shown changes,
 and an act that answers after the person went to another page, or Back to the list, says nothing there; the list says

@@ -81,6 +81,11 @@ export interface Standing {
      * counted against this one. `by` is the plugin that failed, null where that is not known.
      */
     shared: { kind: string; at: string | null; by: string | null } | null;
+    /**
+     * A kind whose last run that ended this plugin handled, and `by`, a plugin after it in the chain, then failed for
+     * good: never counted against this one, and ended by a later run that succeeded.
+     */
+    stopped: { kind: string; by: string } | null;
     /** Whether Jason's notifications are turned off as a whole, which makes a notification plugin Off. */
     notificationsOff: boolean;
     /** The runtime's own words for why it is unavailable, its repair at their end. */
@@ -308,7 +313,16 @@ export function standingOf(facts: PluginFacts): Standing {
                 : off
                   ? 'off'
                   : 'working';
-    return { state, missing, undelivered, shared, notificationsOff, problems, update: newerOf(facts.released) };
+    return {
+        state,
+        missing,
+        undelivered,
+        shared,
+        stopped: stoppedOf(facts),
+        notificationsOff,
+        problems,
+        update: newerOf(facts.released),
+    };
 }
 
 /**
@@ -339,6 +353,16 @@ const handled = (run: SubscriptionRun, id: string): boolean =>
 export function stoppedElsewhere(run: SubscriptionRun, id: string): { by: string; code: string; done: boolean } | null {
     if (run.failure === null || run.failure.plugin_id === id) return null;
     return { by: run.failure.plugin_id, code: run.failure.code, done: handled(run, id) };
+}
+
+/** The first kind it is told about whose last run that ended, it handled and another plugin of the chain then failed. */
+function stoppedOf(facts: PluginFacts): Standing['stopped'] {
+    for (const kind of facts.kinds) {
+        const ended = facts.runs?.[kind.kind]?.find((each) => each.status === 'failed' || each.status === 'succeeded');
+        const elsewhere = ended === undefined ? null : stoppedElsewhere(ended, facts.plugin.id);
+        if (elsewhere?.done === true) return { kind: kind.kind, by: elsewhere.by };
+    }
+    return null;
 }
 
 /**
