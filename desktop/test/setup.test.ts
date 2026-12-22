@@ -2312,7 +2312,7 @@ test('Make default, only while Jason has no global default, places what is missi
     assert.equal(runsAfter(placing, placingFrom, 'jason').some((run) => run.startsWith('route set')), false);
     // Every other refusal is the desktop's sentence, and the default stays unset.
     const refusals: [Record<string, string>, unknown, string][] = [
-        [{ STUB_ROUTE_SET: JSON.stringify({ exit: 3 }) }, granted, 'Jason is not running, so nothing was changed. Start it, then try again.'],
+        [{ STUB_ROUTE_SET: JSON.stringify({ exit: 3 }) }, granted, 'Jason is not running, so nothing was changed. Start it with jason runtime start in a terminal, then try again.'],
         [{ STUB_ROUTE_SET: JSON.stringify({ code: 'validation_failed', details: [{ code: 'not_representable_globally' }] }) }, granted, 'The settings file cannot hold this Reply account’s name as written, so nothing was changed: route a campaign to it with `jason route set`, which keeps it as written.'],
         [{ STUB_ROUTE_SET: JSON.stringify({ code: 'plugin_reload_rejected' }) }, granted, 'The runtime did not change the default: it answered plugin_reload_rejected, so nothing was changed.'],
         // A placing that fails is the desktop's sentence, then the refusing program's reason, as at a sign-in.

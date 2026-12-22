@@ -10,19 +10,47 @@ import { activatePlugins } from '../../platform/plugin';
 import { browserPlugins } from '../../plugins';
 import { route } from '../../router';
 import type { DesktopHost, DesktopSetup } from '../../platform/desktop';
-import { setupFound, stubDesktop, stubStream, type StubDesktop, type StubStream } from '../../test/desktop';
+import {
+    journalLine,
+    setupFound,
+    stubDesktop,
+    stubStream,
+    type StubDesktop,
+    type StubStream,
+} from '../../test/desktop';
 import { callsBeyondStart, FakeApi, watch } from '../../test/fake-api';
+import { fixtures } from '../../test/fixtures';
+import * as shell from '../../shell/shell';
 
 // Settings in Live gains Models, what Connect holds for the AI hosts and keys, and Runtime, what System holds of the
 // runtime, beside the sections it has. Both are the same cards over the same answers; Connect and System keep them.
 
+/** The runtime as a test starts it: `instance` is this start's, and a start that was stopped answers nothing at all. */
+class Started extends FakeApi {
+    instance = fixtures['system.info/with-ui'].response.instance_id;
+    stopped = false;
+
+    override async call<T>(operation: string, given: object = {}, kind: 'read' | 'write' = 'read'): Promise<T> {
+        if (this.stopped) {
+            this.calls.push({ operation, body: given, kind });
+            throw new TypeError('Failed to fetch');
+        }
+        const answer = await super.call<T>(operation, given, kind);
+        return operation === 'system.info' ? { ...answer, instance_id: this.instance } : answer;
+    }
+
+    asked(operation: string): number {
+        return this.calls.filter((each) => each.operation === operation).length;
+    }
+}
+
 function renderSettings(
     where: Mode,
     status: DesktopSetup = setupFound,
-): { desktop: StubDesktop; fake: FakeApi; stream: StubStream } {
+): { desktop: StubDesktop; fake: Started; stream: StubStream } {
     mode.value = where;
     const desktop = stubDesktop(status);
-    const fake = new FakeApi()
+    const fake = new Started()
         .answer('approval.list', 'approval.list/pending')
         .answer('decision.list', 'decision.list/pending')
         .answer('preference.list', 'preference.list/none')
@@ -52,6 +80,7 @@ const settings = async () => {
 };
 
 beforeEach(() => {
+    shell.info.value = null;
     chats.value = {};
     conversations.value = [];
     attention.loaded.value = false;
@@ -215,6 +244,55 @@ describe('Settings in Live', () => {
         );
     });
 
+    it('counts a read the runtime answered as answering, and has the stream try at once', async () => {
+        const { fake, stream } = renderSettings('live');
+        await waitFor(() => expect(stream.opened.length).toBe(1));
+        flush(() => stream.open());
+        await settings();
+        const card = () => document.querySelector<HTMLElement>('[data-section="runtime"]')!;
+        const badge = () => card().querySelector<HTMLElement>('h2 .badge')!;
+        await waitFor(() => expect(badge().textContent).toBe('running'));
+        fake.stopped = true;
+        flush(() => stream.close());
+        await waitFor(() => expect(badge().textContent).toBe('not answering'));
+        // The window takes the focus while Jason is still stopped: nothing answers, and the card says no more than it did.
+        const before = fake.asked('system.info');
+        fireEvent.focus(window);
+        await waitFor(() => expect(fake.asked('system.info')).toBe(before + 1));
+        await flush(() => Promise.resolve());
+        expect(badge().textContent).toBe('not answering');
+
+        // Started again in a terminal, the person comes back to the window; no stream is open yet.
+        fake.stopped = false;
+        fake.instance = 'rt_2';
+        const tried = stream.opened.length;
+        fireEvent.focus(window);
+        await waitFor(() => expect(within(card()).getByText('rt_2')).toBeTruthy());
+        expect(badge().textContent).toBe('running');
+        expect(badge().classList).toContain('success');
+        // The stream does not wait out its delay, so a stop soon after is heard as the first one was.
+        expect(stream.opened.length).toBe(tried + 1);
+        flush(() => stream.open());
+        expect(badge().textContent).toBe('running');
+        fake.stopped = true;
+        flush(() => stream.close());
+        await waitFor(() => expect(badge().textContent).toBe('not answering'));
+    });
+
+    it('keeps saying running of a runtime that refused to resume the stream', async () => {
+        const { stream } = renderSettings('live');
+        await waitFor(() => expect(stream.opened.length).toBe(1));
+        flush(() => stream.open());
+        await settings();
+        flush(() => stream.send(journalLine({ id: 'jrn_09' })));
+        const badge = () => document.querySelector<HTMLElement>('[data-section="runtime"] h2 .badge')!;
+        flush(() => stream.close());
+        await waitFor(() => expect(badge().textContent).toBe('not answering'));
+        await waitFor(() => expect(stream.opened.length).toBe(2), { timeout: 3000 });
+        flush(() => stream.close());
+        await waitFor(() => expect(badge().textContent).toBe('running'));
+    });
+
     it('has neither in the demo, which keeps Connect and System in its sidebar', async () => {
         renderSettings('demo');
         await screen.findByRole('heading', { name: 'Who do you want to reach?' });
@@ -223,6 +301,61 @@ describe('Settings in Live', () => {
         await screen.findByRole('heading', { name: 'Settings', level: 1 });
         expect(document.querySelector('[data-section="models"]')).toBeNull();
         expect(document.querySelector('[data-section="runtime"]')).toBeNull();
+    });
+});
+
+describe('System in Live, left open', () => {
+    const cardOf = (name: RegExp) => screen.getByRole('heading', { name }).closest<HTMLElement>('.card')!;
+    const badge = (name: RegExp) => cardOf(name).querySelector<HTMLElement>('h2 .badge')!;
+
+    it('follows a stop and a new start: not answering, then the new start with its plugins read again', async () => {
+        const { fake, stream } = renderSettings('live');
+        fake.answer('plugin.list', 'plugin.list/none').answer('ui.tokens', 'ui.tokens/two');
+        if (!fake.offers('route.list')) fake.answer('route.list', 'route.list/empty');
+        await waitFor(() => expect(stream.opened.length).toBe(1));
+        flush(() => stream.open());
+        await screen.findByRole('heading', { name: 'Who do you want to reach?' });
+        flush(() => here().dock.page({ screen: 'system' }));
+        await waitFor(() => expect(badge(/^Runtime/).textContent).toBe('running'));
+        const dispatcher = fixtures['system.info/with-ui'].response.dispatcher.state;
+        expect(badge(/^Dispatcher/).textContent).toBe(dispatcher);
+
+        fake.stopped = true;
+        flush(() => stream.close());
+        await waitFor(() => expect(badge(/^Runtime/).textContent).toBe('not answering'));
+        expect(badge(/^Runtime/).classList).not.toContain('success');
+        // Its dispatcher is not said to run either.
+        expect(badge(/^Dispatcher/).textContent).toBe('not answering');
+
+        const tried = stream.opened.length;
+        await waitFor(() => expect(stream.opened.length).toBeGreaterThan(tried), { timeout: 3000 });
+        fake.stopped = false;
+        fake.instance = 'rt_2';
+        const tokens = fake.asked('ui.tokens');
+        flush(() => stream.open());
+        await waitFor(() => expect(within(cardOf(/^Runtime/)).getByText('rt_2')).toBeTruthy());
+        expect(badge(/^Runtime/).textContent).toBe('running');
+        expect(badge(/^Dispatcher/).textContent).toBe(dispatcher);
+        await waitFor(() => expect(fake.asked('ui.tokens')).toBe(tokens + 1));
+    });
+
+    it('opened while Jason is stopped, reads what it holds once it is started again', async () => {
+        const { fake, stream } = renderSettings('live');
+        fake.answer('plugin.list', 'plugin.list/none').answer('ui.tokens', 'ui.tokens/two');
+        if (!fake.offers('route.list')) fake.answer('route.list', 'route.list/empty');
+        await waitFor(() => expect(stream.opened.length).toBe(1));
+        flush(() => stream.open());
+        await screen.findByRole('heading', { name: 'Who do you want to reach?' });
+        fake.stopped = true;
+        flush(() => stream.close());
+        flush(() => here().dock.page({ screen: 'system' }));
+        await waitFor(() => expect(screen.getByText(/Failed to fetch/)).toBeTruthy());
+        fake.stopped = false;
+        fake.instance = 'rt_2';
+        fireEvent.focus(window);
+        await waitFor(() => expect(within(cardOf(/^Runtime/)).getByText('rt_2')).toBeTruthy());
+        await waitFor(() => expect(screen.queryByText(/Failed to fetch/)).toBeNull());
+        expect(badge(/^Runtime/).textContent).toBe('running');
     });
 });
 

@@ -364,7 +364,7 @@ test('a refusal that is not about the host is said in the command line\'s own se
 
 test('a runtime that cannot be reached is said so, and nothing is run again; a usage error says its first line', async () => {
     const down = bench({ answers: [{ exit: 3, stdout: '', stderr: 'No runtime answered.' }] });
-    assert.deepEqual(await down.openIn.changeJason(), { refused: "Jason's runtime is not running." });
+    assert.deepEqual(await down.openIn.changeJason(), { refused: 'Jason is not running. Start it with jason runtime start in a terminal, then try again.' });
     assert.equal(sessions(down).length, 1);
     assert.deepEqual(down.logged, ['open_in_change_jason_refused:preference:3:none']);
     // A code outside the act's own table is logged as other: no word the command line printed reaches the log.
