@@ -9,16 +9,25 @@ import type {
 import {
     askedOf,
     comingSoon,
+    countsOf,
+    defaultFilters,
     factsOf,
     failerOf,
+    filtersOf,
+    groupOf,
     guideOf,
     knownEnough,
     leftToDo,
+    listOf,
     ordered,
     rowActOf,
+    rowActsOf,
+    searchWords,
+    shownOf,
     standingOf,
     waitingOnPerson,
     type Asked,
+    type ListRow,
     type Missing,
     type PluginFacts,
 } from './plugins-model';
@@ -607,5 +616,199 @@ describe('the guide a plugin’s page links to', () => {
             guide: null,
             site: null,
         });
+    });
+});
+
+describe('the one list: its filters, its groups and its order', () => {
+    const released = (id: string, state: string, version = '1.0.0'): ReleasedPlugin => ({
+        id,
+        state,
+        released: { version, digest: 'sha256:r' },
+        installed: state === 'not_installed' ? null : { version: '1.0.0', digest: 'sha256:x' },
+    });
+    const working = (id: string, name: string) =>
+        plugin({ id, name, kind: 'provider', description: `${name}, described by its manifest.` });
+    const broken = plugin({ id: 'broken', name: 'Broken', kind: 'provider', status: 'unavailable' });
+    const off = plugin({ ...allowed, id: 'quiet', name: 'Quiet' });
+    const catalog = [
+        { id: 'pager', name: 'Pager', state: 'ready', kind: 'notification', tags: ['push', 'phone'] },
+        { id: 'salesforce', name: 'Salesforce', state: 'coming_soon', kind: 'subscriber', tags: ['crm'] },
+        { id: 'apollo', name: 'Apollo', state: 'coming_soon', kind: 'provider', tags: [] },
+        { id: 'beta', name: 'Beta', state: 'coming_soon', kind: 'provider', tags: [] },
+    ];
+    const all = [
+        facts({ plugin: working('alpha', 'Alpha'), released: released('alpha', 'current') }),
+        facts({ plugin: working('beta', 'Beta'), released: released('beta', 'behind', '2.0.0') }),
+        facts({ plugin: chat, channel: channel(), released: released('chat', 'behind', '1.1.0') }),
+        facts({ plugin: broken }),
+        facts({ plugin: off, channel: channel({ channel: 'quiet', on: false }) }),
+    ];
+    const releases = [
+        released('alpha', 'current'),
+        released('beta', 'behind', '2.0.0'),
+        released('chat', 'behind', '1.1.0'),
+        released('pager', 'not_installed'),
+        released('relay', 'not_installed'),
+    ];
+    const rows = listOf(all, releases, catalog, { pager: 'Notifications as a push on your phone.' });
+    const ids = (list: readonly ListRow[]) => list.map((each) => each.id);
+
+    it('holds every installed plugin, then what the release publishes and is not installed, then what is coming', () => {
+        expect(ids(rows)).toEqual([
+            'broken',
+            'chat',
+            'beta',
+            'quiet',
+            'alpha',
+            'pager',
+            'relay',
+            'salesforce',
+            'apollo',
+        ]);
+        expect(rows.map((each) => groupOf(each))).toEqual([
+            'needs_you',
+            'needs_you',
+            'update',
+            'installed',
+            'installed',
+            'not_installed',
+            'not_installed',
+            'coming_soon',
+            'coming_soon',
+        ]);
+        const pager = rows.find((each) => each.id === 'pager')!;
+        expect(pager).toMatchObject({
+            name: 'Pager',
+            description: 'Notifications as a push on your phone.',
+            kind: 'notification',
+        });
+        // Where the catalog was not read, the release's packages are drawn by their ids, and nothing is coming.
+        const unread = listOf(all, releases, null, {});
+        expect(ids(unread).slice(-2)).toEqual(['pager', 'relay']);
+        expect(unread.at(-1)).toMatchObject({ name: 'relay', description: null, kind: null });
+    });
+
+    it('matches each state to its filter, an update to its own whatever the state, and Off to Working', () => {
+        const by = (id: string) => filtersOf(rows.find((each) => each.id === id)!);
+        expect(by('broken')).toEqual(['cannot_deliver']);
+        expect(by('chat')).toEqual(['needs_setup', 'update']);
+        expect(by('beta')).toEqual(['working', 'update']);
+        expect(by('alpha')).toEqual(['working']);
+        expect(by('quiet')).toEqual(['working']);
+        expect(by('pager')).toEqual(['not_installed']);
+        expect(by('salesforce')).toEqual(['coming_soon']);
+        const failing = listOf(
+            [facts({ plugin: allowed, channel: channel({ outcome: 'failed', reason: 'gone', at: 'a' }) })],
+            null,
+            null,
+            {},
+        );
+        expect(filtersOf(failing[0]!)).toEqual(['cannot_deliver']);
+    });
+
+    it('counts each filter over the whole list, a zero included', () => {
+        expect(countsOf(rows)).toEqual({
+            needs_setup: 1,
+            cannot_deliver: 1,
+            update: 2,
+            working: 3,
+            not_installed: 2,
+            coming_soon: 2,
+        });
+        expect(countsOf([])).toEqual({
+            needs_setup: 0,
+            cannot_deliver: 0,
+            update: 0,
+            working: 0,
+            not_installed: 0,
+            coming_soon: 0,
+        });
+    });
+
+    it('shows a row when one ticked filter matches it, every filter but Coming soon at first', () => {
+        const kindWord = (kind: string) => kind;
+        expect([...defaultFilters()]).toEqual(['needs_setup', 'cannot_deliver', 'update', 'working', 'not_installed']);
+        expect(ids(shownOf(rows, defaultFilters(), [], kindWord))).toEqual(ids(rows).slice(0, 7));
+        expect(ids(shownOf(rows, new Set(['update']), [], kindWord))).toEqual(['chat', 'beta']);
+        expect(ids(shownOf(rows, new Set(['needs_setup']), [], kindWord))).toEqual(['chat']);
+        expect(ids(shownOf(rows, new Set(['coming_soon']), [], kindWord))).toEqual(['salesforce', 'apollo']);
+        expect(ids(shownOf(rows, new Set(), [], kindWord))).toEqual([]);
+    });
+
+    it('offers one main act a row, with Update beside it where a row that needs the person has one', () => {
+        const by = (id: string, canUpdate = true) =>
+            rowActsOf(
+                rows.find((each) => each.id === id)!,
+                canUpdate,
+            );
+        expect(by('broken')).toEqual({ main: 'fix', update: false });
+        expect(by('chat')).toEqual({ main: 'set_up', update: true });
+        expect(by('chat', false)).toEqual({ main: 'set_up', update: false });
+        expect(by('beta')).toEqual({ main: 'update', update: false });
+        expect(by('beta', false)).toEqual({ main: 'open', update: false });
+        expect(by('alpha')).toEqual({ main: 'open', update: false });
+        expect(by('quiet')).toEqual({ main: 'open', update: false });
+        expect(by('pager')).toEqual({ main: 'install', update: false });
+        expect(by('salesforce')).toEqual({ main: null, update: false });
+    });
+});
+
+describe('the search of the list', () => {
+    const row = (id: string, name: string, description: string | null, kind: string | null, tags: string[] = []) =>
+        ({ at: 'coming_soon', id, name, description, kind, tags }) as const satisfies ListRow;
+    const kindWord = (kind: string) => ({ provider: 'Outreach', notification: 'Notifications' })[kind] ?? kind;
+    const rows: ListRow[] = [
+        row('pushover', 'Pushover', 'Notifications as a push on your phone.', 'notification', ['mobile']),
+        row('slack', 'Slack', 'A message in a channel when Jason needs you.', 'notification'),
+        row('push-crm', 'Push CRM', 'Contacts into a CRM.', 'provider'),
+    ];
+    const found = (text: string) =>
+        shownOf(rows, new Set(['coming_soon']), searchWords(text), kindWord).map((each) => each.id);
+
+    it('cuts the text into words, and a row matches only when every word is found, case ignored', () => {
+        expect(searchWords('  Push   PHONE ')).toEqual(['push', 'phone']);
+        expect(searchWords('   ')).toEqual([]);
+        expect(found('push phone')).toEqual(['pushover']);
+        expect(found('PUSH')).toEqual(['pushover', 'push-crm']);
+        expect(found('slack phone')).toEqual([]);
+    });
+
+    it('finds a word inside a word, in the id, the kind’s word and the catalog’s keywords', () => {
+        expect(found('ush')).toEqual(['pushover', 'push-crm']);
+        expect(found('push-c')).toEqual(['push-crm']);
+        expect(found('outreach')).toEqual(['push-crm']);
+        expect(found('mobile')).toEqual(['pushover']);
+    });
+
+    it('puts a row whose name or id holds a word before one matched by its description alone', () => {
+        expect(found('channel')).toEqual(['slack']);
+        expect(found('crm')).toEqual(['push-crm']);
+        expect(found('notifications')).toEqual(['pushover', 'slack']);
+        const crm = [row('note', 'Notes', 'Facts to your CRM.', null), ...rows];
+        expect(shownOf(crm, new Set(['coming_soon']), ['crm'], kindWord).map((each) => each.id)).toEqual([
+            'push-crm',
+            'note',
+        ]);
+    });
+
+    it('leaves no row where nothing matches, and every row where nothing is typed', () => {
+        expect(found('zendesk')).toEqual([]);
+        expect(found('')).toEqual(['pushover', 'slack', 'push-crm']);
+    });
+});
+
+describe('the count beside Plugins', () => {
+    const behind: ReleasedPlugin = {
+        id: 'x',
+        state: 'behind',
+        released: { version: '2.0.0', digest: 'sha256:r' },
+        installed: { version: '1.0.0', digest: 'sha256:x' },
+    };
+    it('counts the plugins that wait on the person and those the release publishes newer, each once', () => {
+        const notSetUp = Array.from({ length: 9 }, (_, n) => facts({ plugin: { ...chat, id: `chat-${n}` } }));
+        expect(waitingOnPerson(notSetUp)).toBe(9);
+        expect(waitingOnPerson([facts({ plugin: allowed, channel: channel(), released: behind })])).toBe(1);
+        expect(waitingOnPerson([facts({ plugin: chat, released: behind })])).toBe(1);
+        expect(waitingOnPerson([facts({ plugin: allowed, channel: channel() })])).toBe(0);
     });
 });

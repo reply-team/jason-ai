@@ -306,9 +306,16 @@ function decides(run: SubscriptionRun, id: string): boolean {
 export const knownEnough = (runs: readonly SubscriptionRun[], chain: readonly string[]): boolean =>
     runs.length === 0 || chain.every((id) => runs.some((each) => decides(each, id)));
 
-/** Whether a state is one that waits on the person: the sidebar counts these. */
+/** Whether a state is one that waits on the person. */
 export const needsPerson = (state: PluginState): boolean =>
     state === 'needs_setup' || state === 'cannot_deliver' || state === 'unavailable';
+
+/**
+ * Whether a plugin waits on the person: its state is one that does (`needsPerson`), or the release publishes it newer.
+ * The sidebar's number and the list's count these, a plugin that is both once.
+ */
+export const asksToAct = (standing: Pick<Standing, 'state' | 'update'>): boolean =>
+    needsPerson(standing.state) || standing.update !== null;
 
 /** The facts of every installed plugin, from what was read; a part not read yet is left out of each. */
 export function factsOf(
@@ -389,9 +396,9 @@ export const comingSoon = (
     held: ReadonlySet<string>,
 ): string[] => entries.filter((each) => each.state === 'coming_soon' && !held.has(each.id)).map((each) => each.name);
 
-/** How many installed plugins wait on the person, as the sidebar says it. */
+/** How many installed plugins wait on the person (`asksToAct`), as the sidebar and the list say it. */
 export const waitingOnPerson = (all: readonly PluginFacts[]): number =>
-    all.filter((facts) => needsPerson(standingOf(facts).state)).length;
+    all.filter((facts) => asksToAct(standingOf(facts))).length;
 
 /** One thing of the list's line, where a plugin waits on the person. */
 export type LeftToDo = Missing | { what: 'more'; count: number };
@@ -399,4 +406,191 @@ export type LeftToDo = Missing | { what: 'more'; count: number };
 /** What the list's one line says is left to do: at most three things, with the count of the rest. */
 export function leftToDo(missing: readonly Missing[]): LeftToDo[] {
     return missing.length > 3 ? [...missing.slice(0, 3), { what: 'more', count: missing.length - 3 }] : [...missing];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The one list: every installed plugin, every package the release publishes and this installation has not installed, and
+// every catalog entry coming soon, narrowed by the filters ticked and the words typed, in fixed groups.
+
+/** The filters above the list, in their order. */
+export const listFilters = [
+    'needs_setup',
+    'cannot_deliver',
+    'update',
+    'working',
+    'not_installed',
+    'coming_soon',
+] as const;
+export type ListFilter = (typeof listFilters)[number];
+
+/** The filters ticked at every visit: every one but Coming soon. */
+export const defaultFilters = (): Set<ListFilter> => new Set(listFilters.filter((each) => each !== 'coming_soon'));
+
+/** The list's groups, in their order: a group with no row is not drawn. */
+export const listGroups = ['needs_you', 'update', 'installed', 'not_installed', 'coming_soon'] as const;
+export type ListGroup = (typeof listGroups)[number];
+
+/** An entry of the catalog as the desktop read it (`jason plugin search`). */
+export interface CatalogEntry {
+    id: string;
+    name: string;
+    state: string;
+    kind: string;
+    tags: readonly string[];
+}
+
+/**
+ * One row of the list: its name, the line under it, its kind (`provider`, `notification`, `subscriber`; null where nothing
+ * read says it) and the catalog's keywords for it, and, for an installed plugin, its facts and its standing.
+ */
+export type ListRow = {
+    id: string;
+    name: string;
+    description: string | null;
+    kind: string | null;
+    tags: readonly string[];
+} & ({ at: 'installed'; facts: PluginFacts; standing: Standing } | { at: 'not_installed' } | { at: 'coming_soon' });
+
+/** The filters a row matches: its state's, and Update available beside it for an installed plugin published newer. */
+export function filtersOf(row: ListRow): ListFilter[] {
+    if (row.at !== 'installed') return [row.at];
+    const { state, update } = row.standing;
+    const own: ListFilter =
+        state === 'needs_setup'
+            ? 'needs_setup'
+            : state === 'cannot_deliver' || state === 'unavailable'
+              ? 'cannot_deliver'
+              : 'working';
+    return update === null ? [own] : [own, 'update'];
+}
+
+/** The group a row is drawn in. */
+export function groupOf(row: ListRow): ListGroup {
+    if (row.at !== 'installed') return row.at;
+    if (needsPerson(row.standing.state)) return 'needs_you';
+    return row.standing.update !== null ? 'update' : 'installed';
+}
+
+/** Where a row stands in the list: its group, and inside the first one, what cannot deliver before what needs setup. */
+const placeOf = (row: ListRow): number =>
+    listGroups.indexOf(groupOf(row)) * 2 + (row.at === 'installed' && row.standing.state === 'needs_setup' ? 1 : 0);
+
+/**
+ * The whole list, in its order: the installed plugins as `ordered` draws them, then what the release publishes and is not
+ * installed, in the release's order, by the catalog's name where it was read and else by the id, then the catalog's
+ * entries coming soon, in its order, without any the page already lists. Where the catalog was not read, nothing is
+ * coming soon.
+ */
+export function listOf(
+    installed: readonly PluginFacts[],
+    released: readonly ReleasedPlugin[] | null,
+    catalog: readonly CatalogEntry[] | null,
+    descriptions: Readonly<Record<string, string>>,
+): ListRow[] {
+    const entry = (id: string) => catalog?.find((each) => each.id === id);
+    const rows: ListRow[] = [
+        ...ordered(installed).map(({ facts, standing }): ListRow => ({
+            at: 'installed',
+            id: facts.plugin.id,
+            name: nameOf(facts.plugin),
+            description: facts.plugin.description,
+            kind: facts.plugin.kind,
+            tags: entry(facts.plugin.id)?.tags ?? [],
+            facts,
+            standing,
+        })),
+        ...notInstalled(released).map((each): ListRow => ({
+            at: 'not_installed',
+            id: each.id,
+            name: entry(each.id)?.name ?? each.id,
+            description: descriptions[each.id] ?? null,
+            kind: entry(each.id)?.kind ?? null,
+            tags: entry(each.id)?.tags ?? [],
+        })),
+    ];
+    const held = new Set(rows.map((each) => each.id));
+    const soon = (catalog ?? [])
+        .filter((each) => each.state === 'coming_soon' && !held.has(each.id))
+        .map((each): ListRow => ({
+            at: 'coming_soon',
+            id: each.id,
+            name: each.name,
+            description: descriptions[each.id] ?? null,
+            kind: each.kind,
+            tags: each.tags,
+        }));
+    return [...rows, ...soon].sort((a, b) => placeOf(a) - placeOf(b));
+}
+
+/** How many rows of the whole list each filter matches, a zero included. */
+export function countsOf(rows: readonly ListRow[]): Record<ListFilter, number> {
+    const counts = Object.fromEntries(listFilters.map((each) => [each, 0])) as Record<ListFilter, number>;
+    for (const row of rows) for (const filter of filtersOf(row)) counts[filter]++;
+    return counts;
+}
+
+/** The words of a search, as typed: cut at every space, case ignored. */
+export const searchWords = (text: string): string[] =>
+    text
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((each) => each !== '');
+
+/**
+ * How a row answers the words: `name` where every word is found and one of them in its name or its id, `text` where every
+ * word is found and none in those, null where a word is found nowhere. A word is found anywhere inside the name, the id,
+ * the description, the kind's word or one of the catalog's keywords.
+ */
+function matchOf(row: ListRow, words: readonly string[], kindWord: (kind: string) => string): 'name' | 'text' | null {
+    const named = [row.name, row.id].map((each) => each.toLowerCase());
+    const told = [row.description ?? '', row.kind === null ? '' : kindWord(row.kind), ...row.tags].map((each) =>
+        each.toLowerCase(),
+    );
+    let byName = words.length === 0;
+    for (const word of words) {
+        const inName = named.some((each) => each.includes(word));
+        if (!inName && !told.some((each) => each.includes(word))) return null;
+        byName ||= inName;
+    }
+    return byName ? 'name' : 'text';
+}
+
+/**
+ * The rows the list shows: those that at least one ticked filter matches and every word typed is found in, in the list's
+ * groups and order, a row matched by its name or id before one matched by the rest alone inside its group.
+ */
+export function shownOf(
+    rows: readonly ListRow[],
+    ticked: ReadonlySet<ListFilter>,
+    words: readonly string[],
+    kindWord: (kind: string) => string,
+): ListRow[] {
+    return rows
+        .filter((row) => filtersOf(row).some((each) => ticked.has(each)))
+        .flatMap((row) => {
+            const match = matchOf(row, words, kindWord);
+            return match === null
+                ? []
+                : [{ row, rank: listGroups.indexOf(groupOf(row)) * 2 + (match === 'text' ? 1 : 0) }];
+        })
+        .sort((a, b) => a.rank - b.rank)
+        .map((each) => each.row);
+}
+
+/** A row's main act. */
+export type MainAct = 'fix' | 'set_up' | 'update' | 'open' | 'install';
+
+/**
+ * A row's acts: its main one, and whether Update stands beside it as a second, quiet one, which only a row that waits on
+ * the person has, where the release publishes it newer. Update is offered only where the desktop can update; a coming-soon
+ * row has none.
+ */
+export function rowActsOf(row: ListRow, canUpdate: boolean): { main: MainAct | null; update: boolean } {
+    if (row.at === 'not_installed') return { main: 'install', update: false };
+    if (row.at === 'coming_soon') return { main: null, update: false };
+    const { state, update } = row.standing;
+    const newer = canUpdate && update !== null;
+    if (state === 'cannot_deliver' || state === 'unavailable') return { main: 'fix', update: newer };
+    if (state === 'needs_setup') return { main: 'set_up', update: newer };
+    return { main: newer ? 'update' : 'open', update: false };
 }
