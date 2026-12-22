@@ -139,9 +139,11 @@ so in one line on stderr, naming the variable and never its value.
   not declare.
 - **Timestamps are ISO-8601 in UTC**, as `2026-10-26T09:00:00.000Z`. A request may write one shorter: a date,
   `2026-10-26`, or a date and a time to the minute, the second or a fraction of it, with a `T` or a space between
-  them, and `Z`, an offset such as `+02:00`, or neither. One with neither is read as UTC; `subscription.rewind` alone
-  refuses it, since what is handed again is decided by it. Nothing else is taken, and nothing is guessed: `01/02/2027`,
-  `10:00` and `2 Jan` are refused, and the refusal shows a moment written as it should be.
+  them, and `Z`, an offset such as `+02:00`, `+0200` or `+02`, or neither. One with neither is read as UTC, but in two
+  places, which refuse it: `subscription.rewind`, since what is handed again is decided by it, and an operation's own
+  arguments, a send's `send_after` say, which are held to their contract's `date-time` and so also want the `T`, the
+  seconds and an offset's colon. Nothing else is taken, and nothing is guessed: `01/02/2027`, `10:00` and `2 Jan` are
+  refused, and the refusal shows a moment written as it should be.
 - **Ids are prefixed ULIDs**, and the prefix says what an id names. Among them: `cmp_` a campaign, `cnt_` a contact,
   `wi_` a work item, `att_` an attempt, `apr_` an approval, `dec_` a question, `blk_` a block, `jrn_` a journal entry,
   `rpt_` a report, `prj_` a project, `aud_` a campaign's audience, `rol_` a role, `prf_` an execution profile, `sup_` a do-not-contact entry, `uit_` a
