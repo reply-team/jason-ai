@@ -843,7 +843,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
   entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
   own, the contact comes first. An email address is one entry whatever its case and whatever invisible marks were
-  pasted along with it. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  pasted along with it. An entry made before Jason dropped those marks, with one in its address, does not stop the
+  address without it: add the address again, and the new entry does. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by

@@ -299,6 +299,29 @@ public class SuppressionServiceTests
     }
 
     /// <summary>
+    /// An entry made with a mark in its address before the marks were dropped stays as it was made: it is listed and lifted
+    /// by the address as it was given then, whatever its case, and adding the address again makes the entry that stops it.
+    /// </summary>
+    [Fact]
+    public async Task An_entry_made_with_a_mark_is_lifted_by_the_address_as_it_was_given_and_adding_the_address_again_stops_it()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var service = NewService(db, new FixedClock(Noon));
+        db.Suppressions.Add(new Suppression { PublicId = "sup_01K52JR0000000000000000001", Channel = "email", Value = "b​@example.com", CreatedAt = Noon.UtcDateTime });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.False(await service.IsSuppressedAsync(db, "email", "b@example.com", TestContext.Current.CancellationToken));
+
+        await service.AddAsync(new SuppressionAddRequest("email", "b​@example.com", null, "said stop"), TestContext.Current.CancellationToken);
+        Assert.True(await service.IsSuppressedAsync(db, "email", "b@example.com", TestContext.Current.CancellationToken));
+
+        var removed = await service.RemoveAsync(new SuppressionRemoveRequest("email", " B​@Example.com", null, "one entry is enough"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SuppressionRemovedDto("email", "b​@example.com", true), removed);
+        Assert.Equal("b@example.com", Assert.Single(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken)).Value);
+    }
+
+    /// <summary>
     /// A stop the runtime writes for a contact stored with such a mark is written for the address, so it holds for the same
     /// person stored again without it; two of the contact's own spellings are one entry.
     /// </summary>

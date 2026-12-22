@@ -111,6 +111,23 @@ public static partial class ChannelRules
     public static string? KeyOfStored(string? channel, string? value) =>
         NormalizeChannelName(channel, out _) is { } name && !string.IsNullOrWhiteSpace(value) ? ByRule(name, value.Trim()) : null;
 
+    /// <summary>
+    /// The texts a stored value may stand under for a value given, to look it up by: its key first, then the text the rule
+    /// before kept for the same value, where that is another. Until an email address was keyed without the marks nobody
+    /// sees it was kept with them, and what was stored then was not re-keyed, so the same list given again finds the people
+    /// it made only by the address as the list writes it. Empty where the rule refuses the value.
+    /// </summary>
+    public static IReadOnlyList<string> StoredAs(string channel, string? given)
+    {
+        if (NormalizeValue(channel, given, out _) is not { } key)
+        {
+            return [];
+        }
+
+        var before = channel == Email ? given!.Trim().ToLowerInvariant() : key;
+        return before == key ? [key] : [key, before];
+    }
+
     /// <summary>The form a channel's values take, as a refusal says it: never the value refused.</summary>
     public static string RuleOf(string channel) => channel switch
     {

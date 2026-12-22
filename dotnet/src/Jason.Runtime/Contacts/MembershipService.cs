@@ -1013,7 +1013,7 @@ public sealed class MembershipService(
             return new AddContactsItemResult(index, AddContactsItemStatus.AlreadyMember, earlier.PublicId, false, MembershipState.Enrolled, null);
         }
 
-        var matches = await FindMatchesAsync(matchKey, keyValue, cancellationToken).ConfigureAwait(false);
+        var matches = await FindMatchesAsync(matchKey, keyValue, matchKey.StoredAs(item, keyValue), cancellationToken).ConfigureAwait(false);
         if (matches.Count > 1)
         {
             throw new ConflictException("ambiguous_match", "more than one contact matches the match_by key; resolve the duplicates and import again.");
@@ -1082,15 +1082,16 @@ public sealed class MembershipService(
     /// <summary>
     /// At most two matches are fetched: one is a hit, two is enough to know the key is ambiguous. Which two is decided by
     /// the contact's own key, so the answer to the same rows is the same answer, and EF Core has no unordered set to warn
-    /// about taking a part of.
+    /// about taking a part of. A channel is asked for every text its value may be stored under: two contacts that hold one
+    /// address in two of them are one person, and ambiguous.
     /// </summary>
-    private async Task<List<Contact>> FindMatchesAsync(MatchKey key, string value, CancellationToken cancellationToken)
+    private async Task<List<Contact>> FindMatchesAsync(MatchKey key, string value, IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         if (key is MatchKey.ByChannel byChannel)
         {
             var channel = byChannel.Channel;
             var ids = await db.ContactChannels
-                .Where(entry => entry.Channel == channel && entry.Value == value && entry.Contact!.ArchivedAt == null)
+                .Where(entry => entry.Channel == channel && texts.Contains(entry.Value) && entry.Contact!.ArchivedAt == null)
                 .Select(entry => entry.ContactId)
                 .Distinct()
                 .OrderBy(id => id)

@@ -74,6 +74,20 @@ public class ChannelRulesTests
     }
 
     /// <summary>
+    /// What was stored before the marks were dropped was not re-keyed, so a value given is looked up by its key and by the
+    /// text the rule before kept for it: the address lower-cased, its marks where they were given.
+    /// </summary>
+    [Theory]
+    [InlineData("email", " B​@Example.com ", new[] { "b@example.com", "b​@example.com" })]
+    [InlineData("email", "B@Example.com", new[] { "b@example.com" })]
+    [InlineData("phone", "+1 (604) 555-0100", new[] { "+16045550100" })]
+    [InlineData("telegram", " @jane​ ", new[] { "@jane​" })]
+    [InlineData("email", "​", new string[0])]
+    [InlineData("email", null, new string[0])]
+    public void A_value_is_looked_up_by_its_key_and_by_what_was_stored_for_it_before(string channel, string? given, string[] texts) =>
+        Assert.Equal(texts, ChannelRules.StoredAs(channel, given));
+
+    /// <summary>
     /// A joiner between two letters of a script that spells with it is part of the word, a Persian domain's say: dropping
     /// it there would name another domain. What is kept is its own key.
     /// </summary>

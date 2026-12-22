@@ -491,12 +491,13 @@ public sealed class SearchLanding(JournalWriter journal, ExternalIdStore identif
     /// One person a page held, as a contact would be made of them, with the keys they are matched by: the provider's
     /// identifier, then each address, then each LinkedIn profile, each spelled as the directory stores it.
     /// </summary>
-    private sealed record FoundPerson(string ExternalId, ContactDraft Draft, IReadOnlyList<string> Keys)
+    private sealed record FoundPerson(string ExternalId, ContactDraft Draft, IReadOnlyList<string> Emails, IReadOnlyList<string> Keys)
     {
         public static FoundPerson Read(string id, JsonObject person)
         {
             var ignored = new ValidationErrors();
             var channels = Channels(person["channels"] as JsonArray);
+            var emails = EmailTexts(person["channels"] as JsonArray);
             var company = person["company"] as JsonObject;
             var draft = new ContactDraft(
                 ContactValidation.Name(Text(person["first_name"]), "first_name", ignored),
@@ -509,9 +510,10 @@ public sealed class SearchLanding(JournalWriter journal, ExternalIdStore identif
             return new FoundPerson(
                 id,
                 draft,
+                emails,
                 [
                     Known.PinKey(id),
-                    .. channels.Where(channel => channel.Channel == ChannelRules.Email).Select(channel => Known.ChannelKey(channel.Channel, channel.Value)),
+                    .. emails.Select(text => Known.ChannelKey(ChannelRules.Email, text)),
                     .. channels.Where(channel => channel.Channel == ChannelRules.LinkedIn).Select(channel => Known.ChannelKey(channel.Channel, channel.Value)),
                 ]);
         }
@@ -533,6 +535,16 @@ public sealed class SearchLanding(JournalWriter journal, ExternalIdStore identif
             }
 
             return channels;
+        }
+
+        /// <summary>Each text a contact may hold one of these addresses under: every address's key, then what was stored for it before the key.</summary>
+        private static List<string> EmailTexts(JsonArray? given)
+        {
+            var texts = (given ?? [])
+                .Where(node => ChannelRules.NormalizeChannelName(Text(node?["channel"]), out _) == ChannelRules.Email)
+                .Select(node => ChannelRules.StoredAs(ChannelRules.Email, Text(node?["value"])))
+                .ToList();
+            return [.. texts.SelectMany(each => each.Take(1)).Concat(texts.SelectMany(each => each.Skip(1))).Distinct(StringComparer.Ordinal)];
         }
 
         /// <summary>What the contact's fields have no place for: where the person is, their company's particulars, and the provider's own record.</summary>
@@ -604,7 +616,7 @@ public sealed class SearchLanding(JournalWriter journal, ExternalIdStore identif
         public static async Task<Known> ReadAsync(JasonDbContext db, int campaignId, string pluginId, List<FoundPerson> people, CancellationToken ct)
         {
             var ids = people.Select(person => person.ExternalId).ToList();
-            var emails = Values(people, ChannelRules.Email);
+            var emails = people.SelectMany(person => person.Emails).Distinct(StringComparer.Ordinal).ToList();
             var profiles = Values(people, ChannelRules.LinkedIn);
 
             var pinned = await Pinned(db, pluginId, ids)

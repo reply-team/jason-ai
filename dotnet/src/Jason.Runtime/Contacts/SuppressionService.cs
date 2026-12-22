@@ -264,10 +264,26 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// register left as it stood — beside the entry holding its key, or under a text the rule now refuses, whatever it
     /// refuses it for — is listed and lifted by its own text, and lifting it leaves the entry holding the key, and the stop
     /// it makes, where they are. A text that is its own key finds the entry holding it on this step. Null where nothing was
-    /// given or no entry holds the text.
+    /// given or no entry holds the text. The text the rule before kept for it is looked up the same way, so an entry made
+    /// with an invisible mark in its address is found by the address as it was given then.
     /// </summary>
-    private async Task<Suppression?> LeftAsItStoodAsync(string channel, string? raw, CancellationToken cancellationToken) =>
-        string.IsNullOrWhiteSpace(raw) ? null : await FindAsync(channel, raw.Trim(), cancellationToken).ConfigureAwait(false);
+    private async Task<Suppression?> LeftAsItStoodAsync(string channel, string? raw, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        foreach (var text in ChannelRules.StoredAs(channel, raw).Skip(1).Prepend(raw.Trim()).Distinct(StringComparer.Ordinal))
+        {
+            if (await FindAsync(channel, text, cancellationToken).ConfigureAwait(false) is { } entry)
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Whether an entry on this channel could stop anybody: it is one of the four with a rule, or a stored contact has it,
