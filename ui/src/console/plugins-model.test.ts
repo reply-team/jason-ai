@@ -122,7 +122,7 @@ const forwarderByUrl = plugin({
 });
 
 describe('the state word', () => {
-    it('is Needs setup while a host it asks for is not allowed, and never for a variable not granted', () => {
+    it('is Not set up while a host it asks for is not allowed, and never for a variable not granted', () => {
         const standing = standingOf(facts({ plugin: chat, channel: channel() }));
         expect(standing.state).toBe('needs_setup');
         expect(standing.missing).toEqual([
@@ -131,7 +131,7 @@ describe('the state word', () => {
         expect(standingOf(facts({ plugin: allowed, channel: channel() })).state).toBe('working');
     });
 
-    it('is Needs setup for a notification plugin no channel names, and for a declared setting not set', () => {
+    it('is Not set up for a notification plugin no channel names, and for a declared setting not set', () => {
         expect(standingOf(facts({ plugin: allowed })).missing).toEqual([{ what: 'channel' }]);
         expect(standingOf(facts({ plugin: allowed, channel: channel(), settingsMissing: ['Token'] })).missing).toEqual([
             { what: 'setting', label: 'Token' },

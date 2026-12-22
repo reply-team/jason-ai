@@ -2,7 +2,7 @@
    `.plugins-page`, and the buttons are given the console's own look again there, since the browser shell's sheet, which
    the frame carries, has a button of its own. Light and dark come from the console's tokens alone. */
 
-/* The sidebar's number of plugins that wait on the person: amber, where Needs you's number is red. */
+/* The sidebar's number of plugins that give the person a reason to act: amber, where Needs you's number is red. */
 .jc-console .item .count.am {
     background: var(--amber-2);
     color: var(--note-am-ink);

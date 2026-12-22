@@ -35,6 +35,7 @@ import {
 } from './plugins-contract';
 import {
     askedOf,
+    asksToAct,
     comingSoon,
     failerOf,
     guideOf,
@@ -207,11 +208,14 @@ export function followPlugins(): () => void {
             if (place !== null) readBesideSoon();
         });
     });
-    // The screen taken off ends the visit too: an act that answers later says nothing, and what was said in it is gone
-    // when the screen is shown again, whose first place is a change.
+    // The screen taken off ends the visit too, also where the address does not change, as when the console is taken off
+    // for Pair again: an act that answers later says nothing, and every field typed and not saved goes at once, so no
+    // secret typed stays in memory while nothing shows it. What was said goes when the screen is shown again, whose
+    // first place is a change; a signal written here would draw a page that is being taken off.
     return () => {
         stop();
         visits++;
+        drafts.clear();
     };
 }
 
@@ -987,9 +991,7 @@ export function pluginsView(): Html {
     const registry = pluginRegistry.value;
     const now = new Date();
     const rows = ordered(pluginFacts.value);
-    const waiting = rows.filter((each) =>
-        ['needs_setup', 'cannot_deliver', 'unavailable'].includes(each.standing.state),
-    );
+    const waiting = rows.filter((each) => asksToAct(each.standing));
     const behind = rows.filter((each) => each.standing.update !== null).length;
     const update = acts().update;
     return html`<div class="pl-page">
@@ -1525,16 +1527,26 @@ function optionRow(id: string, setting: DeclaredSetting): Html {
     }
     const fieldId = `pl-setting-${id}-${entry.key}`;
     const current = stands.at === 'value' ? stands.value : null;
+    // A pick not saved is a draft like a typed value: a repaint draws it again, and it goes at its save or the visit's end.
+    const picked = draftOf(id, `setting:${setting.writeKey}`);
+    const shown = values.includes(picked) ? picked : current;
     return html`<div class="pl-line-row" role="group" aria-label="${entry.label}" data-option="choice">
         ${labelOf(setting)}
         <span class="pillc ${current !== null ? 'green' : setting.missing ? 'amber' : 'gray'}">
             ${current ?? t('plugins.settings.notSet')}
         </span>
         <span class="pl-acts">
-            <select id="${fieldId}" class="sel" data-setting aria-label="${entry.label}">
+            <select
+                id="${fieldId}"
+                class="sel"
+                data-setting
+                data-input="plugins.draft"
+                ${argsOf(id, `setting:${setting.writeKey}`)}
+                aria-label="${entry.label}"
+            >
                 ${values.map(
                     (value) =>
-                        html`<option value="${value}" ${value === current ? html`selected` : null}>${value}</option>`,
+                        html`<option value="${value}" ${value === shown ? html`selected` : null}>${value}</option>`,
                 )}
             </select>
             <button

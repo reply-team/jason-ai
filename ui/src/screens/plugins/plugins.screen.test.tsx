@@ -425,7 +425,7 @@ describe('the package acts and the catalog, by the desktop', () => {
     });
 });
 
-describe('a plugin that needs setup', () => {
+describe('a plugin not set up', () => {
     it('lists what it asks for as sentences, and allows a host and takes it back', async () => {
         const { fake, desktop } = inDesktop();
         fake.answer('plugin.grant', 'plugin.grant/plugins-page-chat-host').answer(
