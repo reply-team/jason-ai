@@ -725,7 +725,7 @@ public static class CampaignCommands
         until.Required = true;
         var zone = new Option<string?>("--zone")
         {
-            Description = "The IANA time zone the hours, days and weeks are cut in, such as Europe/Kyiv; this machine's when absent.",
+            Description = "The IANA time zone the hours, days and weeks are cut in, such as Europe/London; this machine's when absent.",
         };
         var audience = AudienceOption();
         var withoutArchived = ExcludeArchivedContactsOption();

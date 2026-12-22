@@ -271,7 +271,7 @@ public static class ContactCommands
         private readonly Option<string?> _lastName = new("--last-name") { Description = "Family name." };
         private readonly Option<string?> _company = new("--company") { Description = "Where they work." };
         private readonly Option<string?> _title = new("--title") { Description = "Their role there." };
-        private readonly Option<string?> _timeZone = new("--time-zone") { Description = "Their time zone as an IANA id, for example Europe/Kyiv." };
+        private readonly Option<string?> _timeZone = new("--time-zone") { Description = "Their time zone as an IANA id, for example Europe/London." };
         private readonly Option<string[]> _email = VerbOptions.Repeatable("--email", "An email address. Repeat the option for more than one.");
         private readonly Option<string[]> _channel = VerbOptions.Repeatable("--channel", "Another way to reach them, written <name>=<value>, for example linkedin=https://www.linkedin.com/in/ada. Repeat the option for more than one.");
         private readonly Option<string?> _custom = new("--custom") { Description = "Everything else worth keeping about them, as a JSON object." };

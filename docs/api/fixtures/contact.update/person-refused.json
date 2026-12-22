@@ -20,7 +20,7 @@
         {
           "field": "time_zone",
           "code": "invalid",
-          "message": "time_zone must be an IANA time zone id such as Europe/Kyiv."
+          "message": "time_zone must be an IANA time zone id such as Europe/London."
         }
       ]
     }

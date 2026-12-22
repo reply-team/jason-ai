@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Configuration;
 using Jason.Runtime.Configuration;
+using Jason.Runtime.Tests.Contacts;
 using Jason.Runtime.Tests.Documentation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -209,6 +210,23 @@ public class RuntimeTimeZoneTests
             .Of(new DateTime(2026, 10, 6, 16, 0, 0, DateTimeKind.Utc));
 
         Assert.Equal(named, day.TimeZone);
+    }
+
+    /// <summary>
+    /// On a system that knows a renamed zone by its older id alone the setting's new id names the zone, the day keeps the
+    /// name written, and that name, which a lift is recorded under, names the zone again.
+    /// </summary>
+    [Fact]
+    public void A_renamed_zone_counts_the_day_and_names_it_as_written_where_the_system_knows_only_its_older_id()
+    {
+        var settings = TestOptions.RuntimeSettings(new TestOptionsMonitor<RuntimeOptions>(new RuntimeOptions { TimeZone = "Europe/Kyiv" }));
+
+        var day = new InstallationDay(TimeProvider.System, settings, OlderSystem.Zones).Of(new DateTime(2026, 1, 6, 22, 30, 0, DateTimeKind.Utc));
+
+        Assert.Equal("Europe/Kyiv", day.TimeZone);
+        Assert.Equal(new DateOnly(2026, 1, 7), day.Date);
+        Assert.Equal("Europe/Kiev", InstallationDay.ZoneOf(day.TimeZone, OlderSystem.Zones)?.Id);
+        Assert.Null(InstallationDay.ZoneOf("europe/kyiv", OlderSystem.Zones));
     }
 
     /// <summary>The names a refused setting may print as typed: the section's and the setting's own.</summary>
