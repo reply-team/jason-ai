@@ -238,7 +238,9 @@ asks, with the topic they choose. On the public ntfy server a topic is readable 
 them that before they pick one; the plugin's own README is the procedure.
 `jason notification name <id> --binding '<json>' --actor human:<Name>` names it, with the binding the README gives and
 nothing else of the file touched: it checks the binding first as a notification would and refuses one that would not
-be tried, saying what is wrong, so say that refusal as Jason says it. A binding never holds a credential.
+be tried, saying what is wrong, so say that refusal as Jason says it. In Windows PowerShell 5.1, which takes the
+double quotes out of the JSON, the binding is given from a file instead, `--binding-file <path>`, or `-` for standard
+input. A binding never holds a credential.
 
 `jason notification test <channel> --actor human:<Name>` sends one channel, `toast` or a named plugin, a test now and
 says what it did. It exits 0 whatever happened, so read `channel.outcome`: `delivered`, or `failed` with the code and

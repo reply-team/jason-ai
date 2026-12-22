@@ -92,7 +92,10 @@ itself, loads the plugins again, and puts the file back if the load refuses. A k
 refused with nothing written.
 
 A secret is yours to type. Run `jason plugin set-config` in a terminal of your own: it asks for the value and does not
-show it as you type. A plugin's guide may name a variable that holds the secret instead; set it yourself. Never paste a
+show it as you type. In a terminal whose input is not the console, Git Bash's own window (mintty) or `ssh` without `-t`,
+it asks for nothing and seems to hang: there pipe the value in or read it from a file of your own,
+`jason plugin set-config <id> <key> --actor human:<Your name> < value.txt`, as its `--help` says, and delete the file
+afterwards. A plugin's guide may name a variable that holds the secret instead; set it yourself. Never paste a
 secret into a chat or have it written into a package. A value you write in the settings file by hand reaches the plugin
 at the next `jason plugin reload`; a variable set in the runtime's own environment is read when the runtime starts, so
 one set after it started needs `jason runtime restart`, and a setting such a variable gives is one

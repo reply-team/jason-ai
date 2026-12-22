@@ -52,8 +52,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   lowered `Plugins:Limits:MaxMemoryMb` below 512 refuses the package until the ceiling is raised or the package removed,
   as its README says. A read of the person whose answer was lost is tried again. A token that stops working, or
   HubSpot's daily limit, leaves the lines in between unwritten until you rewind them, and the README says how. The
-  release publishes its package, and `jason plugin install hubspot` places it; it takes one HubSpot token, given in the
-  runtime's environment rather than in `settings.json`. Its README lists what HubSpot's published documentation leaves
+  release publishes its package, and `jason plugin install hubspot` places it; it takes one HubSpot token, saved on the
+  Plugins page or given with `jason plugin set-config hubspot token`, both of which write it to `settings.json`, or given
+  as a variable of the runtime's environment to keep it out of that file. Its README lists what HubSpot's published documentation leaves
   open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
 - **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
@@ -97,8 +98,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   hundred persons were added meanwhile. A create whose answer was lost is not tried again: it ends saying so, for you to
   look in Pipedrive and rewind. A read of the person whose answer was lost is tried again. A token that stops working, or the company's daily budget of requests, leaves the lines in between
   unwritten until you rewind them, and the README says how. The release publishes its package, and
-  `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
-  rather than in `settings.json`. Its README lists what Pipedrive's documentation leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
+  `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, saved on the
+  Plugins page or given with `jason plugin set-config pipedrive token`, both of which write it to `settings.json`, or
+  given as a variable of the runtime's environment to keep it out of that file. Its README lists what Pipedrive's documentation leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
   chain, HubSpot first unless `Subscriptions:Order` says otherwise, so a line the first one fails is withheld from the
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
@@ -126,7 +128,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **A notification plugin is named, and any channel is tested, from the command line.**
   `jason notification name <id> --binding '<json>' --actor human:<Name>` names an installed notification plugin as a
   channel with the binding that says where it delivers, in force at once with no restart; the binding is checked first
-  as a notification would check it, and one that would not be tried is refused with nothing written.
+  as a notification would check it, and one that would not be tried is refused with nothing written. In Windows
+  PowerShell 5.1, which takes the double quotes out of the JSON, give the binding from a file with `--binding-file <path>`;
+  the refusal of a binding that is not JSON says so.
   `jason notification test <channel> --actor human:<Name>` sends one channel, the toast or a named plugin, a test now
   and says what it did: delivered, or failed with the code and the detail. A test counts toward nothing. The journal records
   each act by a kind of its own, `notification_channel_named`, by the names of the binding's properties the plugin

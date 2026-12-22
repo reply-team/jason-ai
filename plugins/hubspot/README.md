@@ -76,10 +76,22 @@ that release's `checksums.txt`, and the Jason you run installs the one its own r
 jason plugin install hubspot
 ```
 
-**2. Give it the token.** Keep it out of `settings.json`: give it as a variable of the runtime's environment,
-`JASON_Plugins__Config__hubspot__token`, and restart the runtime. Or set `HUBSPOT_TOKEN` in the runtime's environment and
-grant the plugin that variable (`--env HUBSPOT_TOKEN` below). The key `token` under `Plugins:Config:hubspot` comes first,
-the variable after it. Why a secret stays out of `settings.json` is in [docs/plugins.md](../../docs/plugins.md), section 6
+**2. Give it the token.** Save it under the plugin's **Settings** on the Plugins page of Jason Desktop, or run, with
+your name:
+
+```sh
+jason plugin set-config hubspot token --actor human:<Your name>
+```
+
+Both write the token to the settings file, `settings.json`, through the runtime, which loads the plugins again in the
+same act. `set-config` asks for the token without showing it, or reads it from standard input, and never takes it as an
+argument, so it stays out of your shell's history. In a terminal whose input is not the console, Git Bash's own window
+(mintty) or `ssh` without `-t`, it asks for nothing and seems to hang: there pipe the token in or read it from a file of
+your own, `jason plugin set-config hubspot token --actor human:<Your name> < token.txt`, and delete the file afterwards.
+To keep the token out of `settings.json`, give it instead as a variable of the runtime's environment,
+`JASON_Plugins__Config__hubspot__token`, and restart the runtime; or set `HUBSPOT_TOKEN` in the runtime's environment and grant
+the plugin that variable (`--env HUBSPOT_TOKEN` below). The key `token` under `Plugins:Config:hubspot` comes first, the variable after
+it. Why a secret may be kept out of `settings.json` is in [docs/plugins.md](../../docs/plugins.md), section 6
 (`host.config`).
 
 **3. Grant it what it asks for**, each with your name:
