@@ -91,6 +91,16 @@ const history = signal<{ kind: string; runs: SubscriptionRun[] | null } | null>(
  * read back, since the runtime never answers a value.
  */
 const typedHost = signal<{ id: string; host: string } | null>(null);
+/**
+ * What the person typed in a setting's field or a binding's field and has not saved yet, by the plugin's id and the
+ * field, so a repaint draws it again: kept in this module's memory alone, a secret's too, and never in stored state, the
+ * address or a log. A field's draft goes at its save, and every draft when the visit ends (`leave`). It is no signal: what
+ * is typed is already on the page, and only a repaint reads it.
+ */
+const drafts = new Map<string, string>();
+const draftKey = (id: string, field: string): string => `${id}\u0000${field}`;
+/** The draft of one field, or the empty text. */
+const draftOf = (id: string, field: string): string => drafts.get(draftKey(id, field)) ?? '';
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
@@ -138,6 +148,7 @@ export function resetPluginsPage(): void {
     history.value = null;
     kindRuns.value = {};
     typedHost.value = null;
+    drafts.clear();
     rewind.value = null;
     removing.value = null;
     subscribedKinds.value = [];
@@ -202,12 +213,13 @@ export function followPlugins(): () => void {
     };
 }
 
-/** Ends a visit: what an act said in it, and the host typed in it, go. */
+/** Ends a visit: what an act said in it, the host typed in it, and what was typed in its fields and not saved, go. */
 function leave(): void {
     visits++;
     if (said.value !== null) said.value = null;
     if (failure.value !== null) failure.value = null;
     if (typedHost.value !== null) typedHost.value = null;
+    drafts.clear();
 }
 
 /**
@@ -455,6 +467,7 @@ function setConfig(id: string, key: string, value: string, label: string, field:
     const body: PluginSetConfigRequest = { plugin_id: id, key, value };
     void run(`config:${key}`, async (visit) => {
         pluginRegistry.value = await here().api.call<PluginRegistry>('plugin.set_config', body, 'write');
+        drafts.delete(draftKey(id, `setting:${key}`));
         if (field !== null) field.value = '';
         const host = hostOf(value);
         const plugin = pluginRegistry.value.plugins.find((each) => each.id === id);
@@ -476,12 +489,25 @@ function hostOf(value: string): string | null {
 }
 define('plugins.setConfig', ([id, key, label], element) => {
     if (typeof id !== 'string' || typeof key !== 'string' || typeof label !== 'string') return;
-    // The value is read from its field at the press and never kept by the page: a secret is in no signal.
+    // The value is read from its field at the press; only its draft is kept, in memory for the visit, and in no signal.
     const field = groupOf(element, '[role="group"]')?.querySelector<HTMLInputElement | HTMLSelectElement>(
         '[data-setting]',
     );
-    if (!field || field.value === '') return;
+    if (!field) return;
+    if (field.value === '') {
+        if (busy.value !== null) return;
+        failure.value = null;
+        said.value = t('plugins.settings.typeFirst', { label });
+        return;
+    }
     setConfig(id, key, field.value, label, field instanceof HTMLInputElement ? field : null);
+});
+/** What the person types in a setting's or a binding's field, kept for the visit, so a repaint keeps it. */
+define('plugins.draft', ([id, field], element) => {
+    if (typeof id !== 'string' || typeof field !== 'string') return;
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement)) return;
+    if (element.value === '') drafts.delete(draftKey(id, field));
+    else drafts.set(draftKey(id, field), element.value);
 });
 /** What the person types in the field for a host of their own, kept for the visit, so a repaint keeps it. */
 define('plugins.ownHostInput', ([id], element) => {
@@ -521,6 +547,7 @@ define('plugins.name', ([id], element) => {
     const body: NotificationNameRequest = { channel: id, binding };
     void run(`name:${id}`, async () => {
         shell.patchNotifications(await here().api.call<NotificationsInfo>('notification.name', body, 'write'));
+        for (const key of [...drafts.keys()]) if (key.startsWith(draftKey(id, 'binding:'))) drafts.delete(key);
         return t('plugins.channel.named');
     });
 });
@@ -638,6 +665,14 @@ define('plugins.update', ([id]) => {
         }
     });
 });
+/**
+ * Whether this release publishes no package of this id, so a removal cannot be put back from the page: only where the
+ * runtime says what the release publishes, since an earlier one says nothing of it.
+ */
+function unpublished(id: string): boolean {
+    const released = shell.info.value?.released_plugins ?? null;
+    return released !== null && !released.some((each) => each.id === id);
+}
 define('plugins.removeAsk', ([id]) => {
     if (typeof id === 'string') removing.value = id;
 });
@@ -646,6 +681,7 @@ define('plugins.removeCancel', () => (removing.value = null));
 define('plugins.remove', ([id]) => {
     const remove = acts().remove;
     if (typeof id !== 'string' || remove === null) return;
+    const own = unpublished(id);
     void run(`remove:${id}`, async (visit) => {
         try {
             const answer = await remove(id);
@@ -659,7 +695,7 @@ define('plugins.remove', ([id]) => {
             }
             if (answer.error !== undefined && visit.here())
                 failure.value = t('plugins.remove.notLoaded', { reason: answer.error.message });
-            return loaded(answer.load, t('plugins.remove.done'));
+            return loaded(answer.load, t(own ? 'plugins.remove.doneOwn' : 'plugins.remove.done'));
         } finally {
             await readPlugins({ catalog: false });
         }
@@ -1212,7 +1248,7 @@ function pluginView(id: string): Html {
         ${
             removing.value === id
                 ? html`<div class="pl-confirm" role="group" aria-label="${t('plugins.remove.title', { name })}">
-                      <p>${t('plugins.remove.ask', { name })}</p>
+                      <p>${t(unpublished(id) ? 'plugins.remove.askOwn' : 'plugins.remove.ask', { name })}</p>
                       <div class="pl-acts">
                           <button class="btn p" type="button" ${act('plugins.remove', id)}>
                               ${t('plugins.act.remove')}
@@ -1388,7 +1424,10 @@ function settingRow(id: string, setting: DeclaredSetting): Html {
                 autocomplete="off"
                 spellcheck="false"
                 data-setting
+                data-input="plugins.draft"
+                ${argsOf(id, `setting:${setting.writeKey}`)}
                 aria-label="${entry.label}"
+                value="${draftOf(id, `setting:${setting.writeKey}`)}"
             />
             <button
                 class="btn p"
@@ -1709,6 +1748,8 @@ function namingView(facts: PluginFacts): Html {
                 : html`<div class="pl-fields">
                       ${fields.map((field) => {
                           const fieldId = `pl-binding-${id}-${field.name}`;
+                          const slot = `binding:${field.name}`;
+                          const typed = draftOf(id, slot);
                           return html`<label for="${fieldId}"
                                   >${field.name}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
                               >
@@ -1720,10 +1761,27 @@ function namingView(facts: PluginFacts): Html {
                                             type="text"
                                             autocomplete="off"
                                             data-binding="${field.name}"
+                                            data-input="plugins.draft"
+                                            ${argsOf(id, slot)}
+                                            value="${typed}"
                                         />`
-                                      : html`<select id="${fieldId}" class="sel" data-binding="${field.name}">
+                                      : html`<select
+                                            id="${fieldId}"
+                                            class="sel"
+                                            data-binding="${field.name}"
+                                            data-input="plugins.draft"
+                                            ${argsOf(id, slot)}
+                                        >
                                             <option value=""></option>
-                                            ${field.values.map((value) => html`<option value="${value}">${value}</option>`)}
+                                            ${field.values.map(
+                                                (value) =>
+                                                    html`<option
+                                                        value="${value}"
+                                                        ${value === typed ? html`selected` : null}
+                                                    >
+                                                        ${value}
+                                                    </option>`,
+                                            )}
                                         </select>`
                               }`;
                       })}

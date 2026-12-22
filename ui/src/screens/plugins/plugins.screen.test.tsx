@@ -57,8 +57,8 @@ afterEach(() => cleanup());
 
 function inDesktop(
     desktop: StubDesktop = chatDesktop(),
-    story: 'plugins-page' | 'desktop-cards' = 'plugins-page',
-): { fake: FakeApi; desktop: StubDesktop } {
+    story: 'plugins-page' | 'desktop-cards' | 'desktop-cards-unnamed' = 'plugins-page',
+): { fake: FakeApi; desktop: StubDesktop; stream: StubStream } {
     mode.value = 'live';
     const fake = new FakeApi()
         .answer('system.info', `system.info/${story}`)
@@ -91,8 +91,9 @@ function inDesktop(
         'jason.ui.session',
         JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
     );
-    render(<Console api={fake} desktop={desktop} stream={stubStream().stream} />);
-    return { fake, desktop };
+    const stream = stubStream();
+    render(<Console api={fake} desktop={desktop} stream={stream.stream} />);
+    return { fake, desktop, stream };
 }
 
 const side = () => within(document.querySelector<HTMLElement>('.side')!);
@@ -537,6 +538,114 @@ describe('an installation the old desktop cards set up', () => {
                 .getByRole('link', { name: 'Read the guide' })
                 .getAttribute('href'),
         ).toBe(guide);
+    });
+});
+
+describe('an installation the old desktop cards set up, with Slack named as no channel', () => {
+    // The same file with Slack's channel taken out (DesktopCardSettingsTests): Slack placed and given its token, never
+    // named as a channel, beside the journal forwarder and its three settings.
+    const story = () => inDesktop(chatDesktop(), 'desktop-cards-unnamed');
+
+    async function openOwn(name: string, id: string): Promise<void> {
+        await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
+        fireEvent.click(pluginsRow());
+        await waitFor(() => expect(row(name)).toBeTruthy());
+        flush(() => void (route.value = { screen: 'plugins', id }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
+    }
+
+    it('names Slack as a channel with the channel typed in its form, which its manifest takes as a number or a text', async () => {
+        const { fake } = story();
+        fake.answer('notification.name', 'notification.name/desktop-cards-unnamed-slack');
+        await openOwn('Slack', 'slack');
+        const form = () => section('Notifications to Slack');
+        const field = () => within(form()).getByLabelText<HTMLInputElement>(/^channel/);
+        fireEvent.input(field(), { target: { value: '#sales' } });
+        fireEvent.click(within(form()).getByRole('button', { name: 'Name it as a channel' }));
+        await waitFor(() =>
+            expect(fake.sent('notification.name')).toEqual({ channel: 'slack', binding: { channel: '#sales' } }),
+        );
+        await waitFor(() => expect(words(page())).toContain('Named as a channel.'));
+        expect(within(form()).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('keeps what is typed in the channel’s form when the page is drawn again', async () => {
+        const { fake } = story();
+        await openOwn('Slack', 'slack');
+        const field = () => within(section('Notifications to Slack')).getByLabelText<HTMLInputElement>(/^channel/);
+        fireEvent.input(field(), { target: { value: '#sales' } });
+        const typed = field();
+        // Another row's Save, with nothing typed in it, says so: the page is drawn again, the form with it.
+        const token = within(section('Settings')).getByRole('group', { name: 'Bot token' });
+        fireEvent.click(within(token).getByRole('button', { name: 'Replace' }));
+        await waitFor(() => expect(words(page())).toContain('Type a value for Bot token first.'));
+        expect(field()).not.toBe(typed);
+        expect(field().value).toBe('#sales');
+        expect(callsBeyondStart(fake, 'plugin.set_config')).toEqual([]);
+    });
+
+    it('keeps a second setting typed, a secret’s too, when the first is saved, and drops both once the person leaves', async () => {
+        const { fake } = story();
+        fake.answer('plugin.set_config', 'plugin.set_config/desktop-cards-unnamed-forwarder-url');
+        await openOwn('Journal forwarder', 'journal-forwarder');
+        const group = (label: string) => within(section('Settings')).getByRole('group', { name: label });
+        const field = (label: string) => within(group(label)).getByLabelText<HTMLInputElement>(label);
+        fireEvent.input(field('Receiver URL'), { target: { value: 'https://hooks.example.com:8443/jason' } });
+        fireEvent.input(field('Bearer token'), { target: { value: 'typed-not-saved' } });
+        fireEvent.click(within(group('Receiver URL')).getByRole('button', { name: 'Replace' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.set_config')).toEqual({
+                plugin_id: 'journal-forwarder',
+                key: 'url',
+                value: 'https://hooks.example.com:8443/jason',
+            }),
+        );
+        await waitFor(() => expect(words(page())).toContain('Receiver URL is saved.'));
+        // The saved one's draft goes with its save; the one not saved is still there, and nothing holds it but the page.
+        expect(field('Receiver URL').value).toBe('');
+        expect(field('Bearer token').value).toBe('typed-not-saved');
+        expect(JSON.stringify(localStorage)).not.toContain('typed-not-saved');
+        expect(JSON.stringify(sessionStorage)).not.toContain('typed-not-saved');
+        expect(location.hash).not.toContain('typed-not-saved');
+
+        // Back to the list and the page again: what was typed is gone.
+        fireEvent.input(field('File'), { target: { value: 'C:/forwarded/lines.jsonl' } });
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('Journal forwarder')).toBeTruthy());
+        flush(() => void (route.value = { screen: 'plugins', id: 'journal-forwarder' }));
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Journal forwarder', level: 1 })).toBeTruthy(),
+        );
+        expect(field('Bearer token').value).toBe('');
+        expect(field('File').value).toBe('');
+    });
+
+    it('says of a package this release does not publish that a removal cannot be put back from here, and promises no reinstall', async () => {
+        // The release that recorded this story publishes no package, so none of the four can be installed from the page.
+        const { desktop } = story();
+        expect(fixtures['system.info/desktop-cards-unnamed'].response.released_plugins).toEqual([]);
+        await openOwn('ntfy', 'ntfy');
+        fireEvent.click(within(page()).getByRole('button', { name: 'Remove' }));
+        const ask = within(page()).getByRole('group', { name: 'Remove ntfy' });
+        expect(words(ask)).toContain('This version of Jason does not publish it, so it cannot be put back from here.');
+        expect(words(ask)).not.toMatch(/install it again/);
+        fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
+        await waitFor(() =>
+            expect(desktop.calls.filter((each) => each.name === 'setup.removePlugin').map((each) => each.args)).toEqual(
+                [['ntfy']],
+            ),
+        );
+        await waitFor(() => expect(words(page())).toContain('Removed. It cannot be put back from here.'));
+        expect(words(page())).not.toMatch(/install it again/);
+    });
+
+    it('says so when Save is pressed with nothing typed, and sends nothing', async () => {
+        const { fake } = story();
+        await openOwn('Journal forwarder', 'journal-forwarder');
+        const file = within(section('Settings')).getByRole('group', { name: 'File' });
+        fireEvent.click(within(file).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(words(page())).toContain('Type a value for File first.'));
+        expect(callsBeyondStart(fake, 'plugin.set_config')).toEqual([]);
     });
 });
 

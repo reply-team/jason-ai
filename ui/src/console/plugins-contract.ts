@@ -117,14 +117,20 @@ export interface BindingField {
     values: string[] | null;
 }
 
-/** The texts a channel's binding asks for: each string property of the plugin's binding schema, in its order. */
+/**
+ * Whether a binding schema's property takes a text: its type is `string`, or a list of types holding it, as a target
+ * typed `[integer, string]` is, which the settings file may read back as a number.
+ */
+const takesText = (type: unknown): boolean => type === 'string' || (Array.isArray(type) && type.includes('string'));
+
+/** The texts a channel's binding asks for: each property of the plugin's binding schema that takes a text, in its order. */
 export function bindingFields(plugin: ListedPlugin): BindingField[] {
     const schema = plugin.binding_schema ?? null;
     if (schema === null) return [];
     const properties = (schema['properties'] ?? {}) as Record<string, { type?: unknown; enum?: unknown }>;
     const required = Array.isArray(schema['required']) ? (schema['required'] as unknown[]) : [];
     return Object.entries(properties)
-        .filter(([, property]) => property.type === 'string')
+        .filter(([, property]) => takesText(property.type))
         .map(([name, property]) => ({
             name,
             required: required.includes(name),

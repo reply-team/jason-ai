@@ -11,6 +11,7 @@ import type {
     DecisionListRequest,
     DecisionSummary,
     ErrorEnvelope,
+    NotificationNameRequest,
     NotificationSwitchRequest,
     NotificationTestRequest,
     NotificationTestResponse,
@@ -684,6 +685,14 @@ import pluginListDesktopCards from '../../../docs/api/fixtures/plugin.list/deskt
 import systemInfoDesktopCards from '../../../docs/api/fixtures/system.info/desktop-cards.json';
 import subscriptionListDesktopCards from '../../../docs/api/fixtures/subscription.list/desktop-cards.json';
 import journalListDesktopCardsTested from '../../../docs/api/fixtures/journal.list/desktop-cards-tested.json';
+// The same installation with Slack named as no channel: what the page reads of it, the forwarder's receiver saved again
+// from its row, and Slack named from its form with the channel typed.
+import pluginListDesktopCardsUnnamed from '../../../docs/api/fixtures/plugin.list/desktop-cards-unnamed.json';
+import systemInfoDesktopCardsUnnamed from '../../../docs/api/fixtures/system.info/desktop-cards-unnamed.json';
+import subscriptionListDesktopCardsUnnamed from '../../../docs/api/fixtures/subscription.list/desktop-cards-unnamed.json';
+import journalListDesktopCardsUnnamedTested from '../../../docs/api/fixtures/journal.list/desktop-cards-unnamed-tested.json';
+import pluginSetConfigDesktopCardsUnnamedForwarderUrl from '../../../docs/api/fixtures/plugin.set_config/desktop-cards-unnamed-forwarder-url.json';
+import notificationNameDesktopCardsUnnamedSlack from '../../../docs/api/fixtures/notification.name/desktop-cards-unnamed-slack.json';
 // The Plugins page while a person sets up two shipped plugins (SubscriberScreenExchangesTests): HubSpot, its token given
 // and nothing granted, pointed at a stand-in on the loopback; its host, the read family and every kind allowed, the kinds
 // read after each, a note written for a person put on the do-not-contact list, a phone number skipped, and the next run
@@ -2354,6 +2363,25 @@ export const fixtures = {
     'journal.list/desktop-cards-tested': journalListDesktopCardsTested satisfies Exchange<
         JournalListRequest,
         Page<JournalEntry>
+    >,
+    'plugin.list/desktop-cards-unnamed': pluginListDesktopCardsUnnamed satisfies Exchange<object, PluginRegistry>,
+    'system.info/desktop-cards-unnamed': systemInfoDesktopCardsUnnamed satisfies Exchange<object, SystemInfo>,
+    'subscription.list/desktop-cards-unnamed': subscriptionListDesktopCardsUnnamed satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'journal.list/desktop-cards-unnamed-tested': journalListDesktopCardsUnnamedTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.set_config/desktop-cards-unnamed-forwarder-url':
+        pluginSetConfigDesktopCardsUnnamedForwarderUrl satisfies Exchange<
+            PluginSetConfigRequest & { actor: ActorRef },
+            PluginRegistry
+        >,
+    'notification.name/desktop-cards-unnamed-slack': notificationNameDesktopCardsUnnamedSlack satisfies Exchange<
+        NotificationNameRequest & { actor: ActorRef },
+        NotificationsInfo
     >,
     'plugin.list/subscriber-before': pluginListSubscriberBefore satisfies Exchange<object, PluginRegistry>,
     'system.info/subscriber': systemInfoSubscriber satisfies Exchange<object, SystemInfo>,

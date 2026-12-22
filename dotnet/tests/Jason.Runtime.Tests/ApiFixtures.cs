@@ -135,7 +135,11 @@ public static class ApiFixtures
     // frozen under dotnet/tests/fixtures/settings/, beside the four packages the release ships, with notifications on and
     // a release that publishes no package. plugin.list|system.info|subscription.list desktop-cards and journal.list
     // desktop-cards-tested (the channels' tests, none). The packages are the real ones, so these files move with their
-    // manifests, which is what they are for: a manifest that no longer takes what the cards wrote shows here.
+    // manifests, which is what they are for: a manifest that no longer takes what the cards wrote shows here. Beside
+    // them, the "desktop-cards-unnamed" files: the same file with Slack's channel taken out, so Slack is placed and given
+    // its token but named as no channel. plugin.list|system.info|subscription.list desktop-cards-unnamed, journal.list
+    // desktop-cards-unnamed-tested, then plugin.set_config desktop-cards-unnamed-forwarder-url (the forwarder's receiver
+    // saved again) and notification.name desktop-cards-unnamed-slack (Slack named with the channel #sales).
     //
     // The "settings" files are a person giving a plugin's settings their values, recorded as one story
     // (PluginSettingsExchangesTests): two stand-in packages, crm-sync (a subscriber that declares a secret token, a region
@@ -572,6 +576,7 @@ public static class ApiFixtures
         "journal.list/card-choice-acts",
         "journal.list/card-choice-acts-none",
         "journal.list/desktop-cards-tested",
+        "journal.list/desktop-cards-unnamed-tested",
         "journal.list/oli",
         "journal.list/panel-doubted",
         "journal.list/panel-doubted-approved",
@@ -601,6 +606,7 @@ public static class ApiFixtures
         "notification.enable/toast",
         "notification.enable/unknown-channel",
         "notification.name/binding-invalid",
+        "notification.name/desktop-cards-unnamed-slack",
         "notification.name/no-binding",
         "notification.name/not-declared",
         "notification.name/plugin",
@@ -625,6 +631,7 @@ public static class ApiFixtures
         "plugin.list/card-accounts-reply",
         "plugin.list/card-accounts-routes",
         "plugin.list/desktop-cards",
+        "plugin.list/desktop-cards-unnamed",
         "plugin.list/none",
         "plugin.list/plugins-page",
         "plugin.list/plugins-page-refused",
@@ -637,6 +644,7 @@ public static class ApiFixtures
         "plugin.reload/plugins-page-refused",
         "plugin.reload/subscriber-every-kind",
         "plugin.revoke/plugins-page-chat-host",
+        "plugin.set_config/desktop-cards-unnamed-forwarder-url",
         "plugin.set_config/settings-destination",
         "plugin.set_config/settings-not-allowed",
         "plugin.set_config/settings-switch",
@@ -737,6 +745,7 @@ public static class ApiFixtures
         "sender.list/card-sender-unnamed",
         "sender.list/card-sender-unread",
         "subscription.list/desktop-cards",
+        "subscription.list/desktop-cards-unnamed",
         "subscription.list/one-kind",
         "subscription.list/plugins-page",
         "subscription.list/subscriber-before",
@@ -786,6 +795,7 @@ public static class ApiFixtures
         "suppression.remove/person-email",
         "suppression.remove/person-linkedin",
         "system.info/desktop-cards",
+        "system.info/desktop-cards-unnamed",
         "system.info/plugins-page",
         "system.info/released-plugin-behind",
         "system.info/released-plugin-current",

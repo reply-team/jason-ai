@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedPlugin, NotificationChannel, PluginConfig, PluginConfigEntry } from '../api/types';
+import { fixtures } from '../test/fixtures';
 import {
     bindingFields,
     declaredOf,
@@ -125,6 +126,19 @@ describe('a channel named with its binding', () => {
             { name: 'server', required: false, values: ['public', 'own'] },
         ]);
         expect(bindingFields(plugin(undefined, null))).toEqual([]);
+    });
+
+    it('asks for a text the shipped Slack, Telegram and ntfy take as a number or a text', () => {
+        // Their manifests as the runtime answered them (DesktopCardSettingsTests): each required target is typed
+        // [integer, string], since the settings file reads an id of digits back as a number.
+        const shipped = fixtures['plugin.list/desktop-cards'].response.plugins;
+        const fieldsOf = (id: string) => bindingFields(shipped.find((each) => each.id === id)!);
+        expect(fieldsOf('slack')).toEqual([{ name: 'channel', required: true, values: null }]);
+        expect(fieldsOf('telegram')).toEqual([{ name: 'chat', required: true, values: null }]);
+        expect(fieldsOf('ntfy')).toEqual([
+            { name: 'server', required: false, values: null },
+            { name: 'topic', required: true, values: null },
+        ]);
     });
 });
 
