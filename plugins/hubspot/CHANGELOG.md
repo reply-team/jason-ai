@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.4
+
+Words only. The help of `create_contacts` and the README say that a contact is made for a message Jason sent by any channel, at the person's email address, and that a contact made this way carries no note of an earlier opt-out. What the plugin does is unchanged.
+
 ## 1.1.3
 
 Words only. The README's opening says what is proven against a real HubSpot account: its main path, notes written to real contacts. What HubSpot's reference leaves open is still listed, unchanged, under the section that lists it.

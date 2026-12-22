@@ -34,7 +34,7 @@ needs (that line carries the address itself); the operations that read a convers
 plugin. It changes no field a person set and deletes nothing in HubSpot: every request is a `POST` that searches, reads or
 creates, and a contact HubSpot already holds is used as it stands; the activity fields HubSpot computes on the contact
 itself move as they do for any note. It writes nothing into Jason. It creates a contact only where you turn that on, and
-only for a message Jason sent ([below](#creating-contacts)).
+only for a message Jason sent, by any channel, at the person's email address ([below](#creating-contacts)).
 
 **What leaves the machine** is requests to `api.hubapi.com`: the person's email address in the body of a contact lookup,
 the HubSpot ids of the contact and its notes, and the note itself, which carries the campaign's name and, for a reply, the
@@ -142,6 +142,12 @@ other kind about an address HubSpot holds no contact for is skipped (`contact_no
 read from the account's events, a bounce, a reply, a verdict and an opt-out make no contact themselves. A bounce is about
 a message Jason sent, though, and that message's own line creates the contact: where creating was on when the send was
 read, an address that bounced has a contact, with the send's note on it, whether or not it could be delivered to.
+
+**A message of any channel creates the contact.** A contact is made for a message Jason sent by any channel, a LinkedIn
+step's as much as an email's, and it is made at the person's email address as Jason holds it, which that message may not
+have gone to. A contact made this way carries no note of an earlier opt-out: an opt-out about an address HubSpot held no
+contact for was skipped, and Jason's do-not-contact register is kept per channel, so a person whose email address is on
+it may still be sent a step of another channel, and that step may make the contact.
 
 That rule has a price. A fact about a person HubSpot does not hold is skipped, not kept for later: a reply, a verdict or a
 bounce that comes before any message of Jason's made the contact is not written; rewind its kind to that line once the

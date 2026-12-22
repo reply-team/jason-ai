@@ -1,6 +1,6 @@
 manifest_version: 1
 id: pipedrive
-version: 1.1.3
+version: 1.1.4
 kind: subscriber
 name: Pipedrive
 description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a person only for a message Jason sent, where you turn that on.
@@ -45,5 +45,5 @@ config:
     variable: PIPEDRIVE_API_TOKEN
   - key: create_persons
     label: Create missing persons
-    help: When true, a message Jason sent to an address Pipedrive holds no person for creates the person. Off when unset.
+    help: When true, a message Jason sent by any channel, to someone whose email address Pipedrive holds no person for, creates a person at that address. A person made this way carries no note of an earlier opt-out. Off when unset.
     values: ["true", "false"]

@@ -44,8 +44,8 @@ needs (that line carries the address itself); the operations that read a convers
 plugin. It changes no field a person set and deletes nothing in Pipedrive: every request is a `GET` that searches or
 lists, or a `POST` that adds, and a person Pipedrive already holds is used as it stands; the fields Pipedrive computes on
 the person itself move as they do for any note. It creates no deal, no organization and no activity. It
-writes nothing into Jason. It creates a person only where you turn that on, and only for a message Jason sent
-([below](#creating-persons)).
+writes nothing into Jason. It creates a person only where you turn that on, and only for a message Jason sent, by any
+channel, at the person's email address ([below](#creating-persons)).
 
 **What leaves the machine** is requests to `api.pipedrive.com`. The person's email address is sent to Pipedrive in the
 query of the search request, as Pipedrive's own API asks: Pipedrive finds a person by address only through a search
@@ -179,6 +179,12 @@ message of Jason's has just made, since these kinds look only through the search
 again: rewind its kind to that line once the person shows. A bounce makes no person itself, but it is about a message
 Jason sent, and that message's own line creates the person: where creating was on when the send was read, an address that
 bounced has a person, with the send's note on it.
+
+**A message of any channel creates the person.** A person is made for a message Jason sent by any channel, a LinkedIn
+step's as much as an email's, and it is made at the person's email address as Jason holds it, which that message may not
+have gone to. A person made this way carries no note of an earlier opt-out: an opt-out about an address Pipedrive held no
+person for was skipped, and Jason's do-not-contact register is kept per channel, so a person whose email address is on
+it may still be sent a step of another channel, and that step may make the Pipedrive person.
 
 **Bringing in earlier sends.** Sends from before you turned creating on made no person. To bring them in, do both steps,
 in this order:

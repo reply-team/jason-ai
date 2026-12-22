@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.4
+
+Words only. The help of `create_persons` and the README say that a person is made for a message Jason sent by any channel, at the person's email address, and that a person made this way carries no note of an earlier opt-out. What the plugin does is unchanged.
+
 ## 1.1.3
 
 Words only. The README's opening says what is proven against a real Pipedrive account: its main path, notes written to real persons. Two items leave the list of what Pipedrive's reference leaves open, since a real account settled them: a search for an address with no person is read as no person, and `api.pipedrive.com` serves calls made with a token. The items after them are numbered again, and the README's references to them with them.
