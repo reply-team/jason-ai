@@ -86,6 +86,13 @@ export class JournalStream {
         socket?.close();
     }
 
+    /** Tries at once where it waits for its next try: the runtime was heard to answer. Otherwise it does nothing. */
+    tryNow(): void {
+        if (this.timer === null) return;
+        this.options.cancel(this.timer);
+        this.connect();
+    }
+
     private connect(): void {
         this.timer = null;
         if (this.current.status === 'stopped') return;
@@ -115,13 +122,12 @@ export class JournalStream {
     private async refused(): Promise<void> {
         const answers = await this.options.reachable().catch(() => false);
         if (this.current.status === 'stopped') return;
-        if (answers) this.set({ last: null, fresh: true });
-        this.again();
+        this.again(answers ? { last: null, fresh: true } : {});
     }
 
-    private again(): void {
+    private again(change: Partial<StreamState> = {}): void {
         if (this.current.status === 'stopped') return;
-        this.set({ status: 'waiting' });
+        this.set({ ...change, status: 'waiting' });
         this.timer = this.options.later(() => this.connect(), retryDelay(this.failures++));
     }
 

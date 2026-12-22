@@ -62,6 +62,23 @@ public class MomentOptionTests
             options.Where(option => option.Help.Contains("ISO-8601", StringComparison.Ordinal)).Select(option => option.Name).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// An option of a date type is read by the command line library itself, by the machine's own culture and zone:
+    /// <c>01/02/2027</c> is January to one machine and February to another. So a moment is taken as text.
+    /// </summary>
+    [Fact]
+    public void No_option_or_argument_is_of_a_type_the_command_line_would_read_a_moment_into_itself()
+    {
+        using var paths = new TempPaths();
+        var root = CliApp.BuildRootCommand(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+
+        Assert.Empty(ReadByTheLibrary(root, "jason"));
+
+        root.Subcommands.First().Options.Add(new Option<DateTimeOffset?>("--before"));
+        root.Subcommands.First().Arguments.Add(new Argument<DateOnly[]>("days"));
+        Assert.Equal(["--before", "days"], ReadByTheLibrary(root, "jason").Select(name => name.Split(' ')[^1]));
+    }
+
     [Fact]
     public void The_two_sentences_show_a_moment_that_is_taken_and_say_which_of_the_two_holds()
     {
@@ -69,6 +86,18 @@ public class MomentOptionTests
         Assert.Equal("ISO-8601, such as 2027-01-02T10:00:00Z; with no offset it is read as UTC.", VerbOptions.MomentForm);
         Assert.Equal("ISO-8601 with Z or an offset, such as 2027-01-02T10:00:00Z; with no offset it is refused.", VerbOptions.MomentWithOffsetForm);
     }
+
+    private static IEnumerable<string> ReadByTheLibrary(Command command, string path) =>
+        command.Options.Select(option => (option.Name, Type: option.ValueType))
+            .Concat(command.Arguments.Select(argument => (argument.Name, Type: argument.ValueType)))
+            .Where(taken => IsAMoment(taken.Type))
+            .Select(taken => path + " " + taken.Name)
+            .Concat(command.Subcommands.SelectMany(sub => ReadByTheLibrary(sub, path + " " + sub.Name)));
+
+    private static bool IsAMoment(Type type) =>
+        type == typeof(DateTimeOffset) || type == typeof(DateTime) || type == typeof(DateOnly) || type == typeof(TimeOnly)
+            || (type.IsArray && IsAMoment(type.GetElementType()!))
+            || type.GetGenericArguments().Any(IsAMoment);
 
     private static IEnumerable<string> Ending(IEnumerable<(string Name, string Help)> options, string sentence) =>
         options.Where(option => option.Help.EndsWith(sentence, StringComparison.Ordinal)).Select(option => option.Name).Order(StringComparer.Ordinal);

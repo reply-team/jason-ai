@@ -1,9 +1,10 @@
 import { signal } from '@preact/signals-react';
 import { ApiError, Unpaired, type Api } from '../../api/client';
-import { session } from '../../api/session';
-import type { Plugin, Routes, SystemInfo, UiTokens } from '../../api/types';
+import type { Plugin, Routes, UiTokens } from '../../api/types';
+import * as shell from '../../shell/shell';
 
-export const info = signal<SystemInfo | null>(null);
+/** Whether the page has read what it lists: `system.info` is the shell's, and may be held before that. */
+export const loaded = signal(false);
 export const plugins = signal<Plugin[]>([]);
 export const routes = signal<Routes | null>(null);
 export const tokens = signal<UiTokens | null>(null);
@@ -11,8 +12,8 @@ export const failure = signal<string | null>(null);
 export const refreshing = signal(false);
 
 function fail(error: unknown): void {
-    if (error instanceof Unpaired) session.clear();
-    else failure.value = error instanceof ApiError ? error.message : String(error);
+    shell.failed(error);
+    if (!(error instanceof Unpaired)) failure.value = error instanceof ApiError ? error.message : String(error);
 }
 
 /** plugin.list answers a page of plugins under `plugins`; the exact shape is the runtime's and only the list is read. */
@@ -24,16 +25,16 @@ function pluginsOf(answer: unknown): Plugin[] {
 export async function load(api: Api): Promise<void> {
     failure.value = null;
     try {
-        const [i, p, r, t] = await Promise.all([
-            api.call<SystemInfo>('system.info'),
+        const [, p, r, t] = await Promise.all([
+            shell.read(api),
             api.call<unknown>('plugin.list'),
             api.call<Routes>('route.list'),
             api.call<UiTokens>('ui.tokens'),
         ]);
-        info.value = i;
         plugins.value = pluginsOf(p);
         routes.value = r;
         tokens.value = t;
+        loaded.value = true;
     } catch (error) {
         fail(error);
     }

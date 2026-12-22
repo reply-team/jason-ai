@@ -30,6 +30,9 @@ public partial class MomentReadingTests
     [InlineData("2027-01-02t10:00:05z", "2027-01-02T10:00:05.0000000Z")]
     [InlineData("2027-01-02T10:00+02:00", "2027-01-02T08:00:00.0000000Z")]
     [InlineData("2027-01-02 10:00:05-05:30", "2027-01-02T15:30:05.0000000Z")]
+    [InlineData("2027-01-02T10:00:05.000-0530", "2027-01-02T15:30:05.0000000Z")]
+    [InlineData("2027-01-02T10:00:05+0000", "2027-01-02T10:00:05.0000000Z")]
+    [InlineData("2027-01-02T10:00+02", "2027-01-02T08:00:00.0000000Z")]
     public void An_iso_moment_is_read_and_one_with_no_offset_is_utc(string text, string utc) =>
         Assert.Equal(utc, Read(text).UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
 
@@ -52,10 +55,13 @@ public partial class MomentReadingTests
     [InlineData("2027-01-02T10:00 PM")]
     [InlineData("2027-01-02T10:00:05,25Z")]
     [InlineData("2027-01-02T10:00:05.Z")]
-    [InlineData("2027-01-02T10:00+02")]
-    [InlineData("2027-01-02T10:00+0200")]
+    [InlineData("2027-01-02T10:00+2")]
+    [InlineData("2027-01-02T10:00+020")]
+    [InlineData("2027-01-02T10:00+02:")]
     [InlineData("2027-01-02T10:00 +02:00")]
     [InlineData("2027-01-02T10:00+15:00")]
+    [InlineData("2027-01-02T10:00+1500")]
+    [InlineData("2027-01-02+0200")]
     [InlineData("2027-01-02Z")]
     [InlineData("2027-01-02  10:00")]
     [InlineData(" 2027-01-02")]
@@ -83,8 +89,11 @@ public partial class MomentReadingTests
     [Theory]
     [InlineData("2027-01-02T10:00Z", true)]
     [InlineData("2027-01-02 10:00:05.5+02:00", true)]
+    [InlineData("2027-01-02T10:00:05+0200", true)]
+    [InlineData("2027-01-02T10:00:05-02", true)]
     [InlineData("2027-01-02T10:00", false)]
     [InlineData("2027-01-02", false)]
+    [InlineData("2027-01-02-0200", false)]
     [InlineData("01/02/2027 10:00Z", false)]
     [InlineData("2027-02-30T10:00Z", false)]
     public void A_moment_that_has_to_say_its_offset_is_read_only_with_one(string text, bool taken)

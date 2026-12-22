@@ -199,7 +199,10 @@ describe('the sidebar', () => {
         fireEvent.click(side().getByRole('button', { name: 'Agents' }));
         await waitFor(() => expect(inFront()).toBe('Agents'));
         // The desktop refuses, so the click opens nothing: where the agent opens is the agent's own test's.
-        desktop.refuse.set('chat.createAgent', 'Jason is not running. Start it, then try again.');
+        desktop.refuse.set(
+            'chat.createAgent',
+            'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+        );
         fireEvent.click(newAgent());
         const alert = await waitFor(() => side().getByRole('alert'));
         expect(alert.textContent).toContain('Jason is not running.');

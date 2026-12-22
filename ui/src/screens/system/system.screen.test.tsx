@@ -51,6 +51,23 @@ describe('System', () => {
         expect(screen.queryByText(/Autostart/)).toBeNull();
     });
 
+    it('says the runtime is not answering once a read cannot reach it, and running again once one can', async () => {
+        const { fake } = systemFake();
+        const refresh = () => screen.getByTitle('Refresh') as HTMLButtonElement;
+        await waitFor(() => expect(screen.getByText('This UI')).toBeTruthy());
+        const badge = () => screen.getByRole('heading', { name: /^Runtime/ }).querySelector<HTMLElement>('.badge')!;
+        await waitFor(() => expect(badge().textContent).toBe('running'));
+        const back = fake.unreachable('system.info');
+        fireEvent.click(refresh());
+        await waitFor(() => expect(badge().textContent).toBe('not answering'));
+        expect(badge().classList).not.toContain('success');
+        back();
+        await waitFor(() => expect(refresh().disabled).toBe(false));
+        fireEvent.click(refresh());
+        await waitFor(() => expect(badge().textContent).toBe('running'));
+        await waitFor(() => expect(refresh().disabled).toBe(false));
+    });
+
     it('the refresh button is held until the read answers, however long that takes', async () => {
         const { fake } = systemFake();
         await waitFor(() => expect(screen.getByText('This UI')).toBeTruthy());

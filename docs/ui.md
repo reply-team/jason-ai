@@ -687,7 +687,8 @@ empty where a row has none, and with no room kept for the quiet Update where no 
 act runs, its row says so on its one line and the other acts that change anything wait. The filters' line ends with **Update all (n)**
 and **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line says how many plugins are loaded
 since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's own
-sentence, and the page reads the plugins again, so that line is an alert with each reason the runtime gave.
+sentence, and the page reads the plugins again, so that line is an alert with each reason the runtime gave, and it says
+whether the plugins loaded before it are still in force or, as after a start that was refused, nothing is loaded.
 
 A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide, opened outside the
 window: for a package the running release publishes, the README it carries in the repository's `plugins/` folder, in

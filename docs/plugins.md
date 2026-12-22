@@ -677,7 +677,9 @@ place no plugin may write in.
 
 At the first load there is no previous snapshot to keep, so the same rule empties the registry: one
 bad package leaves every other package unloaded until it is fixed, and the startup report names it
-with its problems rather than passing over it in silence. A set that loads is a set that was read
+with its problems rather than passing over it in silence. `jason status` tells the two apart by how
+many plugins are active, and is not ready in either: the package is still there for the next start to
+refuse. A set that loads is a set that was read
 whole — the alternative is a runtime that quietly runs with one plugin missing.
 
 **Environmental problems** — `executable_missing`, `executable_not_runnable`,
