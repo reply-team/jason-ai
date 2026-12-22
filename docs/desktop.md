@@ -578,9 +578,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 
 ## Connect
 
-- **Agent hosts.** The cards detect the agent hosts (Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor CLI and GitHub Copilot CLI), `reply` and `node`. A missing program is explained with its install
-  command and a link, and the command runs on a click when `npm` is present, and a missing program is never installed
-  without one; an installed Reply CLI older than the one Jason needs is updated at a start (below, Reply). Node itself is
+- **Agent hosts.** The cards detect the agent hosts (Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor CLI and GitHub Copilot CLI), `reply` and `node`. A missing program is named as not found. Claude Code,
+  Codex and the Reply CLI have an **Install** button where `npm` is present, which installs the program with it; where `npm` is
+  missing the card says to install Node.js from nodejs.org, which brings it, then to quit Jason and open it again. The other
+  hosts are only named: each is installed by its own instructions. A missing program is never installed
+  without a click; an installed Reply CLI older than the one Jason needs is updated at a start (below, Reply). Node itself is
   never installed. The desktop never signs in to a host: sign in once by running the host in a terminal, and the chat uses that
   sign-in; a host that does not drive the chat, Gemini CLI say, runs campaign work alone, and that work uses it.
   Under Claude Code and Codex, Connect names the MCP servers set up in your own settings for each: Claude Code's user

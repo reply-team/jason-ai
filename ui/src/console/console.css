@@ -1846,6 +1846,10 @@ body,
     line-height: 1.5;
     vertical-align: baseline;
 }
+.jc-console .no-npm {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
 .jc-console .hosts-absent + .key-panel {
     margin-top: 12px;
     padding-top: 12px;
