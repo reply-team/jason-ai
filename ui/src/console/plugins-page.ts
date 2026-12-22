@@ -989,9 +989,10 @@ function runningOn(row: ListRow): string | null {
 }
 
 /**
- * A row's acts: its main one (Fix, Set up and Open open the plugin's page; Update and Install ask the desktop), Update
- * beside it as a quiet one where a row that waits on the person has one, and Remove, quiet, on every installed row. While
- * an act runs, the acts that ask anything wait.
+ * A row's acts, each in a cell of its own, which every row draws, empty where it has no such act, so the main act stands
+ * in one column at one width: the main one (Fix, Set up and Open open the plugin's page; Update and Install ask the
+ * desktop), then Update as a quiet one where a row that waits on the person has one, then Remove, quiet, on every
+ * installed row. While an act runs, the acts that ask anything wait.
  */
 function rowActs(row: ListRow): Html {
     const { install, update, remove } = acts();
@@ -1013,28 +1014,32 @@ function rowActs(row: ListRow): Html {
                     ? html`<button class="btn" type="button" ${pressing} ${act('plugins.install', row.id)}>
                           ${t('plugins.act.install')}
                       </button>`
-                    : main === 'install'
-                      ? html`<span class="pl-line">
-                            ${t('plugins.catalog.command')} <code>jason plugin install ${row.id}</code>
-                        </span>`
-                      : null;
-    return html`<div class="pl-row-acts">
-        ${mainAct}
-        ${
-            second
-                ? html`<button class="pl-quiet" type="button" ${pressing} ${act('plugins.update', row.id)}>
-                      ${t('plugins.act.update')}
-                  </button>`
-                : null
-        }
-        ${
-            row.at === 'installed' && remove !== null
-                ? html`<button class="pl-quiet" type="button" ${pressing} ${act('plugins.removeAsk', row.id)}>
-                      ${t('plugins.act.remove')}
-                  </button>`
-                : null
-        }
-    </div>`;
+                    : null;
+    // Where no desktop places a package, the command that does takes the acts' three columns: such a page has no Update
+    // and no Remove to keep a column for.
+    if (main === 'install' && install === null)
+        return html`<div class="pl-act-main pl-act-command">
+            <span class="pl-line"> ${t('plugins.catalog.command')} <code>jason plugin install ${row.id}</code> </span>
+        </div>`;
+    return html`<div class="pl-act-main">${mainAct}</div>
+        <div class="pl-act-second">
+            ${
+                second
+                    ? html`<button class="pl-quiet" type="button" ${pressing} ${act('plugins.update', row.id)}>
+                          ${t('plugins.act.update')}
+                      </button>`
+                    : null
+            }
+        </div>
+        <div class="pl-act-remove">
+            ${
+                row.at === 'installed' && remove !== null
+                    ? html`<button class="pl-quiet" type="button" ${pressing} ${act('plugins.removeAsk', row.id)}>
+                          ${t('plugins.act.remove')}
+                      </button>`
+                    : null
+            }
+        </div>`;
 }
 
 const pill = (standing: Standing): Html =>

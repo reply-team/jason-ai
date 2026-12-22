@@ -206,8 +206,14 @@
     margin-left: auto;
 }
 
-/* The list: one framed card, a thin caption over each group, one row per plugin: its mark, name and description, its
-   kind, its state word and one line, and its acts. A narrow window wraps a row's parts under one another. */
+/* The list: one framed sheet, a thin caption over each group, one row per plugin on one grid: its mark, name and
+   description, its kind, its state word and one line, then its acts in three columns of their own. The main act has one
+   width in every row, wide enough for its longest word in any language, and the quiet Update and Remove a column each
+   after it, so the main act's edges are the same in every row whether a row has them or not. In a narrow list the row's
+   text goes above its acts, which keep their columns, left-aligned. */
+.jc-console .harness .plugins-page .pl-list {
+    container: plugins-list / inline-size;
+}
 .jc-console .harness .plugins-page .pl-group {
     margin: 0;
     padding: 8px 16px;
@@ -227,15 +233,16 @@
     padding: 0;
 }
 .jc-console .harness .plugins-page .pl-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 16px;
+    --pl-act: 8.5rem;
+    --pl-quiet: 5.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 11fr) minmax(0, 23fr) var(--pl-act) var(--pl-quiet) var(--pl-quiet);
+    gap: 10px 12px;
     align-items: center;
     padding: 12px 16px;
     border-top: 1px solid var(--line);
 }
 .jc-console .harness .plugins-page .pl-who {
-    flex: 4 1 260px;
     min-width: 0;
     display: flex;
     align-items: center;
@@ -267,12 +274,11 @@
     font-size: 13px;
 }
 .jc-console .harness .plugins-page .pl-kind {
-    flex: 0 1 110px;
+    min-width: 0;
     color: var(--mute);
     font-size: 12px;
 }
 .jc-console .harness .plugins-page .pl-what {
-    flex: 2 1 200px;
     min-width: 0;
 }
 .jc-console .harness .plugins-page .pl-what .pillc + .pillc {
@@ -288,21 +294,30 @@
 .jc-console .harness .plugins-page .pl-row[data-state='unavailable'] .pl-line {
     color: var(--ink);
 }
-.jc-console .harness .plugins-page .pl-row-acts {
-    flex: none;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    margin-left: auto;
+.jc-console .harness .plugins-page .pl-act-main .btn {
+    width: 100%;
+    box-sizing: border-box;
 }
-.jc-console .harness .plugins-page .pl-row-acts > .pl-line {
+.jc-console .harness .plugins-page .pl-act-command {
+    grid-column: 4 / -1;
+}
+.jc-console .harness .plugins-page .pl-act-command > .pl-line {
     margin-top: 0;
 }
 .jc-console .harness .plugins-page .pl-row > .pl-confirm {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
     margin: 0;
+}
+@container plugins-list (max-width: 640px) {
+    .jc-console .harness .plugins-page .pl-row {
+        grid-template-columns: var(--pl-act) var(--pl-quiet) var(--pl-quiet) minmax(0, 1fr);
+    }
+    .jc-console .harness .plugins-page .pl-who,
+    .jc-console .harness .plugins-page .pl-kind,
+    .jc-console .harness .plugins-page .pl-what,
+    .jc-console .harness .plugins-page .pl-act-command {
+        grid-column: 1 / -1;
+    }
 }
 /* A quiet act: Remove on every installed row, Update beside the act of a row that waits on the person. */
 .jc-console .harness .plugins-page .pl-quiet {

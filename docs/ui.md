@@ -655,7 +655,9 @@ catalog's order. Each row has one main act: **Fix** (Cannot deliver, Unavailable
 plugin's own page, **Update** (an update and nothing to set up or fix) brings it to the release's version, **Open** (the
 rest of the installed) opens its page, and **Install** places a package not installed; an entry coming soon has none. A
 row of Needs you with an update has **Update** beside its act as a quiet one, and every installed row ends with
-**Remove**, quiet and always shown, behind the same confirmation and the same words as on the plugin's own page. While an
+**Remove**, quiet and always shown, behind the same confirmation and the same words as on the plugin's own page. The
+main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
+empty where a row has none; in a narrow window the acts go under the row's text, still at their widths. While an
 act runs, its row says so and the other acts that change anything wait. The filters' line ends with **Update all (n)**
 and **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line says how many plugins are loaded
 since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's own

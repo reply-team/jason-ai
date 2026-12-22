@@ -345,15 +345,49 @@ describe('the list', () => {
         expect(route.value).toEqual({ screen: 'plugins' });
     });
 
-    it('lets every part of the list wrap in a narrow window: the tools, the filters and each row', () => {
-        // A layout is not drawn by the screen tests' DOM: what is checked is that the rules that hold the list's parts wrap
-        // (plugins.css); a browser draws it.
-        const pluginsCss = readFileSync('src/console/plugins.css', 'utf8');
-        for (const selector of ['.pl-tools', '.pl-filterline', '.pl-filters', '.pl-row', '.pl-row-acts']) {
-            const rule = new RegExp(`\\.plugins-page ${selector.replace('.', '\\.')} \\{[^}]*flex-wrap: wrap`);
-            expect(pluginsCss, selector).toMatch(rule);
-        }
-        expect(pluginsCss).toMatch(/\.plugins-page \.pl-row > \.pl-confirm \{[^}]*flex: 1 1 100%/);
+    it('draws the main act of every row in one column at one width, Update and Remove each in a column after it', async () => {
+        const desktop = chatDesktop();
+        inDesktop(desktop);
+        await openPlugins();
+        fireEvent.click(filter('Coming soon'));
+        // Every row has the same cells in the same order, an empty one where the row has no such act, so the main act's
+        // column is the fourth in each: a coming-soon row leaves all three acts' cells empty.
+        const cells = ['pl-who', 'pl-kind', 'pl-what', 'pl-act-main', 'pl-act-second', 'pl-act-remove'];
+        for (const each of page().querySelectorAll('.pl-row'))
+            expect(
+                [...each.children].map((cell) => cell.classList[0]),
+                words(each.querySelector('.pl-name')!),
+            ).toEqual(cells);
+        const acts = (name: string) =>
+            [...row(name).querySelectorAll('.pl-act-main, .pl-act-second, .pl-act-remove')].map((cell) => words(cell));
+        expect(acts('Team chat')).toEqual(['Set up', '', 'Remove']);
+        expect(acts('CRM notes')).toEqual(['Update', '', 'Remove']);
+        expect(acts('pager-push')).toEqual(['Install', '', '']);
+        expect(acts('Salesforce')).toEqual(['', '', '']);
+        // The layout is not drawn by the screen tests' DOM: the rules that hold it are read (plugins.css). One width for
+        // the main act, its button filling it, and fixed columns after it, wide or narrow.
+        const css = readFileSync('src/console/plugins.css', 'utf8');
+        /** The body of the rule whose selector is exactly `.plugins-page <selector>`, in the sheet or in a part of it. */
+        const rule = (selector: string, within = css) => {
+            const at = within.indexOf(`.plugins-page ${selector} {`);
+            return at === -1 ? '' : within.slice(at, within.indexOf('}', at));
+        };
+        expect(rule('.pl-row')).toMatch(/display: grid/);
+        expect(rule('.pl-row')).toMatch(
+            /grid-template-columns: [^;]*var\(--pl-act\) var\(--pl-quiet\) var\(--pl-quiet\);/,
+        );
+        expect(rule('.pl-act-main .btn')).toMatch(/width: 100%/);
+        const narrow = css.slice(css.indexOf('@container plugins-list'));
+        expect(rule('.pl-row', narrow)).toMatch(
+            /grid-template-columns: var\(--pl-act\) var\(--pl-quiet\) var\(--pl-quiet\)/,
+        );
+        expect(rule('.pl-list')).toMatch(/container: plugins-list \/ inline-size/);
+        // In a narrow window the parts of a row's text go above the acts, which keep their columns; the tools and the
+        // filters wrap.
+        for (const part of ['.pl-who', '.pl-kind', '.pl-what']) expect(narrow).toContain(part);
+        for (const selector of ['.pl-tools', '.pl-filterline', '.pl-filters'])
+            expect(rule(selector), selector).toMatch(/flex-wrap: wrap/);
+        expect(rule('.pl-row > .pl-confirm')).toMatch(/grid-column: 1 \/ -1/);
     });
 
     it('says when the plugins were loaded and that the last reload was accepted, and reloads them', async () => {
