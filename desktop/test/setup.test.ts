@@ -2826,6 +2826,22 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
     }
 });
 
+test('a page of 0.52.4, which this desktop serves where its first start left that UI in place, reads the plugins and the settings refusal it drew its plugin cards from without throwing, and finds no card to draw, configure or disconnect', async (t) => {
+    // The two fields as the 0.52.4 page types them (ui/src/platform/desktop.d.ts at v0.52.4).
+    type Plugin = { id: string; label: string; configured: boolean };
+    const state = (await setupOn(bench(t)).status()) as unknown as { plugins: Plugin[]; settingsRefused: string | null };
+    // Its reads of them, as ui/src/console/connect.ts at v0.52.4 writes them, the line each stands for named.
+    const reads = () => ({
+        card: state.plugins.length ? 'plugins' : null, // 2558, as Connect draws
+        refused: state.settingsRefused !== null, // 2362, inside the card alone
+        confirmed: state.plugins.some((each) => each.id === 'ntfy' && each.configured), // 72
+        configure: state.plugins.find((each) => each.id === 'ntfy'), // 1413, 1428, 1444
+        reload: state.plugins[0], // 1452
+    });
+    assert.doesNotThrow(reads);
+    assert.deepEqual(reads(), { card: null, refused: false, confirmed: false, configure: undefined, reload: undefined });
+});
+
 test('every host is listed, found or not; the missing ones name an install only where npm can do it', async (t) => {
     const b = bench(t, { programs: ['claude', 'gemini', 'npm'] });
     const { hosts } = await setupOn(b).status();
