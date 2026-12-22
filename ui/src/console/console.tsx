@@ -42,7 +42,7 @@ import { received } from './chat-model';
 import * as campaigns from './campaigns';
 import * as connect from './connect';
 import { readUnavailable, resetUnavailable, unavailableRead } from './unavailable';
-import { followPluginFacts } from './plugins-page';
+import { followPluginFacts, forgetRuns } from './plugins-page';
 import * as dashboard from './dashboard';
 import { linkPlace } from './links';
 import * as needs from './needs';
@@ -78,6 +78,7 @@ import {
     keepLine,
     sideAway,
     streamState,
+    tickEvery,
     type Dock,
     type PanelName,
 } from './state';
@@ -710,6 +711,8 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                 // The stream open again after it closed may have missed a restart's load of the plugins, which a resume
                 // does not send; and a first open reads what the start could not.
                 if (state.status === 'open' && before.status !== 'open') {
+                    // One that resumes after no line sends nothing of what came before it: a rewind may be among it.
+                    if (state.last === null) forgetRuns();
                     if (wasOpen || !unavailableRead()) void readUnavailable(api);
                     wasOpen = true;
                 }
@@ -719,6 +722,8 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                 keepLine(line);
                 // A load of the plugins may have made one available again, or held one back.
                 if (line.kind === 'plugins_reloaded') void readUnavailable(api);
+                // A kind's facts sent again, here or elsewhere: its record may read as before, its runs do not.
+                if (line.kind === 'subscription_cursor_rewound') forgetRuns(line.key ?? undefined);
                 handLine(line);
                 // A person's act on an agent locks its chat's open choice at once, before any list is read again.
                 heardLine(line);
@@ -746,7 +751,7 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
             .catch(() => undefined);
         const tick = setInterval(() => {
             clock.value = Date.now();
-        }, 30_000);
+        }, tickEvery);
         return () => {
             pluginsFollowed();
             journal.stop();

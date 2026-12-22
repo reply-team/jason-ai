@@ -69,7 +69,7 @@ import { followRewound } from './plugins-rewound';
 import { packageActs, refused } from './plugins-seam';
 import { kindRuns, pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
 import { info } from '../shell/shell';
-import { here, messageOf, mounted } from './state';
+import { clock, here, messageOf, mounted, streamState, tickEvery } from './state';
 import { readUnavailable } from './unavailable';
 
 // The Plugins page and a plugin's own page: what each installed plugin is, the one state word that says whether it works
@@ -159,15 +159,27 @@ let besideReads = 0;
 /** Whether a read of what is drawn beside the plugins is under way, and whether another was asked meanwhile. */
 let reading = false;
 let again = false;
+/** Whether the next of those reads takes the runtime's report too, what each channel did last being in it. */
+let report = false;
 /** Each kind as `subscription.list` answered it when its runs were last read: its runs are read again once it moved. */
 const readAt = new Map<string, string>();
+/**
+ * How many times the list or a plugin's page was shown: a read under way as one was keeps no kind as read whose runs it
+ * did not read itself, so the read after it does.
+ */
+let shows = 0;
+/** The tests the page sent, counted: a read of the tests begun before one answered does not take its outcome away. */
+let testsSent = 0;
 /**
  * The visits of the Plugins screen, counted: one more each time the place shown changes (the list, a plugin's page,
  * another screen). An act's answer is said only in the visit it was made in.
  */
 let visits = 0;
 
-/** How many times facts were sent again: a read begun before the last one says nothing of what came after it. */
+/**
+ * How many times facts were sent again, or may have been: a read begun before the last one says nothing of what came
+ * after it.
+ */
 let rewinds = 0;
 
 /** How many kinds What it writes shows before See all. */
@@ -183,6 +195,7 @@ export function resetPluginsPage(): void {
     besideReads++;
     reading = false;
     again = false;
+    report = false;
     readAt.clear();
     rewound.stop();
     visits++;
@@ -252,21 +265,75 @@ function keepDescriptions(registry: PluginRegistry): void {
 }
 
 /**
+ * Forgets that a kind's runs were read as it stands, or every kind's, so the next read reads them whatever the kind says:
+ * after its facts were sent again its record reads as it did before once they are taken, its cursor where it stood. The
+ * console calls it for each rewind the journal says, whoever made it, and for all where the stream may have missed one.
+ */
+export function forgetRuns(kind?: string): void {
+    rewinds++;
+    if (kind === undefined) readAt.clear();
+    else readAt.delete(kind);
+}
+
+/** What the page draws of the runtime's report: what each channel did last, and what the release publishes. */
+const readShell = () => shell.loadQuietly(here().api, (of) => [of.notifications, of.released_plugins]);
+
+/**
+ * Whether the person is in a choice or a date of the page: a list open or a date half typed is lost where the page is
+ * drawn again, and no draft holds it.
+ */
+function picking(): boolean {
+    const active = document.activeElement;
+    return (
+        (active instanceof HTMLSelectElement || (active instanceof HTMLInputElement && active.type === 'date')) &&
+        active.closest('.plugins-page') !== null
+    );
+}
+
+/**
+ * The console's tick while the list or a plugin's page is shown: what the plugins did is read again, in the background.
+ * Nothing is read while the window is hidden, while an act or another read is under way, while the person is picking, or
+ * where the follow of facts sent again reads before the next tick.
+ */
+function readOnTick(): void {
+    if (document.visibilityState === 'hidden' || reading || busy.value !== null || picking()) return;
+    if (rewound.dueWithin(tickEvery)) return;
+    // Only an open stream says a rewind, which alone changes a kind's runs and leaves its record as it was.
+    if (streamState.value.status !== 'open') readAt.clear();
+    readBesideSoon(true);
+}
+
+/**
  * Follows the place the Plugins screen shows while it is mounted: each time the list or a plugin's page is shown, it
- * reads again what is drawn beside the plugins; and each time the place changes — another plugin's page, the list, or
+ * reads again what is drawn beside the plugins, each kind's runs whatever the kind says, and while it is shown, at each
+ * tick of the console, what moved (`readOnTick`); and each time the place changes — another plugin's page, the list, or
  * another screen, the screen taken off included — the visit ends: what the last act said and the host typed in it go,
  * and an act that answers later says nothing. The function it returns stops it.
  */
 export function followPlugins(): () => void {
     let shown: string | null | undefined;
+    let last = clock.value;
+    const ticks = effect(() => {
+        const now = clock.value;
+        untracked(() => {
+            if (now === last) return;
+            last = now;
+            if (shown != null) readOnTick();
+        });
+    });
     const stop = effect(() => {
         const at = route.value;
         const place = at.screen === 'plugins' ? (at.id ?? '') : null;
         untracked(() => {
             if (place === shown) return;
+            // The screen's own first read takes the runtime's report too (`readPlugins`).
+            const moved = shown !== undefined;
             shown = place;
             leave();
-            if (place !== null) readBesideSoon();
+            if (place === null) return;
+            shows++;
+            readAt.clear();
+            readBesideSoon(moved);
         });
     });
     // The screen taken off ends the visit too, also where the address does not change, as when the console is taken off
@@ -275,6 +342,7 @@ export function followPlugins(): () => void {
     // first place is a change; a signal written here would draw a page that is being taken off, so the host typed in the
     // field for one of the person's own is emptied where it is held, unannounced, and the next visit's start drops it.
     return () => {
+        ticks();
         stop();
         visits++;
         rewound.stop();
@@ -312,8 +380,10 @@ function forgetList(): void {
 /**
  * Reads what is drawn beside the plugins the console keeps: at most one read at a time, and one more after it where
  * another was asked meanwhile, so the last answer of the plugins is always read after and a burst of answers costs two.
+ * With `told`, the runtime's report is read beside it.
  */
-function readBesideSoon(): void {
+function readBesideSoon(told = false): void {
+    report ||= told;
     if (reading) {
         again = true;
         return;
@@ -324,7 +394,9 @@ function readBesideSoon(): void {
         try {
             do {
                 again = false;
-                await readBeside(generation);
+                const shell = report ? readShell() : undefined;
+                report = false;
+                await Promise.all([shell, readBeside(generation)]);
             } while (again && generation === besideReads);
         } finally {
             if (generation === besideReads) {
@@ -337,9 +409,10 @@ function readBesideSoon(): void {
 
 /**
  * Reads what is drawn beside the plugins: the channels' tests where a channel sends them, and the subscribed kinds where a
- * subscriber is installed, with the newest runs of each kind that moved since its runs were last read — for the last of
- * each, whether it failed, and which plugin failed a run tried again. A kind that did not move keeps what was read of it,
- * and so does one whose runs could not be read, which is read again the next time.
+ * subscriber is installed, with the newest runs of each kind that moved, or was sent again, since its runs were last read
+ * — for the last of each, whether it failed, and which plugin failed a run tried again. A kind that did neither keeps what
+ * was read of it, and so does one whose runs could not be read, which is read again the next time. What is read and is as
+ * it was is not kept anew, so nothing is drawn again for it.
  */
 async function readBeside(generation: number): Promise<void> {
     const registry = pluginRegistry.value;
@@ -348,11 +421,15 @@ async function readBeside(generation: number): Promise<void> {
     const api = here().api;
     // A channel's tests are read only from a runtime that says a plugin's settings, which is the one that sends them.
     const testable = registry.plugins.some((each) => each.kind === 'notification' && each.config !== undefined);
+    const sentBefore = testsSent;
     const tests = testable
         ? api
               .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
               .then((lines) => {
-                  if (current()) testedChannels.value = testedOf(lines.items);
+                  if (!current() || sentBefore !== testsSent) return;
+                  const read = testedOf(lines.items);
+                  if (JSON.stringify([...read]) !== JSON.stringify([...testedChannels.value]))
+                      testedChannels.value = read;
               })
               .catch(() => undefined)
         : Promise.resolve();
@@ -367,7 +444,7 @@ async function readBeside(generation: number): Promise<void> {
 const rewound = followRewound({
     kinds: () => subscribedKinds.value,
     runsRead: (kind) => readAt.get(kind.kind) === JSON.stringify(kind),
-    read: readBesideSoon,
+    read: () => readBesideSoon(),
     ended: (kind) => {
         if (history.value?.kind === kind) readHistory(kind, false);
     },
@@ -376,6 +453,7 @@ const rewound = followRewound({
 async function readKinds(current: () => boolean): Promise<void> {
     const api = here().api;
     const sent = rewinds;
+    const showing = shows;
     const page = await api.call<Page<SubscriptionKind>>('subscription.list').catch(() => null);
     if (page === null || !current()) return;
     if (JSON.stringify(page.items) !== JSON.stringify(subscribedKinds.value)) subscribedKinds.value = page.items;
@@ -384,22 +462,31 @@ async function readKinds(current: () => boolean): Promise<void> {
         page.items.map(async (kind) => {
             const at = JSON.stringify(kind);
             const before = known[kind.kind];
-            if (before !== undefined && readAt.get(kind.kind) === at) return { kind: kind.kind, runs: before, at };
+            if (before !== undefined && readAt.get(kind.kind) === at)
+                return { kind: kind.kind, runs: before, at, kept: true };
             const runs = await newestRuns(kind).catch(() => null);
-            return runs === null ? { kind: kind.kind, runs: before, at: null } : { kind: kind.kind, runs, at };
+            if (runs === null) return { kind: kind.kind, runs: before, at: null, kept: true };
+            const same = before !== undefined && JSON.stringify(runs) === JSON.stringify(before);
+            return { kind: kind.kind, runs: same ? before : runs, at, kept: false };
         }),
     );
     if (!current()) return;
     readAt.clear();
     const runs: Record<string, readonly SubscriptionRun[]> = {};
     for (const each of read) {
-        if (each.at !== null && sent === rewinds) readAt.set(each.kind, each.at);
+        if (each.at !== null && sent === rewinds && (!each.kept || showing === shows)) readAt.set(each.kind, each.at);
         if (each.runs !== undefined) runs[each.kind] = each.runs;
     }
     const same =
         Object.keys(runs).length === Object.keys(known).length &&
         Object.entries(runs).every(([kind, each]) => known[kind] === each);
     if (!same) kindRuns.value = runs;
+    // The History left open is read again while the newest runs it holds are others, so also after a read of it was
+    // refused; one whose facts the page follows, as they end.
+    const open = history.value;
+    const newest = open === null ? undefined : runs[open.kind];
+    if (open !== null && open.runs !== null && newest !== undefined && !rewound.follows(open.kind))
+        if (JSON.stringify(open.runs.slice(0, newest.length)) !== JSON.stringify(newest)) readHistory(open.kind, false);
     const failers: Record<string, string | null> = {};
     for (const kind of page.items) {
         const run = kind.in_flight?.retry_at == null ? undefined : kind.in_flight.run;
@@ -707,6 +794,7 @@ define('plugins.test', ([id]) => {
     void run(`test:${id}`, async () => {
         const answer = await here().api.call<NotificationTestResponse>('notification.test', body, 'write');
         const outcome = answer.channel;
+        testsSent++;
         const next = new Map(testedChannels.value);
         next.set(id, {
             outcome: outcome.outcome,
@@ -790,10 +878,7 @@ define('plugins.rewind', () => {
         );
         subscribedKinds.value = subscribedKinds.value.map((each) => (each.kind === answer.kind ? answer : each));
         rewind.value = null;
-        // Once its lines are taken again the kind reads as it did before, its cursor where it stood, so its runs are read
-        // again whatever the kind says, here or the next time the page is shown.
-        rewinds++;
-        readAt.delete(answer.kind);
+        forgetRuns(answer.kind);
         if (visit.here()) rewound.start(answer.kind);
         return t('plugins.rewind.done', { kinds: kindWords(asked.kind) });
     });
@@ -1070,7 +1155,13 @@ function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
                   })
                 : t('plugins.line.off');
         case 'working':
-            return standing.shared === null ? workingLine(facts, now) : sharedWords(standing.shared, now);
+            if (standing.shared !== null) return sharedWords(standing.shared, now);
+            return standing.stopped === null
+                ? workingLine(facts, now)
+                : t('plugins.line.stopped', {
+                      name: nameOfId(standing.stopped.by),
+                      fact: kindWords(standing.stopped.kind),
+                  });
     }
 }
 
@@ -1081,7 +1172,8 @@ function workingLine(facts: PluginFacts, now: Date): string {
             ? t('plugins.line.delivered', { when: when(new Date(channel.at), now, zone()) })
             : t('plugins.line.nothingSent');
     if (plugin.kind === 'subscriber') {
-        const told = plugin.capabilities.subscriptions?.requested.length ?? 0;
+        // The kinds the person allowed, which are the ones it is told about, not all its manifest asks for.
+        const told = askedOf(plugin).find((each) => each.kinds !== undefined)?.kinds?.granted.length ?? 0;
         const waiting = kinds.reduce((sum, kind) => sum + kind.lag, 0);
         return waiting === 0
             ? t(told === 1 ? 'plugins.line.writes.one' : 'plugins.line.writes.many', { n: String(told) })

@@ -7,7 +7,7 @@ import { attention } from '../../console/needs';
 import * as consoleCampaigns from '../../console/campaigns';
 import { draftsHeld, hostHeld, listHeld, resetPluginsPage } from '../../console/plugins-page';
 import { pluginRegistry } from '../../console/plugins-state';
-import { chats, lines, setup, setupError } from '../../console/state';
+import { chats, clock, lines, streamState, setup, setupError } from '../../console/state';
 import { activatePlugins } from '../../platform/plugin';
 import { mode } from '../../platform/mode';
 import { browserPlugins } from '../../plugins';
@@ -46,6 +46,8 @@ beforeEach(() => {
     setupError.value = null;
     chats.value = {};
     lines.value = [];
+    // The tests under a clock of their own start at one moment: each finds the console's clock moved on by its own ticks.
+    clock.value = 0;
     attention.loaded.value = false;
     attention.detail.value = null;
     attention.approvals.value = [];
@@ -150,6 +152,14 @@ async function openPlugin(name: string, id?: string): Promise<HTMLElement> {
     else route.value = { screen: 'plugins', id: id! };
     await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
     return page();
+}
+
+/** Opens the journal's stream, once the console has asked for it. */
+async function streamOpens(stream: StubStream): Promise<void> {
+    await waitFor(() => {
+        flush(() => stream.open());
+        expect(streamState.value.status).toBe('open');
+    });
 }
 
 describe('the sidebar', () => {
@@ -1930,6 +1940,60 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(field().value).toBe('');
     });
 
+    it('follows a channel’s test made elsewhere while the list is open', async () => {
+        vi.useFakeTimers({ now: new Date('2026-10-16T09:02:00Z'), shouldAdvanceTime: true });
+        try {
+            let tested = false;
+            inSubscriberStory(
+                () => null,
+                () => true,
+                {
+                    before: (fake) =>
+                        fake
+                            .answerAnyRequest('journal.list', () =>
+                                tested ? 'journal.list/subscriber-tested' : 'journal.list/subscriber-untested',
+                            )
+                            // Each answer an object of its own, as the client reads it.
+                            .answerWithout('system.info', 'system.info/subscriber-granted', 'pid'),
+                },
+            );
+            await toList('Microsoft Teams');
+            await waitFor(() => expect(within(row('Microsoft Teams')).getByText('Working')).toBeTruthy());
+            await vi.advanceTimersByTimeAsync(1_000);
+            // Every read answers as it did: nothing is drawn again.
+            const drawn = row('Microsoft Teams');
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(row('Microsoft Teams')).toBe(drawn);
+            tested = true;
+            await vi.advanceTimersByTimeAsync(31_000);
+            await waitFor(() => expect(within(row('Microsoft Teams')).getByText('Cannot deliver')).toBeTruthy());
+        } finally {
+            vi.useRealTimers();
+        }
+    }, 40_000);
+
+    it('keeps the outcome of a test the page sent over an older read of the tests that answers after it', async () => {
+        const { fake } = inSubscriberStory(
+            () => null,
+            () => true,
+            { before: (each) => each.answerAnyRequest('journal.list', 'journal.list/subscriber-untested') },
+        );
+        await openFromList('Microsoft Teams');
+        const tests = () => fake.calls.filter((each) => each.operation === 'journal.list').length;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const release = fake.hold('journal.list');
+        const before = tests();
+        // The console's tick begins the read, the last one the page makes here.
+        flush(() => void (clock.value = Date.now()));
+        expect(tests()).toBe(before + 1);
+        fireEvent.click(within(section('Check')).getByRole('button', { name: 'Send a test' }));
+        await waitFor(() => expect(within(page()).getByText('Cannot deliver')).toBeTruthy());
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(tests()).toBe(before + 1);
+        expect(within(page()).getByText('Cannot deliver')).toBeTruthy();
+    });
+
     it('shows a host of the person’s own refused as the runtime refused it, adding no rule of its own', async () => {
         const { fake } = inSubscriberStory(() => null);
         await openFromList('Microsoft Teams');
@@ -2160,21 +2224,22 @@ describe('a subscriber told about every kind', () => {
     const count = (fake: FakeApi, operation: string) => fake.calls.filter((each) => each.operation === operation);
     const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-    it('reads the newest run of each kind once, and again only for a kind whose line moved', async () => {
+    it('reads the newest run of each kind each time the page is shown, and in between only of a kind that moved', async () => {
         const { fake, stream } = inEveryKindStory();
+        await streamOpens(stream);
         expect(kinds).toBeGreaterThan(80);
         await waitFor(() => {
             fireEvent.click(pluginsRow());
             expect(row('Journal forwarder')).toBeTruthy();
         });
-        await waitFor(() => expect(count(fake, 'subscription.runs')).toHaveLength(kinds));
+        await waitFor(() => expect(count(fake, 'subscription.runs').length).toBeGreaterThanOrEqual(kinds));
         await settle();
-        expect(count(fake, 'subscription.runs')).toHaveLength(kinds);
+        let runs = count(fake, 'subscription.runs').length;
         expect(new Set(count(fake, 'subscription.runs').map((each) => (each.body as { kind: string }).kind)).size).toBe(
             kinds,
         );
 
-        // Its own page and the list again: the kinds are read again each time, and no run, since no kind moved.
+        // Its own page and the list again: the kinds are read again each time, and one run of each.
         let listed = count(fake, 'subscription.list').length;
         fireEvent.click(within(row('Journal forwarder')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
         await waitFor(() =>
@@ -2183,6 +2248,9 @@ describe('a subscriber told about every kind', () => {
         fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
         await waitFor(() => expect(row('ntfy')).toBeTruthy());
         await waitFor(() => expect(count(fake, 'subscription.list').length).toBe(listed + 2));
+        await waitFor(() => expect(count(fake, 'subscription.runs')).toHaveLength(runs + 2 * kinds));
+        runs += 2 * kinds;
+        await settle();
         // Reload, an act the runtime answers with the plugins: the kinds once more, and still no run.
         listed = count(fake, 'subscription.list').length;
         fireEvent.click(within(page()).getByRole('button', { name: 'Reload' }));
@@ -2191,13 +2259,87 @@ describe('a subscriber told about every kind', () => {
         // A load of the plugins the journal says: the plugins are read again, and still no run.
         const plugins = count(fake, 'plugin.list').length;
         flush(() => {
-            stream.open();
             stream.send(journalLine({ id: 'jrn_reload', kind: 'plugins_reloaded' }));
         });
         await waitFor(() => expect(count(fake, 'plugin.list').length).toBeGreaterThan(plugins));
         await settle();
-        expect(count(fake, 'subscription.runs')).toHaveLength(kinds);
+        expect(count(fake, 'subscription.runs')).toHaveLength(runs);
         expect(count(fake, 'subscription.list').length).toBeLessThanOrEqual(listed + 2);
+    });
+
+    it('reads each kind’s runs once for a showing while the journal’s stream is closed', async () => {
+        const { fake } = inEveryKindStory();
+        // Each answer an object of its own, as the client reads it, so the console follows each.
+        fake.answerWithout('plugin.list', 'plugin.list/subscriber-every-kind', 'pid');
+        // The console's own first read of the plugins, on the screen the window opens with.
+        await waitFor(() => expect(count(fake, 'subscription.runs')).toHaveLength(kinds));
+        await settle();
+        const plugins = count(fake, 'plugin.list').length;
+        fireEvent.click(pluginsRow());
+        await waitFor(() => expect(row('Journal forwarder')).toBeTruthy());
+        await waitFor(() => expect(count(fake, 'plugin.list').length).toBeGreaterThan(plugins));
+        await settle();
+        await settle();
+        expect(count(fake, 'subscription.runs')).toHaveLength(2 * kinds);
+    });
+
+    it('costs three requests each half minute it stays shown where nothing moved, and one more for a kind sent again', async () => {
+        vi.useFakeTimers({ now: new Date('2026-10-16T09:02:00Z'), shouldAdvanceTime: true });
+        try {
+            const { fake, stream } = inEveryKindStory();
+            await streamOpens(stream);
+            await listShows('Journal forwarder');
+            await waitFor(() => expect(count(fake, 'subscription.runs').length).toBeGreaterThanOrEqual(kinds));
+            await vi.advanceTimersByTimeAsync(1_000);
+            const since = async (act: () => void): Promise<string[]> => {
+                const before = fake.calls.length;
+                act();
+                await vi.advanceTimersByTimeAsync(30_000);
+                return fake.calls
+                    .slice(before)
+                    .map((each) => each.operation)
+                    .filter((each) => /^(system|subscription|journal|plugin|route|notification)\./.test(each))
+                    .sort();
+            };
+            const quiet = ['journal.list', 'subscription.list', 'system.info'];
+            expect(await since(() => undefined)).toEqual(quiet);
+            const sentAgain = journalLine({
+                id: 'jrn_rewound',
+                kind: 'subscription_cursor_rewound',
+                key: 'suppression_added',
+            });
+            expect(await since(() => flush(() => stream.send(sentAgain)))).toEqual(
+                [...quiet, 'subscription.runs'].sort(),
+            );
+            expect(fake.sent('subscription.runs')).toEqual({ kind: 'suppression_added', limit: 1 });
+            expect(await since(() => undefined)).toEqual(quiet);
+        } finally {
+            vi.useRealTimers();
+        }
+    }, 40_000);
+
+    it('reads the runs of a page shown while an earlier read is under way, which had kept what it held', async () => {
+        const { fake, stream } = inEveryKindStory();
+        await streamOpens(stream);
+        await listShows('Journal forwarder');
+        await waitFor(() => expect(count(fake, 'subscription.runs').length).toBeGreaterThanOrEqual(kinds));
+        await settle();
+        flush(() =>
+            stream.send(
+                journalLine({ id: 'jrn_rewound', kind: 'subscription_cursor_rewound', key: 'suppression_added' }),
+            ),
+        );
+        const release = fake.hold('subscription.runs');
+        const runs = count(fake, 'subscription.runs').length;
+        flush(() => void (clock.value = Date.now()));
+        await waitFor(() => expect(count(fake, 'subscription.runs')).toHaveLength(runs + 1));
+        fireEvent.click(within(row('Journal forwarder')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() =>
+            expect(within(page()).getByRole('heading', { name: 'Journal forwarder', level: 1 })).toBeTruthy(),
+        );
+        release();
+        await settle();
+        expect(count(fake, 'subscription.runs').length).toBeGreaterThanOrEqual(runs + kinds);
     });
 
     it('says a plugin that takes no settings needs a host in its own words, never in the words of an address saved', async () => {
@@ -2225,7 +2367,7 @@ describe('two subscribers told one kind', () => {
     // receiver away, so the run is to be tried again; once the receiver refused the line; and once the line was sent again.
     type Stage = '' | '-retrying' | '-failed' | '-sent' | '-removed';
 
-    function inSharedStory(stage: () => Stage, addressed = true): { fake: FakeApi } {
+    function inSharedStory(stage: () => Stage, addressed = true): { fake: FakeApi; stream: StubStream } {
         mode.value = 'live';
         const runs = (body: object): FixtureName | undefined =>
             (
@@ -2265,8 +2407,9 @@ describe('two subscribers told one kind', () => {
             'jason.ui.session',
             JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
         );
-        render(<Console api={fake} desktop={chatDesktop()} stream={stubStream().stream} />);
-        return { fake };
+        const stream = stubStream();
+        render(<Console api={fake} desktop={chatDesktop()} stream={stream.stream} />);
+        return { fake, stream };
     }
 
     const fact = 'Someone was put on do-not-contact';
@@ -2448,4 +2591,248 @@ describe('two subscribers told one kind', () => {
         await new Promise((resolve) => setTimeout(resolve, 3500));
         expect(listed(fake)).toBe(before);
     }, 20_000);
+
+    /** The console under a clock the test moves, its journal's stream open; the runs answered by the stage of the moment. */
+    async function onTheClock(
+        first: Stage,
+        story: (at: { fake: FakeApi; stream: StubStream; stage: (next: Stage) => void }) => Promise<void>,
+        streamed = true,
+    ): Promise<void> {
+        vi.useFakeTimers({ now: new Date('2026-10-16T09:02:00Z'), shouldAdvanceTime: true });
+        try {
+            let stage = first;
+            const { fake, stream } = inSharedStory(() => stage);
+            if (streamed) await streamOpens(stream);
+            await story({ fake, stream, stage: (next) => (stage = next) });
+        } finally {
+            vi.useRealTimers();
+        }
+    }
+    /** The person's rewind of the kind, made outside the page, as the journal says it. */
+    const rewoundElsewhere = (stream: StubStream, id = 'jrn_rewound') =>
+        flush(() => stream.send(journalLine({ id, kind: 'subscription_cursor_rewound', key: 'suppression_added' })));
+    const pass = (ms: number) => flush(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    const chip = (name: string) => row(name).querySelector('.pillc')!.textContent;
+    const lineAt = (name: string) => words(row(name).querySelector('.pl-who .pl-line')!);
+    const asked = (fake: FakeApi, operation: string) =>
+        fake.calls.filter((each) => each.operation === operation).length;
+
+    it('follows a chain on the open list, mended and failed again outside the page, though the kind reads as it did', async () => {
+        // The kind's record is the same before the failed run, after it and once its line was taken again.
+        const record = (name: FixtureName) => fixtures[name].response;
+        expect(record('subscription.list/shared-chain-sent')).toEqual(record('subscription.list/shared-chain-failed'));
+        await onTheClock('-failed', async ({ stream, stage }) => {
+            await listShows('Journal forwarder');
+            await waitFor(() => expect(chip('Journal forwarder')).toBe('Cannot deliver'));
+            stage('-sent');
+            rewoundElsewhere(stream);
+            await pass(31_000);
+            await waitFor(() => expect(chip('Journal forwarder')).toBe('Working'));
+            stage('-failed');
+            rewoundElsewhere(stream, 'jrn_rewound_again');
+            await pass(31_000);
+            await waitFor(() => expect(chip('Journal forwarder')).toBe('Cannot deliver'));
+        });
+    }, 40_000);
+
+    it('follows it as well while the journal’s stream is closed, which would have said the rewind', async () => {
+        await onTheClock(
+            '-failed',
+            async ({ stage }) => {
+                await open('Journal forwarder');
+                await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+                stage('-sent');
+                await pass(31_000);
+                await waitFor(() => expect(stateWord()).toBe('Working'));
+                expect(cells()[3]).toBe('written');
+            },
+            false,
+        );
+    }, 40_000);
+
+    it('reads the runs again once the stream first opens, which says nothing of a rewind made before it', async () => {
+        await onTheClock(
+            '-failed',
+            async ({ stream, stage }) => {
+                await listShows('Journal forwarder');
+                await waitFor(() => expect(chip('Journal forwarder')).toBe('Cannot deliver'));
+                stage('-sent');
+                await streamOpens(stream);
+                await pass(31_000);
+                await waitFor(() => expect(chip('Journal forwarder')).toBe('Working'));
+            },
+            false,
+        );
+    }, 40_000);
+
+    it('reads the runs again each time the list or a plugin’s page is shown, never from what it held before', async () => {
+        await onTheClock('-failed', async ({ fake, stage }) => {
+            await listShows('Journal forwarder');
+            await waitFor(() => expect(chip('Journal forwarder')).toBe('Cannot deliver'));
+            // Another screen of the console, and back, with nothing said of what happened meanwhile.
+            fireEvent.click(within(menu()).getByRole('button', { name: 'Accounts' }));
+            await waitFor(() => expect(document.querySelector('.plugins-page')).toBeNull());
+            stage('-sent');
+            await listShows('Journal forwarder');
+            await waitFor(() => expect(chip('Journal forwarder')).toBe('Working'));
+            stage('-failed');
+            const told = asked(fake, 'system.info');
+            await open('Journal forwarder');
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            expect(asked(fake, 'system.info')).toBeGreaterThan(told);
+        });
+    }, 40_000);
+
+    it('reads nothing while the window is hidden, nor after the page is left', async () => {
+        const visible = vi.spyOn(document, 'visibilityState', 'get');
+        try {
+            await onTheClock('-failed', async ({ fake, stream, stage }) => {
+                await listShows('Journal forwarder');
+                await waitFor(() => expect(chip('Journal forwarder')).toBe('Cannot deliver'));
+                await pass(100);
+                visible.mockReturnValue('hidden');
+                stage('-sent');
+                rewoundElsewhere(stream);
+                let before = listed(fake);
+                await pass(95_000);
+                expect(listed(fake)).toBe(before);
+                visible.mockReturnValue('visible');
+                await pass(31_000);
+                expect(listed(fake)).toBe(before + 1);
+                await waitFor(() => expect(chip('Journal forwarder')).toBe('Working'));
+                fireEvent.click(within(menu()).getByRole('button', { name: 'Accounts' }));
+                await waitFor(() => expect(document.querySelector('.plugins-page')).toBeNull());
+                before = listed(fake);
+                await pass(95_000);
+                expect(listed(fake)).toBe(before);
+            });
+        } finally {
+            visible.mockRestore();
+        }
+    }, 40_000);
+
+    it('draws nothing again where nothing changed, and keeps what the person opened, typed and focused where it did', async () => {
+        await onTheClock('-failed', async ({ fake, stream, stage }) => {
+            await open('Journal forwarder');
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
+            await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
+            fireEvent.click(within(section('What it writes')).getByRole('button', { name: 'Send earlier facts…' }));
+            const ask = () => within(page()).getByRole('group', { name: 'Send earlier facts again' });
+            await waitFor(() => ask());
+            fireEvent.input(within(ask()).getByLabelText('Recorded since'), { target: { value: '2026-10-01' } });
+            const field = () => within(own()).getByRole<HTMLInputElement>('textbox');
+            field().focus();
+            fireEvent.input(field(), { target: { value: 'hooks.example.org' } });
+            await pass(100);
+
+            const drawn = page().querySelector('.pl-title')!;
+            let before = listed(fake);
+            await pass(31_000);
+            expect(listed(fake)).toBe(before + 1);
+            expect(page().querySelector('.pl-title')).toBe(drawn);
+
+            stage('-sent');
+            rewoundElsewhere(stream);
+            before = listed(fake);
+            await pass(31_000);
+            expect(listed(fake)).toBe(before + 1);
+            await waitFor(() => expect(stateWord()).toBe('Working'));
+            expect(within(page()).queryByRole('alert')).toBeNull();
+            expect((within(ask()).getByLabelText('Recorded since') as HTMLInputElement).value).toBe('2026-10-01');
+            expect(field().value).toBe('hooks.example.org');
+            expect(document.activeElement).toBe(field());
+            // The History left open holds the new run too, and a read of it that is refused closes nothing.
+            await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(2));
+            stage('-failed');
+            fake.unreachable('subscription.runs', (body) => !('limit' in body));
+            rewoundElsewhere(stream, 'jrn_rewound_again');
+            await pass(31_000);
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(2);
+            expect(words(page())).not.toContain('Failed to fetch');
+        });
+    }, 40_000);
+
+    it('reads a History left open again after a read of it was refused, though its kind moved no more', async () => {
+        await onTheClock('-failed', async ({ fake, stream, stage }) => {
+            await open('Journal forwarder');
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
+            const held = () => within(section('What it writes')).getAllByRole('listitem').length;
+            await waitFor(() => expect(held()).toBe(1));
+            stage('-sent');
+            const back = fake.unreachable('subscription.runs', (body) => !('limit' in body));
+            rewoundElsewhere(stream);
+            await pass(31_000);
+            await waitFor(() => expect(stateWord()).toBe('Working'));
+            expect(held()).toBe(1);
+            back();
+            await pass(31_000);
+            await waitFor(() => expect(held()).toBe(2));
+            // Once it holds them it is read no more.
+            const whole = () =>
+                fake.calls.filter((each) => each.operation === 'subscription.runs' && !('limit' in each.body)).length;
+            const before = whole();
+            await pass(31_000);
+            expect(whole()).toBe(before);
+        });
+    }, 40_000);
+
+    it('waits while a date is being picked, whose half would be lost where the page is drawn again', async () => {
+        await onTheClock('-failed', async ({ fake }) => {
+            await open('Journal forwarder');
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            fireEvent.click(within(section('What it writes')).getByRole('button', { name: 'Send earlier facts…' }));
+            const since = () => within(page()).getByLabelText<HTMLInputElement>('Recorded since');
+            await waitFor(() => since());
+            since().focus();
+            await pass(100);
+            const before = listed(fake);
+            await pass(65_000);
+            expect(listed(fake)).toBe(before);
+            since().blur();
+            await pass(31_000);
+            expect(listed(fake)).toBe(before + 1);
+        });
+    }, 40_000);
+
+    it('adds no read of its own while the page follows facts sent again', async () => {
+        await onTheClock('-failed', async ({ fake, stage }) => {
+            await open('Journal forwarder');
+            await waitFor(() => expect(stateWord()).toBe('Cannot deliver'));
+            stage('-retrying');
+            await pass(5_000);
+            await sendAgain(fake);
+            const before = listed(fake);
+            // The follow's own reads, 1, 3, 7, 15 and 30 s after the act: the console's tick falls among them.
+            await pass(29_000);
+            expect(listed(fake)).toBe(before + 4);
+        });
+    }, 40_000);
+
+    it('says on the row of a plugin that did its part where the line was then stopped, until a later run succeeded', async () => {
+        await onTheClock('-failed', async ({ stream, stage }) => {
+            await listShows('HubSpot');
+            await waitFor(() =>
+                expect(lineAt('HubSpot')).toBe(`Handled here, then stopped at Journal forwarder: “${fact}”.`),
+            );
+            expect(row('HubSpot').querySelector<HTMLElement>('.pl-line')!.title).toBe(lineAt('HubSpot'));
+            expect(chip('HubSpot')).toBe('Working');
+            // Only the plugin that failed waits on the person.
+            expect(pluginsRow().querySelector('.count')?.textContent).toBe('1');
+            stage('-sent');
+            rewoundElsewhere(stream);
+            await pass(31_000);
+            await waitFor(() =>
+                expect(lineAt('HubSpot')).toMatch(/^Writes \d+ kinds? of facts\. Nothing is waiting\.$/),
+            );
+        });
+    }, 40_000);
+
+    it('counts on its row the kinds a plugin was allowed, not the ones its manifest asks for', async () => {
+        inSharedStory(() => '-sent');
+        await listShows('Journal forwarder');
+        await waitFor(() => expect(lineAt('Journal forwarder')).toBe('Writes 1 kind of facts. Nothing is waiting.'));
+    });
 });

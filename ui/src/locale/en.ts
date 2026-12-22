@@ -673,6 +673,7 @@ export const en = {
         'A run about “{fact}” failed in {name}, a plugin told the same facts, and is tried again {when}.',
     'plugins.line.retryingShared':
         'A run about “{fact}” failed in a plugin told the same facts, and is tried again {when}.',
+    'plugins.line.stopped': 'Handled here, then stopped at {name}: “{fact}”.',
     'plugins.line.noDetail': 'no reason was given.',
     'plugins.line.off': 'Set up, and switched off.',
     'plugins.line.offBinding': 'Switched off, and its channel is named in a way it does not take: {detail}',
