@@ -446,8 +446,8 @@ export interface SetupState {
      * When the runtime is another version than the one the desktop carries, the sentence that says so and names the way
      * to one version: Check for Updates when the runtime is newer than this desktop; when it is older, `jason runtime
      * restart` where it runs from the jason the desktop carries, and `jason update` where it is another installation's; on
-     * the deb and on macOS the restart item too, and on the deb the system's update where this desktop is behind; null when they are one version or
-     * no runtime answers.
+     * the deb and on macOS the restart item too, and on the deb the system's update where this desktop is behind; null when
+     * they are one version or no runtime answers.
      */
     versionsDiffer: string | null;
     /**
