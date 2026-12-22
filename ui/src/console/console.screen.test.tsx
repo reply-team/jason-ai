@@ -872,6 +872,10 @@ describe('the console', () => {
                     'No AI host that drives the chat was found on this machine.',
                 ),
             );
+            // Connect installs one only where it can, so the note over the box promises no more than it shows.
+            expect(document.querySelector('.composer .note')?.textContent).toContain(
+                'Connect lists the hosts and says how to get one.',
+            );
             expect(sends(desktop)).toHaveLength(1);
             expect(queued()).toBeNull();
             expect(box().value).toBe('Later');

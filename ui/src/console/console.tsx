@@ -11,7 +11,7 @@ import { pageStream, type JournalStream } from '../platform/journal-stream';
 import { consoleShell } from '../platform/console-shell';
 import { registry } from '../platform/slots';
 import { LiveSettingsSections } from './settings-sections';
-import { href, navigate, parseRoute, replace, route, type Route } from '../router';
+import { href, navigate, parseRoute, readAddress, replace, route, type Route } from '../router';
 import { AgentHeaded, CampaignChat } from '../screens/campaigns/campaign-chat';
 import { ProviderAccountsContext } from '../screens/accounts/provider-card';
 import { ModeStrip } from './mode-strip';
@@ -896,9 +896,18 @@ export function Console({ api, desktop, stream }: { api?: Api; desktop: JasonDes
     const [ready, setReady] = useState(false);
     useEffect(() => {
         void session.bootstrap().finally(() => setReady(true));
+        return session.follow(readAddress);
     }, []);
     if (!ready) return null;
-    if (!session.paired.value) return <PairAgain />;
+    if (!session.paired.value)
+        // Its styles are the browser shell's, which reach only what stands in `.harness` (`harness.css`).
+        return (
+            <div className="jc-console">
+                <div className="harness">
+                    <PairAgain />
+                </div>
+            </div>
+        );
     return (
         <ApiProvider api={client}>
             <Shell api={client} desktop={desktop} stream={stream} />

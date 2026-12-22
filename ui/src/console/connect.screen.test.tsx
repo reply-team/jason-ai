@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act as flush, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
 import { en } from '../locale/en';
@@ -1088,6 +1088,41 @@ describe('the Reply card, its acts', () => {
         });
         const card = replyCard(await openConnect());
         expect(within(card.querySelector<HTMLElement>('.below-minimum')!).queryAllByRole('button')).toEqual([]);
+    });
+
+    it('with no npm, says under the hosts not found what to install, where, and what to do after, and offers Install once it is there', async () => {
+        const absent = (install: (id: string) => string | null): DesktopSetup => ({
+            ...setupFound,
+            hosts: setupFound.hosts.map((each) => ({
+                ...each,
+                found: false,
+                version: null,
+                install: install(each.id),
+            })),
+        });
+        const desktop = renderConnect(absent(() => null));
+        const ai = (await openConnect()).querySelector<HTMLElement>('.ai-card')!;
+        expect(words(ai.querySelector<HTMLElement>('.no-npm')!)).toBe(
+            'Claude Code and Codex are installed from here with npm, and npm was not found on this computer. Install ' +
+                'Node.js from nodejs.org, which brings npm, then quit Jason and open it again: this card will offer to ' +
+                'install them.',
+        );
+        expect(within(ai).queryByRole('button', { name: 'Install' })).toBeNull();
+
+        desktop.status = absent((id) => (id === 'claude' || id === 'codex' ? id : null));
+        flush(() => desktop.changed());
+        const now = () => document.querySelector<HTMLElement>('.ai-card')!;
+        await waitFor(() => expect(within(now()).getAllByRole('button', { name: 'Install' })).toHaveLength(2));
+        expect(now().querySelector('.no-npm')).toBeNull();
+    });
+
+    it('with Claude Code here and no npm, says it of Codex alone', async () => {
+        renderConnect({ ...setupFound, hosts: setupFound.hosts.map((each) => ({ ...each, install: null })) });
+        const ai = (await openConnect()).querySelector<HTMLElement>('.ai-card')!;
+        expect(words(ai.querySelector<HTMLElement>('.no-npm')!)).toBe(
+            'Codex is installed from here with npm, and npm was not found on this computer. Install Node.js from ' +
+                'nodejs.org, which brings npm, then quit Jason and open it again: this card will offer to install it.',
+        );
     });
 
     it('with neither the Reply CLI nor npm, says what to install, where, and what to do after, as text alone', async () => {

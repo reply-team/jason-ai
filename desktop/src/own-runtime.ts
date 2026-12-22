@@ -148,7 +148,8 @@ function parse(text: string): Record<string, unknown> | null {
     }
 }
 
-function errorCode(result: CliResult): string | null {
+/** The code of the refusal a verb printed, or null where it printed none. */
+export function errorCode(result: CliResult): string | null {
     const error = parse(result.stdout.trim())?.['error'];
     const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : null;
     return typeof code === 'string' ? code : null;

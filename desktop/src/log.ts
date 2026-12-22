@@ -62,7 +62,7 @@ export const templates = {
     attention_notified: 'A notification said that {Approvals} approvals and {Questions} questions wait on the person',
     // The restart re-pair.
     runtime_gone: 'The run file names no runtime; the window waits for one',
-    window_repaired: 'The runtime moved from {From} to {Origin}; the window was paired again and reloaded',
+    window_repaired: 'The runtime moved from {From} to {Origin}; the window was paired again',
     repair_failed: 'Pairing the window again at {Origin} failed: jason ui pair exited {Exit}',
     // The login items.
     login_item_set: 'Open Jason at login was set to {On} on {Platform}',
