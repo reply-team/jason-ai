@@ -514,6 +514,31 @@ describe('the list', () => {
         expect(alerts.some((each) => each.startsWith('The plugin reload was rejected'))).toBe(true);
     });
 
+    it('says after a refused reload that the plugins loaded before it are in force, and after a start with none that nothing is loaded', async () => {
+        const { fake } = inDesktop();
+        fake.answer('plugin.list', 'plugin.list/plugins-page-refused');
+        await openPlugins();
+        const line = () =>
+            within(page())
+                .getAllByRole('alert')
+                .map((each) => words(each))
+                .find((each) => each.includes('was refused'));
+        expect(line()).toMatch(
+            /^2 plugins loaded .+\. The last reload was refused, so the plugins loaded before it are still the ones in force:/,
+        );
+        // A start that refuses one package loads none (PluginStartupTests): the recorded answer with its plugins gone.
+        const registry = structuredClone(pluginRegistry.value!);
+        registry.plugins = [];
+        registry.snapshot.plugin_count = 0;
+        registry.last_reload!.source = 'startup';
+        flush(() => {
+            pluginRegistry.value = registry;
+        });
+        await waitFor(() => expect(line()).toMatch(/^The last load was refused, and nothing is loaded:/));
+        expect(line()).not.toContain('in force');
+        expect(line()).toContain("half-written: 'colour' is not a field");
+    });
+
     it('offers what the release publishes with the command, where an earlier desktop carries no package acts', async () => {
         const desktop = chatDesktop();
         for (const name of ['installPlugin', 'updatePlugins', 'removePlugin', 'pluginCatalog', 'pluginInfo'])
