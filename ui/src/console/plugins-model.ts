@@ -471,13 +471,15 @@ const placeOf = (row: ListRow): number =>
  * The whole list, in its order: the installed plugins as `ordered` draws them, then what the release publishes and is not
  * installed, in the release's order, by the catalog's name where it was read and else by the id, then the catalog's
  * entries coming soon, in its order, without any the page already lists. Where the catalog was not read, nothing is
- * coming soon.
+ * coming soon. What is not installed is described by the catalog's description of it, else by the one its manifest gave
+ * while it was installed (`manifested`); where neither is known it has none.
  */
 export function listOf(
     installed: readonly PluginFacts[],
     released: readonly ReleasedPlugin[] | null,
     catalog: readonly CatalogEntry[] | null,
     descriptions: Readonly<Record<string, string>>,
+    manifested: Readonly<Record<string, string>> = {},
 ): ListRow[] {
     const entry = (id: string) => catalog?.find((each) => each.id === id);
     const rows: ListRow[] = [
@@ -495,7 +497,7 @@ export function listOf(
             at: 'not_installed',
             id: each.id,
             name: entry(each.id)?.name ?? each.id,
-            description: descriptions[each.id] ?? null,
+            description: descriptions[each.id] ?? manifested[each.id] ?? null,
             kind: entry(each.id)?.kind ?? null,
             tags: entry(each.id)?.tags ?? [],
         })),

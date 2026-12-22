@@ -109,7 +109,8 @@ export interface Chat {
     madeAtClick?: true;
     /**
      * Present, and true, for a chat about no campaign the desktop says was begun from the Plugins page to find a plugin:
-     * while nothing is in it, it draws the line that asks what the person wants Jason to work with (`opensForPlugin`).
+     * while nothing is in it, it draws the line that asks what the person wants Jason to work with (`opensForPlugin`),
+     * and for as long as it is about no campaign the line at its top says what it is for.
      */
     forPlugin?: true;
     /** The host the next turn runs on: a `DesktopHost.id`, or null when none that drives the chat was found. */

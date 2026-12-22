@@ -23,8 +23,8 @@ replaces the title and the body together.
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
-what Jason did onto the contact or person it concerns. A Plugins page in Jason Desktop and in the browser console takes a
-plugin from its installation to a working channel, and `jason plugin set-config`, `jason notification name` and
+what Jason did onto the contact or person it concerns. A Plugins page in Jason Desktop takes a plugin
+from its installation to a working channel, and `jason plugin set-config`, `jason notification name` and
 `jason notification test` do the same from a terminal. It also mends Telegram, whose chat id written in `settings.json`
 never reached the chat, and ntfy and Slack, which had the same fault for a topic or a channel of digits only; the command that places a plugin
 now names the right host to grant; the runtime's status says when a notification channel cannot deliver; and a

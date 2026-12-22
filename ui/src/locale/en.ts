@@ -111,6 +111,7 @@ export const en = {
     'chat.empty.onYourWord':
         "A message written here follows its campaign's send mode; the AI approves when you tell it to.",
     'chat.whose.none': 'Chat · no agent',
+    'chat.whose.plugin': 'Chat · finding a plugin',
     'chat.code.copy': 'Copy code',
     'chat.code.copied': 'Copied',
     'chat.code.notCopied': 'Not copied',

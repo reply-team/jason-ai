@@ -140,8 +140,9 @@ message goes in that agent's own conversation. A draft with no brief and no one 
 made no agent says why in the sidebar, "Jason is not running. Start it, then try again." or "Jason could not make the
 agent: …", with **Try again**, which repeats the same click, so a click makes one agent at most. The Dashboard's,
 Search's and Needs you's New GTM agent do the same. **New chat**, the plus over **Chats**, makes a chat about no agent directly, as Ctrl+N (⌘N) does, and such
-a chat says so on a line at its top, "Chat · no agent", from before its first message; an agent's chat is named by the
-agent's header instead, and the Feed by its own.
+a chat says so on a line at its top, "Chat · no agent", from before its first message; a chat begun to find a plugin
+([Conversations](#conversations)) says "Chat · finding a plugin" there instead; an agent's chat is named by the
+agent's header, a chat that became an agent's among them, and the Feed by its own.
 
 - **Needs you** lists approvals and questions, says for an approval who it reaches, from which account and on which
   channel (a reply in a conversation names no account: it says it goes from the account this conversation is in), and
@@ -1071,7 +1072,8 @@ nothing. The window opens on Start, and a set-up chat is made when you send from
 agent, and the AI sets one up at once. A chat the plus over **Chats** makes is a plain chat about no agent: the AI there
 answers what you ask, may speak of any agent, and offers to make none; it makes one only when you ask it to.
 **Find a plugin in a new chat**, on the [Plugins](#plugins) page, makes the chat for picking a plugin, which opens with a line
-asking what you want Jason to work with: the AI there looks through the plugin catalog, offers a plugin that does it in
+asking what you want Jason to work with and says "Chat · finding a plugin" at its top for as long as it is about no
+agent: the AI there looks through the plugin catalog, offers a plugin that does it in
 one sentence with its state, installs one only on your yes, and offers to make no agent. A Jason Desktop of an earlier
 version shows no such button. A set-up chat whose turn made exactly one campaign becomes that
 campaign's conversation; one that made more, or ran beside another turn, offers what it made to pick from. A

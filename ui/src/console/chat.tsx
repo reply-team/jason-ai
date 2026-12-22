@@ -2013,9 +2013,12 @@ export function ChatPanel({ chatId, headed = false }: { chatId: string; headed?:
     return (
         <div className="chat-panel" ref={panel} data-chat={chatId} role="region" {...named}>
             <div className="chat-bar">
-                {/* A chat of no agent says so on a standing line; an agent's is named by its header, the Feed by its own. */}
+                {/* A chat of no agent says so on a standing line, and one begun to find a plugin says that; an agent's is named
+                    by its header, the Feed by its own. */}
                 {chat.main || chat.campaignId !== null ? null : (
-                    <span className="chat-whose">{t('chat.whose.none')}</span>
+                    <span className="chat-whose">
+                        {t(chat.forPlugin === true ? 'chat.whose.plugin' : 'chat.whose.none')}
+                    </span>
                 )}
                 {chat.main ? null : chat.renaming === null ? (
                     !underHead && (

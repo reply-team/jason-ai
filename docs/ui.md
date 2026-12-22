@@ -647,8 +647,9 @@ no row says so, or, where only entries coming soon that Coming soon leaves out m
 **Show them**. On the same line, at its right, **Find a plugin in a new chat**, with "Tell Jason what you need and it
 suggests a plugin." under it, opens a new chat about no campaign, begun to find a plugin: Jason Desktop starts it with
 the word `plugin`, its turns tell the agent to offer one as the skill `offering-a-plugin` says and to install one only
-on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. It is drawn only where
-the desktop's seam names that word (`chat.begins`), so an earlier desktop and a browser tab draw none; where it is drawn,
+on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. The line at its top
+says "Chat · finding a plugin", where a plain chat's says "Chat · no agent". The button is drawn only where
+the desktop's seam names that word (`chat.begins`), so an earlier desktop draws none; where it is drawn,
 a search that leaves no row names it. Under it, six filters, each with its count over the whole list: **Needs setup**, **Cannot deliver**
 (Cannot deliver and Unavailable), **Update available** (an installed plugin the release publishes newer, whatever its
 state), **Working** (Working and Off, a row whose own word still says Off), **Not installed** and **Coming soon**. A row
@@ -743,7 +744,9 @@ own say, is asked and said as one that cannot be put back from the page; its set
 removal made from the list stays on the list. The catalog is read once each time the page is shown, and again after an
 install or an update; the description of each package not installed is asked of it one at a time (`jason plugin info`),
 and that of each entry coming soon once Coming soon is ticked, and a description read is kept while the console runs; one
-the desktop refused or answered empty is not asked again until the visit ends.
+the desktop refused or answered empty is not asked again until the visit ends. A plugin removed while the console runs
+keeps the description its manifest gave, and none is asked for it; a package never installed since then that the
+catalog does not list, or any such package while the catalog cannot be read, has no line of description.
 Where the catalog cannot be read, the installed plugins and the release's packages are still drawn, nothing is coming
 soon, and one quiet line under the list says the catalog could not be read. In a desktop of an earlier
 version, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`,

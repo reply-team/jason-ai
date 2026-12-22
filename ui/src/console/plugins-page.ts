@@ -80,6 +80,11 @@ import { readUnavailable } from './unavailable';
 const catalog = signal<{ read: DesktopPluginCatalog } | { refused: string } | null>(null);
 /** The catalog's description of each package it offers, by id, as the desktop's `pluginInfo` answered it. */
 const descriptions = signal<Readonly<Record<string, string>>>({});
+/**
+ * The description of each plugin that was installed while the console runs, by id, as its manifest gave it: what its row
+ * keeps once it is removed, where the catalog's was never read.
+ */
+const manifested = signal<Readonly<Record<string, string>>>({});
 /** The ids whose description is being asked of the desktop now, so none is asked twice at once. */
 const describing = new Set<string>();
 /** The ids whose description the desktop refused or answered empty in this visit: not asked again until it ends. */
@@ -137,7 +142,7 @@ export const hostHeld = (): boolean => (typedHost.peek()?.host ?? '') !== '';
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
 const removing = signal<string | null>(null);
-/** The page's reads in order: an answer to an earlier read never overwrites a later one's. */
+/** The page's reads that take the catalog too, in order: only the last one asked reads it, once its plugins are read. */
 let reads = 0;
 /** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
 let catalogReads = 0;
@@ -173,6 +178,7 @@ export function resetPluginsPage(): void {
     visits++;
     catalog.value = null;
     descriptions.value = {};
+    manifested.value = {};
     describing.clear();
     unasked.clear();
     ticked.value = defaultFilters();
@@ -197,30 +203,41 @@ const acts = () => packageActs(here().desktop);
 /**
  * Reads what the page draws: the plugins (with the routes the mode strip reads beside them) and the runtime's report;
  * what is read beside the plugins follows each answer of them (`followPlugins`). The desktop's catalog is read beside
- * them, never awaited: once a visit, and again after an install or an update, never after every act.
+ * them, never awaited: once a visit, and again after an install or an update, never after every act. An act that reads the
+ * plugins again without it, before the visit's own read ended, does not take the visit's catalog away.
  */
 export async function readPlugins(options: { catalog: boolean } = { catalog: true }): Promise<void> {
-    const mine = ++reads;
+    const mine = options.catalog ? ++reads : null;
     const api = here().api;
     await Promise.all([readUnavailable(api), shell.load(api)]);
-    if (mine !== reads) return;
-    if (options.catalog) void readCatalog();
+    if (mine !== null && mine === reads) void readCatalog();
 }
 
 /**
  * Follows the plugins the console keeps, for as long as the console runs, whichever screen is shown: each time it keeps
  * a new answer of them — its own read as it starts, on a reload the journal says or when its stream opens again, the
  * Plugins page's read, or the registry a grant, a revoke, a reload or a setting answered — it reads what is drawn beside
- * them (`readBesideSoon`), so the count beside Plugins in the sidebar holds the same facts the page does. The function it
- * returns stops it.
+ * them (`readBesideSoon`), so the count beside Plugins in the sidebar holds the same facts the page does, and it keeps each
+ * installed plugin's description, for its row once it is removed, here or by a command elsewhere. The function it returns
+ * stops it.
  */
 export function followPluginFacts(): () => void {
     return effect(() => {
         const registry = pluginRegistry.value;
         untracked(() => {
-            if (registry !== null) readBesideSoon();
+            if (registry === null) return;
+            keepDescriptions(registry);
+            readBesideSoon();
         });
     });
+}
+
+/** Keeps the description of each plugin installed now, over what an earlier version of it said. */
+function keepDescriptions(registry: PluginRegistry): void {
+    const next = { ...manifested.value };
+    for (const { id, description } of registry.plugins)
+        if (description !== null && description !== '') next[id] = description;
+    manifested.value = next;
 }
 
 /**
@@ -407,7 +424,8 @@ async function readCatalog(): Promise<void> {
 
 /**
  * Asks the desktop, one at a time, the description of each row of one kind that the catalog holds and whose description
- * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept.
+ * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept, and a
+ * plugin that was installed while the console runs is described by its own manifest, so nothing is asked for it.
  */
 async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
     const mine = mounts;
@@ -417,6 +435,7 @@ async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
     for (const { id } of allRows().filter((each) => each.at === at)) {
         if (
             descriptions.value[id] !== undefined ||
+            (at === 'not_installed' && manifested.value[id] !== undefined) ||
             describing.has(id) ||
             unasked.has(id) ||
             !read.plugins.some((each) => each.id === id)
@@ -1131,6 +1150,7 @@ const allRows = (): ListRow[] =>
         shell.info.value?.released_plugins ?? null,
         catalogRead()?.plugins ?? null,
         descriptions.value,
+        manifested.value,
     );
 
 /** A kind as the list says it, the word a search finds it by; nothing for a kind the page has no word for. */

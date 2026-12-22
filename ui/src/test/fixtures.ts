@@ -382,6 +382,8 @@ import routeResolveOnAChannel from '../../../docs/api/fixtures/route.resolve/on-
 import routeListCardAccounts from '../../../docs/api/fixtures/route.list/card-accounts.json';
 import pluginListCardAccounts from '../../../docs/api/fixtures/plugin.list/card-accounts.json';
 import routeListCardPlanGlobalChannels from '../../../docs/api/fixtures/route.list/card-plan-global-channels.json';
+import systemInfoReleasedPluginCurrent from '../../../docs/api/fixtures/system.info/released-plugin-current.json';
+import systemInfoReleasedPluginNotInstalled from '../../../docs/api/fixtures/system.info/released-plugin-not-installed.json';
 import systemInfoSendModesSet from '../../../docs/api/fixtures/system.info/send-modes-set.json';
 // What the chat's data cards read: an agent's status, its people and what waits, in the cards' story.
 import campaignGetCardStatus from '../../../docs/api/fixtures/campaign.get/card-status.json';
@@ -1566,6 +1568,11 @@ export const fixtures = {
     'route.list/card-plan-global-channels': routeListCardPlanGlobalChannels satisfies Exchange<object, Routes>,
     'route.list/card-accounts': routeListCardAccounts satisfies Exchange<object, Routes>,
     'plugin.list/card-accounts': pluginListCardAccounts satisfies Exchange<object, object>,
+    'system.info/released-plugin-current': systemInfoReleasedPluginCurrent satisfies Exchange<object, SystemInfo>,
+    'system.info/released-plugin-not-installed': systemInfoReleasedPluginNotInstalled satisfies Exchange<
+        object,
+        SystemInfo
+    >,
     'system.info/send-modes-set': systemInfoSendModesSet satisfies Exchange<object, SystemInfo>,
     'campaign.get/card-status': campaignGetCardStatus satisfies Exchange<{ campaign_id: string }, Campaign>,
     'campaign.get/card-status-draft': campaignGetCardStatusDraft satisfies Exchange<{ campaign_id: string }, Campaign>,

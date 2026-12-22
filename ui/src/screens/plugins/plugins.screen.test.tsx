@@ -503,6 +503,75 @@ describe('the list, after its review', () => {
             expect(rule, each).toContain(each);
     });
 
+    it('keeps a plugin’s description on its row when it is removed from the list, also with the catalog unreadable', async () => {
+        let removed = false;
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            error: {
+                code: 'plugin_catalog_unreachable',
+                message: 'The plugin catalog could not be reached.',
+                retryable: true,
+            },
+        });
+        inDesktop(desktop, 'plugins-page', (fake) =>
+            fake
+                .answerAnyRequest('plugin.list', () =>
+                    removed ? 'plugin.list/none' : 'plugin.list/card-accounts-reply',
+                )
+                .answerAnyRequest('system.info', () =>
+                    removed ? 'system.info/released-plugin-not-installed' : 'system.info/released-plugin-current',
+                ),
+        );
+        await listShows('Reply');
+        const told = words(row('Reply').querySelector('.pl-desc')!);
+        expect(told).toContain("Jason's canonical provider operations");
+        fireEvent.click(within(row('Reply')).getByRole('button', { name: 'Remove' }));
+        removed = true;
+        fireEvent.click(
+            within(within(page()).getByRole('group', { name: 'Remove Reply' })).getByRole('button', { name: 'Remove' }),
+        );
+        await waitFor(() => expect(groups()).toEqual(['Not installed']));
+        const left = page().querySelector<HTMLElement>('.pl-row')!;
+        expect(left.dataset['at']).toBe('not_installed');
+        expect(words(left.querySelector('.pl-desc')!)).toBe(told);
+        // It was known already: nothing is asked of the desktop for it.
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo')).toEqual([]);
+    });
+
+    it('describes what is not installed on a first visit, also where an act read the plugins again before the visit’s own read ended', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.pluginInfo', infoOf('pager-push', 'Pager push', 'A push to your phone.'));
+        const { fake } = inDesktop(desktop);
+        await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
+        const answer = fake.hold('system.info');
+        await openPlugins();
+        fireEvent.click(within(row('CRM notes')).getByRole('button', { name: 'Remove' }));
+        fireEvent.click(
+            within(within(page()).getByRole('group', { name: 'Remove CRM notes' })).getByRole('button', {
+                name: 'Remove',
+            }),
+        );
+        // The removal read the plugins again while the visit's own read still waits for the runtime's report.
+        await waitFor(() => expect(callsBeyondStart(fake, 'plugin.list')).toHaveLength(2));
+        answer();
+        await waitFor(() => expect(row('Pager push')).toBeTruthy());
+        await waitFor(() => expect(words(row('Pager push'))).toContain('A push to your phone.'));
+    });
+
+    it('draws a package the catalog does not list by its id, with no line of description and nothing asked for one', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            ...catalogOf,
+            plugins: catalogOf.plugins.filter((each) => each.id !== 'pager-push'),
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() => expect(words(page())).toContain('more are coming soon'));
+        expect(row('pager-push').querySelector('.pl-desc')).toBeNull();
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo')).toEqual([]);
+    });
+
     it('does not carry a Remove confirmation asked on a plugin’s page into the list', async () => {
         inDesktop(chatDesktop());
         await openPlugin('CRM notes', 'crm-notes');
