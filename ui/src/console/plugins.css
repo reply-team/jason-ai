@@ -356,6 +356,25 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
+/* A setting's field and its Save: on one line, the field taking the room left and Save keeping its own width; in a narrow
+   window the row puts them under the setting's name, still together. */
+.jc-console .harness .plugins-page .pl-line-row > .pl-field {
+    flex: 1 1 260px;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-field .inp {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-field .sel {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-field .btn {
+    flex: none;
+}
 /* The field for a host of the person's own takes the room it is given and no more. */
 .jc-console .harness .plugins-page .pl-line-row > .pl-own {
     flex: 1 1 260px;

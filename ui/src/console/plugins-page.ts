@@ -57,7 +57,6 @@ import {
     type ListFilter,
     type ListGroup,
     type ListRow,
-    type MainAct,
     type PluginFacts,
     type PluginState,
     type Standing,
@@ -118,6 +117,8 @@ const drafts = new Map<string, string>();
 const draftKey = (id: string, field: string): string => `${id}\u0000${field}`;
 /** The draft of one field, or the empty text. */
 const draftOf = (id: string, field: string): string => drafts.get(draftKey(id, field)) ?? '';
+/** How many fields' drafts the page holds now, read by its tests: none once a visit ends, the screen taken off included. */
+export const draftsHeld = (): number => drafts.size;
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
@@ -225,11 +226,14 @@ export function followPlugins(): () => void {
             if (place !== null) readBesideSoon();
         });
     });
-    // The screen taken off ends the visit too: an act that answers later says nothing, and what was said in it is gone
-    // when the screen is shown again, whose first place is a change.
+    // The screen taken off ends the visit too, also where the address does not change, as when the console is taken off
+    // for Pair again: an act that answers later says nothing, and every field typed and not saved goes at once, so no
+    // secret typed stays in memory while nothing shows it. What was said goes when the screen is shown again, whose
+    // first place is a change; a signal written here would draw a page that is being taken off.
     return () => {
         stop();
         visits++;
+        drafts.clear();
     };
 }
 
@@ -963,15 +967,6 @@ function workingLine(facts: PluginFacts, now: Date): string {
     return t('plugins.line.performs', { n: String(plugin.operations.length) });
 }
 
-/** The words of a row's main act. */
-const mainWords: Readonly<Record<MainAct, MessageKey>> = {
-    fix: 'plugins.act.fix',
-    set_up: 'plugins.act.setUp',
-    update: 'plugins.act.update',
-    open: 'plugins.act.open',
-    install: 'plugins.act.install',
-};
-
 /** What a row says while an act on it runs; null while none does. */
 function runningOn(row: ListRow): string | null {
     const key = busy.value;
@@ -992,25 +987,27 @@ function rowActs(row: ListRow): Html {
     const { install, update, remove } = acts();
     const pressing = busy.value !== null ? html`disabled` : null;
     const { main, update: second } = rowActsOf(row, update !== null);
-    const primary = row.at === 'installed' && row.standing.state === 'needs_setup' ? 'btn p' : 'btn';
-    const mainAct =
-        main === null
-            ? null
-            : main === 'install'
-              ? install === null
-                  ? html`<span class="pl-line">
-                        ${t('plugins.catalog.command')} <code>jason plugin install ${row.id}</code>
-                    </span>`
-                  : html`<button class="btn" type="button" ${pressing} ${act('plugins.install', row.id)}>
-                        ${t(mainWords.install)}
+    const open = act('plugins.open', row.id);
+    const mainAct: Html | null =
+        main === 'fix'
+            ? html`<button class="btn" type="button" ${open}>${t('plugins.act.fix')}</button>`
+            : main === 'set_up'
+              ? html`<button class="btn p" type="button" ${open}>${t('plugins.act.setUp')}</button>`
+              : main === 'open'
+                ? html`<button class="btn" type="button" ${open}>${t('plugins.act.open')}</button>`
+                : main === 'update'
+                  ? html`<button class="btn" type="button" ${pressing} ${act('plugins.update', row.id)}>
+                        ${t('plugins.act.update')}
                     </button>`
-              : main === 'update'
-                ? html`<button class="btn" type="button" ${pressing} ${act('plugins.update', row.id)}>
-                      ${t(mainWords.update)}
-                  </button>`
-                : html`<button class="${primary}" type="button" ${act('plugins.open', row.id)}>
-                      ${t(mainWords[main])}
-                  </button>`;
+                  : main === 'install' && install !== null
+                    ? html`<button class="btn" type="button" ${pressing} ${act('plugins.install', row.id)}>
+                          ${t('plugins.act.install')}
+                      </button>`
+                    : main === 'install'
+                      ? html`<span class="pl-line">
+                            ${t('plugins.catalog.command')} <code>jason plugin install ${row.id}</code>
+                        </span>`
+                      : null;
     return html`<div class="pl-row-acts">
         ${mainAct}
         ${
@@ -1502,7 +1499,7 @@ function settingRow(id: string, setting: DeclaredSetting): Html {
     return html`<div class="pl-line-row" role="group" aria-label="${entry.label}">
         ${labelOf(setting)}
         <span class="pillc ${state.tone}">${state.words}</span>
-        <span class="pl-acts">
+        <span class="pl-acts pl-field">
             <input
                 id="${fieldId}"
                 class="inp"
@@ -1609,16 +1606,26 @@ function optionRow(id: string, setting: DeclaredSetting): Html {
     }
     const fieldId = `pl-setting-${id}-${entry.key}`;
     const current = stands.at === 'value' ? stands.value : null;
+    // A pick not saved is a draft like a typed value: a repaint draws it again, and it goes at its save or the visit's end.
+    const picked = draftOf(id, `setting:${setting.writeKey}`);
+    const shown = values.includes(picked) ? picked : current;
     return html`<div class="pl-line-row" role="group" aria-label="${entry.label}" data-option="choice">
         ${labelOf(setting)}
         <span class="pillc ${current !== null ? 'green' : setting.missing ? 'amber' : 'gray'}">
             ${current ?? t('plugins.settings.notSet')}
         </span>
-        <span class="pl-acts">
-            <select id="${fieldId}" class="sel" data-setting aria-label="${entry.label}">
+        <span class="pl-acts pl-field">
+            <select
+                id="${fieldId}"
+                class="sel"
+                data-setting
+                data-input="plugins.draft"
+                ${argsOf(id, `setting:${setting.writeKey}`)}
+                aria-label="${entry.label}"
+            >
                 ${values.map(
                     (value) =>
-                        html`<option value="${value}" ${value === current ? html`selected` : null}>${value}</option>`,
+                        html`<option value="${value}" ${value === shown ? html`selected` : null}>${value}</option>`,
                 )}
             </select>
             <button

@@ -184,7 +184,7 @@ config:                          # optional; the settings host.config reads, in 
 | `config[i].label`, `config[i].help` | `label` required, 1 to 64 characters; `help` optional, 1 to 400; neither holds a control character or a format character (a bidirectional override or isolate, a zero-width space), the zero-width joiner and non-joiner aside, since a page shows them beside its own words | `config_invalid` |
 | `config[i].secret`, `config[i].required` | optional; `true` or `false`, and `false` when absent. `secret` is `true` wherever the key, or the fixed text of its `destination_key`, is named like a credential, by the same fragments `binding` refuses | `config_invalid`, `config_secret_undeclared` |
 | `config[i].variable` | optional; one of the variables `capabilities.env.variables` requests, named by one setting only | `config_invalid`, `config_variable_undeclared` |
-| `config[i].destination_key` | optional, and only on a notification plugin whose `binding` declares `destination` as a string held to a `pattern`, with nothing beyond that property holding it: no `allOf`, `anyOf`, `not`, `$ref`, `enum` or `const` at the binding's root, and no `$ref` inside the property, since a key is read against the property alone; `{destination}` followed by nothing or by `[_-][a-z0-9_-]{0,47}`, never holding `__`. No two settings' suffixes end alike, and a bare `{destination}` stands alone | `config_invalid`, `config_destination_invalid` |
+| `config[i].destination_key` | optional, and only on a notification plugin whose `binding` declares `destination` as a string held to a `pattern`, with nothing beyond that property holding it: no `allOf`, `anyOf`, `not`, `$ref`, `enum` or `const` at the binding's root, and no `$ref` inside the property, since a key is read against the property alone; `{destination}` followed by nothing or by `[_-][a-z0-9_-]{0,47}`, never holding `__`. No two settings' suffixes end alike, and a bare `{destination}` stands alone. A destination the binding's pattern admits but that resolves to no setting the plugin declares, a key the template makes of it holding `__` or `:` (as `sales__eu`, or `sales_` before `_token`) or being another setting's, is refused when a channel is named and never delivered to, as `binding_invalid` (§14) | `config_invalid`, `config_destination_invalid` |
 | `config[i].values` | optional; 2 to 16 distinct texts, each 1 to 64 characters with no control or format character, the joiners aside, and never on a `secret` or beside a `variable`, since a text a variable gives is never said (§4) | `config_invalid` |
 
 `binding` says what an installation has to tell this plugin before it can act — which account, which
@@ -2187,7 +2187,9 @@ once more, thirty seconds later), `notification_refused` and `notification_unaut
 `host.fail`.
 
 **The binding names an account, never a credential.** A field named like a credential at any depth is refused before
-anything starts, as `binding_invalid`, and so is a binding the manifest's own `binding` schema refuses. A secret is
+anything starts, as `binding_invalid`, and so is a binding the manifest's own `binding` schema refuses, and one whose
+destination resolves to no setting the plugin declares: a key a `destination_key` template makes of it holds `__` or
+`:`, or is another setting's, so the plugin would read nothing and no verb could set it. A secret is
 read with `host.env` from a variable the manifest declares under `capabilities.env` and the operator grants, or with
 `host.config` from what the operator wrote under `Plugins:Config:<id>`; it is sent
 in a header, and never logged or returned. A channel that delivers to more than one place names the place in its

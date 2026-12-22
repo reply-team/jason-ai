@@ -120,8 +120,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   confirmation that names the other plugins that kind's chain holds. A subscriber whose last run failed reads **Cannot
   deliver** with the failure's code, and a run the plugin skipped never reads `written`. Where a plugin may reach a host of
   your own, as Microsoft Teams, ntfy and the journal forwarder may, **Allow a host of your own** grants it from the page.
-  In Jason Desktop, **Install**, **Update**, **Update all** and **Remove** act on the packages this release publishes,
-  from each row; in a browser, each package not installed shows the command `jason plugin install <id>`. Every other act is a command a person or an agent could type, and
+  In Jason Desktop, **Install**, **Update** and **Update all** act on the packages this release publishes, from each
+  row, and **Remove** on any installed package, one this release does not publish said as one that cannot be put back
+  from the page; in a browser, each package not installed shows the command `jason plugin install <id>`. Every other act is a command a person or an agent could type, and
   the page runs it through the runtime in your name. The Connect panel's four plugin cards, for Slack, Telegram, ntfy
   and the journal forwarder, are replaced by one card with **Open Plugins**; what they had set up, the settings and the
   access, carries over and shows on the page as set, and only the journal forwarder, whose kinds of facts no card ever

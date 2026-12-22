@@ -693,6 +693,13 @@ import subscriptionListDesktopCardsUnnamed from '../../../docs/api/fixtures/subs
 import journalListDesktopCardsUnnamedTested from '../../../docs/api/fixtures/journal.list/desktop-cards-unnamed-tested.json';
 import pluginSetConfigDesktopCardsUnnamedForwarderUrl from '../../../docs/api/fixtures/plugin.set_config/desktop-cards-unnamed-forwarder-url.json';
 import notificationNameDesktopCardsUnnamedSlack from '../../../docs/api/fixtures/notification.name/desktop-cards-unnamed-slack.json';
+// A person giving a plugin's settings their values (PluginSettingsExchangesTests): what the Plugins page reads as it opens
+// on crm-sync, a stand-in whose manifest declares a choice of two plan tiers among its settings, and that choice saved.
+import pluginListSettings from '../../../docs/api/fixtures/plugin.list/settings.json';
+import systemInfoSettings from '../../../docs/api/fixtures/system.info/settings.json';
+import subscriptionListSettings from '../../../docs/api/fixtures/subscription.list/settings.json';
+import journalListSettingsTested from '../../../docs/api/fixtures/journal.list/settings-tested.json';
+import pluginSetConfigSettingsChoice from '../../../docs/api/fixtures/plugin.set_config/settings-choice.json';
 // The Plugins page while a person sets up two shipped plugins (SubscriberScreenExchangesTests): HubSpot, its token given
 // and nothing granted, pointed at a stand-in on the loopback; its host, the read family and every kind allowed, the kinds
 // read after each, a note written for a person put on the do-not-contact list, a phone number skipped, and the next run
@@ -2382,6 +2389,17 @@ export const fixtures = {
     'notification.name/desktop-cards-unnamed-slack': notificationNameDesktopCardsUnnamedSlack satisfies Exchange<
         NotificationNameRequest & { actor: ActorRef },
         NotificationsInfo
+    >,
+    'plugin.list/settings': pluginListSettings satisfies Exchange<object, PluginRegistry>,
+    'system.info/settings': systemInfoSettings satisfies Exchange<object, SystemInfo>,
+    'subscription.list/settings': subscriptionListSettings satisfies Exchange<object, Page<SubscriptionKind>>,
+    'journal.list/settings-tested': journalListSettingsTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.set_config/settings-choice': pluginSetConfigSettingsChoice satisfies Exchange<
+        PluginSetConfigRequest & { actor: ActorRef },
+        PluginRegistry
     >,
     'plugin.list/subscriber-before': pluginListSubscriberBefore satisfies Exchange<object, PluginRegistry>,
     'system.info/subscriber': systemInfoSubscriber satisfies Exchange<object, SystemInfo>,

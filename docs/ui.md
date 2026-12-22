@@ -673,9 +673,10 @@ label and help, whether it is required, and whether it is set: **Save** or **Rep
 field and **Clear** takes it out, as `jason plugin set-config` and `unset-config` do (`plugin.set_config`,
 `plugin.unset_config`), in the paired person's name. A secret's field hides what is typed, and no value is shown back,
 a secret's or any other's, since the runtime says which settings are set and never what they hold; a setting a granted
-variable gives says so and has no Clear. What you type in a field and have not saved, a secret's included, stays there
-while the page is drawn again, held in the page's memory alone and never stored, put in the address or logged; it goes
-when that field is saved and when the page shown changes, and **Save** with nothing typed says to type a value first. A declared setting that takes only the texts it lists is an option instead, under
+variable gives says so and has no Clear. What you type in a field and have not saved, a secret's included, and a choice you pick
+and have not saved, stay there while the page is drawn again, held in the page's memory alone and never stored, put in
+the address or logged; each goes when its field is saved, and every one when the page shown changes or the screen is
+taken off, as when the console asks to be paired again, and **Save** with nothing typed says to type a value first. A declared setting that takes only the texts it lists is an option instead, under
 **Options**: a switch where the texts are `true` and `false`, a choice among them otherwise. A plugin that declares no
 settings says so, with a link to the same guide, and one written by an author who left the section out says its guide names the keys to write in the
 settings file, which is still the way for a key no manifest declares. **Access** is
