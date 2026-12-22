@@ -35,19 +35,29 @@ import {
 } from './plugins-contract';
 import {
     askedOf,
-    comingSoon,
+    countsOf,
+    defaultFilters,
     failerOf,
+    groupOf as groupOfRow,
     guideOf,
     knownEnough,
     leftToDo,
+    listFilters,
+    listGroups,
+    listOf,
     nameOf,
-    notInstalled,
-    ordered,
     rowActOf,
+    rowActsOf,
+    searchWords,
+    shownOf,
     standingOf,
     type Asked,
     type Capability,
     type LeftToDo,
+    type ListFilter,
+    type ListGroup,
+    type ListRow,
+    type MainAct,
     type PluginFacts,
     type PluginState,
     type Standing,
@@ -70,8 +80,15 @@ import { readUnavailable } from './unavailable';
 const catalog = signal<{ read: DesktopPluginCatalog } | { refused: string } | null>(null);
 /** The catalog's description of each package it offers, by id, as the desktop's `pluginInfo` answered it. */
 const descriptions = signal<Readonly<Record<string, string>>>({});
-/** Whether the whole catalog is shown, past the few names of what is coming soon. */
-const wholeCatalog = signal(false);
+/** The ids whose description is being asked of the desktop now, so none is asked twice at once. */
+const describing = new Set<string>();
+/**
+ * The list's filters ticked in this visit: every one but Coming soon as a visit starts. Kept in this module's memory alone,
+ * never stored, and set again when the visit ends (`leave`).
+ */
+const ticked = signal<ReadonlySet<ListFilter>>(defaultFilters());
+/** The words typed in the list's search in this visit, kept as the filters are; nothing is asked as they are typed. */
+const searched = signal('');
 /** Whether every kind a subscriber is told about is shown under What it writes, past the first few. */
 const allKinds = signal(false);
 /** What the page is doing, by the act's key; null while nothing. */
@@ -109,6 +126,8 @@ const removing = signal<string | null>(null);
 let reads = 0;
 /** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
 let catalogReads = 0;
+/** The console's mounts, counted: a description asked under an earlier one is not kept. */
+let mounts = 0;
 /** The reads of what is drawn beside the plugins, by generation: a console mounted afresh starts a new one. */
 let besideReads = 0;
 /** Whether a read of what is drawn beside the plugins is under way, and whether another was asked meanwhile. */
@@ -124,8 +143,6 @@ let visits = 0;
 
 /** How many kinds What it writes shows before See all. */
 const fewKinds = 6;
-/** How many names of what is coming soon the catalog says before "and N more". */
-const fewSoon = 5;
 /** How many runs of a kind are read at most to know its state: the newest, and earlier ones while it decides nothing. */
 const fewRuns = 5;
 
@@ -133,6 +150,7 @@ const fewRuns = 5;
 export function resetPluginsPage(): void {
     reads++;
     catalogReads++;
+    mounts++;
     besideReads++;
     reading = false;
     again = false;
@@ -140,7 +158,9 @@ export function resetPluginsPage(): void {
     visits++;
     catalog.value = null;
     descriptions.value = {};
-    wholeCatalog.value = false;
+    describing.clear();
+    ticked.value = defaultFilters();
+    searched.value = '';
     allKinds.value = false;
     busy.value = null;
     failure.value = null;
@@ -220,6 +240,9 @@ function leave(): void {
     if (failure.value !== null) failure.value = null;
     if (typedHost.value !== null) typedHost.value = null;
     drafts.clear();
+    if (searched.value !== '') searched.value = '';
+    const first = defaultFilters();
+    if (ticked.value.size !== first.size || [...first].some((each) => !ticked.value.has(each))) ticked.value = first;
 }
 
 /**
@@ -324,12 +347,13 @@ async function newestRuns(kind: SubscriptionKind): Promise<SubscriptionRun[]> {
 }
 
 /**
- * Reads the desktop's catalog, then, one at a time, the description of each package it offers to install. A refusal (the
- * catalog cannot be reached, say) is kept in its place, and the list is drawn as it is.
+ * Reads the desktop's catalog, then, one at a time, the description of each package the release publishes and is not
+ * installed, and of each entry coming soon while Coming soon is ticked. A refusal (the catalog cannot be reached, say) is
+ * kept in its place, and the list is drawn as it is.
  */
 async function readCatalog(): Promise<void> {
     const mine = ++catalogReads;
-    const { catalog: read, info } = acts();
+    const { catalog: read } = acts();
     if (read === null) return;
     let answer: Awaited<ReturnType<typeof read>>;
     try {
@@ -344,11 +368,26 @@ async function readCatalog(): Promise<void> {
         return;
     }
     catalog.value = { read: answer };
-    if (info === null) return;
-    for (const id of offered().map((each) => each.id)) {
-        if (descriptions.value[id] !== undefined || !answer.plugins.some((each) => each.id === id)) continue;
+    await describe('not_installed');
+    if (ticked.value.has('coming_soon')) await describe('coming_soon');
+}
+
+/**
+ * Asks the desktop, one at a time, the description of each row of one kind that the catalog holds and whose description
+ * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept.
+ */
+async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
+    const mine = mounts;
+    const { info } = acts();
+    const read = catalogRead();
+    if (info === null || read === null) return;
+    for (const { id } of allRows().filter((each) => each.at === at)) {
+        if (descriptions.value[id] !== undefined || describing.has(id) || !read.plugins.some((each) => each.id === id))
+            continue;
+        describing.add(id);
         const described = await info(id).catch(() => null);
-        if (mine !== catalogReads) return;
+        describing.delete(id);
+        if (mine !== mounts) return;
         if (described !== null && !refused(described) && described.description !== '')
             descriptions.value = { ...descriptions.value, [id]: described.description };
     }
@@ -590,7 +629,26 @@ define('plugins.history', ([kind]) => {
         });
 });
 define('plugins.allKinds', () => (allKinds.value = !allKinds.value));
-define('plugins.wholeCatalog', () => (wholeCatalog.value = !wholeCatalog.value));
+/** A filter of the list ticked or not; Coming soon ticked has the descriptions of what is coming read. */
+define('plugins.filter', ([filter], element) => {
+    if (typeof filter !== 'string' || !(element instanceof HTMLInputElement)) return;
+    const known = listFilters.find((each) => each === filter);
+    if (known === undefined) return;
+    const next = new Set(ticked.value);
+    if (element.checked) next.add(known);
+    else next.delete(known);
+    ticked.value = next;
+    if (known === 'coming_soon' && element.checked) void describe('coming_soon');
+});
+/** The quiet line under the list: Coming soon ticked, as its filter would. */
+define('plugins.showSoon', () => {
+    ticked.value = new Set([...ticked.value, 'coming_soon']);
+    void describe('coming_soon');
+});
+/** The words typed in the list's search: the rows are narrowed as they are typed, and nothing is asked. */
+define('plugins.search', (_args, element) => {
+    if (element instanceof HTMLInputElement) searched.value = element.value;
+});
 define('plugins.rewindAsk', () => {
     rewind.value = { kind: '', since: '' };
 });
@@ -688,8 +746,9 @@ define('plugins.remove', ([id]) => {
             if (refused(answer)) throw new Error(answer.error.message);
             if (!answer.removed) throw new Error(answer.error?.message ?? t('plugins.act.refused'));
             removing.value = null;
-            // A removal made on the plugin's page moves to the list, which says what it did: the one act said there.
-            if (visit.here()) {
+            // A removal made on the plugin's page moves to the list, which says what it did: the one act said there. One
+            // made on the list stays there.
+            if (visit.here() && route.value.screen === 'plugins' && route.value.id !== undefined) {
                 page();
                 visit.moved();
             }
@@ -904,45 +963,86 @@ function workingLine(facts: PluginFacts, now: Date): string {
     return t('plugins.line.performs', { n: String(plugin.operations.length) });
 }
 
-/** The one act of a row: what the state asks of the person, or Update where the release publishes a newer package. */
-function rowAct(facts: PluginFacts, standing: Standing): Html {
-    const id = facts.plugin.id;
-    const pressing = busy.value !== null;
-    switch (standing.state) {
-        case 'needs_setup':
-            return html`<button class="btn p" type="button" ${act('plugins.open', id)}>
-                ${t('plugins.act.setUp')}
-            </button>`;
-        case 'cannot_deliver':
-        case 'unavailable':
-            return html`<button class="btn" type="button" ${act('plugins.open', id)}>${t('plugins.act.fix')}</button>`;
-        case 'off':
-            return standing.notificationsOff
-                ? html`<button class="btn" type="button" ${act('plugins.open', id)}>${t('plugins.act.open')}</button>`
-                : html`<button
-                      class="btn"
-                      type="button"
-                      ${pressing ? html`disabled` : null}
-                      ${act('plugins.switch', id, true)}
-                  >
-                      ${t('plugins.act.turnOn')}
+/** The words of a row's main act. */
+const mainWords: Readonly<Record<MainAct, MessageKey>> = {
+    fix: 'plugins.act.fix',
+    set_up: 'plugins.act.setUp',
+    update: 'plugins.act.update',
+    open: 'plugins.act.open',
+    install: 'plugins.act.install',
+};
+
+/** What a row says while an act on it runs; null while none does. */
+function runningOn(row: ListRow): string | null {
+    const key = busy.value;
+    if (key === null) return null;
+    if (key === `install:${row.id}`) return t('plugins.busy.install');
+    if (key === `remove:${row.id}`) return t('plugins.busy.remove');
+    if (key === `update:${row.id}` || (key === 'update:all' && row.at === 'installed' && row.standing.update !== null))
+        return t('plugins.busy.update');
+    return null;
+}
+
+/**
+ * A row's acts: its main one (Fix, Set up and Open open the plugin's page; Update and Install ask the desktop), Update
+ * beside it as a quiet one where a row that waits on the person has one, and Remove, quiet, on every installed row. While
+ * an act runs, the acts that ask anything wait.
+ */
+function rowActs(row: ListRow): Html {
+    const { install, update, remove } = acts();
+    const pressing = busy.value !== null ? html`disabled` : null;
+    const { main, update: second } = rowActsOf(row, update !== null);
+    const primary = row.at === 'installed' && row.standing.state === 'needs_setup' ? 'btn p' : 'btn';
+    const mainAct =
+        main === null
+            ? null
+            : main === 'install'
+              ? install === null
+                  ? html`<span class="pl-line">
+                        ${t('plugins.catalog.command')} <code>jason plugin install ${row.id}</code>
+                    </span>`
+                  : html`<button class="btn" type="button" ${pressing} ${act('plugins.install', row.id)}>
+                        ${t(mainWords.install)}
+                    </button>`
+              : main === 'update'
+                ? html`<button class="btn" type="button" ${pressing} ${act('plugins.update', row.id)}>
+                      ${t(mainWords.update)}
+                  </button>`
+                : html`<button class="${primary}" type="button" ${act('plugins.open', row.id)}>
+                      ${t(mainWords[main])}
                   </button>`;
-        case 'working':
-            return standing.update !== null && acts().update !== null
-                ? html`<button
-                      class="btn"
-                      type="button"
-                      ${pressing ? html`disabled` : null}
-                      ${act('plugins.update', id)}
-                  >
+    return html`<div class="pl-row-acts">
+        ${mainAct}
+        ${
+            second
+                ? html`<button class="pl-quiet" type="button" ${pressing} ${act('plugins.update', row.id)}>
                       ${t('plugins.act.update')}
                   </button>`
-                : html`<button class="btn" type="button" ${act('plugins.open', id)}>${t('plugins.act.open')}</button>`;
-    }
+                : null
+        }
+        ${
+            row.at === 'installed' && remove !== null
+                ? html`<button class="pl-quiet" type="button" ${pressing} ${act('plugins.removeAsk', row.id)}>
+                      ${t('plugins.act.remove')}
+                  </button>`
+                : null
+        }
+    </div>`;
 }
 
 const pill = (standing: Standing): Html =>
     html`<span class="pillc ${tones[standing.state]}">${t(stateWords[standing.state])}</span>`;
+
+/** The confirmation of a removal, the same on the list as on a plugin's page. */
+function removeAsk(id: string, name: string): Html {
+    return html`<div class="pl-confirm" role="group" aria-label="${t('plugins.remove.title', { name })}">
+        <p>${t(unpublished(id) ? 'plugins.remove.askOwn' : 'plugins.remove.ask', { name })}</p>
+        <div class="pl-acts">
+            <button class="btn p" type="button" ${act('plugins.remove', id)}>${t('plugins.act.remove')}</button>
+            <button class="btn" type="button" ${act('plugins.removeCancel')}>${t('plugins.act.cancel')}</button>
+        </div>
+    </div>`;
+}
 
 /** The line under the header: how many plugins are loaded and since when, and whether the last reload was accepted. */
 function reloadLine(registry: PluginRegistry, now: Date): Html {
@@ -978,193 +1078,194 @@ const notes = (): Html =>
 // ---------------------------------------------------------------------------------------------------------------------
 // The list
 
+/** The catalog as the desktop read it; null where it was not read, or could not be. */
+const catalogRead = (): DesktopPluginCatalog | null =>
+    catalog.value !== null && 'read' in catalog.value ? catalog.value.read : null;
+
+/** The whole list, before the filters and the search: what is installed, what the release publishes, what is coming. */
+const allRows = (): ListRow[] =>
+    listOf(
+        pluginFacts.value,
+        shell.info.value?.released_plugins ?? null,
+        catalogRead()?.plugins ?? null,
+        descriptions.value,
+    );
+
+/** A kind as the list says it, the word a search finds it by; nothing for a kind the page has no word for. */
+const kindWord = (kind: string): string =>
+    kind === 'provider' || kind === 'notification' || kind === 'subscriber' ? t(kindKey(kind)) : '';
+
+const filterWords: Readonly<Record<ListFilter, MessageKey>> = {
+    needs_setup: 'plugins.filter.needsSetup',
+    cannot_deliver: 'plugins.filter.cannotDeliver',
+    update: 'plugins.filter.update',
+    working: 'plugins.filter.working',
+    not_installed: 'plugins.filter.notInstalled',
+    coming_soon: 'plugins.filter.comingSoon',
+};
+
+const groupWords: Readonly<Record<ListGroup, MessageKey>> = {
+    needs_you: 'plugins.group.needsYou',
+    update: 'plugins.group.update',
+    installed: 'plugins.group.installed',
+    not_installed: 'plugins.group.notInstalled',
+    coming_soon: 'plugins.group.comingSoon',
+};
+
+/** One row of the list: its name and description, its kind, its state and its line, and its acts. */
+function rowView(row: ListRow, now: Date): Html {
+    const running = runningOn(row);
+    // The name of an installed plugin opens its page.
+    const name =
+        row.at === 'installed'
+            ? html`<button class="pl-link" type="button" ${act('plugins.open', row.id)}>${row.name}</button>`
+            : row.name;
+    const state =
+        row.at === 'installed'
+            ? html`${pill(row.standing)}
+                  ${
+                      row.standing.update === null
+                          ? null
+                          : html`<span class="pillc blue"
+                                >${t('plugins.updateMark', { version: row.standing.update })}</span
+                            >`
+                  }
+                  <div class="pl-line">${lineOf(row.facts, row.standing, now)}</div>`
+            : row.at === 'not_installed'
+              ? html`<div class="pl-line">${t('plugins.row.inRelease')}</div>`
+              : html`<span class="pillc gray">${t('plugins.state.comingSoon')}</span>`;
+    return html`<li
+        class="pl-row"
+        data-at="${row.at}"
+        data-state="${row.at === 'installed' ? row.standing.state : row.at}"
+    >
+        <div class="pl-who">
+            <span class="pl-mark" aria-hidden="true">${row.name.slice(0, 1).toUpperCase()}</span>
+            <div class="pl-wrap">
+                <div class="pl-name">${name}</div>
+                ${row.description === null ? null : html`<div class="pl-desc">${row.description}</div>`}
+            </div>
+        </div>
+        <div class="pl-kind">${row.kind === null ? null : kindWord(row.kind)}</div>
+        <div class="pl-what pl-wrap">
+            ${state} ${running === null ? null : html`<div class="pl-line" role="status">${running}</div>`}
+        </div>
+        ${rowActs(row)} ${row.at === 'installed' && removing.value === row.id ? removeAsk(row.id, row.name) : null}
+    </li>`;
+}
+
 export function pluginsView(): Html {
     const at = route.value;
     const id = at.screen === 'plugins' ? at.id : undefined;
     if (id !== undefined) return pluginView(id);
     const registry = pluginRegistry.value;
     const now = new Date();
-    const rows = ordered(pluginFacts.value);
-    const waiting = rows.filter((each) =>
-        ['needs_setup', 'cannot_deliver', 'unavailable'].includes(each.standing.state),
-    );
-    const behind = rows.filter((each) => each.standing.update !== null).length;
+    const rows = allRows();
+    const counts = countsOf(rows);
+    const words = searchWords(searched.value);
+    const shown = shownOf(rows, ticked.value, words, kindWord);
+    const behind = rows.filter((each) => each.at === 'installed' && each.standing.update !== null).length;
     const update = acts().update;
+    const pressing = busy.value !== null ? html`disabled` : null;
+    const listed = catalog.value;
+    const soon = counts.coming_soon;
     return html`<div class="pl-page">
         <header class="pl-head">
             <div>
                 <h1>${t('plugins.title')}</h1>
                 <p>${t('plugins.lede')}</p>
             </div>
+        </header>
+        <div class="pl-tools">
+            <div class="pl-search">
+                <input
+                    id="pl-search"
+                    class="inp"
+                    type="search"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-input="plugins.search"
+                    aria-label="${t('plugins.search')}"
+                    placeholder="${t('plugins.search.placeholder')}"
+                    value="${searched.value}"
+                />
+            </div>
+            <div class="pl-find"></div>
+        </div>
+        <div class="pl-filterline">
+            <div class="pl-filters" role="group" aria-label="${t('plugins.filters')}">
+                ${listFilters.map(
+                    (filter) =>
+                        html`<label class="pl-filter">
+                            <input
+                                type="checkbox"
+                                ${ticked.value.has(filter) ? html`checked` : null}
+                                data-change="plugins.filter"
+                                ${argsOf(filter)}
+                            />
+                            ${t(filterWords[filter])} <span class="pl-count">${counts[filter]}</span>
+                        </label>`,
+                )}
+            </div>
             <div class="pl-acts">
                 ${
                     update !== null && behind > 0
-                        ? html`<button
-                              class="btn"
-                              type="button"
-                              ${busy.value !== null ? html`disabled` : null}
-                              ${act('plugins.update')}
-                          >
+                        ? html`<button class="btn" type="button" ${pressing} ${act('plugins.update')}>
                               ${t('plugins.act.updateAll', { n: String(behind) })}
                           </button>`
                         : null
                 }
-                <button
-                    class="btn"
-                    type="button"
-                    ${busy.value !== null ? html`disabled` : null}
-                    ${act('plugins.reload')}
-                >
+                <button class="btn" type="button" ${pressing} ${act('plugins.reload')}>
                     ${t('plugins.act.reload')}
                 </button>
             </div>
-        </header>
+        </div>
         ${notes()}
         ${registry === null ? html`<div class="empty">${t('plugins.reading')}</div>` : reloadLine(registry, now)}
         ${
             registry === null
                 ? null
-                : html`<section class="pl-card" aria-labelledby="pl-installed">
-                      <div class="pl-hd">
-                          <h2 id="pl-installed">${t('plugins.installed')}</h2>
-                          <span
-                              >${
-                                  waiting.length === 0
-                                      ? null
-                                      : t(
-                                            waiting.length === 1
-                                                ? 'plugins.installed.waiting.one'
-                                                : 'plugins.installed.waiting.many',
-                                            { n: String(waiting.length) },
-                                        )
-                              }</span
-                          >
-                      </div>
+                : html`<section class="pl-card pl-list" aria-label="${t('plugins.list')}">
+                      ${listGroups.map((group) => {
+                          const inGroup = shown.filter((each) => groupOfRow(each) === group);
+                          return inGroup.length === 0
+                              ? null
+                              : html`<h2 class="pl-group">${t(groupWords[group])}</h2>
+                                    <ul class="pl-rows" aria-label="${t(groupWords[group])}">
+                                        ${inGroup.map((each) => rowView(each, now))}
+                                    </ul>`;
+                      })}
                       ${
-                          rows.length === 0
-                              ? html`<p class="empty">${t('plugins.installed.none')}</p>`
-                              : html`<ul class="pl-rows">
-                                    ${rows.map(
-                                        ({ facts, standing }) =>
-                                            html`<li class="pl-row" data-state="${standing.state}">
-                                                <div class="pl-who">
-                                                    <div class="pl-name">${nameOf(facts.plugin)}</div>
-                                                    <div class="pl-meta">
-                                                        ${t(kindKey(facts.plugin.kind))} · ${facts.plugin.version}
-                                                    </div>
-                                                </div>
-                                                <div class="pl-what pl-wrap">
-                                                    ${pill(standing)}
-                                                    ${
-                                                        standing.update === null
-                                                            ? null
-                                                            : html`<span class="pillc blue"
-                                                                  >${t('plugins.updateMark', { version: standing.update })}</span
-                                                              >`
-                                                    }
-                                                    <div class="pl-line">${lineOf(facts, standing, now)}</div>
-                                                </div>
-                                                ${rowAct(facts, standing)}
-                                            </li>`,
-                                    )}
-                                </ul>`
+                          shown.length > 0
+                              ? null
+                              : html`<p class="pl-soon" role="status">
+                                    ${
+                                        words.length > 0
+                                            ? t('plugins.search.none', { text: searched.value.trim() })
+                                            : t('plugins.filters.none')
+                                    }
+                                </p>`
+                      }
+                      ${
+                          soon > 0 && !ticked.value.has('coming_soon')
+                              ? html`<p class="pl-soon">
+                                    ${t(soon === 1 ? 'plugins.soon.one' : 'plugins.soon.many', { n: String(soon) })}
+                                    <button class="pl-link" type="button" ${act('plugins.showSoon')}>
+                                        ${t('plugins.soon.show')}
+                                    </button>
+                                </p>`
+                              : null
+                      }
+                      ${
+                          listed !== null && 'refused' in listed
+                              ? html`<p class="pl-soon" data-catalog="unread">
+                                    ${t('plugins.catalog.unread', { reason: listed.refused })}
+                                </p>`
+                              : null
                       }
                   </section>`
         }
-        ${catalogView()}
     </div>`;
-}
-
-/**
- * The packages the catalog section offers to install: those the running release publishes and this installation has not
- * installed (`system.info`), the only ones `jason plugin install` places, by the catalog's names where it has read them.
- */
-function offered(): { id: string; name: string; description: string | null }[] {
-    const read = catalog.value !== null && 'read' in catalog.value ? catalog.value.read : null;
-    return notInstalled(shell.info.value?.released_plugins ?? null).map((each) => ({
-        id: each.id,
-        name: read?.plugins.find((entry) => entry.id === each.id)?.name ?? each.id,
-        description: descriptions.value[each.id] ?? null,
-    }));
-}
-
-function catalogView(): Html | null {
-    const install = acts().install;
-    const listed = catalog.value;
-    if (listed !== null && 'refused' in listed)
-        return html`<p class="pl-soon" data-catalog="unread">
-            ${t('plugins.catalog.unread', { reason: listed.refused })}
-        </p>`;
-    const read = listed?.read ?? null;
-    const shown = offered();
-    const ids = new Set([
-        ...shown.map((each) => each.id),
-        ...(pluginRegistry.value?.plugins.map((each) => each.id) ?? []),
-    ]);
-    const soon = comingSoon(read?.plugins ?? [], ids);
-    const others =
-        read?.plugins.filter((each) => each.state === 'ready' && !ids.has(each.id)).map((each) => each.name) ?? [];
-    if (shown.length === 0 && soon.length === 0 && others.length === 0) return null;
-    const whole = wholeCatalog.value;
-    const more = whole ? 0 : Math.max(0, soon.length - fewSoon);
-    const soonWords =
-        soon.length === 0
-            ? null
-            : more === 0
-              ? t('plugins.catalog.soon', { names: joined(soon) })
-              : t('plugins.catalog.soon', {
-                    names: joined([...soon.slice(0, fewSoon), t('plugins.missing.more', { n: String(more) })]),
-                });
-    const canWiden = more > 0 || others.length > 0;
-    return html`<section class="pl-card" aria-labelledby="pl-catalog">
-        <div class="pl-hd">
-            <h2 id="pl-catalog">${t('plugins.catalog')}</h2>
-            <span>${t('plugins.catalog.hint')}</span>
-        </div>
-        <div class="pl-tiles">
-            ${shown.map(
-                (each) =>
-                    html`<div class="pl-tile">
-                        <div class="pl-name">${each.name}</div>
-                        ${each.description === null ? null : html`<div class="pl-line">${each.description}</div>`}
-                        ${
-                            install === null
-                                ? html`<div class="pl-line">
-                                      ${t('plugins.catalog.command')} <code>jason plugin install ${each.id}</code>
-                                  </div>`
-                                : html`<div>
-                                      <button
-                                          class="btn"
-                                          type="button"
-                                          ${busy.value !== null ? html`disabled` : null}
-                                          ${act('plugins.install', each.id)}
-                                      >
-                                          ${t('plugins.act.install')}
-                                      </button>
-                                  </div>`
-                        }
-                    </div>`,
-            )}
-        </div>
-        ${soonWords === null ? null : html`<p class="pl-soon">${soonWords}</p>`}
-        ${
-            whole && others.length > 0
-                ? html`<p class="pl-soon">${t('plugins.catalog.others', { names: joined(others) })}</p>`
-                : null
-        }
-        ${
-            canWiden || whole
-                ? html`<button
-                      class="pl-link"
-                      type="button"
-                      aria-expanded="${whole ? 'true' : 'false'}"
-                      ${act('plugins.wholeCatalog')}
-                  >
-                      ${whole ? t('plugins.catalog.less') : t('plugins.catalog.whole')}
-                  </button>`
-                : null
-        }
-    </section>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1245,22 +1346,7 @@ function pluginView(id: string): Html {
                 }
             </div>
         </header>
-        ${
-            removing.value === id
-                ? html`<div class="pl-confirm" role="group" aria-label="${t('plugins.remove.title', { name })}">
-                      <p>${t(unpublished(id) ? 'plugins.remove.askOwn' : 'plugins.remove.ask', { name })}</p>
-                      <div class="pl-acts">
-                          <button class="btn p" type="button" ${act('plugins.remove', id)}>
-                              ${t('plugins.act.remove')}
-                          </button>
-                          <button class="btn" type="button" ${act('plugins.removeCancel')}>
-                              ${t('plugins.act.cancel')}
-                          </button>
-                      </div>
-                  </div>`
-                : null
-        }
-        ${notes()}
+        ${removing.value === id ? removeAsk(id, name) : null} ${notes()}
         ${
             standing.problems.length === 0
                 ? null
