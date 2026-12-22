@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Channels;
 using Jason.Runtime.Domain;
@@ -48,12 +49,14 @@ public static class ContactValidation
         return draft;
     }
 
-    /// <summary>Trimmed; blank becomes absent; length bounded by the column.</summary>
+    /// <summary>Trimmed; blank, or nothing that shows, becomes absent; length bounded by the column.</summary>
     public static string? Text(string? raw, string field, ValidationErrors errors)
     {
         ArgumentNullException.ThrowIfNull(errors);
 
-        if (string.IsNullOrWhiteSpace(raw))
+        // A pasted list carries marks nobody sees. A text of nothing else is no text, so it is left out, as a blank one is,
+        // rather than refused with the row it came in.
+        if (raw is null || HiddenText.IsAllOf(raw))
         {
             return null;
         }

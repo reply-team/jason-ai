@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Events;
 using Jason.Contracts.Operations;
@@ -223,7 +223,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return null;
         }
 
-        if (!TryText(item[name], out var text) || text.Length == 0 || text.Length > maxLength || HoldsHiddenCharacter(text))
+        if (!TryText(item[name], out var text) || text.Length == 0 || text.Length > maxLength || HiddenText.IsIn(text))
         {
             Add(ProblemCodes.ConfigInvalid, path, string.Create(CultureInfo.InvariantCulture, $"{name} is text of 1 to {maxLength} characters with no control character and no format character but a joiner."));
             return null;
@@ -378,7 +378,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
         for (var index = 0; index < listed.Count; index++)
         {
             var itemPath = string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]");
-            if (!TryText(listed[index], out var text) || text.Length == 0 || text.Length > MaxConfigValueLength || HoldsHiddenCharacter(text))
+            if (!TryText(listed[index], out var text) || text.Length == 0 || text.Length > MaxConfigValueLength || HiddenText.IsIn(text))
             {
                 Add(
                     ProblemCodes.ConfigInvalid,
@@ -399,16 +399,6 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
 
         return wellFormed ? values : null;
     }
-
-    /// <summary>
-    /// Whether a stranger's text holds a character a page would not show as itself: a control character, or a format
-    /// character, which could reverse, isolate or hide the text beside it. The zero-width joiner and non-joiner are kept,
-    /// since some scripts and emoji write a word with them.
-    /// </summary>
-    private static bool HoldsHiddenCharacter(string text) =>
-        text.EnumerateRunes().Any(rune =>
-            Rune.IsControl(rune)
-            || (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format && rune.Value is not (0x200C or 0x200D)));
 
     /// <summary>
     /// The schema an audience's definition satisfies for this provider, and the annotations of its properties. The

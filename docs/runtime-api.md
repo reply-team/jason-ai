@@ -242,8 +242,10 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `campaign`
 
 - `campaign.create`: Jason's campaign; the provider's campaign is a `provider_op` work item. Takes a caller's
-  `idempotency_key`. A name is printed to people, so one holding a control character is refused, `validation_failed`
-  with the detail `invalid` on `name`, here and by `campaign.update`.
+  `idempotency_key`. A name is printed to people, so one holding a control character, or a format character that hides
+  or turns around the text beside it (a zero-width space, a right-to-left override), is refused, `validation_failed`
+  with the detail `invalid` on `name`, here and by `campaign.update`; the two zero-width joiners stay, since some
+  scripts and emoji are written with them. A name of nothing but characters that do not show is no name: `required`.
 - `campaign.get`: Jason's campaign, read without calling a provider. Every answer that carries a campaign whole says, in
   `deep_review_due_at`, the next moment of its deep review's grid: written when it goes live and moved by each deep
   review the summon makes, null until it next goes live where it has none, and taken by no request; only an active campaign is reviewed
@@ -337,7 +339,7 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `project`
 
 - `project.create`: makes a project; the same create sent again is refused as `project_exists`, naming the project the
-  first one made.
+  first one made. The name is held to what a campaign's is, here and by `project.update`.
 - `project.get`: the project, by exactly one of `project_id` and `slug`.
 - `project.list`: every project, in the order they were made.
 - `project.update`: renames a project; the slug and the folder stay as they are.
@@ -352,7 +354,8 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `contact`
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
-  by `contact.update` and in a row of `campaign.add_contacts`.
+  by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
+  that do not show is left out, as a blank one is.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and

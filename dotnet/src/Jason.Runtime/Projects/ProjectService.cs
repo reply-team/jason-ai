@@ -27,8 +27,6 @@ public sealed class ProjectService(JasonDbContext db, JournalWriter journal, Tim
     /// </summary>
     internal const string DefaultQuery = "SELECT * FROM projects WHERE is_default = 1";
 
-    public const int MaxNameLength = CampaignService.MaxNameLength;
-
     /// <summary>
     /// Makes a project. The slug, given or made from the name, is unique, so the same create sent again is refused as
     /// <c>project_exists</c> naming the project the first one made: that is the retry, and why there is no idempotency key.
@@ -39,7 +37,7 @@ public sealed class ProjectService(JasonDbContext db, JournalWriter journal, Tim
         var actor = Actors.Resolve(request.Actor);
 
         var errors = new ValidationErrors();
-        ValidateName(request.Name, errors);
+        CampaignService.ValidateName(request.Name, errors);
         ValidateReason(request.Reason, errors);
         var given = request.Slug is null ? null : ProjectSlug.Read(request.Slug, errors);
         errors.ThrowIfAny();
@@ -197,7 +195,7 @@ public sealed class ProjectService(JasonDbContext db, JournalWriter journal, Tim
         ValidateReason(request.Reason, errors);
         if (request.Name.IsSet)
         {
-            ValidateName(request.Name.Value, errors);
+            CampaignService.ValidateName(request.Name.Value, errors);
         }
 
         var id = Trimmed(request.ProjectId);
@@ -250,20 +248,6 @@ public sealed class ProjectService(JasonDbContext db, JournalWriter journal, Tim
     /// <summary>The id of the project that holds a slug, or null when none does.</summary>
     private Task<string?> HolderAsync(string slug, CancellationToken cancellationToken) =>
         db.Projects.AsNoTracking().Where(p => p.Slug == slug).Select(p => p.PublicId).FirstOrDefaultAsync(cancellationToken);
-
-    private static void ValidateName(string? name, ValidationErrors errors)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            errors.Add("name", "required", "name is required.");
-            return;
-        }
-
-        if (name.Trim().Length > MaxNameLength)
-        {
-            errors.Add("name", "too_long", string.Create(CultureInfo.InvariantCulture, $"name must be at most {MaxNameLength} characters."));
-        }
-    }
 
     private static void ValidateReason(string? reason, ValidationErrors errors)
     {
