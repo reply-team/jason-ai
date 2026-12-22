@@ -38,9 +38,9 @@ rule: the line `message_sent_observed` is written when a read of the send's stat
 ([`message.status`](../../docs/contracts/operations/message.status.md)) finds it sent. Jason makes that read by itself for a
 send the provider took for a named later moment and could still cancel, in an active campaign, first
 `Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set), and of an email a bounce may be about. Any
-other send, one timed by the provider's own schedule among them, waits for a role or a person to ask. An answer in a thread
-(`conversation.reply`) has no such read, so it is never noted as a message Jason sent. To ask, name the send by its work
-item's id, which `jason workitem list --campaign <cmp_id of the campaign>` shows:
+other send, one timed by the provider's own schedule among them, waits for a role or a person to ask. An answer Jason sends
+in a thread (`conversation.reply`) gets no note. To ask, name the send by its work item's id, which
+`jason workitem list --campaign <cmp_id of the campaign>` shows:
 
 ```sh
 jason workitem create <cmp_id of the campaign> --kind provider_op --operation message.status --input '{"send":"<wi_id of the send>"}'
@@ -339,8 +339,8 @@ remains possible only in these cases:
 
 A note written twice says the same true thing twice, on a timeline only your team reads.
 
-One more limit is no second note but a wrong one: with a provider whose feed does not say who moved a thread, a note may say
-the person wrote back when the thread moved by Jason's own answer.
+One more limit is no second note but a wrong one: with a provider that moves a thread for Jason's own answer and does
+not say who moved it, a note may say that the person wrote back; Reply does not move it.
 
 ## Not yet proven against a real Pipedrive account
 

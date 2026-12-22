@@ -1092,9 +1092,8 @@ public sealed class HubSpotPackageTests
         Assert.Contains("`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set)", flat, StringComparison.Ordinal);
         Assert.Contains("--kind provider_op --operation message.status --input '{\"send\":\"<wi_id of the send>\"}'", flat, StringComparison.Ordinal);
         Assert.Contains("{\"context\":{\"input\":{\"send\":\"<wi_id of the send>\"}}}", flat, StringComparison.Ordinal);
-        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it is never noted as a message Jason sent.", flat, StringComparison.Ordinal);
-        Assert.DoesNotContain("it gets no note.", flat, StringComparison.Ordinal);
-        Assert.Contains("a note may say the contact wrote back when the thread moved by Jason's own answer", flat, StringComparison.Ordinal);
+        Assert.Contains("An answer Jason sends in a thread (`conversation.reply`) gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("with a provider that moves a thread for Jason's own answer and does not say who moved it, a note may say that the contact wrote back; Reply does not move it.", flat, StringComparison.Ordinal);
         Assert.Contains("Only a send whose status was read and found sent has a line to rewind", flat, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(hubspot_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();

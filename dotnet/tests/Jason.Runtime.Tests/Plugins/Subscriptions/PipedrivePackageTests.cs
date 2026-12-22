@@ -1551,9 +1551,8 @@ public sealed class PipedrivePackageTests
         Assert.Contains("`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set)", flat, StringComparison.Ordinal);
         Assert.Contains("--kind provider_op --operation message.status --input '{\"send\":\"<wi_id of the send>\"}'", flat, StringComparison.Ordinal);
         Assert.Contains("{\"context\":{\"input\":{\"send\":\"<wi_id of the send>\"}}}", flat, StringComparison.Ordinal);
-        Assert.Contains("An answer in a thread (`conversation.reply`) has no such read, so it is never noted as a message Jason sent.", flat, StringComparison.Ordinal);
-        Assert.DoesNotContain("it gets no note.", flat, StringComparison.Ordinal);
-        Assert.Contains("a note may say the person wrote back when the thread moved by Jason's own answer", flat, StringComparison.Ordinal);
+        Assert.Contains("An answer Jason sends in a thread (`conversation.reply`) gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("with a provider that moves a thread for Jason's own answer and does not say who moved it, a note may say that the person wrote back; Reply does not move it.", flat, StringComparison.Ordinal);
         Assert.Contains("Only a send whose status was read and found sent has a line to rewind", flat, StringComparison.Ordinal);
         Assert.Contains("The person's email address is sent to Pipedrive in the query of the search request, as Pipedrive's own API asks", flat, StringComparison.Ordinal);
         Assert.Contains("the note goes to the one with the lowest id, every time", flat, StringComparison.Ordinal);

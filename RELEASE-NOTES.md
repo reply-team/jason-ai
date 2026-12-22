@@ -42,8 +42,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   contact for each message Jason sent, once a read of its status finds it sent, each reply and Jason's verdict on it, each
   bounce and each opt-out, as soon as Jason writes the fact down. A message sent straight away
   gets no note until a role or a person asks Jason to check it, or Jason checks it after a bounce; one scheduled for a set
-  time is checked about 15 minutes after that time. An answer in a thread is never noted as a message Jason sent.
-  It writes facts and classification, never a reply's text. It changes no field a person set
+  time is checked about 15 minutes after that time. It writes facts and classification, never a reply's text. It changes
+  no field a person set
   and deletes nothing in HubSpot. With `create_contacts` on, it creates a contact only for a message Jason sent, by any
   channel, and makes it at the person's email address, with no note of an earlier opt-out; a bounce, a reply, a verdict
   or a send read from the account's events about an address HubSpot does not hold is skipped. In a campaign whose
