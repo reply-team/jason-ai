@@ -612,8 +612,11 @@ public static class PluginCommands
         return command;
     }
 
-    /// <summary>The prompt a terminal is shown before a value is read from it without echo.</summary>
-    internal static string ValuePrompt(string id, string key) => $"Value of {id} {key} (not shown): ";
+    /// <summary>
+    /// The prompt a terminal is shown before a value is read from it without echo. It repeats no word of the command line:
+    /// a value given by habit where the key belongs would be printed back beside it.
+    /// </summary>
+    internal const string ValuePrompt = "Value (not shown): ";
 
     /// <summary>
     /// What <c>set-config</c> and <c>unset-config</c> say of a command line that holds a word where none belongs, in place of
@@ -673,7 +676,7 @@ public static class PluginCommands
             // Asked for only once the command line is known good, so nobody types a secret into a verb that was refused.
             if (!unset)
             {
-                body.Set("value", await ValueAsync(env, named, setting, cancellationToken).ConfigureAwait(false), onlyIfNotNull: false);
+                body.Set("value", await ValueAsync(env, cancellationToken).ConfigureAwait(false), onlyIfNotNull: false);
             }
 
             return await OperationRunner.RunAsync(
@@ -693,11 +696,11 @@ public static class PluginCommands
     /// adds and no setting's text holds. Anything else is the value as it came: the runtime refuses an empty one, and one that
     /// holds a line break or white space at an end, by the rule it breaks and never by the text.
     /// </summary>
-    private static async Task<string> ValueAsync(CliEnvironment env, string id, string key, CancellationToken cancellationToken)
+    private static async Task<string> ValueAsync(CliEnvironment env, CancellationToken cancellationToken)
     {
         if (env.HiddenLine is { } hidden)
         {
-            await env.Error.WriteAsync(ValuePrompt(id, key)).ConfigureAwait(false);
+            await env.Error.WriteAsync(ValuePrompt).ConfigureAwait(false);
             await env.Error.FlushAsync(cancellationToken).ConfigureAwait(false);
             var typed = hidden() ?? string.Empty;
             await env.Error.WriteLineAsync().ConfigureAwait(false);

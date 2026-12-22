@@ -839,11 +839,27 @@ public class PluginCommandsTests
 
         Assert.Equal(ExitCodes.Success, exit);
         Assert.Equal(1, asked);
-        Assert.Equal("Value of fake-provider token (not shown): " + Environment.NewLine, cli.Error.ToString());
+        Assert.Equal("Value (not shown): " + Environment.NewLine, cli.Error.ToString());
         cli.AssertPosted(
             Operations.PluginSetConfig,
             $"{{\"plugin_id\":\"fake-provider\",\"key\":\"token\",\"value\":\"{Typed}\",\"actor\":{{\"type\":\"human\",\"id\":\"ada\"}}}}");
         Assert.DoesNotContain(Typed, cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The prompt repeats no word of the command line: a value given by habit where the key belongs would be printed back
+    /// beside the prompt, where a terminal's scrollback or an agent's transcript keeps it. Breaks if the prompt names the key.
+    /// </summary>
+    [Fact]
+    public async Task Set_config_s_prompt_does_not_repeat_the_word_given_as_the_key()
+    {
+        const string GivenAsTheKey = "xoxb-made-up-value-7c41";
+        using var cli = new CliRun(hiddenLine: () => "typed");
+
+        await cli.RunAsync("plugin", "set-config", "fake-provider", GivenAsTheKey, "--actor", "human:ada");
+
+        Assert.StartsWith("Value (not shown): ", cli.Error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(GivenAsTheKey, cli.Error.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>
