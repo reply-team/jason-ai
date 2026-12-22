@@ -635,10 +635,11 @@ which is only another place for a value; a folder to write in; a host its manife
 one of your own, is enough, and none allowed is the one thing asked; and the journal kinds it asks to be told about,
 once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
 tried again for a kind several plugins are told about, those runs say which plugin failed, and only that one is Cannot deliver; the others, and
-every one while that is not known, say on their own page that a plugin told the same facts failed. A line under the
-word says what is left to do or what happened last, and a mark says **Update x.y.z** where the running release publishes
-a newer package. A package not installed says it is in this version of Jason, and an entry coming soon says
-**Coming soon**.
+every one while that is not known, say on their own page that a plugin told the same facts failed. One line under
+the description says what is left to do or what happened last, cut as the description is, its whole text the line's
+title, and a mark beside the word says **Update x.y.z** where the running release publishes
+a newer package. A package not installed says on that line that it is in this version of Jason, and an entry coming soon
+says **Coming soon** where the others have their word.
 
 Above the list, a search field narrows it as you type: the text is cut into words, and a row stays when every word is
 found, case ignored, anywhere inside its name, its id, its description, its kind's word or the catalog's keywords for
@@ -669,9 +670,10 @@ plugin's own page, **Update** (an update and nothing to set up or fix) brings it
 rest of the installed) opens its page, and **Install** places a package not installed; an entry coming soon has none. A
 row of Needs you with an update has **Update** beside its act as a quiet one, and every installed row ends with
 **Remove**, quiet and always shown, behind the same confirmation and the same words as on the plugin's own page. The
-main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
-empty where a row has none; in a narrow window the acts go under the row's text, still at their widths. While an
-act runs, its row says so and the other acts that change anything wait. The filters' line ends with **Update all (n)**
+name, the description and the line take the room the row's other columns leave: its kind, its state word, and its acts.
+The main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
+empty where a row has none, and with no room kept for the quiet Update where no row has one; in a narrow window the acts go under the row's text, still at their widths. While an
+act runs, its row says so on its one line and the other acts that change anything wait. The filters' line ends with **Update all (n)**
 and **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line says how many plugins are loaded
 since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's own
 sentence, and the page reads the plugins again, so that line is an alert with each reason the runtime gave.
@@ -709,7 +711,8 @@ plugin that takes no settings (ntfy, whose server its channel names), the host o
 address on that page, the field holds that address's host, and what you type in it stays there while the page is drawn
 again, until the page shown changes: another plugin's page, the list or another screen, or the screen is taken off, as
 when the console asks to be paired again. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
-schema that take a text, a target typed as a number or a text included, what is typed in them kept as a setting's is, and
+schema that take a text, a target typed as a number or a text included, each labelled by the schema's `title` for it, else by its key in
+words ("Channel"), and sent under the key itself, what is typed in them kept as a setting's is, and
 **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
 channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
 test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with

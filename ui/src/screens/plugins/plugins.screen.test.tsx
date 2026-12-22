@@ -381,12 +381,15 @@ describe('the list', () => {
         };
         expect(rule('.pl-row')).toMatch(/display: grid/);
         expect(rule('.pl-row')).toMatch(
-            /grid-template-columns: [^;]*var\(--pl-act\) var\(--pl-quiet\) var\(--pl-quiet\);/,
+            /grid-template-columns: minmax\(0, 1fr\) var\(--pl-kind\) var\(--pl-state\) var\(--pl-act\) var\(--pl-second\) var\(--pl-quiet\);/,
         );
         expect(rule('.pl-act-main .btn')).toMatch(/width: 100%/);
+        expect(rule('.pl-act-main .btn')).toMatch(/justify-content: center/);
+        // The kind stands on one line in a column wide enough for it.
+        expect(rule('.pl-kind')).toMatch(/white-space: nowrap/);
         const narrow = css.slice(css.indexOf('@container plugins-list'));
         expect(rule('.pl-row', narrow)).toMatch(
-            /grid-template-columns: var\(--pl-act\) var\(--pl-quiet\) var\(--pl-quiet\)/,
+            /grid-template-columns: var\(--pl-act\) var\(--pl-second\) var\(--pl-quiet\)/,
         );
         expect(rule('.pl-list')).toMatch(/container: plugins-list \/ inline-size/);
         // In a narrow window the parts of a row's text go above the acts, which keep their columns; the tools and the
@@ -395,6 +398,44 @@ describe('the list', () => {
         for (const selector of ['.pl-tools', '.pl-filterline', '.pl-filters'])
             expect(rule(selector), selector).toMatch(/flex-wrap: wrap/);
         expect(rule('.pl-row > .pl-confirm')).toMatch(/grid-column: 1 \/ -1/);
+    });
+
+    it('keeps a row to its name, its description and one line under them, with the chips alone in their column', async () => {
+        const desktop = chatDesktop();
+        let installed: () => void = () => undefined;
+        const install = desktop.setup.installPlugin.bind(desktop.setup);
+        desktop.setup.installPlugin = (id: string) =>
+            new Promise((resolve) => (installed = () => resolve(install(id)))) as ReturnType<typeof install>;
+        inDesktop(desktop);
+        await openPlugins();
+        const chips = (name: string) => [...row(name).querySelector('.pl-what')!.children].map((each) => words(each));
+        const under = (name: string) => {
+            const lines = [...row(name).querySelectorAll<HTMLElement>('.pl-who .pl-line')];
+            expect(lines, name).toHaveLength(1);
+            // One line, cut where the row has no room: its whole text is its title.
+            expect(lines[0]!.title).toBe(words(lines[0]!));
+            return lines[0]!;
+        };
+        expect(chips('Team chat')).toEqual(['Needs setup']);
+        expect(words(under('Team chat'))).toBe('Left to do: allow it to reach chat.example.org.');
+        expect(under('Team chat').previousElementSibling?.className).toBe('pl-desc');
+        expect(chips('CRM notes')).toEqual(['Working', 'Update 1.0.3']);
+        expect(words(under('CRM notes'))).toBe('Writes 3 kinds of facts. Nothing is waiting.');
+        expect(chips('pager-push')).toEqual([]);
+        // Nothing at all in the cell, so a narrow window, which stacks the cells, keeps no line for it (`:empty`).
+        expect(row('pager-push').querySelector('.pl-what')!.childNodes).toHaveLength(0);
+        expect(words(under('pager-push'))).toBe('In this version of Jason');
+        // While an act runs, the same line says so, so the row keeps its height.
+        fireEvent.click(within(row('pager-push')).getByRole('button', { name: 'Install' }));
+        await waitFor(() => expect(words(under('pager-push'))).toBe('Installing…'));
+        expect(under('pager-push').getAttribute('role')).toBe('status');
+        installed();
+        await waitFor(() => expect(words(under('pager-push'))).toBe('In this version of Jason'));
+        const css = readFileSync('src/console/plugins.css', 'utf8');
+        const at = css.indexOf('.plugins-page .pl-who .pl-line {');
+        expect(at).toBeGreaterThan(-1);
+        for (const each of ['white-space: nowrap', 'overflow: hidden', 'text-overflow: ellipsis'])
+            expect(css.slice(at, css.indexOf('}', at)), each).toContain(each);
     });
 
     it('says when the plugins were loaded and that the last reload was accepted, and reloads them', async () => {
@@ -1001,8 +1042,8 @@ describe('an installation the old desktop cards set up', () => {
         const forwarder = row('Journal forwarder');
         expect(within(forwarder).getByText('Needs setup')).toBeTruthy();
         // One thing left to do, and only that: no setting, no host and no channel.
-        expect(words(forwarder)).toMatch(
-            / Left to do: allow it to be told the \d+ kinds of facts it asks for\. Set up Remove$/,
+        expect(words(forwarder.querySelector('.pl-who .pl-line')!)).toMatch(
+            /^Left to do: allow it to be told the \d+ kinds of facts it asks for\.$/,
         );
         // The forwarder alone waits: the release publishes none of the four, so none is counted for an update.
         expect(groups()).toEqual(['Needs you', 'Installed']);
@@ -1042,7 +1083,8 @@ describe('an installation the old desktop cards set up, with Slack named as no c
         fake.answer('notification.name', 'notification.name/desktop-cards-unnamed-slack');
         await openOwn('Slack', 'slack');
         const form = () => section('Notifications to Slack');
-        const field = () => within(form()).getByLabelText<HTMLInputElement>(/^channel/);
+        // Its label is a person's word; what is sent is the binding's own key.
+        const field = () => within(form()).getByLabelText<HTMLInputElement>('Channel (required)');
         fireEvent.input(field(), { target: { value: '#sales' } });
         fireEvent.click(within(form()).getByRole('button', { name: 'Name it as a channel' }));
         await waitFor(() =>
@@ -1055,7 +1097,7 @@ describe('an installation the old desktop cards set up, with Slack named as no c
     it('keeps what is typed in the channel’s form when the page is drawn again', async () => {
         const { fake } = story();
         await openOwn('Slack', 'slack');
-        const field = () => within(section('Notifications to Slack')).getByLabelText<HTMLInputElement>(/^channel/);
+        const field = () => within(section('Notifications to Slack')).getByLabelText<HTMLInputElement>(/^Channel/);
         fireEvent.input(field(), { target: { value: '#sales' } });
         const typed = field();
         // Another row's Save, with nothing typed in it, says so: the page is drawn again, the form with it.
@@ -1866,7 +1908,7 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(document.querySelector('.plugins-page')).toBeNull();
     });
 
-    it('lets a long host wrap in its cell, on the list and on a plugin’s page, never under the row’s button', async () => {
+    it('lets a long host wrap in its cell on a plugin’s page, and cuts it in the list’s one line, never under the row’s button', async () => {
         // A layout is not drawn by the screen tests' DOM: what is checked is that the cells carry the class whose rule wraps
         // a word anywhere (plugins.css); a browser draws it.
         inSubscriberStory(() => null);
@@ -1878,8 +1920,10 @@ describe('a shipped subscriber set up from its own page', () => {
         expect(own.firstElementChild!.classList.contains('pl-wrap')).toBe(true);
         fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
         await waitFor(() => expect(row('Microsoft Teams')).toBeTruthy());
-        for (const name of ['HubSpot', 'Microsoft Teams'])
-            expect(row(name).querySelector('.pl-what')!.classList.contains('pl-wrap'), name).toBe(true);
+        for (const name of ['HubSpot', 'Microsoft Teams']) {
+            const line = row(name).querySelector<HTMLElement>('.pl-who .pl-line')!;
+            expect(line.title, name).toBe(words(line));
+        }
     });
 });
 

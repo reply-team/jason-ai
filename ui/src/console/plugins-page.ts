@@ -969,7 +969,7 @@ function sharedWords(shared: NonNullable<Standing['shared']>, now: Date): string
         : t('plugins.line.retryingOther', { ...words, name: nameOfId(shared.by) });
 }
 
-/** The one line under a plugin's state word on the list. */
+/** What the list's one line says of an installed plugin, under its description. */
 function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
     switch (standing.state) {
         case 'needs_setup':
@@ -1174,7 +1174,11 @@ const groupWords: Readonly<Record<ListGroup, MessageKey>> = {
     coming_soon: 'plugins.group.comingSoon',
 };
 
-/** One row of the list: its name and description, its kind, its state and its line, and its acts. */
+/**
+ * One row of the list: its name, its description and one line under them, its kind, its chips alone, and its acts. The
+ * line says what is left to do or what happened last, that a package is in this version, or, while an act on the row
+ * runs, that it does. The description and the line are each cut where the row has no room, their whole text the title.
+ */
 function rowView(row: ListRow, now: Date): Html {
     const running = runningOn(row);
     // The name of an installed plugin opens its page.
@@ -1182,20 +1186,26 @@ function rowView(row: ListRow, now: Date): Html {
         row.at === 'installed'
             ? html`<button class="pl-link" type="button" ${act('plugins.open', row.id)}>${row.name}</button>`
             : row.name;
-    const state =
+    const chips =
         row.at === 'installed'
             ? html`${pill(row.standing)}
-                  ${
-                      row.standing.update === null
-                          ? null
-                          : html`<span class="pillc blue"
-                                >${t('plugins.updateMark', { version: row.standing.update })}</span
-                            >`
-                  }
-                  <div class="pl-line">${lineOf(row.facts, row.standing, now)}</div>`
+              ${
+                  row.standing.update === null
+                      ? null
+                      : html`<span class="pillc blue"
+                            >${t('plugins.updateMark', { version: row.standing.update })}</span
+                        >`
+              }`
+            : row.at === 'coming_soon'
+              ? html`<span class="pillc gray">${t('plugins.state.comingSoon')}</span>`
+              : null;
+    const line =
+        running ??
+        (row.at === 'installed'
+            ? lineOf(row.facts, row.standing, now)
             : row.at === 'not_installed'
-              ? html`<div class="pl-line">${t('plugins.row.inRelease')}</div>`
-              : html`<span class="pillc gray">${t('plugins.state.comingSoon')}</span>`;
+              ? t('plugins.row.inRelease')
+              : null);
     return html`<li
         class="pl-row"
         data-at="${row.at}"
@@ -1206,12 +1216,11 @@ function rowView(row: ListRow, now: Date): Html {
             <div class="pl-wrap">
                 <div class="pl-name">${name}</div>
                 ${row.description === null ? null : html`<div class="pl-desc" title="${row.description}">${row.description}</div>`}
+                ${line === null ? null : html`<div class="pl-line" title="${line}" ${running === null ? null : html`role="status"`}>${line}</div>`}
             </div>
         </div>
         <div class="pl-kind">${row.kind === null ? null : kindWord(row.kind)}</div>
-        <div class="pl-what pl-wrap">
-            ${state} ${running === null ? null : html`<div class="pl-line" role="status">${running}</div>`}
-        </div>
+        <div class="pl-what">${chips}</div>
         ${rowActs(row)} ${row.at === 'installed' && removing.value === row.id ? removeAsk(row.id, row.name) : null}
     </li>`;
 }
@@ -1939,7 +1948,7 @@ function namingView(facts: PluginFacts): Html {
                           const slot = `binding:${field.name}`;
                           const typed = draftOf(id, slot);
                           return html`<label for="${fieldId}"
-                                  >${field.name}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
+                                  >${field.label}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
                               >
                               ${
                                   field.values === null

@@ -349,7 +349,8 @@ const releaseVersion = /^\d+\.\d+\.\d+(-rc\.\d+)?$/;
 /**
  * The guide a plugin's page links to, and its homepage where that is a different place. For a package the release
  * publishes, it is the README the package carries, in the tree of the release the runtime is (`v<version>`, its tag),
- * and in main only for a build that is no release: one from a checkout, say, whose version is `-dev`. For any other
+ * and in main only for a build that is no release: one from a checkout, say, whose version is `-dev`. The runtime answers
+ * its version with the commit it was built from after a plus, which no tag names, so it is dropped first. For any other
  * package, it is its manifest's homepage.
  */
 export function guideOf(
@@ -358,7 +359,8 @@ export function guideOf(
 ): { guide: string | null; site: string | null } {
     const { homepage, id } = facts.plugin;
     if (facts.released === null) return { guide: homepage, site: null };
-    const guide = guidesAt(version !== null && releaseVersion.test(version) ? `v${version}` : 'main') + id;
+    const bare = version?.split('+', 1)[0] ?? '';
+    const guide = guidesAt(releaseVersion.test(bare) ? `v${bare}` : 'main') + id;
     // A homepage that is the same README in main is no other place.
     return {
         guide,

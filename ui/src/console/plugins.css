@@ -206,11 +206,12 @@
     margin-left: auto;
 }
 
-/* The list: one framed sheet, a thin caption over each group, one row per plugin on one grid: its mark, name and
-   description, its kind, its state word and one line, then its acts in three columns of their own. The main act has one
-   width in every row, wide enough for its longest word in any language, and the quiet Update and Remove a column each
-   after it, so the main act's edges are the same in every row whether a row has them or not. In a narrow list the row's
-   text goes above its acts, which keep their columns, left-aligned. */
+/* The list: one framed sheet, a thin caption over each group, one row per plugin on one grid: its mark, name, description
+   and one line, which take the room the other columns leave, its kind, its chips, then its acts in three columns of their
+   own. The main act has one width in every row, wide enough for its longest word in any language, and the quiet Update
+   and Remove a column each after it, so the main act's edges are the same in every row whether a row has them or not.
+   Where no row of the list has the quiet Update, its column takes no room in any. In a narrow list the row's text goes
+   above its acts, which keep their columns, left-aligned. */
 .jc-console .harness .plugins-page .pl-list {
     container: plugins-list / inline-size;
 }
@@ -235,12 +236,25 @@
 .jc-console .harness .plugins-page .pl-row {
     --pl-act: 8.5rem;
     --pl-quiet: 5.5rem;
+    --pl-second: var(--pl-quiet);
+    --pl-kind: 5.5rem;
+    --pl-state: 7rem;
     display: grid;
-    grid-template-columns: minmax(0, 44fr) minmax(0, 11fr) minmax(0, 23fr) var(--pl-act) var(--pl-quiet) var(--pl-quiet);
+    grid-template-columns: minmax(0, 1fr) var(--pl-kind) var(--pl-state) var(--pl-act) var(--pl-second) var(--pl-quiet);
     gap: 10px 12px;
     align-items: center;
     padding: 12px 16px;
     border-top: 1px solid var(--line);
+}
+.jc-console .harness .plugins-page .pl-list:not(:has(.pl-act-second > *, .pl-act-command)) .pl-row {
+    --pl-second: 0px;
+}
+/* A description is read after its row is drawn: the row holds the place of its line, so it does not grow when it comes. */
+.jc-console .harness .plugins-page .pl-row[data-at='not_installed'] {
+    min-height: 84px;
+}
+.jc-console .harness .plugins-page .pl-row[data-at='coming_soon'] {
+    min-height: 64px;
 }
 .jc-console .harness .plugins-page .pl-who {
     min-width: 0;
@@ -269,7 +283,8 @@
     font-weight: 600;
     text-align: left;
 }
-/* One line under the name, cut with an ellipsis where the text is longer; its whole text is the element's title. */
+/* One line each under the name, the description and what the row says, cut with an ellipsis where the text is longer; the
+   whole text is the element's title. */
 .jc-console .harness .plugins-page .pl-desc {
     color: var(--mute);
     font-size: 13px;
@@ -281,26 +296,30 @@
     min-width: 0;
     color: var(--mute);
     font-size: 12px;
+    white-space: nowrap;
 }
 .jc-console .harness .plugins-page .pl-what {
     min-width: 0;
-}
-.jc-console .harness .plugins-page .pl-what .pillc + .pillc {
-    margin-left: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
 }
 .jc-console .harness .plugins-page .pl-line {
     font-size: 13px;
     margin-top: 4px;
     color: var(--mute);
 }
-.jc-console .harness .plugins-page .pl-row[data-state='needs_setup'] .pl-line,
-.jc-console .harness .plugins-page .pl-row[data-state='cannot_deliver'] .pl-line,
-.jc-console .harness .plugins-page .pl-row[data-state='unavailable'] .pl-line {
-    color: var(--ink);
+.jc-console .harness .plugins-page .pl-who .pl-line {
+    margin-top: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .jc-console .harness .plugins-page .pl-act-main .btn {
     width: 100%;
     box-sizing: border-box;
+    justify-content: center;
+    text-align: center;
 }
 .jc-console .harness .plugins-page .pl-act-command {
     grid-column: 4 / -1;
@@ -314,13 +333,18 @@
 }
 @container plugins-list (max-width: 640px) {
     .jc-console .harness .plugins-page .pl-row {
-        grid-template-columns: var(--pl-act) var(--pl-quiet) var(--pl-quiet) minmax(0, 1fr);
+        grid-template-columns: var(--pl-act) var(--pl-second) var(--pl-quiet) minmax(0, 1fr);
     }
     .jc-console .harness .plugins-page .pl-who,
     .jc-console .harness .plugins-page .pl-kind,
     .jc-console .harness .plugins-page .pl-what,
     .jc-console .harness .plugins-page .pl-act-command {
         grid-column: 1 / -1;
+    }
+    /* A row with no chip, or no word for its kind, keeps no empty line for it. */
+    .jc-console .harness .plugins-page .pl-kind:empty,
+    .jc-console .harness .plugins-page .pl-what:empty {
+        display: none;
     }
 }
 /* A quiet act: Remove on every installed row, Update beside the act of a row that waits on the person. */

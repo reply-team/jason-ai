@@ -112,7 +112,10 @@ export function settingsMissing(plugin: ListedPlugin): string[] {
 
 /** One text a binding takes, as the plugin's binding schema declares it. */
 export interface BindingField {
+    /** The property's key, which the binding is sent under. */
     name: string;
+    /** What a person reads: the property's own title, else its key in words. */
+    label: string;
     required: boolean;
     values: string[] | null;
 }
@@ -123,16 +126,33 @@ export interface BindingField {
  */
 const takesText = (type: unknown): boolean => type === 'string' || (Array.isArray(type) && type.includes('string'));
 
+/** A binding's key as a person reads it: its words apart, the first with a capital letter. */
+function keyWords(key: string): string {
+    const words = key
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_\-\s]+/g, ' ')
+        .trim()
+        .toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The texts a channel's binding asks for: each property of the plugin's binding schema that takes a text, in its order. */
 export function bindingFields(plugin: ListedPlugin): BindingField[] {
     const schema = plugin.binding_schema ?? null;
     if (schema === null) return [];
-    const properties = (schema['properties'] ?? {}) as Record<string, { type?: unknown; enum?: unknown }>;
+    const properties = (schema['properties'] ?? {}) as Record<
+        string,
+        { type?: unknown; enum?: unknown; title?: unknown }
+    >;
     const required = Array.isArray(schema['required']) ? (schema['required'] as unknown[]) : [];
     return Object.entries(properties)
         .filter(([, property]) => takesText(property.type))
         .map(([name, property]) => ({
             name,
+            label:
+                typeof property.title === 'string' && property.title.trim() !== ''
+                    ? property.title.trim()
+                    : keyWords(name),
             required: required.includes(name),
             values: Array.isArray(property.enum)
                 ? property.enum.filter((each): each is string => typeof each === 'string')

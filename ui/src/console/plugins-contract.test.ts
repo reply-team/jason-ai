@@ -122,10 +122,23 @@ describe('a channel named with its binding', () => {
                 }),
             ),
         ).toEqual([
-            { name: 'topic', required: true, values: null },
-            { name: 'server', required: false, values: ['public', 'own'] },
+            { name: 'topic', label: 'Topic', required: true, values: null },
+            { name: 'server', label: 'Server', required: false, values: ['public', 'own'] },
         ]);
         expect(bindingFields(plugin(undefined, null))).toEqual([]);
+    });
+
+    it('labels each text by the schema’s own title, else by the key’s words, whatever plugin it is', () => {
+        const label = (name: string, property: object = {}) =>
+            bindingFields(
+                plugin(undefined, { type: 'object', properties: { [name]: { type: 'string', ...property } } }),
+            )[0]?.label;
+        expect(label('room')).toBe('Room');
+        expect(label('webhook_url')).toBe('Webhook url');
+        expect(label('reply-to')).toBe('Reply to');
+        expect(label('chatId')).toBe('Chat id');
+        expect(label('chat', { title: 'Chat or group' })).toBe('Chat or group');
+        for (const title of ['', '  ', 7]) expect(label('chat', { title }), String(title)).toBe('Chat');
     });
 
     it('asks for a text the shipped Slack, Telegram and ntfy take as a number or a text', () => {
@@ -133,11 +146,11 @@ describe('a channel named with its binding', () => {
         // [integer, string], since the settings file reads an id of digits back as a number.
         const shipped = fixtures['plugin.list/desktop-cards'].response.plugins;
         const fieldsOf = (id: string) => bindingFields(shipped.find((each) => each.id === id)!);
-        expect(fieldsOf('slack')).toEqual([{ name: 'channel', required: true, values: null }]);
-        expect(fieldsOf('telegram')).toEqual([{ name: 'chat', required: true, values: null }]);
+        expect(fieldsOf('slack')).toEqual([{ name: 'channel', label: 'Channel', required: true, values: null }]);
+        expect(fieldsOf('telegram')).toEqual([{ name: 'chat', label: 'Chat', required: true, values: null }]);
         expect(fieldsOf('ntfy')).toEqual([
-            { name: 'server', required: false, values: null },
-            { name: 'topic', required: true, values: null },
+            { name: 'server', label: 'Server', required: false, values: null },
+            { name: 'topic', label: 'Topic', required: true, values: null },
         ]);
     });
 });
