@@ -652,9 +652,11 @@ the desktop's seam names that word (`chat.begins`), so an earlier desktop and a 
 a search that leaves no row names it. Under it, six filters, each with its count over the whole list: **Needs setup**, **Cannot deliver**
 (Cannot deliver and Unavailable), **Update available** (an installed plugin the release publishes newer, whatever its
 state), **Working** (Working and Off, a row whose own word still says Off), **Not installed** and **Coming soon**. A row
-is shown when one ticked filter matches it and the search holds it. Each visit of the list starts with every filter
-ticked but Coming soon and the search empty; what you tick and type is kept in the page's memory for that visit alone, and goes when the screen is taken off,
-and nothing is stored or asked of the runtime as you type. While Coming soon is not ticked and entries are coming, a
+is shown when one ticked filter matches it and the search holds it. Coming to Plugins starts with every filter
+ticked but Coming soon and the search empty; what you tick and type is kept in the page's memory for as long as you stay
+inside Plugins, through any plugin's page and back to the list by the crumb, the sidebar's Plugins or the browser's Back,
+and goes when you go to another screen of the console and come back, at a reload and at a new start; the scroll position
+is not kept, and nothing is stored or asked of the runtime as you type. While Coming soon is not ticked and entries are coming, a
 quiet line under the list says how many (those the search finds, once words are typed) and **Show them** ticks it. Where
 nothing is installed, the release publishes nothing here and the catalog was not read, the list says that no plugin is
 installed. The list is in fixed groups, each under a thin

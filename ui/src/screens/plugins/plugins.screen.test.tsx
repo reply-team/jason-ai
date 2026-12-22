@@ -253,10 +253,15 @@ describe('the list', () => {
         // Its description is read once it is shown, as the catalog's own list carries none.
         await waitFor(() => expect(words(row('Salesforce'))).toContain('Salesforce, as the catalog describes it.'));
         expect(words(page())).not.toContain('more is coming soon');
-        // The choice is the visit's: another place and back, and Coming soon is unticked again.
+        // The choice is kept while the person stays in Plugins, and is the visit's: another screen and back, and Coming
+        // soon is unticked again.
         fireEvent.click(within(row('Team chat')).getByRole('button', { name: 'Set up' }));
         await waitFor(() => expect(within(page()).getByRole('heading', { name: 'Team chat', level: 1 })).toBeTruthy());
         fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(filter('Coming soon').checked).toBe(true));
+        fireEvent.click(within(menu()).getByRole('button', { name: /^Needs you/ }));
+        await waitFor(() => expect(document.querySelector('.plugins-page')).toBeNull());
+        await listShows('Team chat');
         await waitFor(() => expect(filter('Coming soon').checked).toBe(false));
         // Kept in memory only: nothing of it is stored.
         for (const store of [localStorage, sessionStorage])
@@ -529,6 +534,49 @@ describe('the list, after its review', () => {
         fireEvent.click(within(page()).queryByRole('button', { name: 'Show them' }) ?? filter('Coming soon'));
         for (let each = 0; each < 5; each++) await flush(async () => undefined);
         expect(infoCalls()).toBe(8);
+    });
+
+    it('keeps the filters ticked and the search typed while the person stays inside Plugins, by the crumb, the sidebar and Back', async () => {
+        inDesktop(chatDesktop());
+        await openPlugins();
+        for (const each of ['Cannot deliver', 'Update available', 'Working', 'Not installed'])
+            fireEvent.click(filter(each));
+        fireEvent.input(search(), { target: { value: 'chat' } });
+        expect(names()).toEqual(['Team chat']);
+        const kept = () => {
+            expect(
+                within(within(page()).getByRole('group', { name: 'Show plugins that are' }))
+                    .getAllByRole('checkbox')
+                    .filter((each) => (each as HTMLInputElement).checked)
+                    .map((each) => words(each.closest('label')!)),
+            ).toEqual(['Needs setup 1']);
+            expect(search().value).toBe('chat');
+            expect(names()).toEqual(['Team chat']);
+        };
+        // Set up opens the plugin's page; the crumb comes back.
+        fireEvent.click(within(row('Team chat')).getByRole('button', { name: 'Set up' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'Team chat', level: 1 })).toBeTruthy());
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('Team chat')).toBeTruthy());
+        kept();
+        // The sidebar's Plugins, from a plugin's page.
+        fireEvent.click(within(row('Team chat')).getByRole('button', { name: 'Set up' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'Team chat', level: 1 })).toBeTruthy());
+        fireEvent.click(pluginsRow());
+        await waitFor(() => expect(row('Team chat')).toBeTruthy());
+        kept();
+        // The browser's Back, from a plugin's page.
+        fireEvent.click(within(row('Team chat')).getByRole('button', { name: 'Set up' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'Team chat', level: 1 })).toBeTruthy());
+        flush(() => void (route.value = { screen: 'plugins' }));
+        await waitFor(() => expect(row('Team chat')).toBeTruthy());
+        kept();
+        // Another screen of the console ends it.
+        fireEvent.click(within(menu()).getByRole('button', { name: /^Needs you/ }));
+        await waitFor(() => expect(document.querySelector('.plugins-page')).toBeNull());
+        await listShows('Team chat');
+        expect(search().value).toBe('');
+        expect(filter('Working').checked).toBe(true);
     });
 
     it('holds neither the search nor the filters once the screen is taken off', async () => {

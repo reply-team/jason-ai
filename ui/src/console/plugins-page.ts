@@ -85,11 +85,11 @@ const describing = new Set<string>();
 /** The ids whose description the desktop refused or answered empty in this visit: not asked again until it ends. */
 const unasked = new Set<string>();
 /**
- * The list's filters ticked in this visit: every one but Coming soon as a visit starts. Kept in this module's memory alone,
- * never stored, and set again when the visit ends (`leave`).
+ * The list's filters ticked while the person is in Plugins: every one but Coming soon as they arrive. Kept in this
+ * module's memory alone, never stored, and set again when the screen is taken off (`forgetList`).
  */
 const ticked = signal<ReadonlySet<ListFilter>>(defaultFilters());
-/** The words typed in the list's search in this visit, kept as the filters are; nothing is asked as they are typed. */
+/** The words typed in the list's search while the person is in Plugins, kept as the filters are; nothing is asked as they are typed. */
 const searched = signal('');
 /** Whether every kind a subscriber is told about is shown under What it writes, past the first few. */
 const allKinds = signal(false);
@@ -265,10 +265,13 @@ function leave(): void {
     if (removing.value !== null) removing.value = null;
     drafts.clear();
     unasked.clear();
-    forgetList();
 }
 
-/** The search typed and the filters ticked go: every filter but Coming soon is ticked again. */
+/**
+ * The search typed and the filters ticked go: every filter but Coming soon is ticked again. They are kept while the person
+ * stays inside Plugins, the list and each plugin's page, and go when the screen is taken off, as another screen of the
+ * console does, and at a reload or a new start, which hold nothing.
+ */
 function forgetList(): void {
     if (searched.value !== '') searched.value = '';
     const first = defaultFilters();
