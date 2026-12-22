@@ -25,6 +25,7 @@ import { callsBeyondStart, FakeApi, matches, watch } from '../../test/fake-api';
 import { fixtures, type FixtureName } from '../../test/fixtures';
 import { when } from '../../time/format';
 import { agentHeads } from '../../test/agent-head';
+import pluginsCss from '../../console/plugins.css?raw';
 
 // The Plugins page against one recorded story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a
 // channel and granted nothing yet, beside crm-notes, a subscriber granted what it asks for, which the release publishes
@@ -734,6 +735,31 @@ describe('a plugin with a choice among its settings', () => {
         await waitFor(() => expect(words(page())).toContain('Plan tier is saved.'));
         expect(choice().value).toBe('premium');
         expect(words(tier())).toContain('premium');
+    });
+
+    it('holds a setting’s field and its Save on one line, the field taking the room left', async () => {
+        // A layout is not drawn by the screen tests' DOM: what is checked is that the field and its Save stand together in
+        // the element whose rule keeps them on one line and lets the field grow (plugins.css); a browser draws it.
+        await openCrmSync();
+        for (const [name, label] of [
+            ['Settings', 'Region'],
+            ['Settings', 'API token'],
+            ['Options', 'Plan tier'],
+        ] as const) {
+            const group = within(section(name)).getByRole('group', { name: label });
+            const field = within(group).getByLabelText(label);
+            const save = within(group).getByRole('button', { name: /^(Save|Replace)$/ });
+            expect(field.parentElement!.classList.contains('pl-field'), label).toBe(true);
+            expect(save.parentElement, label).toBe(field.parentElement);
+        }
+        /** The body of the page's rule for a selector, written alone: empty where there is none. */
+        const rule = (selector: string) => {
+            const at = pluginsCss.indexOf(`.plugins-page ${selector} {`);
+            return at < 0 ? '' : pluginsCss.slice(at, pluginsCss.indexOf('}', at));
+        };
+        expect(rule('.pl-line-row > .pl-field')).toMatch(/flex-wrap: nowrap/);
+        expect(rule('.pl-field .inp')).toMatch(/flex: 1 1 auto/);
+        expect(rule('.pl-field .btn')).toMatch(/flex: none/);
     });
 });
 
