@@ -278,6 +278,51 @@ public class SuppressionServiceTests
         Assert.Equal("signal", Assert.Single(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken)).Channel);
     }
 
+    /// <summary>
+    /// A contact stored before an address was keyed without its invisible marks still holds one with them, and is asked
+    /// about by that text. The entry for the address as everybody reads it answers for it, and so does one left under the
+    /// very text the contact holds.
+    /// </summary>
+    [Theory]
+    [InlineData("b@example.com", true)]
+    [InlineData("b\u200B@example.com", true)]
+    [InlineData("c@example.com", false)]
+    [Critical(Family.S1, "a stored address with an invisible mark is still stopped")]
+    public async Task An_address_stored_with_a_mark_nobody_sees_is_stopped_by_the_entry_for_the_address(string entry, bool stopped)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        db.Suppressions.Add(new Suppression { PublicId = "sup_01K52JR0000000000000000001", Channel = "email", Value = entry, CreatedAt = Noon.UtcDateTime });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(stopped, await NewService(db, new FixedClock(Noon)).IsSuppressedAsync(db, "email", "b\u200B@example.com", TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// A stop the runtime writes for a contact stored with such a mark is written for the address, so it holds for the same
+    /// person stored again without it; two of the contact's own spellings are one entry.
+    /// </summary>
+    [Fact]
+    public async Task The_runtime_s_own_entry_for_an_address_stored_with_a_mark_is_the_address()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var clock = new FixedClock(Noon);
+
+        var staged = await SuppressionService.StageAsync(
+            db,
+            new JournalWriter(clock),
+            Noon.UtcDateTime,
+            Actors.OptOut,
+            [("email", "b\u200B@example.com"), ("email", "b@example.com")],
+            "Said stop.",
+            TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, staged);
+        Assert.Equal("b@example.com", Assert.Single(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken)).Value);
+    }
+
     private static async Task StoreAsync(JasonDbContext db, string channel, string value, bool archived = false)
     {
         var contact = new Contact { PublicId = "cnt_01K52JR0000000000000000001", CreatedAt = Noon.UtcDateTime, UpdatedAt = Noon.UtcDateTime, ArchivedAt = archived ? Noon.UtcDateTime : null };

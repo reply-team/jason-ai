@@ -1036,8 +1036,9 @@ The value the runtime's contacts, its do-not-contact register and its claim comp
 runtime's own key, by the very function the runtime calls, or `null` where the runtime would store none. Compare a
 provider's spelling of an address with the one the runtime stored through it, and you compare as the register does,
 never by a copy of the rule that could come to differ. The channel's name is read as the runtime reads one, so
-`LinkedIn` and `linkedin` key alike; a channel without a rule of its own keys a value as its text trimmed. The input
-bound is the stored value's, 500 characters after trimming: anything longer is `null`. Both arguments must be strings,
+`LinkedIn` and `linkedin` key alike; an email address is keyed in lower case and without the marks nobody sees, a
+zero-width space say; a channel without a rule of its own keys a value as its text trimmed. The input bound is the
+stored value's, 500 characters after trimming: anything longer is `null`. Both arguments must be strings,
 or it is a `TypeError`. It is a pure function — no grant, no budget, nothing written to stderr — and a runtime older
 than 0.13.0 has no such function.
 
@@ -1352,10 +1353,11 @@ does not.
 The rule has four parts.
 
 1. **The plugin owns the binding.** With no pin, find the provider's contact by the consumed channel's value, compared
-   the way the runtime keys that value — `host.channelKey` answers that key: an email address without regard to case,
-   and a LinkedIn profile link by the name after `/in/`, decoded once, composed and lowercased, whatever host of
-   linkedin.com's, slashes, query or fragment it carries — and read the lookup to its end. The value you are handed is
-   that key already, so compare it as it stands. A provider's search may match by resemblance, so the comparison is
+   the way the runtime keys that value — `host.channelKey` answers that key: an email address without regard to case and
+   without the invisible marks pasted along with it, and a LinkedIn profile link by the name after `/in/`, decoded once,
+   composed and lowercased, whatever host of linkedin.com's, slashes, query or fragment it carries — and read the lookup
+   to its end. The value you are handed is that key already, so compare it as it stands. A provider's search may match
+   by resemblance, so the comparison is
    yours; and
    a lookup you cannot finish says nothing about a second match, so it is refused, never taken for nobody or for one.
    More than one match is `contact_not_unique`, and nothing is done. Create only where the word is `find_or_create`,

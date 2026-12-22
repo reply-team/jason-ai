@@ -49,6 +49,54 @@ public class ChannelRulesTests
         Assert.False(ChannelRules.IsKnown("telegram"));
     }
 
+    /// <summary>
+    /// A mark nobody sees, pasted into an address with it, made another address of one a person had asked never to be
+    /// written to. It is dropped wherever it stands, so the two are one address to a contact, to the do-not-contact
+    /// register and to the claim.
+    /// </summary>
+    [Theory]
+    [InlineData("b\u200B@example.com")]
+    [InlineData("\uFEFFb@example.com")]
+    [InlineData("\u200B b@example.com \u200B")]
+    [InlineData("b@exam\u00ADple.com")]
+    [InlineData("b@example.com\u2060")]
+    [InlineData("\u202Ab@example.com\u202C")]
+    [InlineData("B\u200E@Example\u200F.com")]
+    [InlineData("b\u200D@example.com")]
+    [InlineData("\u200Cb@example\u200C.com")]
+    [InlineData("b\uDB40\uDC61@example.com")]
+    public void An_email_is_keyed_without_the_marks_nobody_sees(string raw)
+    {
+        Assert.Equal("b@example.com", ChannelRules.NormalizeValue("email", raw, out var refusal));
+        Assert.Equal(ChannelRefusal.None, refusal);
+        Assert.Equal("b@example.com", ChannelRules.KeyOf("Email", raw));
+        Assert.Equal("b@example.com", ChannelRules.KeyOfStored("email", raw));
+    }
+
+    /// <summary>
+    /// A joiner between two letters of a script that spells with it is part of the word, a Persian domain's say: dropping
+    /// it there would name another domain. What is kept is its own key.
+    /// </summary>
+    [Fact]
+    public void A_joiner_a_script_spells_with_stays_in_an_email()
+    {
+        const string persian = "b@\u0646\u0627\u0645\u0647\u200C\u0627\u06CC.example";
+
+        Assert.Equal(persian, ChannelRules.NormalizeValue("email", "\u200B" + persian, out _));
+        Assert.Equal(persian, ChannelRules.NormalizeValue("email", persian, out _));
+    }
+
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\u200B@example.com")]
+    [InlineData("b\u200B @example.com")]
+    [InlineData("b@example.com\u200B\nc@example.com")]
+    public void An_email_that_is_none_once_its_marks_are_gone_is_refused(string raw)
+    {
+        Assert.Null(ChannelRules.NormalizeValue("email", raw, out var refusal));
+        Assert.Equal(ChannelRefusal.Invalid, refusal);
+    }
+
     [Theory]
     // Critical: email and phone normalization.
     [InlineData("email", "  Foo@Bar.COM ", "foo@bar.com", Traits = ["Category", "Critical", "CriticalFamily", nameof(Family.S1)])]

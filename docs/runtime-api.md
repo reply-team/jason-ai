@@ -240,8 +240,10 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `campaign`
 
 - `campaign.create`: Jason's campaign; the provider's campaign is a `provider_op` work item. Takes a caller's
-  `idempotency_key`. A name is printed to people, so one holding a control character is refused, `validation_failed`
-  with the detail `invalid` on `name`, here and by `campaign.update`.
+  `idempotency_key`. A name is printed to people, so one holding a control character, or a format character that hides
+  or turns around the text beside it (a zero-width space, a right-to-left override), is refused, `validation_failed`
+  with the detail `invalid` on `name`, here and by `campaign.update`; the two zero-width joiners stay, since some
+  scripts and emoji are written with them. A name of nothing but characters that do not show is no name: `required`.
 - `campaign.get`: Jason's campaign, read without calling a provider. Every answer that carries a campaign whole says, in
   `deep_review_due_at`, the next moment of its deep review's grid: written when it goes live and moved by each deep
   review the summon makes, null until it next goes live where it has none, and taken by no request; only an active campaign is reviewed
@@ -335,7 +337,7 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `project`
 
 - `project.create`: makes a project; the same create sent again is refused as `project_exists`, naming the project the
-  first one made.
+  first one made. The name is held to what a campaign's is, here and by `project.update`.
 - `project.get`: the project, by exactly one of `project_id` and `slug`.
 - `project.list`: every project, in the order they were made.
 - `project.update`: renames a project; the slug and the folder stay as they are.
@@ -350,7 +352,10 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `contact`
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
-  by `contact.update` and in a row of `campaign.add_contacts`.
+  by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
+  that do not show is left out, as a blank one is. An `email` value is kept in lower case and without the invisible
+  marks pasted along with it, a zero-width space say, so it is the same address to a match and to the do-not-contact
+  list as one typed by hand.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -837,7 +842,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   number, one profile. A whole domain is not something the register holds. A channel that is none of `email`, `phone`,
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
   entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
-  own, the contact comes first. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  own, the contact comes first. An email address is one entry whatever its case and whatever invisible marks were
+  pasted along with it. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by

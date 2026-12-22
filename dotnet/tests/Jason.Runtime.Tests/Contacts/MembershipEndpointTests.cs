@@ -90,6 +90,37 @@ public class MembershipEndpointTests
     }
 
     /// <summary>
+    /// A list pasted out of a page carries marks nobody sees. A part of a name that holds nothing else is no name and is
+    /// left out, as a blank one is, so the row still lands; a name with one beside its letters stays as it was given; and
+    /// an address with one is the address without it, so the row is matched with the person already there.
+    /// </summary>
+    [Fact]
+    public async Task An_imported_row_with_marks_nobody_sees_lands_without_a_name_of_them_and_is_matched_by_its_address()
+    {
+        await using var fixture = await RuntimeApiFixture.StartAsync(Ct);
+        var campaignId = SeedCampaign(fixture);
+
+        var result = await fixture.PostOkAsync<AddContactsResult>(
+            Operations.CampaignAddContacts,
+            new
+            {
+                campaign_id = campaignId,
+                match_by = "email",
+                contacts = new object[]
+                {
+                    new { first_name = "\u200B", last_name = "Hop\u200Bper", channels = new[] { new { channel = "email", value = "grace\u200B@example.test" } } },
+                    new { first_name = "Grace", channels = new[] { new { channel = "email", value = "grace@example.test" } } },
+                },
+            },
+            Ct);
+
+        Assert.Equal([AddContactsItemStatus.Added, AddContactsItemStatus.AlreadyMember], result.Items.Select(item => item.Status));
+        Assert.Equal(result.Items[0].ContactId, result.Items[1].ContactId);
+        var kept = await fixture.PostOkAsync<ContactDto>(Operations.ContactGet, new { contact_id = result.Items[0].ContactId }, Ct);
+        Assert.Equal((null, "Hop\u200Bper", "grace@example.test"), (kept.FirstName, kept.LastName, Assert.Single(kept.Channels).Value));
+    }
+
+    /// <summary>
     /// Matching a row reads at most two contacts, and a query that takes some rows of a set in no order is one EF Core
     /// warns about every time it runs. An import is ordinary work and puts no warning in the log, by either kind of match
     /// key. Read from the file the real sink wrote.
