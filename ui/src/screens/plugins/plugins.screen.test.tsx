@@ -392,12 +392,47 @@ describe('the list', () => {
             /grid-template-columns: var\(--pl-act\) var\(--pl-second\) var\(--pl-quiet\)/,
         );
         expect(rule('.pl-list')).toMatch(/container: plugins-list \/ inline-size/);
+        // The fixed columns take 648 px with the row's mark, gaps and padding: below this width a row is stacked, so the
+        // text beside them always has some 120 px.
+        expect(narrow).toMatch(/^@container plugins-list \(max-width: 772px\)/);
         // In a narrow window the parts of a row's text go above the acts, which keep their columns; the tools and the
         // filters wrap.
         for (const part of ['.pl-who', '.pl-kind', '.pl-what']) expect(narrow).toContain(part);
         for (const selector of ['.pl-tools', '.pl-filterline', '.pl-filters'])
             expect(rule(selector), selector).toMatch(/flex-wrap: wrap/);
         expect(rule('.pl-row > .pl-confirm')).toMatch(/grid-column: 1 \/ -1/);
+    });
+
+    it('keeps the quiet Update’s column by the whole list, so a search or a filter that hides its row moves no button', async () => {
+        inDesktop(chatDesktop(), 'plugins-page', (fake) =>
+            fake
+                .answerAnyRequest('plugin.list', 'plugin.list/reply-unavailable')
+                .answerAnyRequest('system.info', 'system.info/released-plugin-behind'),
+        );
+        await listShows('Reply');
+        const list = () => page().querySelector<HTMLElement>('.pl-list')!;
+        const quiet = () => page().querySelectorAll('.pl-act-second .pl-quiet').length;
+        // Unavailable, and published newer: Fix, with Update beside it.
+        expect(quiet()).toBe(1);
+        expect(list().hasAttribute('data-second')).toBe(true);
+        fireEvent.input(search(), { target: { value: 'nothing like it' } });
+        await waitFor(() => expect(quiet()).toBe(0));
+        expect(list().hasAttribute('data-second')).toBe(true);
+        fireEvent.input(search(), { target: { value: '' } });
+        await waitFor(() => expect(quiet()).toBe(1));
+        for (const label of ['Cannot deliver', 'Update available']) fireEvent.click(filter(label));
+        await waitFor(() => expect(quiet()).toBe(0));
+        expect(list().hasAttribute('data-second')).toBe(true);
+    });
+
+    it('keeps no column for the quiet Update where no row of the list has one', async () => {
+        inDesktop();
+        await openPlugins();
+        expect(page().querySelector('.pl-list')!.hasAttribute('data-second')).toBe(false);
+        const css = readFileSync('src/console/plugins.css', 'utf8');
+        const at = css.indexOf('.pl-list:not([data-second]) .pl-row {');
+        expect(at).toBeGreaterThan(-1);
+        expect(css.slice(at, css.indexOf('}', at))).toContain('--pl-second: 0px');
     });
 
     it('keeps a row to its name, its description and one line under them, with the chips alone in their column', async () => {
@@ -577,6 +612,42 @@ describe('the list, after its review', () => {
         expect(words(left.querySelector('.pl-desc')!)).toBe(told);
         // It was known already: nothing is asked of the desktop for it.
         expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo')).toEqual([]);
+    });
+
+    it('describes a removed plugin as the catalog does once it is asked, at the next visit, and as its manifest did until then', async () => {
+        let removed = false;
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            ...catalogOf,
+            plugins: [{ id: 'reply', name: 'Reply', state: 'ready', kind: 'provider', tags: [] }],
+        });
+        desktop.pluginAnswers.set('setup.pluginInfo', infoOf('reply', 'Reply', 'Reply, as the catalog describes it.'));
+        inDesktop(desktop, 'plugins-page', (fake) =>
+            fake
+                .answerAnyRequest('plugin.list', () =>
+                    removed ? 'plugin.list/none' : 'plugin.list/card-accounts-reply',
+                )
+                .answerAnyRequest('system.info', () =>
+                    removed ? 'system.info/released-plugin-not-installed' : 'system.info/released-plugin-current',
+                ),
+        );
+        await listShows('Reply');
+        fireEvent.click(within(row('Reply')).getByRole('button', { name: 'Remove' }));
+        removed = true;
+        fireEvent.click(
+            within(within(page()).getByRole('group', { name: 'Remove Reply' })).getByRole('button', { name: 'Remove' }),
+        );
+        await waitFor(() => expect(groups()).toEqual(['Not installed']));
+        expect(words(row('Reply').querySelector('.pl-desc')!)).toContain("Jason's canonical provider operations");
+        flush(() => void (route.value = { screen: 'attention' }));
+        await waitFor(() => expect(document.querySelector('.plugins-page')).toBeNull());
+        await listShows('Reply');
+        await waitFor(() =>
+            expect(words(row('Reply').querySelector('.pl-desc')!)).toBe('Reply, as the catalog describes it.'),
+        );
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo').map((each) => each.args)).toEqual([
+            ['reply'],
+        ]);
     });
 
     it('describes what is not installed on a first visit, also where an act read the plugins again before the visit’s own read ended', async () => {

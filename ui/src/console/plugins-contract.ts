@@ -126,14 +126,14 @@ export interface BindingField {
  */
 const takesText = (type: unknown): boolean => type === 'string' || (Array.isArray(type) && type.includes('string'));
 
-/** A binding's key as a person reads it: its words apart, the first with a capital letter. */
+/** A binding's key as a person reads it: its words apart, the first with a capital letter; as it is where it has none. */
 function keyWords(key: string): string {
     const words = key
         .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
         .replace(/[_\-\s]+/g, ' ')
         .trim()
         .toLowerCase();
-    return words.charAt(0).toUpperCase() + words.slice(1);
+    return words === '' ? key : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The texts a channel's binding asks for: each property of the plugin's binding schema that takes a text, in its order. */

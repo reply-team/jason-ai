@@ -82,7 +82,7 @@ const catalog = signal<{ read: DesktopPluginCatalog } | { refused: string } | nu
 const descriptions = signal<Readonly<Record<string, string>>>({});
 /**
  * The description of each plugin that was installed while the console runs, by id, as its manifest gave it: what its row
- * keeps once it is removed, where the catalog's was never read.
+ * keeps once it is removed, until the catalog's is read.
  */
 const manifested = signal<Readonly<Record<string, string>>>({});
 /** The ids whose description is being asked of the desktop now, so none is asked twice at once. */
@@ -424,8 +424,8 @@ async function readCatalog(): Promise<void> {
 
 /**
  * Asks the desktop, one at a time, the description of each row of one kind that the catalog holds and whose description
- * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept, and a
- * plugin that was installed while the console runs is described by its own manifest, so nothing is asked for it.
+ * is not known yet (`jason plugin info`): what the catalog's list does not carry. A description once read is kept. It
+ * is asked for a plugin removed while the console runs too, whose own manifest's stands in only until it comes.
  */
 async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
     const mine = mounts;
@@ -435,7 +435,6 @@ async function describe(at: 'not_installed' | 'coming_soon'): Promise<void> {
     for (const { id } of allRows().filter((each) => each.at === at)) {
         if (
             descriptions.value[id] !== undefined ||
-            (at === 'not_installed' && manifested.value[id] !== undefined) ||
             describing.has(id) ||
             unasked.has(id) ||
             !read.plugins.some((each) => each.id === id)
@@ -1241,6 +1240,9 @@ export function pluginsView(): Html {
     const behind = rows.filter((each) => each.at === 'installed' && each.standing.update !== null).length;
     const update = acts().update;
     const pressing = busy.value !== null ? html`disabled` : null;
+    // Whether the quiet Update keeps its column: by the whole list, never by the rows drawn, so a search or a filter moves
+    // no button; and where no desktop places a package, for the command that stands across the acts' columns.
+    const second = acts().install === null || rows.some((each) => rowActsOf(each, update !== null).update);
     const listed = catalog.value;
     // The coming-soon rows the list holds back while Coming soon is unticked, and that the words typed find.
     const hidden = ticked.value.has('coming_soon')
@@ -1304,7 +1306,11 @@ export function pluginsView(): Html {
         ${
             registry === null
                 ? null
-                : html`<section class="pl-card pl-list" aria-label="${t('plugins.list')}">
+                : html`<section
+                      class="pl-card pl-list"
+                      aria-label="${t('plugins.list')}"
+                      ${second ? html`data-second` : null}
+                  >
                       ${listGroups.map((group) => {
                           const inGroup = shown.filter((each) => groupOfRow(each) === group);
                           return inGroup.length === 0

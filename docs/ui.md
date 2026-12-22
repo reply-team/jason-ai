@@ -637,7 +637,7 @@ once any of them is allowed. The list reads each subscribed kind's newest run, a
 tried again for a kind several plugins are told about, those runs say which plugin failed, and only that one is Cannot deliver; the others, and
 every one while that is not known, say on their own page that a plugin told the same facts failed. One line under
 the description says what is left to do or what happened last, cut as the description is, its whole text the line's
-title, and a mark beside the word says **Update x.y.z** where the running release publishes
+title, and a mark with the word, under it in a wide window, says **Update x.y.z** where the running release publishes
 a newer package. A package not installed says on that line that it is in this version of Jason, and an entry coming soon
 says **Coming soon** where the others have their word.
 
@@ -672,7 +672,7 @@ row of Needs you with an update has **Update** beside its act as a quiet one, an
 **Remove**, quiet and always shown, behind the same confirmation and the same words as on the plugin's own page. The
 name, the description and the line take the room the row's other columns leave: its kind, its state word, and its acts.
 The main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
-empty where a row has none, and with no room kept for the quiet Update where no row has one; in a narrow window the acts go under the row's text, still at their widths. While an
+empty where a row has none, and with no room kept for the quiet Update where no row of the whole list, shown or not, has one; in a narrow window, where the text would have too little room, the acts go under it, still at their widths. While an
 act runs, its row says so on its one line and the other acts that change anything wait. The filters' line ends with **Update all (n)**
 and **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line says how many plugins are loaded
 since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's own
@@ -747,9 +747,10 @@ own say, is asked and said as one that cannot be put back from the page; its set
 removal made from the list stays on the list. The catalog is read once each time the page is shown, and again after an
 install or an update; the description of each package not installed is asked of it one at a time (`jason plugin info`),
 and that of each entry coming soon once Coming soon is ticked, and a description read is kept while the console runs; one
-the desktop refused or answered empty is not asked again until the visit ends. A plugin removed while the console runs
-keeps the description its manifest gave, and none is asked for it; a package never installed since then that the
-catalog does not list, or any such package while the catalog cannot be read, has no line of description.
+the desktop refused or answered empty is not asked again until the visit ends. The row of a plugin
+removed while the console runs keeps the description its manifest gave until the catalog's is read, at the next visit, or
+for as long as the catalog cannot be read or does not list it; any other package has no line of description until
+the catalog's is read.
 Where the catalog cannot be read, the installed plugins and the release's packages are still drawn, nothing is coming
 soon, and one quiet line under the list says the catalog could not be read. In a desktop of an earlier
 version, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`,

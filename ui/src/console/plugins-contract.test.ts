@@ -137,6 +137,8 @@ describe('a channel named with its binding', () => {
         expect(label('webhook_url')).toBe('Webhook url');
         expect(label('reply-to')).toBe('Reply to');
         expect(label('chatId')).toBe('Chat id');
+        // A key of separators alone has no words: it is shown as it is, so the field still has a name.
+        for (const key of ['_', '--']) expect(label(key), key).toBe(key);
         expect(label('chat', { title: 'Chat or group' })).toBe('Chat or group');
         for (const title of ['', '  ', 7]) expect(label('chat', { title }), String(title)).toBe('Chat');
     });
