@@ -57,6 +57,20 @@ describe('a token the runtime refuses', () => {
         expect(presented).toEqual(['old', 'new']);
         expect(session.token.value).toBe('new');
     });
+
+    it('waits for the pairing under way before it says the page is not paired', async () => {
+        const session = holding('old');
+        let answer = () => undefined as void;
+        session.pairing = new Promise((resolve) => {
+            answer = () => {
+                session.token.value = 'new';
+                resolve();
+            };
+        });
+        const presented = taking('new', () => void setTimeout(answer, 5));
+        await expect(new HttpApi(session).call('system.info')).resolves.toEqual({ ok: true });
+        expect(presented).toEqual(['old', 'new']);
+    });
 });
 
 describe('a refusal the runtime answers', () => {

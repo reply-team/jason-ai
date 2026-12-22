@@ -6,7 +6,7 @@ import { session } from './api/session';
 import { API_VERSION } from './api/version';
 import { t } from './platform/i18n';
 import { registry } from './platform/slots';
-import { route } from './router';
+import { readAddress, route } from './router';
 import { PairAgain } from './shell/pair-again';
 import { Sidebar } from './shell/sidebar';
 import * as shell from './shell/shell';
@@ -41,7 +41,7 @@ export function App({
         void session.bootstrap().finally(() => {
             ready.value = true;
         });
-        return session.follow();
+        return session.follow(readAddress);
     }, []);
     useEffect(() => {
         if (ready.value && session.paired.value) void shell.load(client);

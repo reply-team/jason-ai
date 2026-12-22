@@ -16,6 +16,8 @@ export class Session {
     readonly actorId = signal<string | null>(null);
     readonly instanceId = signal<string | null>(null);
     readonly paired = computed(() => this.token.value !== null);
+    /** The pairing a link opened in this page began, over once the door answered it. */
+    pairing: Promise<void> = Promise.resolve();
 
     /**
      * Reads the stored pairing; then, when the link carries a ticket, trades it at the door, wipes it from the address
@@ -34,21 +36,22 @@ export class Session {
      * Pairs the page already drawn when a link is opened in it. Such a link differs from the page's address after the #
      * alone, so the page is not loaded again and only its address changes: the desktop's Reload and a runtime restarted
      * on the same port open one so. An address with no ticket is the page's own and is left alone. A link that names no
-     * item puts back the address it replaced, so the page stays where it was, with what is typed in it. Heard in the
-     * capture phase, before the router reads the address. Answers the way to stop.
+     * item puts back the address it replaced, so the page stays where it was, with what is typed in it. The router hears of
+     * the link too, before this in a browser, and leaves an address that carries a ticket alone; one that names an item is
+     * told by `moved`, once the ticket is out of it. Answers the way to stop.
      */
-    follow(): () => void {
+    follow(moved: () => void): () => void {
         const arrived = (event: HashChangeEvent) => {
             const { ticket, hash } = splitTicket(location.hash);
             if (!ticket) return;
             // The runtime may be gone again by now: the page keeps what it has, as when the ticket is refused.
-            void this.bootstrap().catch(() => undefined);
-            if (hash !== bareLink) return;
+            this.pairing = this.bootstrap().catch(() => undefined);
+            if (hash !== bareLink) return moved();
             const before = splitTicket(new URL(event.oldURL).hash).hash;
             history.replaceState(null, '', location.pathname + location.search + before);
         };
-        addEventListener('hashchange', arrived, true);
-        return () => removeEventListener('hashchange', arrived, true);
+        addEventListener('hashchange', arrived);
+        return () => removeEventListener('hashchange', arrived);
     }
 
     async pair(ticket: string): Promise<void> {
@@ -143,6 +146,8 @@ export function splitTicket(hash: string): { ticket: string | null; hash: string
     if (at < 0) return { ticket: null, hash };
     const query = new URLSearchParams(hash.slice(at + 1));
     const ticket = query.get('t');
+    // An address of the page's own stays as it is written: read and written again, a space in it changes its spelling.
+    if (!ticket) return { ticket: null, hash };
     query.delete('t');
     const rest = query.toString();
     return { ticket, hash: hash.slice(0, at) + (rest ? '?' + rest : '') };

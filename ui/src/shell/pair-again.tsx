@@ -3,7 +3,8 @@ import { Brand } from './brand';
 
 /**
  * What a page with no pairing says, and the way to pair it that works where it is drawn: the desktop's window pairs at
- * its own Reload, and a link `jason ui pair` prints would open in a browser instead; a browser is paired by that link.
+ * its own Reload, named by its key alone on Windows and Linux, whose windows show no menu bar, and a link `jason ui pair`
+ * prints would open in a browser instead; a browser is paired by that link.
  */
 export function PairAgain() {
     const desktop = windowDesktop();
@@ -13,10 +14,13 @@ export function PairAgain() {
             {desktop ? (
                 <>
                     <h1>This window isn't paired</h1>
-                    <p>
-                        Choose <strong>Reload</strong> in the View menu, or press{' '}
-                        {desktop.platform === 'darwin' ? 'Cmd+R' : 'Ctrl+R'}, and Jason pairs it again.
-                    </p>
+                    {desktop.platform === 'darwin' ? (
+                        <p>
+                            Choose <strong>Reload</strong> in the View menu, or press Cmd+R, and Jason pairs it again.
+                        </p>
+                    ) : (
+                        <p>Press Ctrl+R, and Jason pairs it again.</p>
+                    )}
                 </>
             ) : (
                 <>

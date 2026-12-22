@@ -4,6 +4,7 @@ import { session } from '../api/session';
 import { activatePlugins } from '../platform/plugin';
 import { browserPlugins } from '../plugins';
 import { parseRoute, route } from '../router';
+import { PairAgain } from '../shell/pair-again';
 import { setupFound, stubDesktop, stubStream } from '../test/desktop';
 import { FakeApi, watch } from '../test/fake-api';
 import { newChat } from './chat-model';
@@ -150,6 +151,19 @@ describe('A pairing link opened in the page already drawn', () => {
         expect(location.hash).toBe('#/chat');
     });
 
+    it('keeps the words typed in a chat when the window had said it is not paired, and the chat opens again from the sidebar', async () => {
+        await renderIn();
+        await typeInChat('half a thought');
+        flush(() => session.clear());
+        await waitFor(() => expect(screen.getByRole('heading', { name: /isn't paired/ })).toBeTruthy());
+        open('#/attention?t=new-ticket');
+        await waitFor(() => expect(activePanel.value).toBe('start'));
+        await waitFor(() => expect(document.querySelector('[data-pane="start"]')).not.toBeNull());
+        const list = within(document.querySelector<HTMLElement>('.side')!);
+        fireEvent.click(await waitFor(() => list.getByText('Spring outreach').closest('button')!));
+        await waitFor(() => expect(chatBox().value).toBe('half a thought'));
+    });
+
     it('keeps the page shown, with what is typed on it: a link that names no item moves nothing', async () => {
         await renderIn();
         flush(() => here().dock.page({ screen: 'people', tab: 'timeline', filters: {} }));
@@ -194,6 +208,18 @@ describe('A pairing link opened in the page already drawn', () => {
         },
     );
 
+    // A browser calls the router's listener first, since it was added first, and happy-dom the session's, since it
+    // captures; so the router is asked here with no session listening. The order itself is the browser smoke's to hold.
+    it('is never read by the router, which hears of the link before the session does', async () => {
+        await renderIn('#/people?q=ada');
+        const before = route.value;
+        cleanup();
+        const heard = new Promise((resolve) => addEventListener('hashchange', resolve, { once: true }));
+        open('#/attention/approvals/apr_1?t=new-ticket');
+        await heard;
+        expect(route.value).toBe(before);
+    });
+
     it('listens no more once the console is gone', async () => {
         await renderIn();
         cleanup();
@@ -204,12 +230,20 @@ describe('A pairing link opened in the page already drawn', () => {
 });
 
 describe('What a window that is not paired says', () => {
-    it('names Reload, which pairs it, and no command whose link would open elsewhere', async () => {
+    it('names the key of Reload, which pairs it, and no command whose link would open elsewhere', async () => {
         await renderIn('#/attention', false);
         expect(screen.getByRole('heading', { name: "This window isn't paired" })).toBeTruthy();
-        expect(screen.getByText('Reload').closest('p')!.textContent).toBe(
-            'Choose Reload in the View menu, or press Ctrl+R, and Jason pairs it again.',
-        );
+        expect(screen.getByText('Press Ctrl+R, and Jason pairs it again.')).toBeTruthy();
         expect(screen.queryByText(/jason ui pair/)).toBeNull();
+        // The window shows no menu bar here, so no menu is named.
+        expect(screen.queryByText(/menu/)).toBeNull();
+    });
+
+    it('names the View menu on a Mac, which has one', () => {
+        window.jasonDesktop = { ...stubDesktop({ ...setupFound }), platform: 'darwin' };
+        render(<PairAgain />);
+        expect(screen.getByText('Reload').closest('p')!.textContent).toBe(
+            'Choose Reload in the View menu, or press Cmd+R, and Jason pairs it again.',
+        );
     });
 });

@@ -41,6 +41,8 @@ export class HttpApi implements Api {
         if (response.status === 401) {
             // A page paired again while this was asked holds another token by now, and the one refused was ended for it.
             // The runtime reads the token before anything else, so nothing was done and asking again repeats nothing.
+            // A pairing still under way is waited for: the page is not said to be unpaired while it is being paired.
+            await this.session.pairing;
             const held = this.session.token.value;
             if (held !== null && held !== token) return this.call<T>(operation, body, kind);
             this.session.clear();

@@ -38,8 +38,9 @@ public class UiDocTests
     {
         var page = Page();
 
-        Assert.Contains("until the desktop pairs it again: at **Reload** in its View menu, once the runtime has restarted, or at its next start", page, StringComparison.Ordinal);
-        Assert.Contains("it takes the new pairing where it stands, and what you typed stays", page, StringComparison.Ordinal);
+        Assert.Contains("until the desktop pairs it again: at **Reload** (Ctrl+R; on a Mac, Cmd+R or the View menu), once the runtime has restarted, or at its next start", page, StringComparison.Ordinal);
+        Assert.Contains("Paired again before it has said that it is not paired, the window keeps the page shown and everything typed.", page, StringComparison.Ordinal);
+        Assert.Contains("a form not saved and an open dialog are gone", page, StringComparison.Ordinal);
         Assert.DoesNotContain("does not pair it", page, StringComparison.Ordinal);
     }
 
