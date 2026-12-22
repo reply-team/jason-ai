@@ -344,12 +344,18 @@
     background: var(--teal-2);
     color: var(--teal);
 }
-/* The chat for finding a plugin, in the header beside the page's acts (`plugins-chat.ts`): its button, a line under it. */
+/* The chat for finding a plugin (`plugins-chat.ts`): its button with the chat's mark, and a line under it, at its end. */
 .jc-console .harness .plugins-page .pl-chat {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    align-items: flex-end;
+    gap: 6px;
+}
+.jc-console .harness .plugins-page .pl-chat > .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
 }
 .jc-console .harness .plugins-page .pl-chat > p {
     color: var(--mute);

@@ -6,6 +6,7 @@ import { act, define } from './actions';
 import { openedHere } from './box-focus';
 import { startChat } from './chat';
 import { html, type Html } from './html';
+import { svg } from './icons';
 import { here } from './state';
 
 // The Plugins page's way to a chat that finds a plugin: a button that begins a new chat about no campaign with the
@@ -28,7 +29,7 @@ export function pluginChatOffer(): Html | null {
     if (!beginsForPlugin(here().desktop)) return null;
     return html`<div class="pl-chat">
         <button class="btn" type="button" ${opening.value ? html`disabled` : null} ${act('plugins.chat')}>
-            ${t('plugins.chat.act')}
+            ${svg('chat')}${t('plugins.chat.act')}
         </button>
         <p>${t('plugins.chat.line')}</p>
     </div>`;
