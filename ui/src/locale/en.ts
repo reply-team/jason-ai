@@ -675,10 +675,14 @@ export const en = {
     'plugins.update.done': 'Updated.',
     'plugins.update.failed': 'Not updated: {what}.',
     'plugins.remove.done': 'Removed. Its settings and what you allowed it are kept, in case you install it again.',
+    'plugins.remove.doneOwn':
+        'Removed. It cannot be put back from here. Its settings and what you allowed it stay in Jason’s settings.',
     'plugins.remove.notLoaded': 'The runtime did not take the change, so it keeps the plugins it had: {reason}',
     'plugins.remove.title': 'Remove {name}',
     'plugins.remove.ask':
         'Remove {name} from this computer? Its settings and what you allowed it stay in Jason’s settings.',
+    'plugins.remove.askOwn':
+        'Remove {name} from this computer? This version of Jason does not publish it, so it cannot be put back from here. Its settings and what you allowed it stay in Jason’s settings.',
     'plugins.crumb': 'Where you are',
     'plugins.gone': 'No plugin {id} is installed.',
     'plugins.version': 'version {version}',
@@ -703,6 +707,7 @@ export const en = {
     'plugins.settings.on': 'On',
     'plugins.settings.off': 'Off',
     'plugins.settings.saved': '{label} is saved. Jason never shows it again.',
+    'plugins.settings.typeFirst': 'Type a value for {label} first.',
     'plugins.settings.cleared': '{label} is cleared.',
     'plugins.settings.byVariable': 'Given by the variable {name}, which you allowed it to read.',
     'plugins.settings.complete': 'Complete',

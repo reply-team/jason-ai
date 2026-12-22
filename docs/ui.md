@@ -630,8 +630,7 @@ tried again for a kind several plugins are told about, those runs say which plug
 every one while that is not known, say on their own page that a plugin told the same facts failed. Those that wait on
 you come first. A line under the word says what is left to do or what happened last, and a mark says **Update x.y.z**
 where the running release publishes a newer package. Each row has one act: **Set up**, **Fix** or **Open** opens the
-plugin's own page, **Turn on** switches its channel on, and **Update** brings it to the release's version; the plugin's
-name opens its page too. The head
+plugin's own page, **Turn on** switches its channel on, and **Update** brings it to the release's version. The head
 carries **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line saying how many plugins are
 loaded since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's
 own sentence, and the page reads the plugins again, so the head's line is an alert with each reason the runtime gave.
@@ -652,7 +651,9 @@ label and help, whether it is required, and whether it is set: **Save** or **Rep
 field and **Clear** takes it out, as `jason plugin set-config` and `unset-config` do (`plugin.set_config`,
 `plugin.unset_config`), in the paired person's name. A secret's field hides what is typed, and no value is shown back,
 a secret's or any other's, since the runtime says which settings are set and never what they hold; a setting a granted
-variable gives says so and has no Clear. A declared setting that takes only the texts it lists is an option instead, under
+variable gives says so and has no Clear. What you type in a field and have not saved, a secret's included, stays there
+while the page is drawn again, held in the page's memory alone and never stored, put in the address or logged; it goes
+when that field is saved and when the page shown changes, and **Save** with nothing typed says to type a value first. A declared setting that takes only the texts it lists is an option instead, under
 **Options**: a switch where the texts are `true` and `false`, a choice among them otherwise. A plugin that declares no
 settings says so, with a link to the same guide, and one written by an author who left the section out says its guide names the keys to write in the
 settings file, which is still the way for a key no manifest declares. **Access** is
@@ -669,7 +670,8 @@ so the field is empty when the page is shown, and its help says to type the host
 plugin that takes no settings (ntfy, whose server its channel names), the host of your own server; after you save an
 address on that page, the field holds that address's host, and what you type in it stays there while the page is drawn
 again, until the page shown changes: another plugin's page, the list or another screen. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
-schema and **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
+schema that take a text, a target typed as a number or a text included, what is typed in them kept as a setting's is, and
+**Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
 channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
 test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with
 its outcome beside the last delivery: the newer of the two is the one said, and a test is said as a test. A subscriber has **What it writes**: each journal kind it is
@@ -698,7 +700,8 @@ page draws what the runtime says and never keeps a setting, a grant or a channel
 and the catalog, are Jason Desktop's: it runs `jason plugin install`, `update`, `remove`, `search` and `info` for the
 page. A refusal is said in the command's own words, a package placed while Jason was not running is said to load at its
 next start, a package the update could not bring is said as a failure, and a removal that took the package off says so beside
-the runtime's refusal of the reload, where it refused. The catalog is read once each time the page is shown, and again
+the runtime's refusal of the reload, where it refused. Removing a package this release does not publish, one of your
+own say, is asked and said as one that cannot be put back from the page; its settings and grants stay either way. The catalog is read once each time the page is shown, and again
 after an install or an update; where it cannot be read, the list is drawn as it is with one quiet line in the catalog's
 place. In a browser, or a desktop of an earlier version, each package the release publishes is shown with the command
 that installs it, `jason plugin install <id>`.
