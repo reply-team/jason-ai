@@ -231,10 +231,10 @@ export function actBox(act: 'pause' | 'resume' | 'unblock' | 'delete' | 'force' 
  * A box is closed when its window is hidden or closed (`gone` says when, and answers how to stop listening), and a box
  * closed so is a no whatever it answered, so no box waits unseen while the card's acts are held for it.
  */
-export async function askBox<Window>(
+export async function askBox<Window, Box>(
     window: Window | null,
-    show: (window: Window, options: ReplyBox, signal: AbortSignal) => Promise<{ response: number }>,
-    options: ReplyBox,
+    show: (window: Window, options: Box, signal: AbortSignal) => Promise<{ response: number }>,
+    options: Box,
     gone: (window: Window, abort: () => void) => () => void = () => () => undefined,
 ): Promise<boolean> {
     if (window === null) return false;

@@ -11,7 +11,7 @@ import { bench, memoryLog, type Bench } from './harness.ts';
 
 const bundleVersion = '0.34.0-rc.1';
 
-async function start(b: Bench, settings: DesktopSettings = { feed: null, skillsDeployedFor: null, theme: null }, extra: { ownChatFolder?: (chat: string, records: string) => boolean | void; gate?: SkillsGate; cli?: (cli: Bench['cli']) => Bench['cli'] } = {}) {
+async function start(b: Bench, settings: DesktopSettings = { feed: null, skillsDeployedFor: null, theme: null }, extra: { ownChatFolder?: (chat: string, records: string) => boolean | void; gate?: SkillsGate; held?: boolean; cli?: (cli: Bench['cli']) => Bench['cli'] } = {}) {
     const log = memoryLog();
     const saved: DesktopSettings[] = [];
     const { cli: wrap, ...deps } = extra;
@@ -92,6 +92,17 @@ test('a runtime of another version keeps its own UI: no ui install, no role skil
     assert.equal(started.runtimeVersion, '0.33.0');
     assert.deepEqual(log.lines.find((line) => line.name === 'versions_differ')?.fields, { RuntimeVersion: '0.33.0', BundleVersion: bundleVersion });
     assert.deepEqual(saved, [], 'skills deployed half-way are deployed again next time');
+});
+
+test('a start whose set-up is held for an earlier runtime places nothing: no UI, no role skills, and the chat’s recorded skills left as they are', async (t) => {
+    const b = bench(t, { env: { STUB_SAME_VERSION: 'no', STUB_RUNTIME_VERSION: '0.33.0' } });
+    runtimeAlreadyUp(b);
+    mkdirSync(b.paths.skillsRecords, { recursive: true });
+    for (const name of ['claude.json', 'agents.json']) writeFileSync(join(b.paths.skillsRecords, name), '{"version":1,"packs":[]}');
+    const { started, verbs, saved } = await start(b, { feed: null, skillsDeployedFor: '0.33.0', theme: null }, { held: true });
+    assert.deepEqual(verbs, [['status'], ['runtime', 'status'], ['ui', 'pair']], 'the runtime is read and paired with, and nothing else is run');
+    assert.equal(started.versionsDiffer, true);
+    assert.deepEqual(saved, [], 'the skills of this version are still to be deployed');
 });
 
 test('a runtime that already serves its own UI is not asked to install one: no fetch at every start', async (t) => {

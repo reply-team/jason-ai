@@ -1,0 +1,402 @@
+// A new Jason dragged over the old one on macOS while the old version's runtime runs. The new version's plugin packages
+// placed under that runtime are refused by it, and every replaced plugin fails until the runtime is restarted. So the
+// first start asks before it places anything: Restart stops that runtime and the set-up goes on with none up; Later
+// places nothing, records nothing, and the next start asks again. These rows run the set-up against a stand-in of the
+// carried jason that keeps what a machine would: which runtime runs, whose, and which version's packages are in place.
+
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { Cli, CliResult } from '../src/cli.ts';
+import { earlierRuntimeDoor, earlierRuntimeQuestion, earlierRuntimeRefusal, type RestartAnswer } from '../src/earlier-runtime.ts';
+import { finishArguments, finishingOf, MachineSetup, noLimit, putBackTold, readSetupRecord, runtimeDoor, setupMenuOf } from '../src/machine-setup.ts';
+import type { OwnRuntimeDeps } from '../src/own-runtime.ts';
+import { desktopPaths } from '../src/paths.ts';
+import { versionsDifferSentence } from '../src/setup.ts';
+import { menuItemOf, packageMovedTo, restartQuestion, runtimeBehind } from '../src/updates.ts';
+import { memoryLog } from './harness.ts';
+
+const carried = '/Applications/Jason.app/Contents/Resources/bundle/jason';
+const before = '0.52.4';
+const after = '0.52.5';
+
+const printed = (body: unknown, exit = 0): CliResult => ({ exit, stdout: `${JSON.stringify(body)}\n`, stderr: '' });
+const refused = (code: string, exit = 3): CliResult => printed({ error: { code, message: 'said', retryable: true } }, exit);
+
+const report = { version: after, executable: carried, command: { runs: '/Users/a/.local/bin/jason', placed: true, open_shell: '/Users/a/.local/bin/jason', changed: false, profiles: [], taken_back: [] }, skills: [], runtime: 'not_running', done: [], left: [], problems: [], completed: true };
+
+interface Mac {
+    data: string;
+    /** The runtime that runs, by its version; null where none does. */
+    runtime: string | null;
+    /** What it runs as: the carried file unless a row names another. */
+    image: string;
+    /** Whether it answers; one that does not is a process that is there. */
+    answers: boolean;
+    /** What `jason runtime stop` comes to: the runtime gone, or a refusal with the runtime left up. */
+    stops: boolean;
+    /** The version whose plugin packages are in place. */
+    packages: string;
+    /** Every verb of the carried jason, in order. */
+    calls: string[];
+    cli: Cli;
+}
+
+function mac(t: { after(fn: () => void): void }, over: Partial<Pick<Mac, 'runtime' | 'image' | 'answers' | 'stops' | 'packages'>> = {}): Mac {
+    const root = mkdtempSync(join(tmpdir(), 'jason-earlier-runtime-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const data = join(root, '.jason');
+    const paths = desktopPaths(data);
+    mkdirSync(join(data, 'run'), { recursive: true });
+    const machine: Mac = {
+        data,
+        runtime: before,
+        image: carried,
+        answers: true,
+        stops: true,
+        packages: before,
+        calls: [],
+        ...over,
+        cli: {
+            async run(args) {
+                const verb = args.join(' ');
+                machine.calls.push(verb);
+                switch (verb) {
+                    case 'runtime status':
+                        return machine.runtime !== null && machine.answers ? printed({ instance_id: `rt_${machine.runtime}`, runtime_version: machine.runtime }) : refused(machine.runtime === null ? 'no_descriptor' : 'runtime_unreachable');
+                    case 'runtime stop --start-owed':
+                        if (!machine.stops) return refused('internal_error', 1);
+                        writeFileSync(paths.startOwed, '{"stopped_at":"2026-12-22T12:00:00Z"}\n');
+                        up(null);
+                        return printed({ stopped: true });
+                    case 'runtime start':
+                        rmSync(paths.startOwed, { force: true });
+                        up(after);
+                        return printed({ runtime_version: after });
+                    case 'install --terminal-path /usr/bin:/bin':
+                        return printed(report);
+                    case 'update apply --finish':
+                        machine.packages = after;
+                        return printed({ version: after, installation_found: true, complete: true, parts: [] });
+                    default:
+                        throw new Error(`The row did not expect jason ${verb}.`);
+                }
+            },
+        },
+    };
+    const up = (version: string | null) => {
+        machine.runtime = version;
+        if (version === null) rmSync(paths.runFile, { force: true });
+        else writeFileSync(paths.runFile, JSON.stringify({ runtime_version: version, instance_id: `rt_${version}`, pid: 4242, installed_image: machine.image }));
+    };
+    up(machine.runtime);
+    return machine;
+}
+
+/** One start of the new version's Desktop on that machine, its question answered as the row says. */
+function startOn(machine: Mac, answer: (runtime: string) => Promise<RestartAnswer> | RestartAnswer, version = after) {
+    const paths = desktopPaths(machine.data);
+    const log = memoryLog();
+    const asked: string[] = [];
+    const told: string[] = [];
+    const own: OwnRuntimeDeps = {
+        platform: 'darwin',
+        executable: carried,
+        runFile: paths.runFile,
+        readRunFile: () => (existsSync(paths.runFile) ? readFileSync(paths.runFile, 'utf8') : null),
+        cli: machine.cli,
+        realpath: (path) => path,
+        isRunning: () => machine.runtime !== null,
+    };
+    const setup = new MachineSetup({
+        cli: machine.cli,
+        executable: carried,
+        version,
+        platform: 'darwin',
+        offered: true,
+        record: paths.machineSetup,
+        terminalPath: async () => '/usr/bin:/bin',
+        runtime: runtimeDoor(machine.cli, paths.runFile),
+        log,
+        finishingStep: async () => finishingOf(await machine.cli.run(finishArguments, { timeoutMs: noLimit })),
+        startOwed: paths.startOwed,
+        earlier: earlierRuntimeDoor(own, version, {
+            ask: async (runtime) => {
+                asked.push(runtime);
+                return answer(runtime);
+            },
+            refused: (why) => void told.push(why),
+        }),
+    });
+    return { setup, log, asked, told, recorded: () => readSetupRecord(paths.machineSetup).ranFor };
+}
+
+const placing = ['install --terminal-path /usr/bin:/bin', 'update apply --finish'];
+const placed = (machine: Mac) => machine.calls.filter((call) => placing.includes(call));
+
+test('THE DECISION: only this application’s own runtime, answering and of an earlier version, is asked about; every other start is what it was', async (t) => {
+    const rows: { name: string; over: Parameters<typeof mac>[1]; version?: string; asks: boolean }[] = [
+        { name: 'an earlier release', over: { runtime: '0.52.4' }, asks: true },
+        { name: 'a much earlier one', over: { runtime: '0.49.0' }, asks: true },
+        { name: 'a candidate under its final', over: { runtime: '0.52.5-rc.8' }, asks: true },
+        { name: 'an earlier candidate under a later one', over: { runtime: '0.52.5-rc.9' }, version: '0.52.5-rc.10', asks: true },
+        { name: 'the same version', over: { runtime: '0.52.5' }, asks: false },
+        { name: 'the same version, its build named after a plus', over: { runtime: '0.52.5+14315ba2' }, asks: false },
+        { name: 'a newer release', over: { runtime: '0.53.0' }, asks: false },
+        { name: 'the final over its candidate', over: { runtime: '0.52.5' }, version: '0.52.5-rc.9', asks: false },
+        { name: 'none running', over: { runtime: null }, asks: false },
+        { name: 'one that does not answer', over: { answers: false }, asks: false },
+        { name: 'another installation’s, from its own file', over: { image: '/Users/a/.local/bin/jason' }, asks: false },
+        { name: 'another Jason.app’s', over: { image: '/Users/a/Applications/Jason.app/Contents/Resources/bundle/jason' }, asks: false },
+    ];
+    for (const row of rows) {
+        const machine = mac(t, row.over);
+        const start = startOn(machine, () => 'later', row.version);
+        await start.setup.atStart();
+        assert.deepEqual(start.asked, row.asks ? [machine.runtime] : [], row.name);
+        assert.equal(start.setup.held, row.asks, row.name);
+        // Where nobody is asked the set-up runs as it always did.
+        assert.deepEqual(placed(machine), row.asks ? [] : placing, row.name);
+    }
+});
+
+test('RESTART: the earlier runtime is stopped before anything is placed, the set-up runs with none up, and the new version’s is started', async (t) => {
+    const machine = mac(t);
+    const start = startOn(machine, () => 'restart');
+    await start.setup.atStart();
+    const stop = machine.calls.indexOf('runtime stop --start-owed');
+    assert.ok(stop > 0 && stop < machine.calls.indexOf(placing[0]!), machine.calls.join('\n'));
+    assert.deepEqual(placed(machine), placing);
+    assert.ok(machine.calls.indexOf('runtime start') > machine.calls.indexOf(placing[1]!), 'started once the packages are in place');
+    assert.equal(machine.runtime, after);
+    assert.equal(machine.packages, after);
+    assert.equal(start.recorded(), after);
+    assert.equal(start.setup.held, false);
+    assert.equal(start.setup.state.state, 'reported');
+    assert.deepEqual(start.log.lines.find((line) => line.name === 'earlier_runtime_asked')?.fields, { RuntimeVersion: before, BundleVersion: after, Answer: 'restart' });
+    assert.deepEqual(start.told, []);
+});
+
+test('LATER: nothing is placed, stopped, started or recorded, by the start or by Put Back, and the next start asks again', async (t) => {
+    const machine = mac(t);
+    const first = startOn(machine, () => 'later');
+    await first.setup.atStart();
+    // Live's own later moments, and a press of the item's act a menu drawn earlier still holds.
+    await first.setup.afterLive();
+    await first.setup.putBack();
+    assert.deepEqual([...new Set(machine.calls)], ['runtime status'], 'the look alone');
+    assert.equal(machine.runtime, before);
+    assert.equal(machine.packages, before);
+    assert.equal(first.recorded(), null);
+    assert.equal(existsSync(desktopPaths(machine.data).startOwed), false);
+    assert.equal(first.setup.held, true);
+    // The Command Line item says what the set-up waits for, and offers nothing that would place the packages.
+    const menu = setupMenuOf(first.setup.state, carried);
+    assert.deepEqual(menu.acts, []);
+    assert.ok(menu.lines.includes(`The set-up of this version waits: Jason’s runtime is still ${before}. Restarting it runs the set-up.`), menu.lines.join('\n'));
+    assert.match(putBackTold(first.setup.state).detail, /waits: Jason’s runtime is still 0\.52\.4/);
+    // Two openings: asked again, and Restart then does all of it.
+    const second = startOn(machine, () => 'restart');
+    await second.setup.atStart();
+    assert.deepEqual(second.asked, [before]);
+    assert.equal(machine.runtime, after);
+    assert.equal(machine.packages, after);
+    assert.equal(second.recorded(), after);
+    // And a third asks nothing.
+    const third = startOn(machine, () => 'later');
+    await third.setup.atStart();
+    assert.deepEqual(third.asked, []);
+});
+
+test('a question no window showed, or that failed, is Later', async (t) => {
+    for (const answer of [() => 'unshown' as const, () => Promise.reject(new Error('the window is gone'))]) {
+        const machine = mac(t);
+        const start = startOn(machine, answer);
+        await start.setup.atStart();
+        assert.equal(start.setup.held, true);
+        assert.deepEqual([...new Set(machine.calls)], ['runtime status']);
+        assert.equal(start.recorded(), null);
+    }
+});
+
+test('A FAILED STOP leaves everything as it was and says so: nothing placed, no record, and the next start asks again', async (t) => {
+    const machine = mac(t, { stops: false });
+    const start = startOn(machine, () => 'restart');
+    await start.setup.atStart();
+    assert.deepEqual(placed(machine), []);
+    assert.equal(machine.runtime, before);
+    assert.equal(machine.packages, before);
+    assert.equal(start.recorded(), null);
+    assert.equal(start.setup.held, true);
+    assert.equal(start.told.length, 1);
+    assert.equal(start.told[0], earlierRuntimeRefusal({ kind: 'failed', exit: 1 }));
+    assert.equal(
+        start.told[0],
+        'Jason’s runtime was not restarted, because it did not stop (jason runtime stop exited 1). Nothing of the update was set up, and Jason was left as it was. Stop the runtime with jason runtime stop, then open Jason again.',
+    );
+    machine.stops = true;
+    const next = startOn(machine, () => 'restart');
+    await next.setup.atStart();
+    assert.deepEqual(next.asked, [before]);
+    assert.equal(machine.runtime, after);
+});
+
+test('a runtime that stops answering while the question is open is not placed under, and the person is told what to look at', async (t) => {
+    const machine = mac(t);
+    const start = startOn(machine, () => {
+        machine.answers = false;
+        return 'restart';
+    });
+    await start.setup.atStart();
+    assert.deepEqual(placed(machine), []);
+    assert.equal(machine.runtime, before);
+    assert.equal(start.setup.held, true);
+    assert.match(start.told[0] ?? '', /^Jason’s runtime was not restarted, because a runtime may be running that did not answer: its run file names process 4242, which is running\. Nothing of the update was set up/);
+});
+
+test('a runtime restarted by hand while the question is open is not stopped again: its work goes on, and the set-up runs', async (t) => {
+    const machine = mac(t);
+    const start = startOn(machine, async (): Promise<RestartAnswer> => {
+        await machine.cli.run(['runtime', 'start']);
+        return 'restart';
+    });
+    await start.setup.atStart();
+    assert.equal(machine.calls.some((call) => call.startsWith('runtime stop')), false);
+    assert.deepEqual(placed(machine), placing);
+    assert.equal(start.recorded(), after);
+});
+
+test('A CRASH between the stop and the finish: the next start asks nothing, sets the version up and starts the runtime the note says is owed', async (t) => {
+    const machine = mac(t);
+    // The stop was made and the Desktop ended there: no runtime, the note standing, the packages still the earlier ones.
+    await machine.cli.run(['runtime', 'stop', '--start-owed']);
+    machine.calls.length = 0;
+    const next = startOn(machine, () => 'later');
+    await next.setup.atStart();
+    assert.deepEqual(next.asked, []);
+    assert.deepEqual(placed(machine), placing);
+    assert.equal(machine.runtime, after, 'the owed start is paid, in the Demo as in Live');
+    assert.equal(next.recorded(), after);
+});
+
+test('a Mac an earlier candidate already set up under the old runtime is asked too: Restart stops and starts, and sets nothing up twice', async (t) => {
+    const machine = mac(t, { runtime: null });
+    await startOn(machine, () => 'later').setup.atStart();
+    assert.equal(machine.packages, after);
+    // The runtime of the earlier version is the one running, under packages it refuses.
+    machine.runtime = before;
+    writeFileSync(desktopPaths(machine.data).runFile, JSON.stringify({ runtime_version: before, instance_id: `rt_${before}`, pid: 4242, installed_image: carried }));
+    machine.calls.length = 0;
+    const start = startOn(machine, () => 'restart');
+    await start.setup.atStart();
+    assert.deepEqual(start.asked, [before]);
+    assert.deepEqual(placed(machine), []);
+    assert.equal(machine.runtime, after);
+    assert.equal(start.setup.state.state, 'reported', 'the item shows the set-up’s report again');
+});
+
+test('the window waits for a person’s answer without a bound, and for the set-up after it for the bound; one start asks once', async (t) => {
+    const machine = mac(t);
+    let answer: (said: RestartAnswer) => void = () => undefined;
+    const start = startOn(machine, () => new Promise<RestartAnswer>((resolve) => (answer = resolve)));
+    const run = start.setup.atStart();
+    let asked: 'ended' | 'running' | null = null;
+    let settled: 'ended' | 'running' | null = null;
+    void start.setup.askedWithin(20).then((how) => (asked = how));
+    void start.setup.settledWithin(20).then((how) => (settled = how));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.deepEqual([asked, settled], [null, null], 'the bound has passed six times, and the question is open');
+    assert.equal(start.setup.state.state, 'asking');
+    assert.deepEqual(setupMenuOf(start.setup.state, carried).acts, []);
+    // A second start of the application hands itself to this one: the same run, the one question.
+    void start.setup.atStart();
+    answer('restart');
+    await run;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.deepEqual([asked, settled], ['ended', 'ended']);
+    assert.deepEqual(start.asked, [before]);
+});
+
+test('HELD, then `jason runtime restart` in a terminal: the set-up runs in the open window once the runtime is this version’s, and not before', async (t) => {
+    const machine = mac(t);
+    const start = startOn(machine, () => 'later');
+    await start.setup.atStart();
+    await start.setup.resume();
+    assert.deepEqual(placed(machine), [], 'the runtime is still the earlier one');
+    machine.answers = false;
+    await start.setup.resume();
+    assert.deepEqual(placed(machine), [], 'one that does not answer may still be the earlier one');
+    machine.answers = true;
+    await machine.cli.run(['runtime', 'start']);
+    await Promise.all([start.setup.resume(), start.setup.resume()]);
+    assert.deepEqual(placed(machine), placing, 'once');
+    assert.equal(start.recorded(), after);
+    assert.equal(start.setup.held, false);
+    await start.setup.resume();
+    assert.deepEqual(placed(machine), placing, 'a set-up that is not held runs nothing');
+});
+
+test('the question says what runs, what Restart ends and what Later leaves, and its default ends nothing', () => {
+    const question = earlierRuntimeQuestion(`${before}+14315ba2`, after);
+    assert.equal(question.message, 'Restart Jason’s runtime to finish the update to Jason 0.52.5?');
+    assert.equal(
+        question.detail,
+        'Jason’s runtime is still 0.52.4. Restart stops it first, which ends a running turn and the work in progress, and starts it again as 0.52.5. Later leaves it running with the plugins it has, and nothing of 0.52.5 is set up until it is restarted.',
+    );
+    assert.deepEqual(question.buttons, ['Restart', 'Later']);
+    assert.deepEqual([question.defaultId, question.cancelId], [1, 1]);
+});
+
+test('after Later the update item is the deb’s restart, before the updater’s own steps, and the foot of Connect names it', () => {
+    assert.equal(runtimeBehind(after, { version: before, ours: true }), after);
+    assert.equal(runtimeBehind(after, { version: '0.52.5-rc.8', ours: true }), after);
+    for (const runtime of [{ version: before, ours: false }, { version: after, ours: true }, { version: '0.53.0', ours: true }, { version: null, ours: true }]) assert.equal(runtimeBehind(after, runtime), null, JSON.stringify(runtime));
+    assert.equal(runtimeBehind(null, { version: before, ours: true }), null);
+    // The deb's own rule is this one, and nothing but the deb is moved by a package.
+    assert.equal(packageMovedTo({ form: 'deb' }, after, after, { version: before, ours: true }), after);
+    assert.equal(packageMovedTo(null, after, after, { version: before, ours: true }), null);
+    const item = { label: 'Restart Jason and Its Runtime to Finish the Update to 0.52.5', enabled: true, act: 'restart' };
+    assert.deepEqual(menuItemOf({ step: 'idle' }, true, true, after), item);
+    assert.deepEqual(menuItemOf({ step: 'offered', version: '0.52.6' }, true, true, after), item, 'one step at a time: this update is finished first');
+    // The key's question says whose hand installed the version.
+    assert.match(restartQuestion(after, 'darwin').detail, /starts again on the version you installed\.$/);
+    assert.match(restartQuestion(after, 'linux').detail, /starts again on the version your system installed\.$/);
+    const foot = versionsDifferSentence(before, after, true, 'Cmd+Shift+D', false, true) ?? '';
+    assert.match(foot, /^The runtime is 0\.52\.4 and this desktop carries 0\.52\.5,/);
+    assert.match(foot, /Choose Restart Jason and Its Runtime to Finish the Update to 0\.52\.5 in the desktop's Jason menu, or in the menu of its icon in the tray, or run `jason runtime restart`, to bring them to one version\.$/);
+    assert.doesNotMatch(foot, /Check for Updates/);
+    // A runtime newer than this Mac's desktop, and another installation's, keep the words they had.
+    assert.match(versionsDifferSentence('0.53.0', after, true, 'Cmd+Shift+D', false, true) ?? '', /Choose Check for Updates…/);
+    assert.match(versionsDifferSentence(before, after, false, 'Cmd+Shift+D', false, true) ?? '', /Run `jason update`/);
+});
+
+test('main asks on macOS alone, in an installed build, on the window it shows, and the held set-up runs once the runtime is this version’s', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const factory = main.slice(main.indexOf('function makeMachineSetup('), main.indexOf('\n}\n', main.indexOf('function makeMachineSetup(')));
+    assert.ok(factory.includes("...(process.platform === 'darwin' ? { earlier: earlierRuntimeDoor(ownRuntimeDeps(process.platform, executable, desktopPaths(runOn.person).runFile, cli), version, { ask: askRestart, refused: (why) => dialog.showErrorBox(windowTitle, why) }) } : {}),"), factory);
+    // The one stop of the window's that leaves the note of an owed start is this one, made inside the door.
+    assert.equal(main.includes('startOwed: true'), false);
+    const ask = main.slice(main.indexOf('async function askRestart('), main.indexOf('\n}\n', main.indexOf('async function askRestart(')));
+    assert.ok(ask.includes('const window = await startWindow;'), ask);
+    assert.ok(ask.includes("if (window.isDestroyed() || !window.isVisible()) return 'unshown';"), 'a start at login asks nobody');
+    assert.ok(ask.includes('await askOver(window, earlierRuntimeQuestion(runtime, version))'), 'closed or hidden, a box is a no');
+    // Both runs hand the window over, once there is something on it to ask over.
+    const run = main.slice(main.indexOf('async function run('), main.indexOf('async function runDemo('));
+    const demo = main.slice(main.indexOf('async function runDemo('), main.indexOf('function keepElectronUnderData('));
+    assert.ok(run.indexOf('windowUp(window);') > run.indexOf("await showStarting(window, 'Starting Jason…', false);"));
+    assert.ok(demo.indexOf('windowUp(window);') > demo.indexOf('views = await openDemo('));
+    // Live waits for the answer before it says what the set-up does, and before it brings anything up.
+    const asked = run.indexOf('await machineSetup?.askedWithin(liveWaitMs);');
+    assert.ok(asked > 0 && asked < run.indexOf("if (machineSetup?.state.state === 'running') await showStarting(window, settingUpSentence, false);"));
+    // What a held start leaves alone.
+    assert.ok(run.includes('held: machineSetup?.held === true,'));
+    assert.ok(run.includes('update: async () => (machineSetup?.held === true ? setup.endStartCheck() : setup.updateReplyAtStart()),'));
+    assert.ok(run.includes('packagesHeld: () => (onMac ? packageMoved() : null),'));
+    // The held set-up goes on where the window pairs with a runtime started anew, where the start itself found this
+    // version's, and at a press that finds the restart no longer owed.
+    assert.ok(run.includes('if (restarts) void readRuntimeAgain().catch(() => undefined).then(resumeSetup);'));
+    assert.equal(run.split('resumeSetup();').length - 1, 2);
+    assert.ok(run.includes('if (packageMoved() === null) void machineSetup?.resume();'));
+});

@@ -67,6 +67,7 @@ import { usableAccount, type AccountsLook } from './chat-header.ts';
 import { AgentFolderUnowned } from './chat-agent-folder.ts';
 import { offeredModels, type KeptLists, type ModelOffer } from './chat-models.ts';
 import type { Cli, CliResult } from './cli.ts';
+import { packagesHeldAnswer } from './earlier-runtime.ts';
 import { feedArguments } from './installation.ts';
 import type { Logger } from './log.ts';
 import { compareVersions, floorSentence, printedVersion, versionLimitMs } from './host-version.ts';
@@ -472,6 +473,13 @@ export interface SetupDeps {
     updateKey?(): string | null;
     /** Whether this is the deb, which the system updates and which has no update item of its own; absent, it is not. */
     deb?: boolean;
+    /** Whether the update item offers the restart that brings this application's own earlier runtime up: the deb's, and on macOS; absent, as `deb` says. */
+    restarts?: boolean;
+    /**
+     * The version whose update waits for that restart on macOS (`runtimeBehind`), or null: while it stands no plugin package
+     * is placed, since the earlier runtime may refuse it and the plugin would fail. Absent, nothing waits.
+     */
+    packagesHeld?(): string | null;
     settings(): DesktopSettings;
     /**
      * Writes the desktop's own settings whole, and holds them as `settings()` answers from then on: the mark of a profile
@@ -660,10 +668,11 @@ export function settingsUnreadable(stdout: string): string | null {
  * the desktop carries is brought to one version by the desktop's own update, since `jason update` refuses to change a
  * carried file; another installation's runtime older than this desktop by `jason update`; and one newer than this desktop
  * by the desktop's own update too, since it is this desktop that is behind, and updating the other installation brings
- * nothing. The deb (`deb`) has no such update of its own: the system updates it, and this application's own runtime of an
- * older build is brought up by the restart the start offers (`packageMovedTo`), or the CLI's.
+ * nothing. The deb (`deb`) has no such update of its own: the system updates it. Where the start offers the restart
+ * (`restarts`: the deb, and macOS), this application's own runtime of an older build is brought up by that restart
+ * (`runtimeBehind`), or the CLI's.
  */
-export function versionsDifferSentence(runtimeVersion: string | null, bundleVersion: string, ours: boolean, key: string | null, deb = false): string | null {
+export function versionsDifferSentence(runtimeVersion: string | null, bundleVersion: string, ours: boolean, key: string | null, deb = false, restarts = deb): string | null {
     // A build after a plus names the commit, not another version.
     const bare = (version: string) => version.split('+')[0];
     if (runtimeVersion === null || bare(runtimeVersion) === bare(bundleVersion)) return null;
@@ -673,7 +682,7 @@ export function versionsDifferSentence(runtimeVersion: string | null, bundleVers
     // that shows no tray leaves as the one way in; the key only where the item can act (`updateKeyWords`).
     const menus = "in the desktop's Jason menu, or in the menu of its icon in the tray";
     if (deb && desktopBehind) return `${said} Update Jason Desktop through your system, with Software Updater or \`sudo apt update && sudo apt upgrade\` in a terminal, to bring them to one version.`;
-    if (deb && ours) return `${said} Choose Restart Jason and Its Runtime to Finish the Update to ${bundleVersion} ${menus}, or run \`jason runtime restart\`, to bring them to one version.`;
+    if (restarts && ours && !desktopBehind) return `${said} Choose Restart Jason and Its Runtime to Finish the Update to ${bundleVersion} ${menus}, or run \`jason runtime restart\`, to bring them to one version.`;
     const menu = `Choose Check for Updates… ${menus}`;
     const way = ours || desktopBehind ? (key === null ? menu : `${menu}, or press ${key},`) : 'Run `jason update`';
     return `${said} ${way} to bring them to one version.`;
@@ -1032,7 +1041,7 @@ export class Setup {
             accounts,
             runtimeVersion,
             bundleVersion: this.#deps.bundleVersion,
-            versionsDiffer: versionsDifferSentence(runtimeVersion, this.#deps.bundleVersion, this.#deps.runtimeIsOurs?.() ?? false, this.#deps.updateKey?.() ?? null, this.#deps.deb ?? false),
+            versionsDiffer: versionsDifferSentence(runtimeVersion, this.#deps.bundleVersion, this.#deps.runtimeIsOurs?.() ?? false, this.#deps.updateKey?.() ?? null, this.#deps.deb ?? false, this.#deps.restarts ?? this.#deps.deb ?? false),
             plugins: [],
             settingsRefused: null,
         };
@@ -1849,6 +1858,8 @@ export class Setup {
         // A file the edit cannot keep is refused before anything is fetched.
         if (!granted) readForEdit();
         if (!placed) {
+            const held = this.#packagesHeld();
+            if (held !== null) throw refused(held.error.message);
             const install = await this.#deps.cli.run(['plugin', 'install', 'reply', ...feedArguments(this.#deps.settings())], { timeoutMs: installLimit });
             if (install.exit !== 0) throw refused(words(install, ''));
         }
@@ -2531,18 +2542,23 @@ export class Setup {
      * Places one plugin package the release publishes with `jason plugin install <id>`, from the feed the desktop's
      * settings name, as Connect's install does; the CLI refuses an id the release does not publish. Answers what the CLI
      * printed. Like every act on packages it waits for any other change of the setup, and tells the page a change after.
+     * While the runtime is still an earlier version it runs nothing and answers what to do first (`packagesHeld`).
      */
     async installPlugin(pluginId: unknown): Promise<Record<string, unknown>> {
         const id = pluginIdOf(pluginId);
+        const held = this.#packagesHeld();
+        if (held !== null) return held;
         return this.#onPackages(['plugin', 'install', id, ...feedArguments(this.#deps.settings())], `jason plugin install ${id}`, installLimit);
     }
 
     /**
      * Brings the packages placed here to the release's version with `jason plugin update`: every one the release publishes
-     * where no id is named, else the one named. Answers what the CLI printed.
+     * where no id is named, else the one named. Answers what the CLI printed, and is held as `installPlugin` is.
      */
     async updatePlugins(pluginId?: unknown): Promise<Record<string, unknown>> {
         const id = pluginId === undefined ? [] : [pluginIdOf(pluginId)];
+        const held = this.#packagesHeld();
+        if (held !== null) return held;
         return this.#onPackages(['plugin', 'update', ...id, ...feedArguments(this.#deps.settings())], ['jason plugin update', ...id].join(' '), installLimit);
     }
 
@@ -2564,6 +2580,12 @@ export class Setup {
     async pluginInfo(pluginId: unknown): Promise<Record<string, unknown>> {
         const id = pluginIdOf(pluginId);
         return cliAnswer(await this.#deps.cli.run(['plugin', 'info', id]), `jason plugin info ${id}`);
+    }
+
+    /** The answer of an act that would place a package while the runtime is still an earlier version; null where none waits. */
+    #packagesHeld(): ReturnType<typeof packagesHeldAnswer> | null {
+        const version = this.#deps.packagesHeld?.() ?? null;
+        return version === null ? null : packagesHeldAnswer(this.#deps.runtimeVersion(), version);
     }
 
     /** One verb that changes the plugins directory: one at a time with every other change, and said as a change however it ended. */
