@@ -329,7 +329,9 @@ variable that stands in for a setting holding a value is not asked for, since th
 `jason plugin list --human` also says which of a plugin's settings are set and which are missing, never a value:
 `jason plugin set-config <id> <key> --actor human:<Name>` gives one its value, read from standard input and in force at
 once, and a secret is the person's to type, in a terminal of their own, where the verb asks for it without showing it
-(`customising-jason`). The
+(`customising-jason`). In a terminal whose input is not the console, Git Bash's own window (mintty) or `ssh` without
+`-t`, the verb asks for nothing and seems to hang, so there the value is piped in or read from a file, as the verb's
+`--help` says. The
 program a package runs comes first, the Reply CLI section of `docs/golden-path.md`. Where `npm install -g` is refused
 with `EACCES`, npm's global prefix is a directory this account does not own: install it under a prefix of the
 account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin` on the search path the runtime
