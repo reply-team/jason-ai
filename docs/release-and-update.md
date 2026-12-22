@@ -668,7 +668,8 @@ install location and the package directory as they were. Homebrew replaces the i
 deletes the old keg, and a running runtime starts every plugin host from its own image, so provider work fails at launch
 until the runtime is restarted. A runtime left running across such an upgrade, or across a file copied over by hand, is
 still the old build; `jason status` says so in its required `runtime_version` check, whose repair is
-`jason runtime restart`. A runtime newer than the `jason` asking is the other way round, and its repair is
+`jason runtime restart`. On a Mac, a new Jason Desktop dragged over the old one asks to restart that runtime when it opens,
+before it brings anything to its version ([desktop.md](desktop.md#updating)). A runtime newer than the `jason` asking is the other way round, and its repair is
 `jason update apply`: a restart from the older `jason` would start the older build on the newer data.
 
 **On Linux the deb's updates come with the system's.** The package is one of the system's, read from Jason's apt
@@ -1445,7 +1446,10 @@ error.
 | `ui` | the release's UI for the installed version, where the build in place is not already that version for this build's API |
 
 It starts and stops no runtime: where a package changed and a runtime answers, it asks the reload `jason plugin install`
-asks, and where none answers the package loads at the runtime's next start. Run again it changes nothing and says each
+asks, and where none answers the package loads at the runtime's next start. It does not ask that runtime's version, and
+one older than the packages may refuse them, so on a Mac Jason Desktop's start runs this step only once an earlier
+runtime of its own was restarted ([desktop.md](desktop.md#updating)); a runtime started from another file is left running,
+and the packages are placed under it. Run again it changes nothing and says each
 part is there already. Where no data directory exists — a machine that only ever opened the Demo — it does nothing,
 makes nothing under one, asks nothing of the network, and says so; and so it does where the data directory holds nothing
 of an installation but Jason Desktop's own folder and its log, as on the Desktop's first start. That is the one
@@ -2113,7 +2117,8 @@ older note already stands it writes none and leaves that one as it is, whatever 
 answers to the data directory, none running or no data directory at all, it stops nothing, writes nothing and makes no
 folder. A note it cannot write is said on standard error, and the stop's exit code is the stop's. Jason Desktop's own
 stop for its installer, `--stop-runtime`, which `desktop/installer/uninstall.nsh` runs before an install, an update and
-an uninstall alike, always passes it, since that start is only ever made on an installer's behalf. So an uninstall run
+an uninstall alike, always passes it, since that start is only ever made on an installer's behalf; so does its stop of an
+earlier version's runtime on a Mac, on the person's Restart. So an uninstall run
 through the installer leaves no note: its stop writes one, and `jason uninstall` after it takes it back where it keeps
 the data, or takes it with the data under `--purge-data`.
 

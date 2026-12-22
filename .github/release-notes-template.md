@@ -110,7 +110,8 @@ of the move; `jason status` says where the move stands.
 Installing an update restarts the runtime: the runtime the application carries is stopped first, with
 `jason runtime stop`, as the menu's Restart Jason and Its Runtime to Install says, and the new version starts it again
 when it opens. A runtime that does not stop leaves the update uninstalled, saying why, and a runtime started from
-another `jason` is never stopped. Before the update installs, the application as it was is copied under
+another `jason` is never stopped. On a Mac, a new Jason dragged over the old one leaves the runtime running in the
+background, window or no window, so Jason asks to restart it when it opens and sets nothing up before you say so. Before the update installs, the application as it was is copied under
 `~/.jason/desktop/rollback/<version>/`, and the Jason menu names that copy until the next update replaces it. Nothing
 puts it back by itself: to go back, quit Jason and put that folder back in the place of the installed application by
 hand. That puts back the previous application and the `jason` it carried; the data directory stays as the newer
