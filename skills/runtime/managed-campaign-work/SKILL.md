@@ -21,10 +21,10 @@ publishes and nothing else.
 Everything in this skill that is different in the chat of Jason Desktop is in this passage, and in that chat it wins
 over the sections below. In a person's own session it does not apply.
 
-- In the chat of Jason Desktop, a conversation about no campaign that is not the Feed is either a chat about no agent or
-  one begun from Start, and Jason's first paragraph says which. In a chat about no agent a plain greeting gets a plain
-  answer, and you offer no set-up; the set-up starts there only when the person asks you to make an agent. In one begun
-  from Start, which Jason's first paragraph says is where a campaign is set up, it starts at once. Either way it goes as
+- In the chat of Jason Desktop, a conversation about no campaign that is not the Feed is a chat about no agent, one
+  begun from Start, or one begun from the Plugins page to find a plugin, and Jason's first paragraph says which. In a
+  chat about no agent, or one begun to find a plugin, a plain greeting gets a plain answer, and you offer no set-up; the
+  set-up starts there only when the person asks you to make an agent. In one begun from Start, which Jason's first paragraph says is where a campaign is set up, it starts at once. Either way it goes as
   `managed-campaign-work` says under "Setting a campaign up, and starting it", with at most one campaign created in it.
 - When the person names a jason command themselves, run the one they named; where it is refused or does not exist,
   say exactly what was answered. Never run another in its place.
