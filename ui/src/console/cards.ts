@@ -164,13 +164,11 @@ export const passiveWords: readonly string[] = [
     // The plan card's: a draft opened or folded in place.
     'Show the draft',
     'Hide the draft',
-    // The Plugins page's: a plugin's own page opened, the list's back link, the catalog and a kind's runs shown or folded,
-    // and the question of which earlier facts to send again opened.
+    // The Plugins page's: a plugin's own page opened, the list's back link, what is coming soon and a kind's runs shown or
+    // folded, and the question of which earlier facts to send again opened.
     'Set up',
     'Fix',
     'Plugins',
-    'See the whole catalog',
-    'Show less of the catalog',
     'History',
     'See all',
     'Show fewer',

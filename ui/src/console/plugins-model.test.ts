@@ -8,7 +8,6 @@ import type {
 } from '../api/types';
 import {
     askedOf,
-    comingSoon,
     countsOf,
     defaultFilters,
     factsOf,
@@ -410,24 +409,6 @@ describe('what is left to do, said in one line', () => {
     });
 });
 
-describe('the names the catalog says are coming soon', () => {
-    const entry = (id: string, state: 'ready' | 'coming_soon') => ({ id, name: id.toUpperCase(), state });
-
-    it('leaves out an id the page already lists as installed or offers to install, and keeps the rest', () => {
-        const read = [
-            entry('discord', 'coming_soon'),
-            entry('pushover', 'coming_soon'),
-            entry('salesforce', 'coming_soon'),
-            entry('crm-notes', 'ready'),
-        ];
-        const installed = new Set(['discord']);
-        const offered = new Set(['pushover']);
-        expect(comingSoon(read, new Set([...installed, ...offered]))).toEqual(['SALESFORCE']);
-        expect(comingSoon(read, new Set())).toEqual(['DISCORD', 'PUSHOVER', 'SALESFORCE']);
-        expect(comingSoon([], new Set(['discord']))).toEqual([]);
-    });
-});
-
 describe('a subscriber whose last run of a kind failed', () => {
     const hubspot = plugin({ id: 'hubspot', kind: 'subscriber' });
     const told = kind({ kind: 'suppression_added', chain: ['hubspot'] });
@@ -654,6 +635,8 @@ describe('the one list: its filters, its groups and its order', () => {
         { id: 'salesforce', name: 'Salesforce', state: 'coming_soon', kind: 'subscriber', tags: ['crm'] },
         { id: 'apollo', name: 'Apollo', state: 'coming_soon', kind: 'provider', tags: [] },
         { id: 'beta', name: 'Beta', state: 'coming_soon', kind: 'provider', tags: [] },
+        // The catalog's own file may still say coming soon of a package this release publishes: it is not coming.
+        { id: 'relay', name: 'Relay', state: 'coming_soon', kind: 'notification', tags: [] },
     ];
     const all = [
         facts({ plugin: working('alpha', 'Alpha'), released: released('alpha', 'current') }),

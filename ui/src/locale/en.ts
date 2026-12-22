@@ -640,7 +640,6 @@ export const en = {
     'plugins.act.open': 'Open',
     'plugins.act.update': 'Update',
     'plugins.act.updateAll': 'Update all ({n})',
-    'plugins.act.turnOn': 'Turn on',
     'plugins.act.reload': 'Reload',
     'plugins.act.install': 'Install',
     'plugins.act.remove': 'Remove',
