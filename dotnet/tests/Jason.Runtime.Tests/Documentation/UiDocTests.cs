@@ -28,6 +28,21 @@ public class UiDocTests
     [InlineData("the runtime takes only the route's half of the claim, the plugin is loaded and available, it performs the operation, and the route's binding passes its checks, and skips the rest of it, and with it the attempt, provenance, the journal, pins, approval and retry; it has no bound of its own, running outside the handler pool `Dispatcher:MaxParallel` sizes, one child each.")]
     public void The_page_names_it(string text) => Assert.Contains(text, Page(), StringComparison.Ordinal);
 
+    /// <summary>
+    /// What pairs Jason Desktop's window again once every token is revoked is a new start of the application. A pairing
+    /// link differs from the page the window shows only after its #, so opening it there, at Reload or after the runtime
+    /// came back on the same port, loads nothing and its ticket is never read.
+    /// </summary>
+    [Fact]
+    public void The_page_says_a_window_unpaired_by_revoke_all_is_paired_by_opening_the_desktop_again()
+    {
+        var page = Page();
+
+        Assert.Contains("To pair the window again, quit Jason Desktop and open it again.", page, StringComparison.Ordinal);
+        Assert.Contains("**Reload** in its View menu does not pair it, and neither does a restart of the runtime on the same port", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("or at **Reload** in its View menu", page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_page_prints_the_numbers_and_names_from_the_code()
     {

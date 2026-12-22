@@ -294,6 +294,10 @@ public partial class RoleSkillTests
             StringComparison.Ordinal);
     }
 
+    /// <summary>How far one entry of the do-not-contact register reaches, in the words both skills that teach the verb use.</summary>
+    internal const string RegisterReach =
+        "Jason's register takes one address or profile at a time; a whole company is kept out by leaving it out of the audience, or its people one by one.";
+
     /// <summary>
     /// Somebody who asked to stop gets no answer: the stop is recorded and nothing is drafted, so the opt-out section
     /// comes before the reply and says so. A stop from somebody Jason cannot name still reaches the register, by address.
@@ -312,6 +316,7 @@ public partial class RoleSkillTests
         Assert.Contains(
             "jason suppression add --channel email --value marta@example.com --reason \"replied asking to be taken off the list\"",
             SkillPack.PrintedCommands(SkillPack.Find("responder").File));
+        Assert.Contains(RegisterReach, skill, StringComparison.Ordinal);
         Assert.Contains(
             "and record the verdict without a nature, since no contact is stopped by it; no `optout.record` item is created, because it needs the person, and your answer says that the provider's half waits for a person.",
             skill,
