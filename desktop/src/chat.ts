@@ -107,7 +107,7 @@ import {
     type ChatMode,
     type NamedMode,
 } from './chat-modes.ts';
-import type { Cli } from './cli.ts';
+import type { Cli, CliResult } from './cli.ts';
 import { feedKinds, feedTitle, lineOf, linesWaiting, markGiven, succeededKind, take, trimmed, type LineEntry } from './feed.ts';
 import { codexFloorSentence, compareVersions, floorSentence, printedCodexVersion, printedVersion, versionLimitMs } from './host-version.ts';
 import { settingsFilesOf, type DesktopPaths } from './paths.ts';
@@ -1204,14 +1204,14 @@ export class Chat {
     async #makeAgent(clickId: string): Promise<AgentMade> {
         let chosen = this.#clickNames.get(clickId);
         if (chosen === undefined) {
-            const listed = await this.#listCampaigns();
-            if (listed === null) throw new ChatRefused(runtimeAway);
+            const listed = await this.#readCampaigns();
+            if ('unread' in listed) throw new ChatRefused(listed.unread.exit === 3 ? runtimeAway : agentRefused(listed.unread));
             // The default project, named by its id: never the project of a folder the desktop happens to run in.
             const read = await this.#options.cli.run(['project', 'get', '--slug', 'default']);
             if (read.exit === 3) throw new ChatRefused(runtimeAway);
             const project = read.exit === 0 ? objectOf(read.stdout) : null;
             if (typeof project?.id !== 'string' || !projectIdShape.test(project.id) || project.default !== true) throw new ChatRefused(agentRefused(read));
-            chosen = { name: agentName(nextAgentNumber([...listed.values()].map((each) => each.name))), project: project.id };
+            chosen = { name: agentName(nextAgentNumber([...listed.campaigns.values()].map((each) => each.name))), project: project.id };
             this.#clickNames.set(clickId, chosen);
         }
         const { name } = chosen;
@@ -1885,26 +1885,38 @@ export class Chat {
         return read.filter((each): each is MemoryRead => each !== null);
     }
 
-    /** Every campaign of the installation, archived ones included, read page by page; null when any page was not. */
+    /** Every campaign of the installation, as `#readCampaigns` reads them; null when any page was not read. */
     async #listCampaigns(): Promise<Listed | null> {
+        const read = await this.#readCampaigns();
+        return 'unread' in read ? null : read.campaigns;
+    }
+
+    /**
+     * Every campaign of the installation, archived ones included, read page by page; or how the CLI ended where a page was
+     * not read, its output left out where it succeeded and its answer was no such list.
+     */
+    async #readCampaigns(): Promise<{ campaigns: Listed } | { unread: CliResult }> {
+        const notAList = { unread: { exit: 0, stdout: '', stderr: '' } };
         const found: Listed = new Map();
         let cursor: string | null = null;
         for (let page = 0; page < listPages; page++) {
             const args = ['campaign', 'list', '--all-projects', '--include-archived', '--limit', String(listPage)];
             if (cursor !== null) args.push('--cursor', cursor);
-            const answer = await this.#readJson(args);
-            if (answer === null || !Array.isArray(answer.items)) return null;
+            const read = await this.#options.cli.run(args);
+            if (read.exit !== 0) return { unread: read };
+            const answer = objectOf(read.stdout);
+            if (answer === null || !Array.isArray(answer.items)) return notAList;
             for (const item of answer.items as unknown[]) {
                 const each = (item ?? {}) as Record<string, unknown>;
                 const created = typeof each.created_at === 'string' ? Date.parse(each.created_at) : Number.NaN;
-                if (typeof each.id !== 'string' || !campaignIdShape.test(each.id) || Number.isNaN(created)) return null;
+                if (typeof each.id !== 'string' || !campaignIdShape.test(each.id) || Number.isNaN(created)) return notAList;
                 found.set(each.id, { created, name: typeof each.name === 'string' ? each.name : '' });
             }
-            if (answer.next_cursor === null || answer.next_cursor === undefined) return found;
-            if (typeof answer.next_cursor !== 'string') return null;
+            if (answer.next_cursor === null || answer.next_cursor === undefined) return { campaigns: found };
+            if (typeof answer.next_cursor !== 'string') return notAList;
             cursor = answer.next_cursor;
         }
-        return null;
+        return notAList;
     }
 
     /**

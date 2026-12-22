@@ -172,6 +172,22 @@ test('a list that cannot be read whole, an unreachable runtime and a refused cre
     assert.equal((await r.chat.createAgent(clickB)).campaign.name, 'New agent 1');
 });
 
+test('only a runtime that does not answer is said to be stopped: a list that failed another way keeps its own words', async (t) => {
+    const r = rig(t);
+    // The runtime took the request and did not answer it in time: the CLI ends with 1, never 3.
+    r.b.env.STUB_LIST_FAILS = '1';
+    await assert.rejects(r.chat.createAgent(clickA), (error: unknown) => error instanceof ChatRefused && error.message === 'Jason could not make the agent: The runtime took the request and did not answer in time.');
+    // A later page that fails says the same, and one whose answer is no list never puts that answer before the person.
+    plant(r, [{ id: 'cmp_A', name: 'New agent 1' }, { id: 'cmp_B', name: 'New agent 2' }]);
+    r.b.env.STUB_PAGE_SIZE = '1';
+    r.b.env.STUB_LIST_FAILS = '2';
+    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason could not make the agent: The runtime took the request and did not answer in time.' });
+    delete r.b.env.STUB_LIST_FAILS;
+    plant(r, [{ id: 'not a campaign', name: 'New agent 1' }]);
+    await assert.rejects(r.chat.createAgent(clickA), { message: 'Jason could not make the agent.' });
+    assert.deepEqual(creates(r), [], 'no number is guessed');
+});
+
 test('the agent is made in the default project, by its id, even when the desktop runs inside another project\'s folder', async (t) => {
     const r = rig(t);
     // Outside the bench: on Windows a folder a process was started in can stay held after the run, so its removal is tried
