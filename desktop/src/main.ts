@@ -32,7 +32,7 @@ import { bringForward, LoginItem, openedAtLogin, RuntimeAutostart, showsOnSecond
 import { childEnvironment, keptAsideOf, launcherOf, linuxPackage, mountOf, recordAppImage, updaterOf, withoutMount, type LinuxPackage } from './linux-package.ts';
 import { commandFolder, isProgramFile, PathCommand, type PathCommandDeps } from './path-command.ts';
 import { wrapperTarget } from './command-line.ts';
-import { earlierRuntimeDoor, earlierRuntimeQuestion, type RestartAnswer } from './update-earlier-runtime.ts';
+import { earlierRuntimeDoor, earlierRuntimeQuestion, newPageSentence, type RestartAnswer } from './update-earlier-runtime.ts';
 import { ownRuntimeDeps, stopOwnRuntime, whoseRuntime } from './own-runtime.ts';
 import { atFirstPairing, Repairer } from './repair.ts';
 import { applicationFolder, failedStartNotice, keptLine, readRollback, rollbackVersions, settleFailedStart, settleStart } from './rollback.ts';
@@ -62,7 +62,7 @@ import { Setup } from './setup.ts';
 import { runtimeVersionIn } from './setup-model.ts';
 import { rolesMoments } from './roles-moments.ts';
 import { SkillsGate } from './skills-gate.ts';
-import { askBox } from './reply-senders.ts';
+import { askBox, boxEnds } from './reply-senders.ts';
 import { codexAsker, ModelLists } from './model-lists.ts';
 import { accountShell, handedPath, loginPath, shellPath } from './shell-path.ts';
 import { placedRemoval, removalOffered } from './remove-placed.ts';
@@ -423,6 +423,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         cli,
         log,
         load: async (link) => void (await current?.loadURL(link)),
+        leave: async () => void (current === null ? undefined : await showStarting(current, newPageSentence, false)),
         paired: () => {
             begin();
             if (restarts) void readRuntimeAgain().catch(() => undefined).then(resumeSetup);
@@ -555,9 +556,11 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
     const restarts = form?.form === 'deb' || onMac;
     const packageMoved = (): string | null =>
         form?.form === 'deb' ? packageMovedTo(form, version, bundleVersion(packaged), { version: runtimeVersion, ours: runtimeIsOurs }) : onMac ? runtimeBehind(version, { version: runtimeVersion, ours: runtimeIsOurs }) : null;
-    // A set-up held for the earlier runtime runs once that runtime is this version's, restarted in a terminal say.
+    // A set-up held for the earlier runtime runs once that runtime is this version's, restarted in a terminal say; the page
+    // it then replaces on disk is the one the window shows, so the window loads it anew (`Repairer.loadAnew`).
     const resumeSetup = () => {
-        if (packageMoved() === null) void machineSetup?.resume();
+        if (packageMoved() !== null) return;
+        void machineSetup?.resume().then((ran) => (ran ? repairer.loadAnew() : undefined));
     };
     // Held for as long as the window runs: a notice nothing refers to is collected, and its click with it.
     let packageNotice: Notification | null = null;
@@ -863,8 +866,12 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         // itself (`machine-setup.ts`), as one it stops in time is. Where a runtime of an earlier version runs under a Mac's
         // new application, the person is asked first, over this page, and their answer is waited for with no bound.
         await machineSetup?.askedWithin(liveWaitMs);
-        const before = machineSetup?.state;
-        if (before?.state === 'held') [runtimeVersion, runtimeIsOurs] = [before.runtime, true];
+        // Held, the item offers the restart from here on, whatever becomes of this start; where nobody was asked, a notice does.
+        const held = machineSetup?.state;
+        if (held?.state === 'held') {
+            [runtimeVersion, runtimeIsOurs] = [held.runtime, true];
+            offerPackageRestart();
+        }
         if (machineSetup?.state.state === 'running') await showStarting(window, settingUpSentence, false);
         await machineSetup?.settledWithin(liveWaitMs);
 
@@ -912,8 +919,6 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
             // it carries, which `jason update` refuses to change.
             if (started.versionsDiffer) runtimeIsOurs = (await whoseRuntime(ownRuntimeDeps(process.platform, executable, paths.runFile, cli))).whose === 'ours';
             offerPackageRestart();
-            // The runtime a held set-up waited for ended by itself, and the start brought this version's up.
-            resumeSetup();
             // What an earlier version's page kept on disk is unpaired and removed first, once (`window-pairing.ts`).
             const kept = readWindowPairing(paths.windowPairing);
             const { cleared } = await loadWindow(
@@ -944,6 +949,8 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
             settleStart(rollback, app.getVersion(), true, log);
             repairer.pairedWith(readText(paths.runFile));
             begin();
+            // The runtime a held set-up waited for ended by itself, and the start brought this version's up.
+            resumeSetup();
         } catch (error) {
             desk.notStarted();
             const step = error instanceof StartFailed ? error.step : 'load';
@@ -1139,16 +1146,9 @@ async function askRestart(runtime: string, version: string): Promise<RestartAnsw
     return (await askOver(window, earlierRuntimeQuestion(runtime, version))) ? 'restart' : 'later';
 }
 
-/** A box over the window, yes only for its first button: closed, and read as a no, when that window is hidden or closed. */
+/** A box over the window, yes only for its first button: closed, and read as a no, with that window (`boxEnds`). */
 function askOver<Box extends Omit<MessageBoxOptions, 'buttons'> & { buttons: readonly string[] }>(over: BrowserWindow | null, box: Box): Promise<boolean> {
-    return askBox(over, (window, options, signal) => dialog.showMessageBox(window, { ...options, buttons: [...options.buttons], signal }), box, (window, abort) => {
-        window.once('hide', abort);
-        window.once('close', abort);
-        return () => {
-            window.removeListener('hide', abort);
-            window.removeListener('close', abort);
-        };
-    });
+    return askBox(over, (window, options, signal) => dialog.showMessageBox(window, { ...options, buttons: [...options.buttons], signal }), box, boxEnds(process.platform));
 }
 
 // The login shell's own PATH, asked once a start: the window's run and the machine set-up read the same answer.

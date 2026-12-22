@@ -338,7 +338,7 @@ test('the page’s update item is the menu’s own, and its press goes the one w
     assert.ok(main.includes("if (form?.form === 'deb') watchFile(join(packaged, 'version.json'), { interval: 60_000 }, offerPackageRestart);"));
     const started = main.indexOf('if (started.versionsDiffer) runtimeIsOurs = ');
     assert.ok(started > 0 && main.indexOf('        offerPackageRestart();\n', started) > started, 'offered once the start knows whose runtime it found');
-    assert.equal(main.split('offerPackageRestart()').length - 1, 1, 'offered at the start alone, besides the watch');
+    assert.equal(main.split('offerPackageRestart()').length - 1, 2, 'offered at the start alone, besides the watch: once it knows whose runtime it found, and on macOS as its set-up is held');
     // A press reads the runtime again first, and restarts only where the restart is still owed: after `jason runtime restart`
     // in a terminal the runtime is already this build's, and a restart would end a running turn for nothing. A re-pair with
     // a runtime started anew reads it too, so the item goes. Catches the offer standing, and acting, once it is done.

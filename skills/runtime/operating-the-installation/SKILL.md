@@ -549,7 +549,8 @@ message prints, installs it; after either, opening Jason Desktop sets the instal
 `jason install` and `jason update apply --finish`, and `jason status`'s `update` check says so until it has. Where the
 runtime still runs the earlier version, that start offers Restart Jason and Its Runtime to Finish the Update in its menu
 and restarts nothing by itself, since a restart ends a running turn: tell the person, who chooses when, or run
-`jason runtime restart` only on their word. `jason update apply --finish` typed alone brings the plugins, the skills and
+`jason runtime restart` only on their word. It is so on a Mac after a new Jason was dragged over the old one: until that
+restart run neither `jason plugin install` nor `jason plugin update`. `jason update apply --finish` typed alone brings the plugins, the skills and
 the UI up to the version, and the check still says the update is not finished.
 
 **A command-line install moving into Jason Desktop.** On macOS, Windows and Linux, `jason update apply` typed into a

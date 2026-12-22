@@ -221,9 +221,10 @@ export function runtimeDoor(cli: Cli, runFile: string, exists: (path: string) =>
 /**
  * What the desktop did for a runtime that answered before the routine, or was owed a start by the note, and did not answer
  * after it: started one, found one answering after its own start was refused (`answering`), or could not. `owed` where
- * none answered before and the note is what asked.
+ * none answered before and the note is what asked; `asked` where the person said to restart an earlier version's
+ * (`EarlierRuntimeDoor`), and it was stopped for that.
  */
-export type RuntimeAfter = { act: 'started'; owed?: true } | { act: 'answering'; owed?: true } | { act: 'not_started'; why: string; owed?: true };
+export type RuntimeAfter = ({ act: 'started' } | { act: 'answering' } | { act: 'not_started'; why: string }) & { owed?: true; asked?: true };
 
 /**
  * The start of a runtime from the carried file, read again before it is said to have failed: a start refused because a
@@ -437,7 +438,7 @@ export class MachineSetup {
     #before: Promise<Before> | null = null;
     /** Up from the question's asking to its end, the stop included: a person's answer has no bound. */
     #question: Promise<void> | null = null;
-    #resuming: Promise<void> | null = null;
+    #resuming: Promise<boolean> | null = null;
     #changed: (() => void)[] = [];
 
     constructor(deps: MachineSetupDeps) {
@@ -507,12 +508,18 @@ export class MachineSetup {
     /**
      * Whether a start may go on: at once where no runtime of an earlier version runs under this application (`clear`), and
      * where one does, only once the person said to restart it and it stopped, or had been stopped or restarted by hand
-     * while they were asked (`restart`: a runtime is to run once the set-up ended). Anything else holds the set-up.
+     * while they were asked (`restart`: a runtime is to run once the set-up ended). Anything else holds the set-up, and so
+     * does an earlier runtime of this application's that did not answer, about which nobody is asked.
      */
     async #clearOfEarlier(): Promise<Before> {
         const { earlier, offered, version, log } = this.#deps;
         if (earlier === undefined || !offered || version === null) return 'clear';
         const look = await earlier.look().catch(() => null);
+        if (look?.kind === 'silent') {
+            log.warn('earlier_runtime_silent', { RuntimeVersion: look.runtime, BundleVersion: version });
+            this.#set({ state: 'held', runtime: look.runtime });
+            return 'held';
+        }
         if (look?.kind !== 'earlier') return 'clear';
         const { runtime } = look;
         const shown = this.#state;
@@ -542,12 +549,16 @@ export class MachineSetup {
     /**
      * The set-up that is held, run once the runtime is no longer the earlier one: restarted in a terminal, or gone and
      * started again by the window. While that runtime runs on, or one does not answer, which may be it, nothing is run.
+     * True to the one call that ran it: the page it placed is to be loaded anew.
      */
-    resume(): Promise<void> {
-        this.#resuming ??= (async () => {
-            if (!this.held || (await this.#deps.earlier?.look().catch(() => null))?.kind !== 'clear') return;
-            if (this.#due()) await this.#run('restarted');
+    resume(): Promise<boolean> {
+        if (this.#resuming !== null) return this.#resuming.then(() => false);
+        this.#resuming = (async () => {
+            if (!this.held || (await this.#deps.earlier?.look().catch(() => null))?.kind !== 'clear') return false;
+            const due = this.#due();
+            if (due) await this.#run('restarted');
             else this.#set(this.#recorded());
+            return due;
         })().finally(() => {
             this.#resuming = null;
         });
@@ -650,7 +661,7 @@ export class MachineSetup {
             if ((!before && !owed) || (await runtime.answers().catch(() => false))) return next;
             const after = await startAgain(runtime);
             log.info('machine_setup_runtime', { Why: why, Started: after.act !== 'not_started' });
-            return { ...next, runtimeAfter: owed ? { ...after, owed: true } : after };
+            return { ...next, runtimeAfter: { ...after, ...(owed ? { owed: true as const } : {}), ...(restart ? { asked: true as const } : {}) } };
         })().then((next) => {
             clearTimeout(long);
             this.#running = null;
@@ -850,8 +861,9 @@ export function reportLines(report: SetupReport): string[] {
 /** Pure: what became of a runtime that answered before the run and not after it, where the desktop started one or tried. */
 export function runtimeLines(after: RuntimeAfter | undefined, report: SetupReport | null): string[] {
     if (after === undefined) return [];
-    const stopped =
-        after.owed === true
+    const stopped = after.asked === true
+        ? 'The runtime of the earlier version was stopped, as you asked'
+        : after.owed === true
             ? 'A runtime was stopped for an install or an update and was owed a start'
             : report?.runtime === 'stopped'
               ? 'The set-up stopped the runtime of the older command-line install'

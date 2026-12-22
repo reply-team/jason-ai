@@ -8,24 +8,29 @@
  * - **Restart** stops that runtime as the window's own update stops it, `jason runtime stop`, on the update's behalf
  *   (`--start-owed`), so the CLI's note that a start is owed stands from the stop until a runtime runs again. The set-up then
  *   runs with no runtime up, and one is started from the carried file. A Desktop that ends in between leaves the note, and
- *   its next start does the rest. That stop kills no work: an agent's run goes on and reports to the next runtime, or is
- *   tried again by its lease and heartbeat, and a provider's act whose answer was lost is settled by its operation's own rule
+ *   its next start does the rest. The runtime kills no agent's run as it stops: the run goes on and reports to the next
+ *   runtime, or, where it ended all the same, as launchd may end what a runtime started at login had started, is tried
+ *   again by its lease and heartbeat, and a provider's act whose answer was lost is settled by its operation's own rule
  *   (`docs/work-execution.md`, "Stopping and restarting"), which may leave it to a person. The question says so.
  * - **Later**, a box closed with its window or never shown, a stop that failed and a runtime that stopped answering all hold
  *   the set-up whole: nothing is placed, nothing is recorded as done, and the next start asks again.
  *
- * Any other runtime is not asked about and changes nothing of a start: a newer one, the same version, none, one that does
- * not answer, one started from another file. Every other system replaces the application with the runtime stopped, or, for
+ * One that does not answer, and that its run file says is this application's and earlier, holds the set-up too, with nobody
+ * asked: it may be running, and would refuse what is placed. Any other runtime changes nothing of a start: a newer one, the
+ * same version, none, one started from another file. Every other system replaces the application with the runtime stopped, or, for
  * the deb, offers its restart once the system has updated the package (`updates.ts`).
  */
 
 import { comesBefore } from './host-version.ts';
-import { stopOwnRuntime, unansweredWords, whoseRuntime, type OwnRuntimeDeps, type StopOutcome, type Unanswered } from './own-runtime.ts';
+import { namesCarried, stopOwnRuntime, unansweredWords, whoseRuntime, type OwnRuntimeDeps, type StopOutcome, type Unanswered } from './own-runtime.ts';
 import { runtimeVersionIn } from './setup-model.ts';
 import { workUnderWay } from './updates.ts';
 
-/** What the look found: this application's own runtime of an earlier version, one that did not answer, or nothing to ask about. */
-export type EarlierLook = { kind: 'earlier'; runtime: string } | { kind: 'unanswered' } | { kind: 'clear' };
+/**
+ * What the look found: this application's own runtime of an earlier version, answering (`earlier`) or, by its run file, one
+ * that did not answer (`silent`); another that did not answer; or nothing to ask about.
+ */
+export type EarlierLook = { kind: 'earlier'; runtime: string } | { kind: 'silent'; runtime: string } | { kind: 'unanswered' } | { kind: 'clear' };
 
 /** The person's answer; `unshown` where there was no window in view to ask on, which holds the set-up as Later does. */
 export type RestartAnswer = 'restart' | 'later' | 'unshown';
@@ -43,13 +48,25 @@ export interface EarlierRuntimeDoor {
 /** A version as a person reads it: a build after a plus names the commit. */
 const bare = (version: string): string => version.split('+')[0] ?? version;
 
-/** The runtime this application's own `jason` started, looked at: the version is the one its run file names, once it answered as that file's instance. */
+/** The run file's executable, where it names one. */
+function imageIn(text: string): unknown {
+    try {
+        return (JSON.parse(text) as { installed_image?: unknown } | null)?.installed_image;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The runtime this application's own `jason` started, looked at: its version is the one its run file names. */
 export async function lookAtRuntime(deps: OwnRuntimeDeps, version: string): Promise<EarlierLook> {
-    const { whose } = await whoseRuntime(deps);
-    if (whose === 'unanswered') return { kind: 'unanswered' };
-    if (whose !== 'ours') return { kind: 'clear' };
-    const runtime = runtimeVersionIn(deps.readRunFile() ?? '');
-    return runtime !== null && comesBefore(runtime, version) ? { kind: 'earlier', runtime } : { kind: 'clear' };
+    const { whose, unreadable } = await whoseRuntime(deps);
+    if (unreadable) return { kind: 'unanswered' };
+    if (whose !== 'ours' && whose !== 'unanswered') return { kind: 'clear' };
+    const text = deps.readRunFile() ?? '';
+    const runtime = runtimeVersionIn(text);
+    const earlier = runtime !== null && comesBefore(runtime, version);
+    if (whose === 'ours') return earlier ? { kind: 'earlier', runtime } : { kind: 'clear' };
+    return earlier && namesCarried(deps, imageIn(text)) ? { kind: 'silent', runtime } : { kind: 'unanswered' };
 }
 
 /** The door on this application's runtime, `version` being the application's; null asks about nothing. */
@@ -78,6 +95,9 @@ export function earlierRuntimeQuestion(runtime: string, version: string): { type
         cancelId: 1,
     };
 }
+
+/** What the window says between the old version's page and the new one's, once a held set-up has run under it. */
+export const newPageSentence = 'Opening Jason again…';
 
 /** Pure: what the person is told where the runtime did not stop, or did not answer: nothing was placed. */
 export function earlierRuntimeRefusal(outcome: { kind: 'failed'; exit: number; demo?: true } | Unanswered): string {

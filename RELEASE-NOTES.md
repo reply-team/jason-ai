@@ -226,11 +226,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 - **On a Mac, after you drag the new Jason over the old one, Jason asks to restart its runtime.** This is so even when
   Jason's window is closed, because its runtime goes on in the background. The question comes when the new Jason first
-  opens, before it changes anything: **Restart** finishes the update, and **Later** leaves the old runtime working with
-  the plugins it has, sets up nothing of this release, and is asked again at the next start. `jason runtime restart` in a
-  terminal does it by hand. A runtime of an earlier version that shares the data directory but was started from another
-  `jason`, a second Jason.app or a command-line install in a folder of its own, is not asked about on any system: it goes
-  on running, may refuse the plugins this release places, and runs them again after `jason runtime restart`.
+  opens, before it sets anything up. **Restart** finishes the update. **Later** leaves the old runtime running with the
+  plugins it has and sets up nothing of this release, and the question comes again at the next start; a part of the
+  runtime not used before the drag may fail until then. `jason runtime restart` in a terminal does it by hand. Until the
+  restart, do not run `jason plugin install` or `jason plugin update`, and let no agent run them: they place this release's
+  packages under the old runtime, which refuses them. If one was run, `jason runtime restart` mends it. A runtime of an
+  earlier version that shares the data directory but was started from another `jason`, a second Jason.app or a
+  command-line install in a folder of its own, is not asked about on any system: it goes on running, may refuse the plugins
+  this release places, and those run again after `jason runtime restart`.
   [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
 - **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After

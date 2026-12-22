@@ -1711,30 +1711,41 @@ it off: turn it on again in Software & Updates, Other Software.
 **A new Jason dragged over the old one, on a Mac.** Jason's runtime goes on in the background when Jason's window is
 closed, and when Jason is quit. So dragging Jason from the disk image into Applications replaces the application and
 leaves the runtime of the version before running, window or no window. The first time you open the new Jason, it asks
-before it changes anything: "Restart Jason’s runtime to finish the update to Jason `<version>`?"
+before it sets anything up: "Restart Jason’s runtime to finish the update to Jason `<version>`?" Until you answer, it
+writes only files of its own, its log, its records and the chat's instructions.
 
 - **Restart** stops that runtime, brings the plugin packages, the skills and the UI to the new version, and starts the
-  runtime on it. An agent's work in progress goes on and reports to the new runtime, or is tried again. A send cut off
-  before its answer came may wait for you to check it ([work-execution.md](work-execution.md), "Stopping and
-  restarting").
-- **Later**, or closing the window, changes nothing: the runtime goes on as it is, with the plugins it has, and what it
-  sends is sent. Nothing of the new version is set up, and Jason asks again each time it starts. Until the restart the
-  window shows the UI that runtime serves; the update item, in the menu and in Settings, says "Restart Jason and Its
-  Runtime to Finish the Update to `<version>`"; the foot of Connect says the two versions; `jason status` says the runtime
-  is the earlier one and is not ready; Install and Update on the Plugins page, and an act on a Reply card that would place
-  the Reply plugin, place nothing and answer that the restart comes first; and the Command Line item offers no Put Back.
+  runtime on it. An agent's work in progress goes on and reports to the new runtime, or is tried again: a runtime that was
+  started at login may end its agents' runs with it. A send cut off before its answer came may wait for you to check it
+  ([work-execution.md](work-execution.md), "Stopping and restarting").
+- **Later**, or closing the window, leaves the runtime running with the plugins it has. Nothing of the new version is set
+  up, and Jason asks again each time it starts. A part of the runtime that was not used before the drag may fail until the
+  restart, since its file is now the new version's. Until the restart:
+  - the window shows the UI that runtime serves. One of 0.52.4 or earlier has no Plugins page, and its Connect shows no
+    notification channels here, so change a channel in a terminal;
+  - the update item, in the menu and in Settings, says "Restart Jason and Its Runtime to Finish the Update to
+    `<version>`", the foot of Connect says the two versions, and `jason status` says the runtime is the earlier one and is
+    not ready;
+  - Install and Update on the Plugins page, and an act on a Reply card that would place the Reply plugin, place nothing and
+    answer that the restart comes first, and the Command Line item offers no Put Back;
+  - do not run `jason plugin install` or `jason plugin update`, and let no agent run them, the window's own chat included:
+    they place the new version's packages, which the earlier runtime may refuse. If one was run, `jason runtime restart`
+    mends it.
 - **`jason runtime restart`** in a terminal does it by hand: the runtime starts on the new version with the plugins it
-  finds, and the open window finishes the update once it sees that runtime, or else Jason does the next time it starts. So
-  it is where the earlier runtime ends by itself or with the computer: the one started next is the new version's.
+  finds, and the open window finishes the update once it sees that runtime and then loads the new version's page; with no
+  window open, Jason finishes it the next time it starts. So it is where the earlier runtime ends by itself or with the
+  computer: the one started next is the new version's.
 
 A runtime that does not stop is left as it is, nothing is set up, and Jason says why. Jason asks in the demo too, since
 the set-up runs there. It asks only about a runtime started from this application's own `jason`, by the application, at
-login or in a terminal, that answers and is older than the application. For a newer one, one of the same version and one
-that does not answer, the start goes on as it always did. So it does for one started from another file, a second
-Jason.app's say, which is left running: where it is older it may refuse the new plugin packages placed under it, and
-those plugins do not run until `jason runtime restart`. A start your computer made at sign-in, whose window stays in the
-tray, asks nothing: in Live a notification says it, and its click restarts. The application's own update, `jason update apply` and Homebrew's cask stop
-the runtime before the application is replaced, so they never meet the question.
+login or in a terminal, that answers and is older than the application. Where such a runtime does not answer, Jason sets
+nothing up and asks nothing, and a notification and the update item offer the restart. For a newer one and one of the same
+version the start goes on as it always did. So it does for one started from another file, a second Jason.app's say, which
+is left running: where it is older it may refuse the new plugin packages placed under it, and those plugins do not run
+until `jason runtime restart`. A start your computer made at sign-in, whose window stays in the tray, asks nothing: in
+Live a notification says it, and its click restarts. The application's own update and `jason update apply` stop the
+runtime before the application is replaced, so they never meet the question. Homebrew's cask stops it too, and where that
+stop did not work, Jason asks.
 
 **The runtime restarts.** When the runtime runs from the application's own `jason`, the update item says so, "Restart
 Jason and Its Runtime to Install": the desktop stops that runtime with `jason runtime stop` before the installer replaces
@@ -1776,8 +1787,10 @@ the CLI gives, without the line and byte it names for a file that is not JSON.
 **Not covered.** An update of the desktop from one build to the next through the updater is checked by nothing: a
 candidate is installed by hand and the stable channel offers it nothing. The question a Mac asks after a drag is held by
 tests of what each answer does, against a stand-in of `jason`; no test drags an application, shows the box or presses it.
-That the earlier runtime goes on running its plugins once its file is the new version's was seen once by hand on Linux,
-0.52.4 under 0.52.5-rc.7, and not on a Mac. An AppImage replaced by hand while its runtime runs is not asked about: the
+That the earlier runtime goes on running its plugins once its file is the new version's was seen by hand on Linux, 0.52.4
+under 0.52.5-rc.7, two builds on one version of .NET, and not on a Mac. Between two versions of .NET, as from 0.52.2 or
+earlier to 0.52.5, a part of the runtime first used after its file was replaced fails until the restart: adding a contact
+by email is one. An AppImage replaced by hand while its runtime runs is not asked about: the
 set-up runs, and the plugins it replaced do not run until `jason runtime restart`. The first run of the macOS login agent and of the
 hardened runtime is at a candidate, and the Linux behaviour above that only a real machine shows is built so and not yet
 seen. The x64 Mac executable is built and signed and not covered by the suite.

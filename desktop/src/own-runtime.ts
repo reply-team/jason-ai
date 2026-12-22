@@ -155,7 +155,7 @@ function errorCode(result: CliResult): string | null {
 }
 
 /** Whether a field names the carried executable: an absolute path that resolves to it, on Windows without regard to case. */
-function namesCarried(deps: OwnRuntimeDeps, image: unknown): boolean {
+export function namesCarried(deps: OwnRuntimeDeps, image: unknown): boolean {
     if (typeof image !== 'string' || image === '') return false;
     if (!(deps.platform === 'win32' ? win32 : posix).isAbsolute(image)) return false;
     return sameResolved(deps.platform, image, deps.executable, deps.realpath);
