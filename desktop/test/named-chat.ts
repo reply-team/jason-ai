@@ -78,4 +78,9 @@ export class NamedChat {
     idle(): Promise<void> {
         return this.#chat().idle();
     }
+
+    /** The conversations the desktop lists, as the page reads them. */
+    list(): ReturnType<Chat['list']> {
+        return this.#chat().list();
+    }
 }

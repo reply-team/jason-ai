@@ -318,9 +318,14 @@ does not find it.
   campaign the conversation is about, its name quoted on one line, with every control, format and separator character
   dropped and cut at 120 characters, and its folder; or, for a conversation about no campaign begun from Start's box
   (`chat.create(null, 'start')`, kept as `from_start` on its record), that it is about no campaign yet and is where a
-  campaign is set up; or, for any other, the Chats plus's, that it is a chat about no campaign, which the person's
+  campaign is set up; or, for one begun from the Plugins page's button (`chat.create(null, 'plugin')`, kept as
+  `for_plugin`), that the person began it there to find a plugin for something they want Jason to work with, to be
+  helped as the skill `offering-a-plugin` says, with a plugin installed only on their yes to it; or, for any other, the Chats plus's, that it is a chat about no campaign, which the person's
   screen calls a chat about no agent, with no word of setting one up (rule 7 of the instruction text makes an agent there
-  only when the person asks for one). A record written before the mark has none, and is read as the plain chat. Then
+  only when the person asks for one). A record written before the marks has neither, and is read as the plain chat; one
+  that carries both is read as begun from Start. The preload says which of the two words this desktop's `chat.create`
+  takes (`chat.begins`); an earlier desktop has no such member, takes `start` alone and makes a plain chat of any other
+  word, so the page offers the Plugins page's chat only where `begins` names `plugin`. Then
   the Reply accounts, as the setup's last whole look gave them (`Setup.lookedAccounts`, the read the Accounts page and
   the chat's accounts card draw, kept only by a look that began last, null before one ended in this run), taken once per
   turn through the chat's `replyAccounts` option (`accountsSentences` in `src/chat-header.ts`): a sentence that frames

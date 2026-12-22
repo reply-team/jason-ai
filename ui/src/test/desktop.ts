@@ -467,6 +467,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
         mode,
         ownFolder,
         madeAtClick,
+        forPlugin,
     }: DesktopConversationRecord): DesktopConversation => ({
         id,
         campaignId,
@@ -477,6 +478,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
         mode,
         ...(ownFolder === true ? { ownFolder } : {}),
         ...(madeAtClick === true ? { madeAtClick } : {}),
+        ...(forPlugin === true ? { forPlugin } : {}),
     });
     /** By click id, the conversation that click's agent was made with. */
     const clicks = new Map<string, string>();
@@ -651,7 +653,9 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
                 const record = own(id);
                 return record ? structuredClone(record) : notKept;
             }),
-            create: answering('chat.create', (campaignId): DesktopConversation => {
+            // As the desktop takes them: Start's word, and the Plugins page's, which marks a chat begun to find a plugin.
+            begins: ['start', 'plugin'],
+            create: answering('chat.create', (campaignId, begun): DesktopConversation => {
                 const campaign = typeof campaignId === 'string' ? campaignId : null;
                 const existing = [...kept.values()].find((each) => campaign !== null && each.campaignId === campaign);
                 if (existing) return summaryOf(existing);
@@ -665,6 +669,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
                     updatedAt: now(),
                     mode: 'full_access',
                     ownFolder: true,
+                    ...(campaign === null && begun === 'plugin' ? { forPlugin: true as const } : {}),
                 });
                 // Made and never sent to: the window's that made it, not yet listed.
                 listed.delete(id);

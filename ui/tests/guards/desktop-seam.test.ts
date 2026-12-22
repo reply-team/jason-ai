@@ -56,6 +56,8 @@ const chat = {
     list: true,
     open: true,
     create: true,
+    // The words of beginning `create` takes: the Plugins page offers its chat only where `plugin` is among them.
+    begins: true,
     // New GTM agent's click: the desktop makes the agent's campaign and its conversation, by the click's own id.
     createAgent: true,
     remove: true,
@@ -278,6 +280,7 @@ describe('the desktop seam', () => {
             'chat.list',
             'chat.open',
             'chat.create',
+            'chat.begins',
             'chat.createAgent',
             'chat.remove',
             'chat.restart',

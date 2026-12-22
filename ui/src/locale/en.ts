@@ -593,6 +593,10 @@ export const en = {
     'palette.words.plugins': 'integrations connections notifications crm install grant access',
     'plugins.title': 'Plugins',
     'plugins.lede': 'What Jason is connected to, and what each connection still needs from you.',
+    // The chat for finding a plugin (`console/plugins-chat.ts`), and its opening line in the empty chat.
+    'plugins.chat.act': 'Find a plugin in a new chat',
+    'plugins.chat.line': 'Tell Jason what you need and it suggests a plugin.',
+    'plugins.chat.opening': "Tell me what you want Jason to work with, and I'll find a plugin for it.",
     'plugins.reading': 'Reading the plugins…',
     'plugins.count': '{n} waiting on you',
     'plugins.kind.provider': 'Outreach',

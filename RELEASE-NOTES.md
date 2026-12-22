@@ -119,7 +119,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   In Jason Desktop, **Install**, **Update** and **Update all** act on the packages this release publishes, **Remove** on
   any installed package, and one this release does not publish is said as one that cannot be put back from the page; the
   page offers those not installed yet and names some of the plugins still to come from the catalog; in a browser, each
-  package shows the command `jason plugin install <id>`. Every other act is a command a person or an agent could type, and
+  package shows the command `jason plugin install <id>`. In Jason Desktop, **Find a plugin in a new chat** opens a chat
+  that asks what you want Jason to work with, where the AI suggests a plugin from the catalog and installs one only on
+  your yes. Every other act is a command a person or an agent could type, and
   the page runs it through the runtime in your name. The Connect panel's four plugin cards, for Slack, Telegram, ntfy
   and the journal forwarder, are replaced by one card with **Open Plugins**; what they had set up, the settings and the
   access, carries over and shows on the page as set, and only the journal forwarder, whose kinds of facts no card ever
