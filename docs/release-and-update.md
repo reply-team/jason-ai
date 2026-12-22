@@ -935,6 +935,14 @@ differs, with the earlier package kept there: the runtime you went back to canno
 can without the skills and the UI, and a package changed since the update is somebody's later install, which a rollback
 does not undo.
 
+**A plugin installed after the update is not one the update replaced**, so a rollback leaves it where it is. Going back
+from 0.52.5, take off each plugin you installed since the update, with `jason plugin remove <id>`, before
+`jason update rollback`: every package of 0.52.5 declares its settings under `config`, which an earlier runtime
+refuses, and a refused package rejects the whole load, so the runtime you went back to starts with no earlier set of
+plugins to keep and loads none, Reply's included, while the rollback says only that it started. The plugin's settings
+stay in `settings.json`, and once you are back `jason plugin install <id>` places the earlier release's package where
+that release publishes one ("Applying an older release", below).
+
 **The database is restored only while it is certain that nothing has happened since.** That is decided from the
 chronicle: the line it stood at when the new version was declared healthy, against the line it stands at now. If
 it has moved on, work has been recorded that the older schema has no place for, and silently discarding it would

@@ -1474,7 +1474,7 @@ public sealed class PipedrivePackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.1.3", plugin.Manifest.Version);
+        Assert.Equal("1.1.4", plugin.Manifest.Version);
         Assert.Equal(["api.pipedrive.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);

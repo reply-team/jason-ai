@@ -638,8 +638,8 @@ word of the command line, since that word may be the value:
 
 ```sh
 jason plugin set-config fake-provider token --actor human:<Name>
-printf '%s' "$REGION" | jason plugin set-config fake-provider region --actor human:<Name>
-jason plugin unset-config fake-provider region --actor human:<Name>
+printf '%s' 'https://api.example.com/v2' | jason plugin set-config fake-provider url --actor human:<Name>
+jason plugin unset-config fake-provider url --actor human:<Name>
 ```
 
 Both name a person with `--actor human:<Name>`, write the one key under `Plugins:Config:<id>` through the runtime's one

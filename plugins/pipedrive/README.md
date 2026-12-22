@@ -44,8 +44,8 @@ needs (that line carries the address itself); the operations that read a convers
 plugin. It changes no field a person set and deletes nothing in Pipedrive: every request is a `GET` that searches or
 lists, or a `POST` that adds, and a person Pipedrive already holds is used as it stands; the fields Pipedrive computes on
 the person itself move as they do for any note. It creates no deal, no organization and no activity. It
-writes nothing into Jason. It creates a person only where you turn that on, and only for a message Jason sent
-([below](#creating-persons)).
+writes nothing into Jason. It creates a person only where you turn that on, and only for a message Jason sent, by any
+channel, at the person's email address ([below](#creating-persons)).
 
 **What leaves the machine** is requests to `api.pipedrive.com`. The person's email address is sent to Pipedrive in the
 query of the search request, as Pipedrive's own API asks: Pipedrive finds a person by address only through a search
@@ -88,11 +88,23 @@ in that release's `checksums.txt`, and the Jason you run installs the one its ow
 jason plugin install pipedrive
 ```
 
-**2. Give it the token.** Keep it out of `settings.json`: give it as a variable of the runtime's environment,
-`JASON_Plugins__Config__pipedrive__token`, and restart the runtime. Or set `PIPEDRIVE_API_TOKEN` in the runtime's
-environment and grant the plugin that variable (`--env PIPEDRIVE_API_TOKEN` below). The key `token` under
-`Plugins:Config:pipedrive` comes first, the variable after it. Why a secret stays out of `settings.json` is in
-[docs/plugins.md](../../docs/plugins.md), section 6 (`host.config`).
+**2. Give it the token.** Save it under the plugin's **Settings** on the Plugins page of Jason Desktop, or run, with
+your name:
+
+```sh
+jason plugin set-config pipedrive token --actor human:<Your name>
+```
+
+Both write the token to the settings file, `settings.json`, through the runtime, which loads the plugins again in the
+same act. `set-config` asks for the token without showing it, or reads it from standard input, and never takes it as an
+argument, so it stays out of your shell's history. In a terminal whose input is not the console, Git Bash's own window
+(mintty) or `ssh` without `-t`, it asks for nothing and seems to hang: there pipe the token in or read it from a file of
+your own, `jason plugin set-config pipedrive token --actor human:<Your name> < token.txt`, and delete the file afterwards.
+To keep the token out of `settings.json`, give it instead as a variable of the runtime's environment,
+`JASON_Plugins__Config__pipedrive__token`, and restart the runtime; or set `PIPEDRIVE_API_TOKEN` in the runtime's environment and grant
+the plugin that variable (`--env PIPEDRIVE_API_TOKEN` below). The key `token` under `Plugins:Config:pipedrive` comes first, the variable after
+it. Why a secret may be kept out of `settings.json` is in [docs/plugins.md](../../docs/plugins.md), section 6
+(`host.config`).
 
 **3. Grant it what it asks for**, each with your name:
 
@@ -179,6 +191,12 @@ message of Jason's has just made, since these kinds look only through the search
 again: rewind its kind to that line once the person shows. A bounce makes no person itself, but it is about a message
 Jason sent, and that message's own line creates the person: where creating was on when the send was read, an address that
 bounced has a person, with the send's note on it.
+
+**A message of any channel creates the person.** A person is made for a message Jason sent by any channel, a LinkedIn
+step's as much as an email's, and it is made at the person's email address as Jason holds it, which that message may not
+have gone to. A person made this way carries no note of an earlier opt-out: an opt-out about an address Pipedrive held no
+person for was skipped, and Jason's do-not-contact register is kept per channel, so a person whose email address is on
+it may still be sent a step of another channel, and that step may make the Pipedrive person.
 
 **Bringing in earlier sends.** Sends from before you turned creating on made no person. To bring them in, do both steps,
 in this order:

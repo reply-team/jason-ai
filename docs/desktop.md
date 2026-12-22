@@ -933,7 +933,9 @@ and a refusal is said in the command's own words. Removing asks first, and the p
 stay in the settings file, as the command leaves them.
 
 The window writes no plugin's setting itself (the Reply account's card writes one grant, above): a value you type reaches the settings file only through the runtime, which
-writes it and loads the plugins again in the same act, and a secret is never shown again once saved. What you did by
+writes it and loads the plugins again in the same act, and a secret is never shown again once saved. A setting saved on
+the page, a secret among them, is written to the settings file, `settings.json`; a secret that is to stay out of that
+file is given as a variable of the runtime's environment instead ([plugins.md](plugins.md#hostconfig)). What you did by
 hand keeps working, since the page and the commands read and write the same file.
 
 ## The chat

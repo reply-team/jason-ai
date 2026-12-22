@@ -137,10 +137,26 @@ public static class NotificationCommands
             throw new UsageException("Give the binding with --binding or --binding-file, not both.");
         }
 
-        return file is not null
-            ? await RequestBody.FromFileAsync(env, "--binding-file", file, arrayProperty: null, cancellationToken).ConfigureAwait(false)
-            : VerbOptions.Object(inline, "--binding");
+        if (file is not null)
+        {
+            return await RequestBody.FromFileAsync(env, "--binding-file", file, arrayProperty: null, cancellationToken).ConfigureAwait(false);
+        }
+
+        try
+        {
+            return VerbOptions.Object(inline, "--binding");
+        }
+        catch (UsageException refused)
+        {
+            // Windows PowerShell 5.1 takes the inner double quotes out of a native command's argument, so a binding typed
+            // inline there arrives as text that is no JSON; a file carries it past any shell's quoting.
+            throw new UsageException(refused.Message + " " + BindingFromAFile);
+        }
     }
+
+    private const string BindingFromAFile =
+        "A shell that takes the quotes out of an argument, Windows PowerShell 5.1 among them, leaves text that is not one: "
+        + "give the binding from a file with --binding-file <path>, or - for standard input.";
 
     /// <summary>Enable and disable take the same things and differ only in which operation they call.</summary>
     private static Command Switch(CliEnvironment env, Option<string?> actor, string verb, string description, string operation)

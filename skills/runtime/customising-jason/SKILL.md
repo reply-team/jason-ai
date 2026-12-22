@@ -216,7 +216,11 @@ may write that key under `Plugins:Config:<id>` in the settings file themselves, 
 next `jason plugin reload`, as `docs/plugins.md` §4 says; it stays their edit, never yours.
 
 **A secret is the person's own to type.** Tell the person to run `jason plugin set-config <id> <key> --actor human:<Name>`
-in a terminal of their own: it asks for the value and does not show it as they type. A plugin's guide may name a
+in a terminal of their own: it asks for the value and does not show it as they type. In a terminal whose input is not
+the console, Git Bash's own window (mintty) or `ssh` without `-t`, the verb shows no prompt and reads standard input to
+its end while the terminal shows what is typed, so it seems to hang: there the value is piped in or read from a file of
+the person's own, `jason plugin set-config <id> <key> --actor human:<Name> < value.txt`, as the verb's `--help` says,
+and the file is deleted afterwards. A plugin's guide may name a
 variable that holds the secret instead; tell them its name and where to set it. Let them do it: never ask them to paste a
 secret into the chat, and never write one into a package, a role file, a command you run or a file of Jason's.
 

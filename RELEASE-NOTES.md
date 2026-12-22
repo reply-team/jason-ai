@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.4
+# Jason 0.52.5-rc.5
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -41,10 +41,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **What Jason did lands on the HubSpot contact.** A new plugin of Jason's own, `hubspot`, adds one note to the HubSpot
   contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as soon as
   Jason writes the fact down. It writes facts and classification, never a reply's text. It changes no field a person set
-  and deletes nothing in HubSpot. With `create_contacts` on, it creates a contact only for a message Jason sent; a bounce,
-  a reply, a verdict or a send read from the account's events about an address HubSpot does not hold is skipped. In a
-  campaign whose messages a provider's own sequence sends, creating makes no contact, since those steps are read only as
-  events. The contact is found by the person's email address, which travels only in the body of HubSpot's requests, the
+  and deletes nothing in HubSpot. With `create_contacts` on, it creates a contact only for a message Jason sent, by any
+  channel, and makes it at the person's email address, with no note of an earlier opt-out; a bounce, a reply, a verdict
+  or a send read from the account's events about an address HubSpot does not hold is skipped. In a campaign whose
+  messages a provider's own sequence sends, creating makes no contact, since those steps are read only as events. The contact is found by the person's email address, which travels only in the body of HubSpot's requests, the
   lookup and, where creating is on, the creation, never in a request's path or a log line. A fact handed to the plugin
   again, after a restart, a retry or a rewind, finds its note and writes no second, except in the few cases its README
   lists, such as within moments of the first, before HubSpot's search shows it. Notes are read 100 to a page, and the
@@ -52,8 +52,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   lowered `Plugins:Limits:MaxMemoryMb` below 512 refuses the package until the ceiling is raised or the package removed,
   as its README says. A read of the person whose answer was lost is tried again. A token that stops working, or
   HubSpot's daily limit, leaves the lines in between unwritten until you rewind them, and the README says how. The
-  release publishes its package, and `jason plugin install hubspot` places it; it takes one HubSpot token, given in the
-  runtime's environment rather than in `settings.json`. Its README lists what HubSpot's published documentation leaves
+  release publishes its package, and `jason plugin install hubspot` places it; it takes one HubSpot token, saved on the
+  Plugins page or given with `jason plugin set-config hubspot token`, both of which write it to `settings.json`, or given
+  as a variable of the runtime's environment to keep it out of that file. Its README lists what HubSpot's published documentation leaves
   open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
 - **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
@@ -82,8 +83,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
   Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
   soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes no field a
-  person set, deletes nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, and
-  only where you turn `create_persons` on, so in a campaign whose messages a provider's own sequence sends, creating
+  person set, deletes nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, by any
+  channel, at the person's email address and with no note of an earlier opt-out, and only where you turn `create_persons`
+  on, so in a campaign whose messages a provider's own sequence sends, creating
   makes no person, since those steps are read only as events. The person is found by an exact search for the email address, which Pipedrive's API takes in the
   search's query, so the address is sent to Pipedrive there; it is in no log line, failure or envelope of Jason's, and the
   token travels in a header, never in a URL. Where several persons hold the address, the note goes to the one with the
@@ -96,8 +98,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   hundred persons were added meanwhile. A create whose answer was lost is not tried again: it ends saying so, for you to
   look in Pipedrive and rewind. A read of the person whose answer was lost is tried again. A token that stops working, or the company's daily budget of requests, leaves the lines in between
   unwritten until you rewind them, and the README says how. The release publishes its package, and
-  `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
-  rather than in `settings.json`. Its README lists what Pipedrive's documentation leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
+  `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, saved on the
+  Plugins page or given with `jason plugin set-config pipedrive token`, both of which write it to `settings.json`, or
+  given as a variable of the runtime's environment to keep it out of that file. Its README lists what Pipedrive's documentation leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
   chain, HubSpot first unless `Subscriptions:Order` says otherwise, so a line the first one fails is withheld from the
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
@@ -125,7 +128,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **A notification plugin is named, and any channel is tested, from the command line.**
   `jason notification name <id> --binding '<json>' --actor human:<Name>` names an installed notification plugin as a
   channel with the binding that says where it delivers, in force at once with no restart; the binding is checked first
-  as a notification would check it, and one that would not be tried is refused with nothing written.
+  as a notification would check it, and one that would not be tried is refused with nothing written. In Windows
+  PowerShell 5.1, which takes the double quotes out of the JSON, give the binding from a file with `--binding-file <path>`;
+  the refusal of a binding that is not JSON says so.
   `jason notification test <channel> --actor human:<Name>` sends one channel, the toast or a named plugin, a test now
   and says what it did: delivered, or failed with the code and the detail. A test counts toward nothing. The journal records
   each act by a kind of its own, `notification_channel_named`, by the names of the binding's properties the plugin
@@ -133,7 +138,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
   missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.1,
-  Telegram and Microsoft Teams to 1.1.2, Pushover, Discord, the Resend email plugin, HubSpot and Pipedrive to 1.1.3, the journal
+  Telegram and Microsoft Teams to 1.1.2, Pushover, Discord and the Resend email plugin to 1.1.3, HubSpot and Pipedrive to 1.1.4, the journal
   forwarder to 1.12.2 and Reply to 0.21.1. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
@@ -218,6 +223,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   it is by every one of these, and an edited Telegram, ntfy or Slack keeps the fault this release mends;
   `jason update apply` and `jason plugin update` say so of it. `jason plugin install <id> --replace` puts this release's
   package in its place and drops your edit. No setting is entered again, and your settings stay as they are.
+- **A plugin you installed after the update is taken off before going back to 0.52.4**, with `jason plugin remove <id>`:
+  `jason update rollback` puts back only the packages the update replaced, and 0.52.4 refuses every package of this
+  release, so with one left in place the runtime you went back to loads no plugin at all, Reply's included
+  ([Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md)).
 - **The six new plugins are not placed for you.** Place one with `jason plugin install <id>`: `discord`, `hubspot`,
   `pushover`, `teams`, `resend-email` or `pipedrive`.
 - **This version does not migrate the database.**
