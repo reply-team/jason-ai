@@ -459,12 +459,12 @@ test('HELD, then `jason runtime restart` in a terminal: the set-up runs in the o
     assert.deepEqual(placed(machine), placing, 'a set-up that is not held runs nothing');
 });
 
-test('the question says what runs, what Restart ends and what Later leaves, and its default ends nothing', () => {
+test('the question is short: what runs, what Restart does and what becomes of work in progress, and its default ends nothing', () => {
     const question = earlierRuntimeQuestion(`${before}+14315ba2`, after);
     assert.equal(question.message, 'Restart Jason’s runtime to finish the update to Jason 0.52.5?');
     assert.equal(
         question.detail,
-        'Jason’s runtime is still 0.52.4. Restart stops it and starts it again as 0.52.5: work in progress goes on or is tried again once it is back, and a send cut off before its answer came may wait for you to check it. Later leaves it running with the plugins it has, and nothing of 0.52.5 is set up until it is restarted.',
+        'Jason’s runtime is still 0.52.4. Restart stops it and starts it again as 0.52.5; work in progress goes on, is tried again or waits for you.',
     );
     assert.deepEqual(question.buttons, ['Restart', 'Later']);
     assert.deepEqual([question.defaultId, question.cancelId], [1, 1]);
@@ -482,7 +482,7 @@ test('after Later the update item is the deb’s restart, before the updater’s
     assert.deepEqual(menuItemOf({ step: 'idle' }, true, true, after), item);
     assert.deepEqual(menuItemOf({ step: 'offered', version: '0.52.6' }, true, true, after), item, 'one step at a time: this update is finished first');
     // The key's question says whose hand installed the version.
-    assert.equal(restartQuestion(after, 'darwin').detail, 'Jason and its runtime start again on the version you installed. That ends a running turn; other work in progress goes on or is tried again once it is back, and a send cut off before its answer came may wait for you to check it.');
+    assert.equal(restartQuestion(after, 'darwin').detail, 'Jason and its runtime start again on the version you installed. That ends a running turn; other work in progress goes on, is tried again or waits for you.');
     assert.match(restartQuestion(after, 'linux').detail, /and Jason starts again on the version your system installed\.$/);
     const foot = versionsDifferSentence(before, after, true, 'Cmd+Shift+D', false, true) ?? '';
     assert.match(foot, /^The runtime is 0\.52\.4 and this desktop carries 0\.52\.5,/);

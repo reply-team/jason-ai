@@ -66,13 +66,13 @@ export function earlierRuntimeDoor(
     };
 }
 
-/** Pure: the question, whose default ends nothing. */
+/** Pure: the question, short, whose default ends nothing; what Later leaves is the page's to say (`docs/desktop.md`, "Updating"). */
 export function earlierRuntimeQuestion(runtime: string, version: string): { type: 'question'; message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number } {
     const [from, to] = [bare(runtime), bare(version)];
     return {
         type: 'question',
         message: `Restart Jason’s runtime to finish the update to Jason ${to}?`,
-        detail: `Jason’s runtime is still ${from}. Restart stops it and starts it again as ${to}: ${workUnderWay}. Later leaves it running with the plugins it has, and nothing of ${to} is set up until it is restarted.`,
+        detail: `Jason’s runtime is still ${from}. Restart stops it and starts it again as ${to}; ${workUnderWay}.`,
         buttons: ['Restart', 'Later'],
         defaultId: 1,
         cancelId: 1,

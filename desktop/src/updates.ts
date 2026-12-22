@@ -329,7 +329,7 @@ export function runtimeBehind(running: string | null, runtime: { version: string
  * "Stopping and restarting"): the stop kills no agent's run, which reports to the next runtime or is tried again, and an act
  * at a provider whose answer was lost is settled by its operation's own rule, which may leave it to a person.
  */
-export const workUnderWay = 'work in progress goes on or is tried again once it is back, and a send cut off before its answer came may wait for you to check it';
+export const workUnderWay = 'work in progress goes on, is tried again or waits for you';
 
 /** The question the restart item's key asks first, as the install's does: the restart ends a running turn. On macOS the person put the version there. */
 export function restartQuestion(version: string, platform: NodeJS.Platform = 'linux'): { type: 'question'; message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number } {
