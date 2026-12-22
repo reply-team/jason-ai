@@ -105,10 +105,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
 - **A Plugins page takes a plugin from its installation to a working channel.** The console, in Jason Desktop and in a
-  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you. The
-  list shows each installed plugin with one state word, **Needs setup**, **Cannot deliver**, **Unavailable**, **Off** or
-  **Working**, those that wait on you first, a line saying what is left to do or what happened last, and one act: Set up,
-  Fix, Open, Turn on or Update. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
+  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you or
+  have an update. The page is one list, of every installed plugin, every package this release publishes and you have not
+  installed, and what the catalog says is coming soon, each with its description and its kind, with a search that
+  narrows it by every word typed and six filters with their counts above it (**Needs setup**, **Cannot deliver**,
+  **Update available**, **Working**, **Not installed**, **Coming soon**, all but the last ticked as you arrive), in fixed
+  groups, those that need you first. An installed plugin has one state word, **Needs setup**, **Cannot deliver**,
+  **Unavailable**, **Off** or **Working**, a line saying what is left to do or what happened last, one act (Fix, Set
+  up, Update or Open) and **Remove**. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
   value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
   all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel** and **Send a test**,
   and **Check**, what its last notification did, and for a subscriber what it writes: each kind with its last run and how
@@ -116,9 +120,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   confirmation that names the other plugins that kind's chain holds. A subscriber whose last run failed reads **Cannot
   deliver** with the failure's code, and a run the plugin skipped never reads `written`. Where a plugin may reach a host of
   your own, as Microsoft Teams, ntfy and the journal forwarder may, **Allow a host of your own** grants it from the page.
-  In Jason Desktop, **Install**, **Update**, **Update all** and **Remove** act on the packages this release publishes, and
-  the page offers those not installed yet and names some of the plugins still to come from the catalog; in a browser, each
-  package shows the command `jason plugin install <id>`. Every other act is a command a person or an agent could type, and
+  In Jason Desktop, **Install**, **Update**, **Update all** and **Remove** act on the packages this release publishes,
+  from each row; in a browser, each package not installed shows the command `jason plugin install <id>`. Every other act is a command a person or an agent could type, and
   the page runs it through the runtime in your name. The Connect panel's four plugin cards, for Slack, Telegram, ntfy
   and the journal forwarder, are replaced by one card with **Open Plugins**; what they had set up, the settings and the
   access, carries over and shows on the page as set, and only the journal forwarder, whose kinds of facts no card ever

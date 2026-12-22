@@ -201,8 +201,8 @@ agent's header instead, and the Feed by its own.
 - In the console's Live the sidebar draws the essentials:
   **Search**, whose box also opens with Ctrl K (⌘K on macOS) and finds every page, agent, chat and
   person; **Needs you**, with the number of approvals and questions waiting; the **Feed** under it; **Accounts**, where
-  an account is connected; **Plugins**, with the number of installed plugins that wait on you
-  ([ui.md](ui.md#plugins)); the two sections **Agents** and **Chats**, as the Demo draws them; and **Settings** alone at the foot. The pages it
+  an account is connected; **Plugins**, with the number of installed plugins that wait on you, by their state or for
+  an update the release publishes ([ui.md](ui.md#plugins)); the two sections **Agents** and **Chats**, as the Demo draws them; and **Settings** alone at the foot. The pages it
   does not draw keep their addresses and are found by **Search**; an agent opens on its **Chat** (in the desktop), **People**, **Inbox** and
   **Settings**, and **Settings** also holds **Models**, what Connect holds for the AI and its keys, and **Runtime**, what
   System holds. **Back**, at the left of Settings' head, and the Escape key, where no field, menu or dialog is using
@@ -904,9 +904,10 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 ## Plugins
 
 **Plugins** is a screen of the console's sidebar, after Accounts, where a plugin is set up from its installation to a
-working channel; [ui.md](ui.md#plugins) says what each part of it shows. It lists the plugins installed here with one
-state word each (**Needs setup**, **Cannot deliver**, **Unavailable**, **Off**, **Working**), those that wait on you
-first, and offers what the release publishes and is not installed yet. A plugin's own page takes a person through its
+working channel; [ui.md](ui.md#plugins) says what each part of it shows. It is one list, with a search and six filters
+above it, of the plugins installed here, each with one state word (**Needs setup**, **Cannot deliver**, **Unavailable**,
+**Off**, **Working**), of what the release publishes and is not installed yet, with **Install**, and of what the catalog
+says is coming soon, in fixed groups, those that wait on you first; every installed row has **Remove**. A plugin's own page takes a person through its
 **Settings**, the **Access** it asks for, for a notification plugin its channel and a **Check** with a test
 notification, and for a subscriber what it writes.
 
@@ -916,7 +917,7 @@ ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
 | On the page | The command |
 |---|---|
 | **Install**, **Update**, **Update all**, **Remove** | `jason plugin install <id>`, `jason plugin update [<id>]`, `jason plugin remove <id>` |
-| the catalog below the list | `jason plugin search` and `jason plugin info <id>` |
+| the rows not installed and coming soon, and their descriptions | `jason plugin search` and `jason plugin info <id>` |
 | **Save**, **Replace**, **Clear** on a setting | `jason plugin set-config <id> <key>` and `jason plugin unset-config <id> <key>` |
 | **Allow**, **Take back**, **Allow all**, **Take back all** | `jason plugin grant` and `jason plugin revoke`, the last two for `*` and for each kind allowed by itself |
 | **Allow a host of your own**, where the manifest says `any_granted_host` | `jason plugin grant <id> --http <host>`, the host as typed |
