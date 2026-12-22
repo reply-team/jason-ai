@@ -1728,18 +1728,19 @@ writes only files of its own, its log, its records and the chat's instructions.
     not ready;
   - Install and Update on the Plugins page, and an act on a Reply card that would place the Reply plugin, place nothing and
     answer that the restart comes first, and the Command Line item offers no Put Back;
-  - do not run `jason plugin install` or `jason plugin update`, and let no agent run them, the window's own chat included:
-    they place the new version's packages, which the earlier runtime may refuse. If one was run, `jason runtime restart`
-    mends it.
+  - do not run `jason plugin install`, `jason plugin update` or `jason update apply --finish`, and let no agent run them,
+    the window's own chat included: they place the new version's packages, which the earlier runtime may refuse. If one was
+    run, `jason runtime restart` mends it.
 - **`jason runtime restart`** in a terminal does it by hand: the runtime starts on the new version with the plugins it
   finds, and the open window finishes the update once it sees that runtime and then loads the new version's page; with no
   window open, Jason finishes it the next time it starts. So it is where the earlier runtime ends by itself or with the
-  computer: the one started next is the new version's.
+  computer: the one started next is the new version's. The new page opens without what you typed in a chat and did not
+  send, and without a message waiting for the turn's end; a turn that is running goes on.
 
 A runtime that does not stop is left as it is, nothing is set up, and Jason says why. Jason asks in the demo too, since
 the set-up runs there. It asks only about a runtime started from this application's own `jason`, by the application, at
 login or in a terminal, that answers and is older than the application. Where such a runtime does not answer, Jason sets
-nothing up and asks nothing, and a notification and the update item offer the restart. For a newer one and one of the same
+nothing up and asks nothing, and in Live a notification and the update item offer the restart. For a newer one and one of the same
 version the start goes on as it always did. So it does for one started from another file, a second Jason.app's say, which
 is left running: where it is older it may refuse the new plugin packages placed under it, and those plugins do not run
 until `jason runtime restart`. A start your computer made at sign-in, whose window stays in the tray, asks nothing: in
