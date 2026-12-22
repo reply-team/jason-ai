@@ -904,11 +904,13 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 ## Plugins
 
 **Plugins** is a screen of the console's sidebar, after Accounts, where a plugin is set up from its installation to a
-working channel; [ui.md](ui.md#plugins) says what each part of it shows. It lists the plugins installed here with one
-state word each (**Needs setup**, **Cannot deliver**, **Unavailable**, **Off**, **Working**), in that order, and offers
-what the release publishes and is not installed yet. A plugin's own page takes a person through its **Settings**, the
-**Access** it asks for, for a notification plugin its channel and a **Check** with a test notification, and for a
-subscriber what it writes.
+working channel; [ui.md](ui.md#plugins) says what each part of it shows. It is one list, with a search and six filters
+above it, of the plugins installed here, each with one state word (**Needs setup**, **Cannot deliver**, **Unavailable**,
+**Off**, **Working**), of what the release publishes and is not installed yet, with **Install**, and of what the catalog
+says is coming soon, in fixed groups, those that wait on you first; every installed row has **Remove**. Beside the search, **Find a plugin in a new chat** makes the chat for picking a
+plugin, where Jason Desktop takes one ([Conversations](#conversations)). A plugin's own page takes a person through its
+**Settings**, the **Access** it asks for, for a notification plugin its channel and a **Check** with a test
+notification, and for a subscriber what it writes.
 
 Every act on it is a command a person or an agent could type, and none is the desktop's own; the table maps the main
 ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
@@ -916,7 +918,7 @@ ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
 | On the page | The command |
 |---|---|
 | **Install**, **Update**, **Update all**, **Remove** | `jason plugin install <id>`, `jason plugin update [<id>]`, `jason plugin remove <id>` |
-| the catalog below the list | `jason plugin search` and `jason plugin info <id>` |
+| the rows not installed and coming soon, and their descriptions | `jason plugin search` and `jason plugin info <id>` |
 | **Save**, **Replace**, **Clear** on a setting | `jason plugin set-config <id> <key>` and `jason plugin unset-config <id> <key>` |
 | **Allow**, **Take back**, **Allow all**, **Take back all** | `jason plugin grant` and `jason plugin revoke`, the last two for `*` and for each kind allowed by itself |
 | **Allow a host of your own**, where the manifest says `any_granted_host` | `jason plugin grant <id> --http <host>`, the host as typed |
@@ -1068,7 +1070,7 @@ made at your first message or choice in it: opening its Chat, by a link, a reloa
 nothing. The window opens on Start, and a set-up chat is made when you send from it: what you send there asks for an
 agent, and the AI sets one up at once. A chat the plus over **Chats** makes is a plain chat about no agent: the AI there
 answers what you ask, may speak of any agent, and offers to make none; it makes one only when you ask it to.
-**Find a plugin in a new chat**, on the [Plugins](#plugins) page, makes a chat about no agent that opens with a line
+**Find a plugin in a new chat**, on the [Plugins](#plugins) page, makes the chat for picking a plugin, which opens with a line
 asking what you want Jason to work with: the AI there looks through the plugin catalog, offers a plugin that does it in
 one sentence with its state, installs one only on your yes, and offers to make no agent. A Jason Desktop of an earlier
 version shows no such button. A set-up chat whose turn made exactly one campaign becomes that

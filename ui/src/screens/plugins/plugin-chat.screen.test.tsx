@@ -119,6 +119,25 @@ describe('the chat for finding a plugin', () => {
         await waitFor(() => expect(screen.queryByRole('heading', { name: opening })).toBeNull());
     });
 
+    it('stands on the search’s line, after the field, and a search that finds nothing names it', async () => {
+        inDesktop();
+        const plugins = await openPlugins();
+        const tools = plugins.querySelector<HTMLElement>('.pl-tools')!;
+        expect([...tools.children].map((each) => each.className)).toEqual(['pl-search', 'pl-find']);
+        expect(
+            within(tools.querySelector<HTMLElement>('.pl-find')!).getByRole('button', {
+                name: 'Find a plugin in a new chat',
+            }),
+        ).toBeTruthy();
+        const search = within(tools).getByRole('searchbox', { name: 'Search plugins' });
+        fireEvent.input(search, { target: { value: 'mattermost' } });
+        await waitFor(() =>
+            expect((page().textContent ?? '').replace(/\s+/g, ' ')).toContain(
+                'No plugin matches “mattermost”. Find a plugin in a new chat, and Jason suggests one for what you need.',
+            ),
+        );
+    });
+
     it('is not offered by a desktop of an earlier version, whose seam names no word of beginning', async () => {
         const desktop = chatDesktop();
         delete (desktop.chat as Partial<JasonDesktop['chat']>).begins;
@@ -126,6 +145,13 @@ describe('the chat for finding a plugin', () => {
         const plugins = await openPlugins();
         expect(within(plugins).queryByRole('button', { name: 'Find a plugin in a new chat' })).toBeNull();
         expect(within(plugins).queryByText('Tell Jason what you need and it suggests a plugin.')).toBeNull();
+        // Its place stays empty, and a search that finds nothing names no button.
+        expect(plugins.querySelector('.pl-find')!.children).toHaveLength(0);
+        fireEvent.input(within(plugins).getByRole('searchbox', { name: 'Search plugins' }), {
+            target: { value: 'mattermost' },
+        });
+        await waitFor(() => expect(plugins.textContent).toContain('No plugin matches “mattermost”.'));
+        expect(plugins.textContent).not.toContain('Find a plugin in a new chat');
     });
 
     it('is not offered by a desktop whose words of beginning do not name it', async () => {

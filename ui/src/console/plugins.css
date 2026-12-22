@@ -98,7 +98,7 @@
     text-decoration: underline;
 }
 
-/* A link that widens a section (See all, See the whole catalog), set in from the card's edge. */
+/* A link that widens a section (See all), set in from the card's edge. */
 .jc-console .harness .plugins-page .pl-card > .pl-link {
     display: block;
     margin: 10px 16px 14px;
@@ -147,41 +147,142 @@
     color: var(--mute);
 }
 
-/* The list: one row per plugin, its name, its state word and one line, and its one act. */
+/* The list's tools: the search, beside it the place of the button that begins a chat to find a plugin, and under them
+   the filters, each with its count, and the acts on every plugin. */
+.jc-console .harness .plugins-page .pl-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+.jc-console .harness .plugins-page .pl-search {
+    flex: 1 1 340px;
+    max-width: 520px;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-search .inp {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 40px;
+}
+.jc-console .harness .plugins-page .pl-find:empty {
+    display: none;
+}
+.jc-console .harness .plugins-page .pl-filterline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+}
+.jc-console .harness .plugins-page .pl-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: center;
+    flex: 1 1 520px;
+    min-width: 0;
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.jc-console .harness .plugins-page .pl-filter input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--teal);
+}
+.jc-console .harness .plugins-page .pl-count {
+    color: var(--mute);
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page .pl-filterline > .pl-acts {
+    margin-left: auto;
+}
+
+/* The list: one framed sheet, a thin caption over each group, one row per plugin on one grid: its mark, name and
+   description, its kind, its state word and one line, then its acts in three columns of their own. The main act has one
+   width in every row, wide enough for its longest word in any language, and the quiet Update and Remove a column each
+   after it, so the main act's edges are the same in every row whether a row has them or not. In a narrow list the row's
+   text goes above its acts, which keep their columns, left-aligned. */
+.jc-console .harness .plugins-page .pl-list {
+    container: plugins-list / inline-size;
+}
+.jc-console .harness .plugins-page .pl-group {
+    margin: 0;
+    padding: 8px 16px;
+    background: var(--panel-2);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mute);
+}
+.jc-console .harness .plugins-page .pl-rows + .pl-group {
+    border-top: 1px solid var(--line);
+}
 .jc-console .harness .plugins-page .pl-rows {
     list-style: none;
     margin: 0;
     padding: 0;
 }
 .jc-console .harness .plugins-page .pl-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 16px;
+    --pl-act: 8.5rem;
+    --pl-quiet: 5.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 11fr) minmax(0, 23fr) var(--pl-act) var(--pl-quiet) var(--pl-quiet);
+    gap: 10px 12px;
     align-items: center;
-    padding: 14px 16px;
+    padding: 12px 16px;
     border-top: 1px solid var(--line);
 }
-.jc-console .harness .plugins-page .pl-row[data-state='needs_setup'] {
-    background: color-mix(in srgb, var(--amber-2) 55%, var(--panel));
-}
-.jc-console .harness .plugins-page .pl-row[data-state='cannot_deliver'],
-.jc-console .harness .plugins-page .pl-row[data-state='unavailable'] {
-    background: color-mix(in srgb, var(--red-2) 55%, var(--panel));
-}
 .jc-console .harness .plugins-page .pl-who {
-    flex: 1 1 240px;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.jc-console .harness .plugins-page .pl-mark {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
 }
 .jc-console .harness .plugins-page .pl-name {
     font-weight: 600;
 }
 .jc-console .harness .plugins-page .pl-name .pl-link {
-    color: var(--ink);
     font-weight: 600;
     text-align: left;
 }
+/* One line under the name, cut with an ellipsis where the text is longer; its whole text is the element's title. */
+.jc-console .harness .plugins-page .pl-desc {
+    color: var(--mute);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jc-console .harness .plugins-page .pl-kind {
+    min-width: 0;
+    color: var(--mute);
+    font-size: 12px;
+}
 .jc-console .harness .plugins-page .pl-what {
-    flex: 2 1 280px;
     min-width: 0;
 }
 .jc-console .harness .plugins-page .pl-what .pillc + .pillc {
@@ -197,28 +298,62 @@
 .jc-console .harness .plugins-page .pl-row[data-state='unavailable'] .pl-line {
     color: var(--ink);
 }
+.jc-console .harness .plugins-page .pl-act-main .btn {
+    width: 100%;
+    box-sizing: border-box;
+}
+.jc-console .harness .plugins-page .pl-act-command {
+    grid-column: 4 / -1;
+}
+.jc-console .harness .plugins-page .pl-act-command > .pl-line {
+    margin-top: 0;
+}
+.jc-console .harness .plugins-page .pl-row > .pl-confirm {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+@container plugins-list (max-width: 640px) {
+    .jc-console .harness .plugins-page .pl-row {
+        grid-template-columns: var(--pl-act) var(--pl-quiet) var(--pl-quiet) minmax(0, 1fr);
+    }
+    .jc-console .harness .plugins-page .pl-who,
+    .jc-console .harness .plugins-page .pl-kind,
+    .jc-console .harness .plugins-page .pl-what,
+    .jc-console .harness .plugins-page .pl-act-command {
+        grid-column: 1 / -1;
+    }
+}
+/* A quiet act: Remove on every installed row, Update beside the act of a row that waits on the person. */
+.jc-console .harness .plugins-page .pl-quiet {
+    border: 0;
+    background: none;
+    border-radius: 7px;
+    padding: 6px 8px;
+    min-height: 32px;
+    color: var(--mute);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.jc-console .harness .plugins-page .pl-quiet:hover {
+    color: var(--ink);
+    background: var(--panel-2);
+}
+.jc-console .harness .plugins-page .pl-quiet[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
 .jc-console .harness .plugins-page .pillc.amber {
     border-color: var(--note-am-line);
 }
-
-/* The catalog: a tile per package the release publishes and this installation has not installed. */
-.jc-console .harness .plugins-page .pl-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 12px;
-    padding: 14px 16px;
+.jc-console .harness .plugins-page .pl-list > .pl-soon {
+    padding: 12px 16px;
     border-top: 1px solid var(--line);
 }
-.jc-console .harness .plugins-page .pl-tile {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-.jc-console .harness .plugins-page .pl-soon {
-    padding: 0 16px 14px;
+.jc-console .harness .plugins-page .pl-list > .pl-soon:first-child {
+    border-top: 0;
 }
 
 /* A line of a section: what it is on the left, its state and its act on the right. */
@@ -239,9 +374,6 @@
 .jc-console .harness .plugins-page .pl-wrap {
     min-width: 0;
     overflow-wrap: anywhere;
-}
-.jc-console .harness .plugins-page .pl-row > .btn {
-    flex: none;
 }
 /* A setting's field and its Save: on one line, the field taking the room left and Save keeping its own width; in a narrow
    window the row puts them under the setting's name, still together. */
