@@ -227,6 +227,12 @@ export interface DesktopConversation {
      * (`chat.createAgent`): while it is empty, its chat asks Start's question. Absent from an earlier desktop.
      */
     madeAtClick?: true;
+    /**
+     * Present, and true, for a conversation about no campaign begun from the Plugins page (`chat.create` with the word
+     * `plugin`), which the desktop's header says was begun to find a plugin: while it is empty, its chat draws the line that
+     * asks what the person wants Jason to work with. Absent from an earlier desktop.
+     */
+    forPlugin?: true;
 }
 
 /** What `chat.createAgent` answers: the agent's conversation, kept, and its campaign as the runtime made it. */
@@ -1142,10 +1148,17 @@ export interface JasonDesktop {
         /**
          * A conversation to start in: with a campaign, that campaign's own conversation, found or made with its name;
          * without one, a new chat about no campaign: with `begun` the word `start`, one begun from Start's box, which its
-         * header says is where a campaign is set up; without it, the Chats plus's plain chat about no agent. A
-         * conversation newly made is in Full access, its `mode` saying so in this answer.
+         * header says is where a campaign is set up; with the word `plugin`, one begun from the Plugins page, which its
+         * header says was begun to find a plugin, and which only a desktop whose `begins` names that word takes; without
+         * it, the Chats plus's plain chat about no agent. A desktop drops a word it does not take and makes that plain chat.
+         * A conversation newly made is in Full access, its `mode` saying so in this answer.
          */
-        create(campaignId?: string, begun?: 'start'): Promise<DesktopConversation | DesktopRefusal>;
+        create(campaignId?: string, begun?: 'start' | 'plugin'): Promise<DesktopConversation | DesktopRefusal>;
+        /**
+         * The words of beginning `create` takes, in the order they were added. A desktop of an earlier version has no such member
+         * and takes `start` alone, so the page offers a chat begun elsewhere only where this lists its word.
+         */
+        begins: readonly ('start' | 'plugin')[];
         /**
          * New GTM agent's click: the desktop makes a campaign in the default project, "New agent N" after the highest
          * number such a name carries, archived agents included, under the key `clickId` gives it, and its conversation,

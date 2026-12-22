@@ -120,6 +120,7 @@ test('the preload exposes window.jasonDesktop with exactly the seam, and nothing
             list: 'function',
             open: 'function',
             create: 'function',
+            begins: { 0: 'string', 1: 'string' },
             createAgent: 'function',
             remove: 'function',
             restart: 'function',
@@ -171,6 +172,12 @@ test('the preload exposes window.jasonDesktop with exactly the seam, and nothing
             onChanged: 'function',
         },
     });
+});
+
+test('the preload says which words of beginning its chat.create takes, so a page draws a button for a chat begun elsewhere only where this desktop marks it', () => {
+    const { exposed } = runPreload();
+    const seam = exposed.get('jasonDesktop') as { chat: { begins: unknown } };
+    assert.deepEqual(seam.chat.begins, ['start', 'plugin']);
 });
 
 test('a dropped file’s path is read in the preload for a page served over http alone: any other page is told none', () => {

@@ -74,6 +74,12 @@ export interface About {
      * of for the Feed or a campaign's conversation.
      */
     fromStart?: true;
+    /**
+     * Present, and true, for a conversation about no campaign begun from the Plugins page (`for_plugin` on its record): its
+     * header says it was begun to find a plugin and names the skill that offers one. Said nothing of beside `fromStart`,
+     * for the Feed or for a campaign's conversation.
+     */
+    forPlugin?: true;
     campaign: {
         id: string;
         /** As the runtime answered it, or null when it did not answer. */
@@ -324,6 +330,9 @@ function headerBody(about: About, account?: string | null): string {
     }
     if (campaign === null && about.fromStart === true) {
         return `${lead} This conversation is about no campaign yet: it is where a campaign is set up.`;
+    }
+    if (campaign === null && about.forPlugin === true) {
+        return `${lead} This conversation is about no campaign: the person began it from the Plugins page to find a plugin for something they want Jason to work with. Help them as the skill \`offering-a-plugin\` says, and install a plugin only on their yes to it.`;
     }
     if (campaign === null) {
         return `${lead} This conversation is a chat about no campaign, which the person's screen calls a chat about no agent.`;

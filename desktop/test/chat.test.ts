@@ -1345,7 +1345,7 @@ test('the instruction text holds the twenty-three rules in plain words, and name
     // and the hand-over after it is the desktop's, as before.
     assert.equal(
         rules[6],
-        "7. A conversation about no campaign that is not the Feed is of one of two kinds, and Jason's first paragraph says which. A chat about no agent, the one the Chats plus makes, is a plain chat: answer what the person asks, and do not offer to set one up, in your words or on a card. A conversation begun from Start, which Jason's first paragraph says is where a campaign is set up, asks for an agent, and so does a chat about no agent once the person asks you to make one: set it up as your skills say, and create at most one campaign in it; Jason then makes this conversation that campaign's, or asks the person which. In either you may speak of any campaign, as in the Feed, and rule 6 does not hold you to one. Before the first question of a set-up, read `jason campaign list`: where a draft's name or the audience its context holds matches what the person said, name that draft at once and fill it, and create no second one.",
+        "7. A conversation about no campaign that is not the Feed is of one of three kinds, and Jason's first paragraph says which. A chat about no agent, the one the Chats plus makes, is a plain chat: answer what the person asks, and do not offer to set one up, in your words or on a card. A conversation begun from the Plugins page, which Jason's first paragraph says was begun there to find a plugin, is about what the person wants Jason to work with: find and offer a plugin as the skill `offering-a-plugin` says, install one only on their yes to it, and do not offer to set up an agent, in your words or on a card. A conversation begun from Start, which Jason's first paragraph says is where a campaign is set up, asks for an agent, and so does either of the other two once the person asks you to make one: set it up as your skills say, and create at most one campaign in it; Jason then makes this conversation that campaign's, or asks the person which. In any of them you may speak of any campaign, as in the Feed, and rule 6 does not hold you to one. Before the first question of a set-up, read `jason campaign list`: where a draft's name or the audience its context holds matches what the person said, name that draft at once and fill it, and create no second one.",
     );
     // Both forms of handing content, exactly: a quoted here-document closed by EOF alone, and a file in the chat folder.
     assert.ok(rules[7]!.includes("For short content write `--file - <<'EOF'` with the quotes, then the body, then `EOF` alone on the last line and nothing after it."), rules[7]);
@@ -1611,6 +1611,33 @@ test('a conversation begun from Start\'s box is where an agent is set up, and on
     }
     const kept = new Map(readConversations(r.b.paths.conversations).kept.map((each) => [each.id, each.from_start]));
     assert.deepEqual([kept.get(begun), kept.get(plain), kept.get(other)], [true, undefined, undefined]);
+});
+
+test('a conversation begun from the Plugins page is for finding a plugin: its header names the skill, its record and its summary say so, and it sets up no agent', async (t) => {
+    const r = rig(t);
+    const made: string[] = [];
+    const found = await r.chat.made('found', undefined, 'plugin');
+    const plain = await r.chat.made('plain');
+    const begun = await r.chat.made('begun', undefined, 'start');
+    // The mark is for a chat about no campaign alone: a campaign's conversation named with the word takes none.
+    const agent = await r.chat.made('agent', 'cmp_01ABC', 'plugin');
+    made.push(found, plain, begun, agent);
+    const said: Record<string, string> = {};
+    for (const chatId of ['found', 'plain', 'begun', 'agent']) {
+        const before = r.hosts().length;
+        assert.deepEqual(doneOf(await r.turn(chatId, words, { host: 'claude' })), { kind: 'done', error: null });
+        said[chatId] = r.hosts()[before]?.stdin ?? '';
+    }
+    assert.match(said.found!, /This conversation is about no campaign: the person began it from the Plugins page to find a plugin for something they want Jason to work with\. Help them as the skill `offering-a-plugin` says, and install a plugin only on their yes to it\./);
+    assert.doesNotMatch(said.found!, /it is where a campaign is set up|calls a chat about no agent/);
+    for (const chatId of ['plain', 'begun', 'agent']) assert.doesNotMatch(said[chatId]!, /offering-a-plugin/, chatId);
+    const kept = new Map(readConversations(r.b.paths.conversations).kept.map((each) => [each.id, each]));
+    assert.deepEqual(
+        made.map((id) => [kept.get(id)?.for_plugin, kept.get(id)?.from_start]),
+        [[true, undefined], [undefined, undefined], [undefined, true], [undefined, undefined]],
+    );
+    const listed = new Map((await r.chat.list()).map((each) => [each.id, each.forPlugin]));
+    assert.deepEqual(made.map((id) => listed.get(id)), [true, undefined, undefined, undefined]);
 });
 
 test('without the instruction text in the application the turn still runs, no memory file is written, and the gap is said once', async (t) => {

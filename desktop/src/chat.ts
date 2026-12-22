@@ -208,6 +208,8 @@ export interface ConversationSummary {
     ownFolder?: true;
     /** Present, and true, for an agent's conversation made with its campaign at the click on New GTM agent. */
     madeAtClick?: true;
+    /** Present, and true, for a conversation about no campaign begun from the Plugins page to find a plugin. */
+    forPlugin?: true;
 }
 
 /** What a click on New GTM agent made: the agent's conversation, kept, and its campaign as the runtime made it. */
@@ -995,6 +997,7 @@ export class Chat {
             mode: this.#modeOf(conversation),
             ...(conversation.folder === 'own' ? { ownFolder: true as const } : {}),
             ...(conversation.made_at_click === true ? { madeAtClick: true as const } : {}),
+            ...(conversation.for_plugin === true ? { forPlugin: true as const } : {}),
         };
     }
 
@@ -1160,13 +1163,15 @@ export class Chat {
      * A conversation to start in: a new chat about no campaign when no campaign is named, else the campaign's
      * conversation, the one it has or a new one named after it. A chat about no campaign begun from Start's box, which
      * `begun` names by the one word `start`, is marked so (`from_start`), and its header says it is where a campaign is set
-     * up; any other chat about no campaign, the Chats plus's, is a chat about no agent, and anything else in `begun` is no
-     * mark. A new conversation is in Full access, works in a folder of its own, and is kept once its first turn has started.
+     * up; one begun from the Plugins page, by the word `plugin`, is marked so too (`for_plugin`), and its header says it
+     * was begun to find a plugin; any other chat about no campaign, the Chats plus's, is a chat about no agent, and
+     * anything else in `begun` is no mark. A new conversation is in Full access, works in a folder of its own, and is kept once its first turn has started.
      */
     async create(campaignId?: unknown, begun?: unknown): Promise<ConversationSummary> {
         if (campaignId === undefined || campaignId === null) {
             const made = this.#made(null, 'New chat');
             if (begun === 'start') made.from_start = true;
+            if (begun === 'plugin') made.for_plugin = true;
             return this.#summaryOf(made);
         }
         if (typeof campaignId !== 'string' || !campaignIdShape.test(campaignId)) throw new ChatRefused("That is not an agent's id.");
@@ -1961,7 +1966,7 @@ export class Chat {
         const replyTo = running.replyTo;
         const main = conversation.main === true;
         const setup = conversation.campaign_id === null && !main;
-        let about: About = main ? { main: true, campaign: null } : conversation.from_start === true ? { fromStart: true, campaign: null } : { campaign: null };
+        let about: About = main ? { main: true, campaign: null } : conversation.from_start === true ? { fromStart: true, campaign: null } : conversation.for_plugin === true ? { forPlugin: true, campaign: null } : { campaign: null };
         let added: string[] = [];
         let places: MemoryPlace[] = [];
         let before: Listed | null = null;

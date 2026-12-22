@@ -69,6 +69,9 @@ type PreloadIsTheSeam = [
     Holds<Equal<keyof DesktopPreload['openIn'], keyof JasonDesktop['openIn']>>,
     Holds<Equal<keyof DesktopPreload['pairing'], keyof JasonDesktop['pairing']>>,
     Holds<DesktopPreload extends JasonDesktop ? true : false>,
+    // The words of beginning the preload names are exactly the words `chat.create` is declared to take.
+    Holds<Equal<DesktopPreload['chat']['begins'][number], NonNullable<Parameters<JasonDesktop['chat']['create']>[1]>>>,
+    Holds<Equal<JasonDesktop['chat']['begins'][number], NonNullable<Parameters<JasonDesktop['chat']['create']>[1]>>>,
 ];
 
 /** The members of one part of the seam that the page calls and the desktop answers: each returns a promise. */

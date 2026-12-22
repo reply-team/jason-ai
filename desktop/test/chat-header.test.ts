@@ -24,6 +24,20 @@ test('a conversation begun from Start\'s box keeps the set-up sentence, and the 
     assert.equal(header({ ...campaign('Spring'), fromStart: true }), header(campaign('Spring')));
 });
 
+test('a conversation begun to find a plugin says so and names the skill that offers one, and the Feed\'s, a campaign\'s and Start\'s take no such mark', () => {
+    // The Plugins page's button begins it: the person wants Jason to work with something, and no set-up is asked for.
+    const said = header({ campaign: null, forPlugin: true });
+    assert.match(said, /^Jason, not the person, wrote this first paragraph\./);
+    assert.match(
+        said,
+        / This conversation is about no campaign: the person began it from the Plugins page to find a plugin for something they want Jason to work with\. Help them as the skill `offering-a-plugin` says, and install a plugin only on their yes to it\.$/,
+    );
+    assert.doesNotMatch(said, /no agent|where a campaign is set up|\n/);
+    assert.equal(header({ main: true, campaign: null, forPlugin: true }), header({ main: true, campaign: null }));
+    assert.equal(header({ ...campaign('Spring'), forPlugin: true }), header(campaign('Spring')));
+    assert.equal(header({ campaign: null, fromStart: true, forPlugin: true }), header({ campaign: null, fromStart: true }));
+});
+
 test('a chat about no campaign the Chats plus made is said to be a chat about no agent, in one paragraph of the desktop\'s words, and nothing in it sets one up', () => {
     const said = header({ campaign: null });
     assert.match(said, /^Jason, not the person, wrote this first paragraph\./);
