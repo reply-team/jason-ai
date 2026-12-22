@@ -56,9 +56,10 @@ test('a link opened over a page with an address leaves that page open, before th
     await expect.poll(async () => (await jason.uiTokens()).items.length).toBe(1);
     await expect(search).toHaveValue('half a name');
 
-    // The next call says the window is unpaired; the search typed is what makes one.
+    // The window says it is unpaired by itself once its stream is refused, or at its next call. An address of its own makes
+    // that call, and is where the page stands whichever of the two came first.
     await jason.uiRevoke('--all');
-    await search.fill('half a name more');
+    await page.evaluate(() => (location.hash = '#/people?q=half%20a%20name%20more'));
     await expect(page.getByText(/isn't paired/)).toBeVisible();
     await page.goto((await jason.uiPair()).url);
     await expect(search).toHaveValue('half a name more');
