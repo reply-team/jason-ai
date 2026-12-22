@@ -641,7 +641,12 @@ a newer package. A package not installed says it is in this version of Jason, an
 Above the list, a search field narrows it as you type: the text is cut into words, and a row stays when every word is
 found, case ignored, anywhere inside its name, its id, its description, its kind's word or the catalog's keywords for
 it; inside a group a row whose name or id holds a word comes before one found by the rest alone, and a search that leaves
-no row says so. Under it, six filters, each with its count over the whole list: **Needs setup**, **Cannot deliver**
+no row says so. On the same line, at its right, **Find a plugin in a new chat**, with "Tell Jason what you need and it
+suggests a plugin." under it, opens a new chat about no campaign, begun to find a plugin: Jason Desktop starts it with
+the word `plugin`, its turns tell the agent to offer one as the skill `offering-a-plugin` says and to install one only
+on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. It is drawn only where
+the desktop's seam names that word (`chat.begins`), so an earlier desktop and a browser tab draw none; where it is drawn,
+a search that leaves no row names it. Under it, six filters, each with its count over the whole list: **Needs setup**, **Cannot deliver**
 (Cannot deliver and Unavailable), **Update available** (an installed plugin the release publishes newer, whatever its
 state), **Working** (Working and Off, a row whose own word still says Off), **Not installed** and **Coming soon**. A row
 is shown when one ticked filter matches it and the search holds it. Each visit of the list starts with every filter

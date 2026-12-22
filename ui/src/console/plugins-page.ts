@@ -61,6 +61,7 @@ import {
     type PluginState,
     type Standing,
 } from './plugins-model';
+import { beginsForPlugin, pluginChatOffer } from './plugins-chat';
 import { packageActs, refused } from './plugins-seam';
 import { kindRuns, pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
 import { info } from '../shell/shell';
@@ -1202,7 +1203,7 @@ export function pluginsView(): Html {
                     value="${searched.value}"
                 />
             </div>
-            <div class="pl-find"></div>
+            <div class="pl-find">${pluginChatOffer()}</div>
         </div>
         <div class="pl-filterline">
             <div class="pl-filters" role="group" aria-label="${t('plugins.filters')}">
@@ -1252,9 +1253,14 @@ export function pluginsView(): Html {
                               ? null
                               : html`<p class="pl-soon" role="status">
                                     ${
-                                        words.length > 0
-                                            ? t('plugins.search.none', { text: searched.value.trim() })
-                                            : t('plugins.filters.none')
+                                        words.length === 0
+                                            ? t('plugins.filters.none')
+                                            : t(
+                                                  beginsForPlugin(here().desktop)
+                                                      ? 'plugins.search.noneChat'
+                                                      : 'plugins.search.none',
+                                                  { text: searched.value.trim() },
+                                              )
                                     }
                                 </p>`
                       }

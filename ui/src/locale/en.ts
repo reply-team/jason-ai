@@ -593,6 +593,10 @@ export const en = {
     'palette.words.plugins': 'integrations connections notifications crm install grant access',
     'plugins.title': 'Plugins',
     'plugins.lede': 'What Jason is connected to. Set up, update, install or remove a plugin from here.',
+    // The chat for finding a plugin (`console/plugins-chat.ts`), and its opening line in the empty chat.
+    'plugins.chat.act': 'Find a plugin in a new chat',
+    'plugins.chat.line': 'Tell Jason what you need and it suggests a plugin.',
+    'plugins.chat.opening': "Tell me what you want Jason to work with, and I'll find a plugin for it.",
     'plugins.reading': 'Reading the plugins…',
     'plugins.count': '{n} waiting on you',
     'plugins.kind.provider': 'Outreach',
@@ -609,6 +613,8 @@ export const en = {
     'plugins.search': 'Search plugins',
     'plugins.search.placeholder': 'Search plugins by name or what they do',
     'plugins.search.none': 'No plugin matches “{text}”.',
+    'plugins.search.noneChat':
+        'No plugin matches “{text}”. Find a plugin in a new chat, and Jason suggests one for what you need.',
     'plugins.filters': 'Show plugins that are',
     'plugins.filters.none': 'No plugin matches the filters ticked.',
     'plugins.filter.needsSetup': 'Needs setup',

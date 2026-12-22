@@ -107,6 +107,11 @@ export interface Chat {
      * while nothing is in it, it asks Start's question (`asksStart`).
      */
     madeAtClick?: true;
+    /**
+     * Present, and true, for a chat about no campaign the desktop says was begun from the Plugins page to find a plugin:
+     * while nothing is in it, it draws the line that asks what the person wants Jason to work with (`opensForPlugin`).
+     */
+    forPlugin?: true;
     /** The host the next turn runs on: a `DesktopHost.id`, or null when none that drives the chat was found. */
     host: string | null;
     /** The model the next turn names, as the host takes it; null for the host's own. */
@@ -250,6 +255,9 @@ export function fromRecord(record: DesktopConversationRecord, host: string | nul
         campaignId: record.campaignId,
         main: record.main === true,
         ...(record.madeAtClick === true && record.campaignId !== null ? { madeAtClick: true as const } : {}),
+        ...(record.forPlugin === true && record.campaignId === null && record.main !== true
+            ? { forPlugin: true as const }
+            : {}),
         entries: record.entries.map(entryOf),
         reopened: record.entries.length,
         dropped: record.dropped,
@@ -267,6 +275,13 @@ export function fromRecord(record: DesktopConversationRecord, host: string | nul
  */
 export const asksStart = (chat: Chat): boolean =>
     chat.madeAtClick === true && !chat.main && chat.entries.length === 0 && !chat.running && chat.waiting === null;
+
+/**
+ * Whether the chat draws the opening line of a chat begun to find a plugin in its place: one the desktop marked so, with
+ * nothing in it yet, no turn running and no message waiting. The line is the page's own, never a message of the person's.
+ */
+export const opensForPlugin = (chat: Chat): boolean =>
+    chat.forPlugin === true && !chat.main && chat.entries.length === 0 && !chat.running && chat.waiting === null;
 
 /** What the plan card sends, as the person's message, once the chat is in Ask first. */
 export const planGo = 'Go ahead with the plan in your last answer.';
