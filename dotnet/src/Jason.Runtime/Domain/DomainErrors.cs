@@ -614,8 +614,9 @@ public static class DomainErrors
 
     /// <summary>
     /// A binding <c>notification.name</c> was given that a notification would not be tried with, as the settings file would
-    /// hand it to the plugin — one that holds a property named like a credential, is too large, or does not satisfy the
-    /// plugin's own schema — said by the place and the reason, under the field <c>channel</c> with the word a notification's
+    /// hand it to the plugin — one that holds a property named like a credential, is too large, does not satisfy the
+    /// plugin's own schema, or names a destination none of the plugin's settings can be read for — said by the place and
+    /// the reason, under the field <c>channel</c> with the word a notification's
     /// line would carry, <c>binding_invalid</c>. Nothing is written. Not retryable: the binding changes first.
     /// </summary>
     public static DomainException NotificationBindingRefused(string channel, string? detail)
