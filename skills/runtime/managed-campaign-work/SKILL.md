@@ -423,6 +423,10 @@ name, a company, an email, a phone however it is spaced, a LinkedIn link, the va
 jason contact list --query "marta@"
 ```
 
+Somebody the person says is never to be written to goes on the do-not-contact register, on their word:
+`jason suppression add --channel email --value <the address>`. Jason's register takes one address or profile at a time;
+a whole company is kept out by leaving it out of the audience, or its people one by one.
+
 `contacts.json` is a JSON array of people, each with their channels:
 
 ```json
