@@ -51,6 +51,23 @@ public class OptOutRegisterTests
         Assert.Equal(ActorType.System, Actors.OptOut.Type);
     }
 
+    /// <summary>A contact's channel of the person's own is stopped by their opt-out with the rest: the runtime's entries are never refused for a channel's name.</summary>
+    [Fact]
+    public async Task An_opt_out_stops_a_channel_of_the_person_s_own_too()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var campaign = await CampaignAsync(db);
+        var contact = await ContactAsync(db, "cnt_01K52JR0000000000000000001", ("email", "marta@example.test"), ("telegram", "@marta"));
+
+        await Service(db).RecordAsync(Request(campaign, contact, ReplyNature.OptOut), Ct);
+
+        await using var fresh = database.Open();
+        Assert.Equal(
+            ["email marta@example.test", "telegram @marta"],
+            (await fresh.Suppressions.AsNoTracking().ToListAsync(Ct)).Select(s => $"{s.Channel} {s.Value}").Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task A_value_already_on_the_register_gets_no_second_entry_and_the_others_are_added()
     {

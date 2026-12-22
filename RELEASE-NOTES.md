@@ -221,6 +221,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `jason update apply` again, which would plan from the latest stable release and not from the candidate. The refusal now
   says that a candidate is installed by its own installer: on Windows `jason-desktop-windows-x64-setup.exe`, on macOS by
   replacing Jason.app with the one on its disk image. A refusal of a stable version keeps its advice.
+- **`jason suppression add` now refuses a channel that is none of email, phone, whatsapp and linkedin and that no contact
+  here has**, such as `domain`, since such an entry stopped nobody; a channel a contact here has is still taken, so a
+  script that puts its own channel on the register before the contacts must bring the contacts first. An earlier `domain`
+  entry stays listed and stops nobody: lift it with `jason suppression remove`.
 
 ## Upgrading from 0.52.4
 
