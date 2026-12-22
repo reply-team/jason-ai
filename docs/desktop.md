@@ -34,7 +34,7 @@ one of 0.49.0 or later that is already there, and moves the command line into it
 | System | File | Notes |
 | --- | --- | --- |
 | Windows on x64 | `jason-desktop-windows-x64-setup.exe` | Run it. It installs for your account, with no administrator rights. The installer, its uninstaller, `Jason.exe` and the `jason.exe` it carries are signed. |
-| macOS on Apple silicon | `jason-desktop-macos-arm64.dmg` | Open it and drag Jason into Applications, then open Jason from there: opened from the disk image itself, it sets nothing up and says to move it first. Signed, notarized and stapled. |
+| macOS on Apple silicon | `jason-desktop-macos-arm64.dmg` | Open it and drag Jason into Applications, then open Jason from there: opened from the disk image itself, it sets nothing up and says to move it first. Dragged over an older Jason, it asks to restart the runtime when it opens, even if Jason's window was closed, since the runtime goes on in the background ([Updating](#updating)); `jason runtime restart` does it by hand. Signed, notarized and stapled. |
 | macOS on Intel | `jason-desktop-macos-x64.dmg` | The same, with an Intel `jason`. It is built and signed like the Apple silicon one, and the test suite does not run on an Intel Mac. A `jason` carried by the Intel application is updated through the application's own updater, which `jason update apply` there hands the update to, as on Apple silicon. |
 | Linux on x64, Debian and Ubuntu | `jason-desktop-linux-x64.deb` | `sudo apt install ./jason-desktop-linux-x64.deb`. It installs to `/opt/Jason`, puts Jason in the applications menu and `jason` in every terminal (`/usr/bin/jason`), and adds Jason's apt repository, so its updates come with the system's. This is the package to take on Ubuntu 24.04 and later. Not signed. |
 | Linux on x64, any | `jason-desktop-linux-x64.AppImage` | Make it executable and run it from where you keep it; the install line puts it at `~/Applications/jason-desktop-linux-x64.AppImage` with a menu entry. It updates itself. Not signed. |
@@ -65,8 +65,9 @@ started as its child. It places the release's UI with `jason ui install` when th
 carries and no UI is served, deploys the role skills (`jason skills install --roles-only`) and the chat's skills from the
 package it carries, once for each desktop version, and the role skills again at a start where `jason status` finds no
 readable record of their deployment, as after `jason uninstall` kept the data, deploys the Reply skills when you sign in to Reply on a card, and again at a start that finds them unrecorded while any profile of the Reply CLI is signed in, and loads the link `jason ui pair` prints. When the runtime is another version, the UI it
-serves is loaded as it is and the window says the versions differ: it names the desktop's own update where that runtime
-is the one the application carries, and `jason update` otherwise.
+serves is loaded as it is and the window says the versions differ: it names the desktop's own update (on the deb, the
+system's) where that runtime is newer than the application; where it is older, `jason runtime restart` where it runs from
+the `jason` the application carries (on the deb and on a Mac, beside the restart item), and `jason update` where it is another installation's.
 
 **The agents' roles run on the AI the chat runs on.** An installation starts with no execution profile, and with none no
 AI role can run. In Live, once the runtime is up at a start, and as each chat turn starts until one look has settled it

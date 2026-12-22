@@ -496,7 +496,7 @@ test('after Later the update item is the deb’s restart, before the updater’s
 test('main asks on macOS alone, in an installed build, on the window it shows, and the held set-up runs once the runtime is this version’s', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const factory = main.slice(main.indexOf('function makeMachineSetup('), main.indexOf('\n}\n', main.indexOf('function makeMachineSetup(')));
-    assert.ok(factory.includes("...(process.platform === 'darwin' ? { earlier: earlierRuntimeDoor(ownRuntimeDeps(process.platform, executable, desktopPaths(runOn.person).runFile, cli), version, { ask: askRestart, refused: (why) => dialog.showErrorBox(windowTitle, why) }) } : {}),"), factory);
+    assert.ok(factory.includes("...(process.platform === 'darwin' ? { earlier: earlierRuntimeDoor(ownRuntimeDeps(process.platform, executable, desktopPaths(runOn.person).runFile, cli), bundleVersion(bundle), { ask: askRestart, refused: (why) => dialog.showErrorBox(windowTitle, why) }) } : {}),"), factory);
     // The one stop of the window's that leaves the note of an owed start is this one, made inside the door.
     assert.equal(main.includes('startOwed: true'), false);
     const ask = main.slice(main.indexOf('async function askRestart('), main.indexOf('\n}\n', main.indexOf('async function askRestart(')));

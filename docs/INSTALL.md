@@ -430,7 +430,9 @@ Command Line item says to move Jason first. From its place, the application's fi
 `jason install` it carries, which puts `jason` in the terminal and Jason's skills for Claude Code and Codex, where each
 is found, and its Command Line item says what that placed
 ([desktop.md](desktop.md#the-command-line-and-the-login-items)); the Windows installer runs it too, at every install
-and update. The Windows and macOS packages are signed.
+and update. On macOS Jason's runtime goes on in the background, also when its window is closed. So after a new
+Jason is dragged over the old one, its first start asks to restart that runtime, and sets nothing up before you say so;
+`jason runtime restart` does it by hand ([desktop.md](desktop.md#updating)). The Windows and macOS packages are signed.
 
 On Linux it is the installation too, which the install script above installs: the deb where there is apt, the
 AppImage elsewhere. Each is also one download, `jason-desktop-linux-x64.deb` (`sudo apt install

@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.5
+
+Words only. The README says when a message Jason sent gets its note: once a read of the send's status finds it sent. A message sent straight away gets none until a role or a person asks for that read, with the command that does it and its form for Windows PowerShell 5.1, or until Jason makes one after a bounce; one scheduled for a set time is checked about 15 minutes after that time. It said "for each message Jason sent" with no condition. An answer Jason sends in a thread gets no note, and the README lists one more limit: with a provider that moves a thread for Jason's own answer and does not say who moved it, a note may say that the person wrote back; Reply does not move it. Bringing in earlier sends says that only a send found sent by such a read has a line to rewind. What the plugin does is unchanged.
+
 ## 1.1.4
 
 Words only. The help of `create_persons` and the README say that a person is made for a message Jason sent by any channel, at the person's email address, and that a person made this way carries no note of an earlier opt-out. The README's step 2 gives the token on the Plugins page or with `jason plugin set-config pipedrive token` first, says that both write it to the settings file and what to do where standard input is no terminal, and keeps the variable of the runtime's environment as the way that keeps the token out of that file. What the plugin does is unchanged.

@@ -928,8 +928,8 @@ export interface DesktopSetup {
     /** The version of the release the desktop carries. */
     bundleVersion: string;
     /**
-     * When the runtime's version is not the bundle's, the desktop's sentence saying so, which names `jason update` as
-     * the way to bring them together; null otherwise.
+     * When the runtime's version is not the bundle's, the desktop's sentence saying so, which names the way to bring
+     * them together; null otherwise.
      */
     versionsDiffer: string | null;
     /**

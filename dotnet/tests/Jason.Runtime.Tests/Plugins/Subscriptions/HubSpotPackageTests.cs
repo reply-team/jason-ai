@@ -1027,7 +1027,7 @@ public sealed class HubSpotPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.1.4", plugin.Manifest.Version);
+        Assert.Equal("1.1.5", plugin.Manifest.Version);
         Assert.Equal(["api.hubapi.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -1072,8 +1072,9 @@ public sealed class HubSpotPackageTests
 
     /// <summary>
     /// The package's README says first what a real HubSpot account has proven, installs it from the release
-    /// by <c>jason plugin install hubspot</c>, names every failure code and every skip reason <c>main.js</c> can give, and
-    /// keeps the list of what is not yet proven against a real account, each item with its step.
+    /// by <c>jason plugin install hubspot</c>, says when a message Jason sent gets its note, names every failure code and
+    /// every skip reason <c>main.js</c> can give, and keeps the list of what is not yet proven against a real account, each
+    /// item with its step.
     /// </summary>
     [Fact]
     public void The_readme_says_what_is_proven_installs_from_the_release_and_names_every_code_and_reason()
@@ -1084,6 +1085,16 @@ public sealed class HubSpotPackageTests
         var opening = readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)];
         Assert.Contains("**Proven against a real HubSpot account for its main path: notes written to real contacts.**", opening, StringComparison.Ordinal);
         Assert.Contains("jason plugin install hubspot", readme, StringComparison.Ordinal);
+        var flat = Regex.Replace(readme, "\\s+", " ");
+        Assert.Contains("for each message Jason sent, once a read of its status finds it sent", flat, StringComparison.Ordinal);
+        Assert.Contains("A message sent straight away gets no note until somebody asks Jason to check it; one scheduled for a set time is checked about 15 minutes after that time", flat, StringComparison.Ordinal);
+        Assert.Contains("Jason makes that read by itself for a send the provider took for a named later moment", flat, StringComparison.Ordinal);
+        Assert.Contains("`Dispatcher:DeferredReadGraceSeconds` after that moment (900 seconds unless set)", flat, StringComparison.Ordinal);
+        Assert.Contains("--kind provider_op --operation message.status --input '{\"send\":\"<wi_id of the send>\"}'", flat, StringComparison.Ordinal);
+        Assert.Contains("{\"context\":{\"input\":{\"send\":\"<wi_id of the send>\"}}}", flat, StringComparison.Ordinal);
+        Assert.Contains("An answer Jason sends in a thread (`conversation.reply`) gets no note.", flat, StringComparison.Ordinal);
+        Assert.Contains("with a provider that moves a thread for Jason's own answer and does not say who moved it, a note may say that the contact wrote back; Reply does not move it.", flat, StringComparison.Ordinal);
+        Assert.Contains("Only a send whose status was read and found sent has a line to rewind", flat, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(hubspot_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         Assert.Equal(9, codes.Count);

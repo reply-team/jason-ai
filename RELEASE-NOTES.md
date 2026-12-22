@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.8
+# Jason 0.52.5-rc.9
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -39,8 +39,11 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   grant, so the plugin host masks both in every line it writes. The message is sent with no mention parsed from it.
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
 - **What Jason did lands on the HubSpot contact.** A new plugin of Jason's own, `hubspot`, adds one note to the HubSpot
-  contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as soon as
-  Jason writes the fact down. It writes facts and classification, never a reply's text. It changes no field a person set
+  contact for each message Jason sent, once a read of its status finds it sent, each reply and Jason's verdict on it, each
+  bounce and each opt-out, as soon as Jason writes the fact down. A message sent straight away
+  gets no note until a role or a person asks Jason to check it, or Jason checks it after a bounce; one scheduled for a set
+  time is checked about 15 minutes after that time. It writes facts and classification, never a reply's text. It changes
+  no field a person set
   and deletes nothing in HubSpot. With `create_contacts` on, it creates a contact only for a message Jason sent, by any
   channel, and makes it at the person's email address, with no note of an earlier opt-out; a bounce, a reply, a verdict
   or a send read from the account's events about an address HubSpot does not hold is skipped. In a campaign whose
@@ -81,9 +84,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   address; any other recipient needs a sender on a domain you have verified in Resend.
   [The Resend email plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/resend-email/README.md).
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
-  Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
-  soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes no field a
-  person set, deletes nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, by any
+  Pipedrive person for each message Jason sent, once a read of its status finds it sent, each reply and Jason's verdict on
+  it, each bounce and each opt-out, as soon as Jason writes the fact down. Which sends Jason checks by itself, and which
+  wait for a role or a person to ask, is as for the HubSpot plugin above. It writes facts and
+  classification, never a reply's text. It changes no field a person set, deletes nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, by any
   channel, at the person's email address and with no note of an earlier opt-out, and only where you turn `create_persons`
   on, so in a campaign whose messages a provider's own sequence sends, creating
   makes no person, since those steps are read only as events. The person is found by an exact search for the email address, which Pipedrive's API takes in the
@@ -144,7 +148,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
   missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.1,
-  Telegram and Microsoft Teams to 1.1.2, Pushover, Discord and the Resend email plugin to 1.1.3, HubSpot and Pipedrive to 1.1.4, the journal
+  Telegram and Microsoft Teams to 1.1.2, Pushover, Discord and the Resend email plugin to 1.1.3, HubSpot and Pipedrive to 1.1.5, the journal
   forwarder to 1.12.2 and Reply to 0.21.1. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
@@ -220,6 +224,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 ## Upgrading from 0.52.4
 
+- **On a Mac, after you drag the new Jason over the old one, Jason asks to restart its runtime.** This is so even when
+  Jason's window is closed, because its runtime goes on in the background. The question comes when the new Jason first
+  opens, before it changes anything: **Restart** finishes the update, and **Later** leaves the old runtime working with
+  the plugins it has, sets up nothing of this release, and is asked again at the next start. `jason runtime restart` in a
+  terminal does it by hand. A runtime of an earlier version that shares the data directory but was started from another
+  `jason`, a second Jason.app or a command-line install in a folder of its own, is not asked about on any system: it goes
+  on running, may refuse the plugins this release places, and runs them again after `jason runtime restart`.
+  [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
 - **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
   a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or

@@ -1185,11 +1185,10 @@ function makeMachineSetup(log: Logger): MachineSetup | null {
     const bundle = carried?.bundle ?? packaged;
     const executable = join(bundle, process.platform === 'win32' ? 'jason.exe' : 'jason');
     const cli = cliAt(executable, childEnvironment(linuxForm(), process.env));
-    const version = bundleVersion(bundle);
     return new MachineSetup({
         cli,
         executable,
-        version,
+        version: bundleVersion(bundle),
         platform: process.platform,
         offered: setupOffered(process.platform, app.isPackaged),
         record: desktopPaths(runOn.person).machineSetup,
@@ -1206,7 +1205,7 @@ function makeMachineSetup(log: Logger): MachineSetup | null {
         startOwed: desktopPaths(runOn.person).startOwed,
         // On macOS alone a new application can be dragged over the old one while the old one's runtime runs: asked about
         // before anything is placed. Every other system's installer stops the runtime first, or is the deb's offer.
-        ...(process.platform === 'darwin' ? { earlier: earlierRuntimeDoor(ownRuntimeDeps(process.platform, executable, desktopPaths(runOn.person).runFile, cli), version, { ask: askRestart, refused: (why) => dialog.showErrorBox(windowTitle, why) }) } : {}),
+        ...(process.platform === 'darwin' ? { earlier: earlierRuntimeDoor(ownRuntimeDeps(process.platform, executable, desktopPaths(runOn.person).runFile, cli), bundleVersion(bundle), { ask: askRestart, refused: (why) => dialog.showErrorBox(windowTitle, why) }) } : {}),
     });
 }
 if (unsandboxed !== null) {
