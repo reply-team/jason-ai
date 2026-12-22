@@ -56,9 +56,12 @@ public static class ConfigKeys
     /// <c>destination</c> property admits, matched under <paramref name="timing"/>: no pattern is composed for a key, so
     /// the keys admitted are exactly the ones the plugin reads for a destination a binding may name. The load allows a
     /// template only where nothing beyond that property holds the destination, and no two templates whose suffixes end
-    /// alike, so at most one can match. A key holding <c>__</c> or <c>:</c> is read for no template, since no variable of
-    /// the environment could spell it and no settings file could hold it. Where the destination's match never finished,
-    /// the answer is unmeasured: a question this call could not answer, never a refusal of the key.
+    /// alike, so at most one can match. A key holding <c>__</c> or <c>:</c> is read for no template: no variable of the
+    /// environment could spell it, since a variable's <c>__</c> is read as <c>:</c>, which the configuration reads as a
+    /// path's separator, as it reads a <c>:</c> in a settings file; and a key holding <c>__</c> that a settings file holds
+    /// by hand is one no verb writes. A channel whose binding names a destination a template would make such a key of is
+    /// never ready (<see cref="ReadForNoSetting"/>). Where the destination's match
+    /// never finished, the answer is unmeasured: a question this call could not answer, never a refusal of the key.
     /// </summary>
     public static ConfigKeyResolution Resolve(PluginManifest manifest, string key, PatternTiming timing)
     {
@@ -102,10 +105,27 @@ public static class ConfigKeys
     /// The destination a notification channel's binding names, read through the check a key is resolved by: where the
     /// binding's <c>destination</c> is text and every setting with a template resolves, by the key it would be read by,
     /// to that setting for that destination. Null otherwise, and then every setting is read by its own key, so no key is
-    /// ever shaped from a name the plugin's binding refuses or no settings file could hold. A destination whose match
-    /// never finished reads as none too: a read is never held up for it.
+    /// ever shaped from a name the plugin's binding refuses or no verb could set. A destination whose match never finished
+    /// reads as none too: a read is never held up for it.
     /// </summary>
-    public static string? NamedDestination(PluginManifest manifest, JsonNode? binding, PatternTiming timing)
+    public static string? NamedDestination(PluginManifest manifest, JsonNode? binding, PatternTiming timing) =>
+        Reading(manifest, binding, timing) is { Read: true } reading ? reading.Destination : null;
+
+    /// <summary>
+    /// Whether the binding names, as text, a destination that some setting with a template is not read for by the key its
+    /// template makes of it, every match finished: where <see cref="NamedDestination"/> answers null for a text
+    /// destination on a manifest with templates, and not because a match never finished. The plugin reads that key and
+    /// finds nothing, and no verb can set it, so a channel named with such a binding is never ready.
+    /// </summary>
+    public static bool ReadForNoSetting(PluginManifest manifest, JsonNode? binding, PatternTiming timing) =>
+        Reading(manifest, binding, timing) is { Destination: not null, Read: false, Unmeasured: false };
+
+    /// <summary>
+    /// What the binding's text destination comes to against the manifest's templates: none, where there is no template or
+    /// no text; read, where every template's key resolves to its own setting; and otherwise not read, measured where some
+    /// template's key resolved to another setting or none with every match finished.
+    /// </summary>
+    private static (string? Destination, bool Read, bool Unmeasured) Reading(PluginManifest manifest, JsonNode? binding, PatternTiming timing)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(timing);
@@ -113,18 +133,27 @@ public static class ConfigKeys
         var templates = (manifest.Config ?? []).Where(entry => entry.DestinationKey is not null).ToList();
         if (templates.Count == 0 || DestinationOf(binding) is not { } destination)
         {
-            return null;
+            return (null, false, false);
         }
 
+        var unmeasured = false;
         foreach (var entry in templates)
         {
-            if (!ReferenceEquals(Resolve(manifest, entry.KeyFor(destination), timing).Key?.Entry, entry))
+            var resolution = Resolve(manifest, entry.KeyFor(destination), timing);
+            if (ReferenceEquals(resolution.Key?.Entry, entry))
             {
-                return null;
+                continue;
             }
+
+            if (!resolution.Unmeasured)
+            {
+                return (destination, false, false);
+            }
+
+            unmeasured = true;
         }
 
-        return destination;
+        return (destination, !unmeasured, unmeasured);
     }
 
     /// <summary>

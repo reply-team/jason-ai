@@ -49,6 +49,16 @@ public class NotificationNameTests
     /// <summary>A notification plugin that leaves the delivery contract out: never a channel either.</summary>
     private const string Mute = "mute";
 
+    /// <summary>A plugin whose binding names a destination, held to the pattern the shipped ones use, and that reads a token of its own for each.</summary>
+    private const string Relay = "relay";
+
+    /// <summary>A settings file that names <see cref="Relay"/> by hand with a destination its pattern admits and no setting can be read for.</summary>
+    private const string WithUnreadDestination =
+        "{\n" +
+        "    \"Dispatcher\": { \"Enabled\": false },\n" +
+        "    \"Notifications\": { \"Plugins\": { \"relay\": { \"Binding\": { \"destination\": \"sales__eu\" } } } }\n" +
+        "}\n";
+
     /// <summary>The settings file the runtime starts from: layout, a comment and a setting of the same section the writer must keep.</summary>
     private const string Original =
         "{\n" +
@@ -421,6 +431,61 @@ public class NotificationNameTests
         Assert.DoesNotContain(Address, chronicle, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A destination the binding's pattern admits whose key no setting can be read by — <c>{destination}_token</c> makes
+    /// <c>sales__eu_token</c> and <c>sales__token</c> of these, and a key holding <c>__</c> is no setting's — is refused
+    /// as a binding a notification would not be tried with, and nothing is written: named, the plugin would read that key,
+    /// find nothing and fail every notification, and no verb could set it. The refusal names the property, never the name.
+    /// Breaks if such a name is taken on its pattern alone.
+    /// </summary>
+    [Theory]
+    [InlineData("sales__eu")]
+    [InlineData("sales_")]
+    public async Task A_destination_no_setting_can_be_read_for_is_refused_and_nothing_is_written(string destination)
+    {
+        await using var api = await StartAsync();
+        var bytes = File.ReadAllBytes(api.Paths.UserSettingsFile);
+
+        var error = await api.PostErrorAsync(Operations.NotificationName, new { channel = Relay, binding = new { destination }, actor = Ada }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("notification_channel_not_configured", error.Code);
+        var detail = Assert.Single(error.Details!);
+        Assert.Equal(("channel", NotAttemptedReasons.BindingInvalid), (detail.Field, detail.Code));
+        Assert.StartsWith("/destination ", detail.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(destination, error.Message, StringComparison.Ordinal);
+        Assert.Equal(bytes, File.ReadAllBytes(api.Paths.UserSettingsFile));
+        Assert.Empty((await LinesAsync(api)).Items);
+    }
+
+    /// <summary>A destination every setting is read for is named, and the channel is ready: the refusal above is of the name, not of destinations.</summary>
+    [Fact]
+    public async Task A_destination_every_setting_is_read_for_is_named()
+    {
+        await using var api = await StartAsync();
+
+        var answer = await api.PostOkAsync<NotificationsInfo>(Operations.NotificationName, new { channel = Relay, binding = new { destination = "sales-eu" }, actor = Ada }, Ct);
+
+        Assert.Equal(ChannelReadiness.Ready, Channel(answer, Relay).Readiness);
+    }
+
+    /// <summary>
+    /// A binding written by hand with such a destination is said not ready by the runtime's report, with the reason a
+    /// notification's line would carry, and the report never names the destination.
+    /// </summary>
+    [Fact]
+    public async Task A_destination_no_setting_can_be_read_for_written_by_hand_is_said_not_ready()
+    {
+        await using var api = await StartAsync(WithUnreadDestination);
+
+        var (_, report) = await api.PostAsync(Operations.SystemInfo, new { }, Ct);
+        var info = await api.PostOkAsync<SystemInfoResponse>(Operations.SystemInfo, new { }, Ct);
+
+        var channel = Channel(info.Notifications!, Relay);
+        Assert.Equal(NotAttemptedReasons.BindingInvalid, channel.Readiness);
+        Assert.StartsWith("/destination ", channel.ReadinessDetail, StringComparison.Ordinal);
+        Assert.DoesNotContain("sales__eu", report, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_exchanges_are_recorded()
     {
@@ -468,6 +533,14 @@ public class NotificationNameTests
                     Notifier(Phone, "binding:\n  type: object\n  properties:\n    chat:\n      type: [integer, string]\n  required: [chat]\n  additionalProperties: false\n"),
                     Delivers);
                 TestPlugins.Write(paths, Quiet, Notifier(Quiet, "binding:\n  type: object\n  properties: {}\n  additionalProperties: false\n"), Delivers);
+                TestPlugins.Write(
+                    paths,
+                    Relay,
+                    Notifier(
+                        Relay,
+                        "binding:\n  type: object\n  properties:\n    destination:\n      type: string\n      pattern: \"^[a-z][a-z0-9_-]{0,39}$\"\n  additionalProperties: false\n"
+                        + "config:\n  - key: token\n    label: Token\n    secret: true\n    required: true\n    destination_key: \"{destination}_token\"\n"),
+                    Delivers);
                 TestPlugins.Write(paths, Open, Notifier(Open, "binding:\n  type: object\n  properties:\n    topic:\n      type: string\n"), Delivers);
             },
             configureServices: services => services.PostConfigure<NotificationsOptions>(notifications => notifications.Enabled = allOn),

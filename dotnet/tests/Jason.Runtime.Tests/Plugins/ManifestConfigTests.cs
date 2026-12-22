@@ -502,6 +502,43 @@ public sealed class ManifestConfigTests : IDisposable
         Assert.Null(ConfigKeys.NamedDestination(manifest, new JsonObject { ["destination"] = "sales" }, TimingOut.Always()));
     }
 
+    /// <summary>
+    /// A destination named as text for which some setting's template makes a key that setting is not read by — one holding
+    /// <c>__</c>, as <c>sales__eu</c> and <c>sales_</c> make of <c>{destination}_token</c> — is one no setting can be read
+    /// for, and a channel named with it is never ready. Breaks if a destination the binding's pattern admits is taken on
+    /// that alone, which names a channel whose every delivery fails and whose key no verb can set.
+    /// </summary>
+    [Theory]
+    [InlineData("sales", false)]
+    [InlineData("eu-west_2", false)]
+    [InlineData("sales__eu", true)]
+    [InlineData("sales_", true)]
+    [InlineData("Sales Team", true)]
+    public void A_destination_a_template_makes_an_unread_key_of_is_read_for_no_setting(string named, bool unread)
+    {
+        Assert.Equal(unread, ConfigKeys.ReadForNoSetting(Valid(Notifier(TwoTemplates)), new JsonObject { ["destination"] = named }, PatternTiming.Default));
+    }
+
+    /// <summary>
+    /// Only a destination named as text, on a manifest with a template, whose match finished, is ever read for no setting: a
+    /// binding that names none, a manifest that reads every setting by its own key, and a pattern that did not finish
+    /// matching are not, since a match that never finished says nothing about the name.
+    /// </summary>
+    [Fact]
+    public void A_binding_naming_no_destination_a_manifest_without_a_template_and_an_unmeasured_match_are_never_read_for_no_setting()
+    {
+        var manifest = Valid(Notifier(TwoTemplates));
+
+        Assert.False(ConfigKeys.ReadForNoSetting(manifest, binding: null, PatternTiming.Default));
+        Assert.False(ConfigKeys.ReadForNoSetting(manifest, new JsonObject(), PatternTiming.Default));
+        Assert.False(ConfigKeys.ReadForNoSetting(manifest, new JsonObject { ["destination"] = 5 }, PatternTiming.Default));
+        Assert.False(ConfigKeys.ReadForNoSetting(manifest, new JsonObject { ["destination"] = "sales" }, TimingOut.Always()));
+        Assert.False(ConfigKeys.ReadForNoSetting(
+            Valid(Notifier("config: [{key: token, label: Token, secret: true, required: true}]\n")),
+            new JsonObject { ["destination"] = "sales__eu" },
+            PatternTiming.Default));
+    }
+
     /// <summary>A destination the check refuses gives no key shaped from it: what is missing is read by each setting's own key.</summary>
     [Fact]
     public void A_channel_named_with_a_destination_the_check_refuses_misses_its_settings_by_their_own_keys()

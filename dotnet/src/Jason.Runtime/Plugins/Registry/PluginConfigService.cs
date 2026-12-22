@@ -190,7 +190,7 @@ public sealed class PluginConfigService(
         {
             errors.Add("value", "too_long", string.Create(CultureInfo.InvariantCulture, $"value must be at most {MaxValueLength} characters."));
         }
-        else if (value.Any(character => character <= '\u001f' || character == '\u007f'))
+        else if (value.Any(char.IsControl))
         {
             errors.Add("value", "invalid", "value must hold no control character: a line break, a tab or another control character is no part of a setting's text.");
         }
@@ -240,11 +240,14 @@ public sealed class PluginConfigService(
             unmeasured.ThrowIfAny();
         }
 
-        return resolution.Key ?? throw DomainErrors.ConfigKeyUndeclared(Undeclared(manifest, key));
+        return resolution.Key ?? throw DomainErrors.ConfigKeyUndeclared(Undeclared(manifest));
     }
 
-    /// <summary>The sentence of a key the manifest does not declare, saying what it does declare where it declares anything.</summary>
-    private static string Undeclared(PluginManifest manifest, string key)
+    /// <summary>
+    /// The sentence of a key the manifest does not declare, saying what it does declare where it declares anything. The key
+    /// itself is never quoted: a value given by habit in its place would be printed back where a transcript keeps it.
+    /// </summary>
+    private static string Undeclared(PluginManifest manifest)
     {
         var declared = manifest.Config ?? [];
         if (declared.Count == 0)
@@ -252,7 +255,7 @@ public sealed class PluginConfigService(
             return $"{manifest.Id}'s manifest declares no settings, so nothing was written; a key a plugin reads without declaring it is written into the settings file by hand.";
         }
 
-        var said = $"{manifest.Id}'s manifest declares no setting '{key}', so nothing was written; it declares: {string.Join(", ", declared.Select(entry => entry.Key))}";
+        var said = $"{manifest.Id}'s manifest declares no such setting, so nothing was written; it declares: {string.Join(", ", declared.Select(entry => entry.Key))}";
         var templates = declared.Where(entry => entry.DestinationKey is not null).Select(entry => entry.DestinationKey!).ToList();
         return templates.Count > 0 && ConfigKeys.DestinationSchema(manifest.Binding) is not null
             ? $"{said}; and for a destination its binding admits: {string.Join(", ", templates)}."

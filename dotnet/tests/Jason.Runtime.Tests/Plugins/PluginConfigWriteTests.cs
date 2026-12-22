@@ -194,13 +194,15 @@ public sealed class PluginConfigWriteTests
 
     /// <summary>
     /// A key the manifest does not declare is refused for a set and an unset alike, and nothing is written: one written by
-    /// hand still reaches the plugin, and a verb that wrote what no setting reads would mislead whoever ran it.
+    /// hand still reaches the plugin, and a verb that wrote what no setting reads would mislead whoever ran it. The refusal
+    /// never quotes the key: a value typed in its place by habit would be printed back where a transcript keeps it.
     /// </summary>
     [Theory]
-    [InlineData(Provider, "colour", true, "conf-provider's manifest declares no setting 'colour', so nothing was written; it declares: token, region, create_contacts.")]
-    [InlineData(Provider, "colour", false, "conf-provider's manifest declares no setting 'colour', so nothing was written; it declares: token, region, create_contacts.")]
-    [InlineData(Channel, "Sales Team_token", true, "conf-channel's manifest declares no setting 'Sales Team_token', so nothing was written; it declares: webhook_id, token; and for a destination its binding admits: {destination}_webhook_id, {destination}_token.")]
-    [InlineData(Room, "sales__eu", false, "conf-room's manifest declares no setting 'sales__eu', so nothing was written; it declares: url; and for a destination its binding admits: {destination}.")]
+    [InlineData(Provider, "colour", true, "conf-provider's manifest declares no such setting, so nothing was written; it declares: token, region, create_contacts.")]
+    [InlineData(Provider, "colour", false, "conf-provider's manifest declares no such setting, so nothing was written; it declares: token, region, create_contacts.")]
+    [InlineData(Provider, "xoxb-made-up-value-7c41", true, "conf-provider's manifest declares no such setting, so nothing was written; it declares: token, region, create_contacts.")]
+    [InlineData(Channel, "Sales Team_token", true, "conf-channel's manifest declares no such setting, so nothing was written; it declares: webhook_id, token; and for a destination its binding admits: {destination}_webhook_id, {destination}_token.")]
+    [InlineData(Room, "sales__eu", false, "conf-room's manifest declares no such setting, so nothing was written; it declares: url; and for a destination its binding admits: {destination}.")]
     [InlineData(TestPlugins.FakeProviderId, "token", true, "fake-provider's manifest declares no settings, so nothing was written; a key a plugin reads without declaring it is written into the settings file by hand.")]
     public async Task A_key_the_manifest_does_not_declare_is_refused_and_nothing_is_written(string id, string key, bool set, string message)
     {
@@ -212,6 +214,8 @@ public sealed class PluginConfigWriteTests
             HttpStatusCode.Conflict,
             Ct);
 
+        Assert.DoesNotContain(key, error.Message, StringComparison.Ordinal);
+        Assert.True(error.Details is null or { Count: 0 }, "the refusal carries details, which could quote the key");
         Assert.Equal("config_key_undeclared", error.Code);
         Assert.False(error.Retryable);
         Assert.Equal(message, error.Message);
@@ -226,6 +230,8 @@ public sealed class PluginConfigWriteTests
     [InlineData("made-up\u0001value", "value", "invalid", "value must hold no control character: a line break, a tab or another control character is no part of a setting's text.")]
     [InlineData("made-up\nvalue", "value", "invalid", "value must hold no control character: a line break, a tab or another control character is no part of a setting's text.")]
     [InlineData("made-up-value\u007f", "value", "invalid", "value must hold no control character: a line break, a tab or another control character is no part of a setting's text.")]
+    [InlineData("made-up\u0085value", "value", "invalid", "value must hold no control character: a line break, a tab or another control character is no part of a setting's text.")]
+    [InlineData("made-up-value\u009f", "value", "invalid", "value must hold no control character: a line break, a tab or another control character is no part of a setting's text.")]
     [InlineData(" made-up-value", "value", "invalid", "value must not begin or end with white space, which a paste often carries and no setting's text holds.")]
     [InlineData("made-up-value ", "value", "invalid", "value must not begin or end with white space, which a paste often carries and no setting's text holds.")]
     public async Task A_value_that_breaks_a_rule_is_refused_by_the_field_and_the_rule(string? value, string field, string code, string message)
