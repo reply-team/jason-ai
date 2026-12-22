@@ -117,9 +117,9 @@ jason report submit --actor human:ada \
 ```
 
 `--external-id kind=value` repeats for each identifier the other tool gave it, `--evidence` takes a
-JSON object, and `--unknown` repeats for each field the reporter cannot supply. Times are ISO-8601,
-and **a time carrying no zone is read as UTC** rather than as the zone of the machine the runtime
-happens to run on — the reporter named an instant, and a host-local reading would mean a different
+JSON object, and `--unknown` repeats for each field the reporter cannot supply. Times are ISO-8601 and
+nothing else, and **a time carrying no zone is read as UTC** rather than as the zone of the machine the
+runtime happens to run on — the reporter named an instant, and a host-local reading would mean a different
 instant per installation with nothing in the record to say which had been assumed. The API operation
 underneath is `POST /v1/report.submit`, and the answer is the admitted report:
 

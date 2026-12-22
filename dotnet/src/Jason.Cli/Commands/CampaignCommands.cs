@@ -599,8 +599,8 @@ public static class CampaignCommands
             Description = "Only the people one count of campaign activity counts in the period of --since and --until: "
                 + "people (anything at all), added, worked_on, contacted, replied, bounced, opted_out or removed. Removed people are included.",
         });
-        var since = VerbOptions.Moment("--since", "With --activity: the period's start, included, as ISO-8601 UTC, or now.");
-        var until = VerbOptions.Moment("--until", "With --activity: the period's end, not included, as ISO-8601 UTC, or now.");
+        var since = VerbOptions.MomentOrNow("--since", "With --activity: the period's start, included.");
+        var until = VerbOptions.MomentOrNow("--until", "With --activity: the period's end, not included.");
         var query = new Option<string?>("--query") { Description = "Only people found by this text: a name, company, title, any channel value or the value of any custom field, never its name nor the provider's record kept beside the fields." };
         var audience = AudienceOption();
         var withoutArchived = ExcludeArchivedContactsOption();
@@ -676,9 +676,9 @@ public static class CampaignCommands
             + "bounced, opted out or removed in a period. "
             + "A person may be in several counts; campaign list-contacts --activity lists who.");
         var ids = CampaignIds();
-        var since = VerbOptions.Moment("--since", "The period's start, included, as ISO-8601 UTC, or now.");
+        var since = VerbOptions.MomentOrNow("--since", "The period's start, included.");
         since.Required = true;
-        var until = VerbOptions.Moment("--until", "The period's end, not included, as ISO-8601 UTC, or now.");
+        var until = VerbOptions.MomentOrNow("--until", "The period's end, not included.");
         until.Required = true;
         var audience = AudienceOption();
         var withoutArchived = ExcludeArchivedContactsOption();
@@ -719,9 +719,9 @@ public static class CampaignCommands
             Required = true,
         });
         var period = Choice<ActivityPeriod>.Only(new Option<string?>("--period") { Description = "What each bucket is: hour, day or week (Monday to Sunday).", Required = true });
-        var since = VerbOptions.Moment("--since", "The window's start, included, as ISO-8601 UTC, or now.");
+        var since = VerbOptions.MomentOrNow("--since", "The window's start, included.");
         since.Required = true;
-        var until = VerbOptions.Moment("--until", "The window's end, not included, as ISO-8601 UTC, or now.");
+        var until = VerbOptions.MomentOrNow("--until", "The window's end, not included.");
         until.Required = true;
         var zone = new Option<string?>("--zone")
         {

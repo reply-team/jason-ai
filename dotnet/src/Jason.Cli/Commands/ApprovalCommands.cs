@@ -121,10 +121,7 @@ public static class ApprovalCommands
         var operation = VerbOptions.Repeatable(
             "--operation",
             "conversation.reply or message.send; repeat it to name both. conversation.reply alone when absent. audience.search alone sets the allowance.");
-        var expiresAt = new Option<string?>("--expires-at")
-        {
-            Description = "When it stops, as ISO-8601 UTC — for example 2026-12-01T00:00:00Z. It never stops when absent.",
-        };
+        var expiresAt = VerbOptions.Moment("--expires-at", "When it stops; it never stops when absent.");
         var maxReleases = new Option<int?>("--max-releases") { Description = "How many drafts it may let go, from 1 to 10000. No limit when absent." };
         var audience = new Option<int?>("--audience") { Description = "The allowance's audience, by the number the campaign knows it by. Required with audience.search." };
         var maxPeople = new Option<int?>("--max-people")
@@ -294,7 +291,7 @@ public static class ApprovalCommands
                 + "they find. It is the campaign's one allowance, set in the same act, and it replaces the one before, whichever audience that named.",
         };
         var allowPerSearch = new Option<int?>("--allow-per-search") { Description = "With --allow: the most people one search under it may ask for, from 1 to 1000." };
-        var allowExpiresAt = new Option<string?>("--allow-expires-at") { Description = "With --allow: when the allowance stops, as ISO-8601 UTC. It never stops when absent." };
+        var allowExpiresAt = VerbOptions.Moment("--allow-expires-at", "With --allow: when the allowance stops; it never stops when absent.");
         command.Arguments.Add(id);
         command.Options.Add(reason);
         if (allows)
