@@ -626,8 +626,10 @@ uninstall of the application and of everything placed for it on macOS, Windows a
 rollback act on the file the update record names, not on the one they run as, so another `jason` sharing the data
 directory, one the install line put on the PATH say, refuses both where that record names a carried file other than
 itself. `jason update check` and `jason status` answer as they do anywhere. When the runtime the desktop finds is
-another version than the one it carries, its system screen names Check for Updates where that runtime runs from the
-carried `jason`, and `jason update` where it is another installation's.
+another version than the one it carries, its system screen names Check for Updates where that runtime is newer than the
+application (on the deb, the system's update). Where it is older, it names `jason runtime restart` where that runtime
+runs from the carried `jason` (on the deb, beside its restart item), and `jason update` where it is another
+installation's.
 
 A desktop whose `jason` was built before 0.49.0 carries the record too. One built before the refusal that came before this
 hand-over, the candidate 0.34.0-rc.1, takes every step up to `swapped` in its own process before it hands the rest to the

@@ -224,6 +224,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 ## Upgrading from 0.52.4
 
+- **On a Mac, after dragging Jason over one that is running, run `jason runtime restart`.** Whoever installs by dragging
+  Jason from the disk image over one that is running runs `jason runtime restart` afterwards. Until that restart the old
+  runtime goes on running and the plugins this release replaced do not run, Reply included. An update made by Jason
+  Desktop itself stops and replaces the runtime and needs nothing.
 - **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
   a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or
