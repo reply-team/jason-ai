@@ -101,6 +101,8 @@ const drafts = new Map<string, string>();
 const draftKey = (id: string, field: string): string => `${id}\u0000${field}`;
 /** The draft of one field, or the empty text. */
 const draftOf = (id: string, field: string): string => drafts.get(draftKey(id, field)) ?? '';
+/** How many fields' drafts the page holds now, read by its tests: none once a visit ends, the screen taken off included. */
+export const draftsHeld = (): number => drafts.size;
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */

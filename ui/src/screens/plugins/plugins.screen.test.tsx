@@ -4,7 +4,7 @@ import { session } from '../../api/session';
 import { Console } from '../../console/console';
 import { attention } from '../../console/needs';
 import * as consoleCampaigns from '../../console/campaigns';
-import { resetPluginsPage } from '../../console/plugins-page';
+import { draftsHeld, resetPluginsPage } from '../../console/plugins-page';
 import { chats, lines, setup, setupError } from '../../console/state';
 import { activatePlugins } from '../../platform/plugin';
 import { mode } from '../../platform/mode';
@@ -57,7 +57,7 @@ afterEach(() => cleanup());
 
 function inDesktop(
     desktop: StubDesktop = chatDesktop(),
-    story: 'plugins-page' | 'desktop-cards' | 'desktop-cards-unnamed' = 'plugins-page',
+    story: 'plugins-page' | 'desktop-cards' | 'desktop-cards-unnamed' | 'settings' = 'plugins-page',
 ): { fake: FakeApi; desktop: StubDesktop; stream: StubStream } {
     mode.value = 'live';
     const fake = new FakeApi()
@@ -108,11 +108,17 @@ const section = (name: string) => within(page()).getByRole('region', { name });
 /** The Plugins row, once the console has read the plugins and drawn its number: the row is drawn again when it comes. */
 const pluginsRow = () => within(menu()).getByRole('button', { name: /^Plugins/ });
 
+/** The list, from the sidebar; its row is drawn again as the plugins are read, so it is pressed until the list shows. */
+async function listShows(name: string): Promise<void> {
+    await waitFor(() => {
+        fireEvent.click(pluginsRow());
+        expect(row(name)).toBeTruthy();
+    });
+}
+
 async function openPlugins(): Promise<HTMLElement> {
-    await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
-    fireEvent.click(pluginsRow());
-    await waitFor(() => expect(within(page()).getByRole('heading', { name: 'Plugins', level: 1 })).toBeTruthy());
-    await waitFor(() => expect(row('Team chat')).toBeTruthy());
+    await listShows('Team chat');
+    expect(within(page()).getByRole('heading', { name: 'Plugins', level: 1 })).toBeTruthy();
     return page();
 }
 
@@ -130,8 +136,9 @@ async function openPlugin(name: string, id?: string): Promise<HTMLElement> {
 }
 
 describe('the sidebar', () => {
-    it('has Plugins after Accounts, with the number of plugins that wait on the person', async () => {
+    it('has Plugins after Accounts, with the number of plugins a person has a reason to act on', async () => {
         inDesktop();
+        // CRM notes, which the release publishes newer; Team chat, not set up yet, is not counted.
         await waitFor(() =>
             expect(
                 within(menu())
@@ -139,6 +146,7 @@ describe('the sidebar', () => {
                     .querySelector('.count')?.textContent,
             ).toBe('1'),
         );
+        expect(pluginsRow().querySelector('.count')?.getAttribute('aria-label')).toBe('1 waiting on you');
         const names = within(menu())
             .getAllByRole('button')
             .map((each) => words(each).replace(/ \d+$/, ''));
@@ -147,15 +155,16 @@ describe('the sidebar', () => {
 });
 
 describe('the list', () => {
-    it('puts the plugin that needs setup first, says what it waits on, and marks a newer version', async () => {
+    it('puts the plugin not set up first, says what is left to do, and marks a newer version', async () => {
         inDesktop();
         await openPlugins();
+        expect(words(page())).toContain('What Jason is connected to, and how each connection stands.');
         const items = within(page())
             .getAllByRole('listitem')
             .map((each) => each.querySelector('.pl-name')?.textContent);
         expect(items).toEqual(['Team chat', 'CRM notes']);
         const chat = row('Team chat');
-        expect(within(chat).getByText('Needs setup')).toBeTruthy();
+        expect(within(chat).getByText('Not set up')).toBeTruthy();
         expect(words(chat)).toContain('Notifications · 1.0.1');
         expect(words(chat)).toContain('Left to do: allow it to reach chat.example.org.');
         expect(within(chat).getByRole('button', { name: 'Set up' })).toBeTruthy();
@@ -164,7 +173,8 @@ describe('the list', () => {
         expect(within(crm).getByText('Update 1.0.3')).toBeTruthy();
         expect(words(crm)).toContain('CRM and data · 1.0.2');
         expect(words(crm)).toContain('Writes 3 kinds of facts. Nothing is waiting.');
-        expect(words(page())).toContain('1 needs you');
+        // The one counted is CRM notes, for its update; Team chat is only not set up.
+        expect(words(page().querySelector('.pl-hd')!)).toBe('Installed 1 needs you');
     });
 
     it('says when the plugins were loaded and that the last reload was accepted, and reloads them', async () => {
@@ -502,9 +512,7 @@ describe('an installation the old desktop cards set up', () => {
     // its kinds alone.
     it('reads Slack, Telegram and ntfy as working, and the journal forwarder as needing only its journal kinds', async () => {
         inDesktop(chatDesktop(), 'desktop-cards');
-        await waitFor(() => expect(pluginsRow().querySelector('.count')?.textContent).toBe('1'));
-        fireEvent.click(pluginsRow());
-        await waitFor(() => expect(row('Journal forwarder')).toBeTruthy());
+        await listShows('Journal forwarder');
         const items = within(page())
             .getAllByRole('listitem')
             .map((each) => each.querySelector('.pl-name')?.textContent);
@@ -514,19 +522,19 @@ describe('an installation the old desktop cards set up', () => {
             expect(words(row(name)), name).not.toContain('Left to do');
         }
         const forwarder = row('Journal forwarder');
-        expect(within(forwarder).getByText('Needs setup')).toBeTruthy();
+        expect(within(forwarder).getByText('Not set up')).toBeTruthy();
         // One thing left to do, and only that: no setting, no host and no channel.
         expect(words(forwarder)).toMatch(
             / Left to do: allow it to be told the \d+ kinds of facts it asks for\. Set up$/,
         );
-        expect(words(page())).toContain('1 needs you');
+        // A plugin only not set up is no reason to act: nothing is counted, so no number shows, here or in the sidebar.
+        expect(words(page().querySelector('.pl-hd')!)).toBe('Installed');
+        expect(pluginsRow().querySelector('.count')).toBeNull();
     });
 
     it('links a plugin that takes no settings to its guide, in that step as in the header', async () => {
         inDesktop(chatDesktop(), 'desktop-cards');
-        await waitFor(() => expect(pluginsRow().querySelector('.count')?.textContent).toBe('1'));
-        fireEvent.click(pluginsRow());
-        await waitFor(() => expect(row('ntfy')).toBeTruthy());
+        await listShows('ntfy');
         fireEvent.click(within(row('ntfy')).getByRole('button', { name: 'Open' }));
         await waitFor(() => expect(within(page()).getByRole('heading', { name: 'ntfy', level: 1 })).toBeTruthy());
         const settings = section('Settings');
@@ -547,9 +555,7 @@ describe('an installation the old desktop cards set up, with Slack named as no c
     const story = () => inDesktop(chatDesktop(), 'desktop-cards-unnamed');
 
     async function openOwn(name: string, id: string): Promise<void> {
-        await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
-        fireEvent.click(pluginsRow());
-        await waitFor(() => expect(row(name)).toBeTruthy());
+        await listShows(name);
         flush(() => void (route.value = { screen: 'plugins', id }));
         await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
     }
@@ -620,6 +626,43 @@ describe('an installation the old desktop cards set up, with Slack named as no c
         expect(field('File').value).toBe('');
     });
 
+    it('drops what was typed and not saved when the pairing is lost and the console is shown again at the same address', async () => {
+        // A desktop that opens no new chat as the console is shown, so the address stays the plugin's page throughout.
+        inDesktop(stubDesktop(), 'desktop-cards-unnamed');
+        await openOwn('Journal forwarder', 'journal-forwarder');
+        const group = (label: string) => within(section('Settings')).getByRole('group', { name: label });
+        const field = (label: string) => within(group(label)).getByLabelText<HTMLInputElement>(label);
+        fireEvent.input(field('Bearer token'), { target: { value: 'typed-not-saved' } });
+        expect(draftsHeld()).toBe(1);
+        // The UI token is refused: the console is taken off for Pair again, and the address does not change. The visit
+        // ends there, so what was typed is not kept while nobody is paired.
+        flush(() => void (session.token.value = null));
+        expect(document.querySelector('.plugins-page')).toBeNull();
+        expect(route.value).toEqual({ screen: 'plugins', id: 'journal-forwarder' });
+        expect(draftsHeld()).toBe(0);
+        // Paired again at the same address. As the console is shown again its page is drawn once from the plugins it still
+        // holds, before it forgets them and reads them afresh: every field drawn on the way is caught, even one drawn and
+        // taken off again at once, and none may carry what was typed.
+        const drawn: string[] = [];
+        const caught = (records: MutationRecord[]) => {
+            for (const record of records)
+                for (const node of record.addedNodes)
+                    if (node instanceof Element)
+                        for (const input of [node, ...node.querySelectorAll('input')])
+                            if (input.matches('input')) drawn.push(input.getAttribute('value') ?? '');
+        };
+        const watcher = new MutationObserver(caught);
+        watcher.observe(document.body, { subtree: true, childList: true });
+        flush(() => void (session.token.value = 'tok'));
+        expect(route.value).toEqual({ screen: 'plugins', id: 'journal-forwarder' });
+        await waitFor(() => expect(words(page())).toContain('Receiver URL'));
+        caught(watcher.takeRecords());
+        watcher.disconnect();
+        expect(drawn.length).toBeGreaterThan(0);
+        expect(drawn).not.toContain('typed-not-saved');
+        expect(field('Bearer token').value).toBe('');
+    });
+
     it('says of a package this release does not publish that a removal cannot be put back from here, and promises no reinstall', async () => {
         // The release that recorded this story publishes no package, so none of the four can be installed from the page.
         const { desktop } = story();
@@ -646,6 +689,52 @@ describe('an installation the old desktop cards set up, with Slack named as no c
         fireEvent.click(within(file).getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(words(page())).toContain('Type a value for File first.'));
         expect(callsBeyondStart(fake, 'plugin.set_config')).toEqual([]);
+    });
+});
+
+describe('a plugin with a choice among its settings', () => {
+    // The settings story (PluginSettingsExchangesTests): CRM sync, a stand-in whose manifest declares a plan tier to be
+    // chosen from standard and premium, none chosen yet, beside its token, its region and a switch.
+    async function openCrmSync(): Promise<{ fake: FakeApi }> {
+        const { fake } = inDesktop(chatDesktop(), 'settings');
+        fake.answer('plugin.set_config', 'plugin.set_config/settings-choice');
+        await listShows('CRM sync');
+        flush(() => void (route.value = { screen: 'plugins', id: 'crm-sync' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'CRM sync', level: 1 })).toBeTruthy());
+        return { fake };
+    }
+    const tier = () => within(section('Options')).getByRole('group', { name: 'Plan tier' });
+    const choice = () => within(tier()).getByLabelText<HTMLSelectElement>('Plan tier');
+
+    it('keeps the pick when the page is drawn again, saves the value picked, and drops a pick not saved once the person leaves', async () => {
+        const { fake } = await openCrmSync();
+        expect(choice().value).toBe('standard');
+
+        // A pick not saved is gone once the person leaves and comes back.
+        fireEvent.input(choice(), { target: { value: 'premium' } });
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('CRM sync')).toBeTruthy());
+        flush(() => void (route.value = { screen: 'plugins', id: 'crm-sync' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'CRM sync', level: 1 })).toBeTruthy());
+        expect(choice().value).toBe('standard');
+
+        // Picked again, then the page drawn again by another row's Save with nothing typed: the pick stays.
+        fireEvent.input(choice(), { target: { value: 'premium' } });
+        const picked = choice();
+        const token = within(section('Settings')).getByRole('group', { name: 'API token' });
+        fireEvent.click(within(token).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(words(page())).toContain('Type a value for API token first.'));
+        expect(choice()).not.toBe(picked);
+        expect(choice().value).toBe('premium');
+
+        // Save writes the value picked, and the page shows the value in force.
+        fireEvent.click(within(tier()).getByRole('button', { name: 'Save' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.set_config')).toEqual({ plugin_id: 'crm-sync', key: 'tier', value: 'premium' }),
+        );
+        await waitFor(() => expect(words(page())).toContain('Plan tier is saved.'));
+        expect(choice().value).toBe('premium');
+        expect(words(tier())).toContain('premium');
     });
 });
 
