@@ -1069,7 +1069,7 @@ made at your first message or choice in it: opening its Chat, by a link, a reloa
 nothing. The window opens on Start, and a set-up chat is made when you send from it: what you send there asks for an
 agent, and the AI sets one up at once. A chat the plus over **Chats** makes is a plain chat about no agent: the AI there
 answers what you ask, may speak of any agent, and offers to make none; it makes one only when you ask it to.
-**Find a plugin in a new chat**, on the [Plugins](#plugins) page, makes a chat about no agent that opens with a line
+**Find a plugin in a new chat**, on the [Plugins](#plugins) page, makes the chat for picking a plugin, which opens with a line
 asking what you want Jason to work with: the AI there looks through the plugin catalog, offers a plugin that does it in
 one sentence with its state, installs one only on your yes, and offers to make no agent. A Jason Desktop of an earlier
 version shows no such button. A set-up chat whose turn made exactly one campaign becomes that

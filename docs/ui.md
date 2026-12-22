@@ -615,7 +615,9 @@ here: they are the **Notifications** section of Settings.
 **Plugins** is a place of its own in the console's sidebar, after Accounts, with the number of installed plugins that
 wait on you: one whose state word is **Needs setup**, **Cannot deliver** or **Unavailable**, and one the running release
 publishes newer, a plugin that is both counted once; where none waits no number shows. Its page says under its title
-what Jason is connected to, and that a plugin is set up, updated, installed or removed from there. Its list is one list
+what Jason is connected to, and that a plugin is set up, updated, installed or removed from there; beside its search,
+**Find a plugin in a new chat** begins the chat for picking a plugin, shown only where Jason Desktop takes such a chat
+(below). Its list is one list
 of every installed plugin, every package the running release publishes and this installation has not installed
 (`system.info`), the only packages `jason plugin install` places, and every entry the catalog says is coming soon. A row
 shows the plugin's name, by its manifest's name for one installed, which opens its own page, and by the catalog's name
