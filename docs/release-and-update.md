@@ -950,7 +950,9 @@ that release publishes one ("Applying an older release", below).
 version stored with invisible characters to the form without them ([runtime API](runtime-api.md), `contact.create`). It
 is no migration, so the version you go back to starts on that database, and every stop on the do-not-contact list holds
 there for the address as it reads. To that version an address given with such a character is still another address: one
-imported so again after you went back is not stopped by the entry without it, until you update again.
+imported so again after you went back is not stopped by the entry without it, until you update again. And where the list
+holds one address twice, the entry that kept such characters stops nobody there, so lifting the other one lets that
+person be written to.
 
 **The database is restored only while it is certain that nothing has happened since.** That is decided from the
 chronicle: the line it stood at when the new version was declared healthy, against the line it stands at now. If
