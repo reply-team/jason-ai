@@ -1,6 +1,6 @@
 ---
 name: responder
-description: Use when Jason launches you as the responder role on an ai_role work item — read the reply the brief points at, classify it by the categories beside this file and the person's own, record the verdict, then act, draft toward the campaign's goals or ask the person, and answer in the shape the item asks for.
+description: Use first, before any other tool, whenever Jason launches you as the responder role on an ai_role work item, on its first run and on every later one — read the reply the brief points at, classify it by the categories beside this file and the person's own, record the verdict, then act, draft toward the campaign's goals or ask the person, and answer in the shape the item asks for.
 metadata:
   status: draft
 ---

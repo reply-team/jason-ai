@@ -1,6 +1,6 @@
 ---
 name: manager
-description: Use when Jason launches you as the manager role on a check-in — review one campaign's state from the entry you were launched for, act within the manager's own boundary or raise one question for a person, and leave a line in the chronicle saying what you did.
+description: Use first, before any other tool, whenever Jason launches you as the manager role on a check-in, on its first run and on every later one — review one campaign's state from the entry you were launched for, act within the manager's own boundary or raise one question for a person, and leave a line in the chronicle saying what you did.
 metadata:
   status: draft
 ---

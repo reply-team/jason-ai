@@ -1250,7 +1250,7 @@ One JSON object is written to the child's standard input, which is then closed:
 {
   "envelope_version": 7,
   "attempt_id": "att_…",
-  "attempt_number": 1,
+  "attempt_number": 2,
   "work_item_id": "wi_…",
   "campaign_id": "cmp_…",
   "contact_id": "cnt_…",

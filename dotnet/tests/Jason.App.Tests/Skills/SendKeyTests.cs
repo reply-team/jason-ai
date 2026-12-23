@@ -79,6 +79,26 @@ public partial class SendKeyTests
     }
 
     /// <summary>
+    /// A host offers a role its skill by the description alone. A later run's envelope already names what was created, and a
+    /// small model given only "use when launched" went straight to that instead of to its skill, so it worked untaught: the
+    /// description says first, and says every run.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role reads its skill on every run")]
+    public void Every_role_s_description_has_it_read_first_and_on_every_run()
+    {
+        var roles = SkillPack.All().Where(skill => skill.IsRole).ToList();
+
+        Assert.NotEmpty(roles);
+        Assert.All(roles, role =>
+        {
+            var description = DescriptionLine().Match(File.ReadAllText(role.File)).Groups[1].Value;
+            Assert.StartsWith("Use first, before any other tool, whenever Jason launches you as the ", description, StringComparison.Ordinal);
+            Assert.Contains(", on its first run and on every later one — ", description, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// The two halves of what a later run reads in <c>earlier_work</c>. Told only the first, a run after three letters of ten
     /// would stop at three; told only the second, it would write all ten again.
     /// </summary>
@@ -139,6 +159,9 @@ public partial class SendKeyTests
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
+
+    [GeneratedRegex(@"^description: (.+?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex DescriptionLine();
 
     [GeneratedRegex(@"--operation (\S+)")]
     private static partial Regex OperationOption();

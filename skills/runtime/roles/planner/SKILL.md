@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Use when Jason launches you as the planner role on an ai_role work item — turn the campaign's goals and what has already happened into the next short horizon of work, forming the campaign's audience from a search where its people come from one, and answer in the shape the item asks for.
+description: Use first, before any other tool, whenever Jason launches you as the planner role on an ai_role work item, on its first run and on every later one — turn the campaign's goals and what has already happened into the next short horizon of work, forming the campaign's audience from a search where its people come from one, and answer in the shape the item asks for.
 metadata:
   status: draft
 ---

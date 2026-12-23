@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Use when Jason launches you as the researcher role on an ai_role work item — find and verify what the brief asks about an account or a person, answer in the shape the item requires, and keep the campaign note that your later runs will read.
+description: Use first, before any other tool, whenever Jason launches you as the researcher role on an ai_role work item, on its first run and on every later one — find and verify what the brief asks about an account or a person, answer in the shape the item requires, and keep the campaign note that your later runs will read.
 metadata:
   status: draft
 ---
