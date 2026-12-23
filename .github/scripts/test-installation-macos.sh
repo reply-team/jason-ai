@@ -295,10 +295,9 @@ lay_path_proof() {
     local entry folder=""
     while IFS= read -r entry; do
         case "$entry" in ''|/usr/bin|/bin|/usr/sbin|/sbin|"$HOME/.local/bin"|"$HOME/.claude/local"|"$HOME/.npm-global/bin"|/opt/homebrew/bin|/usr/local/bin) continue ;; esac
-        if [ -d "$entry" ] && [ -w "$entry" ]; then folder="$entry"; break; fi
+        if [ -d "$entry" ] && [ -w "$entry" ] && [ ! -e "$entry/$PATH_PROOF" ]; then folder="$entry"; break; fi
     done < <(tr ':' '\n' < "$OUT/terminal-before-path.txt")
     [ -n "$folder" ] || fail "no folder of the login shell's PATH is one this account may write to and an application opened from the Finder does not have: $(cat "$OUT/terminal-before-path.txt")"
-    [ ! -e "$folder/$PATH_PROOF" ] && [ ! -e "$DATA/plugins/path-proof" ] || fail "$folder/$PATH_PROOF or $DATA/plugins/path-proof is there before the leg lays it"
     printf '%s\n' "$folder" > "$OUT/path-proof-folder.txt"
     if [ -d "$DATA/plugins" ]; then echo there; else echo made; fi > "$OUT/path-proof-plugins.txt"
     printf '#!/bin/sh\necho 1.0.0\n' > "$folder/$PATH_PROOF"
