@@ -82,12 +82,12 @@ beforeEach(() => {
 });
 
 describe('the sidebar in Live', () => {
-    it('draws the brand, Search, Needs you with its count, the Feed, Accounts, AGENTS, CHATS and Settings, and nothing else', async () => {
+    it('draws the brand, Search, Needs you with its count, the Feed, Accounts, Plugins, AGENTS, CHATS and Settings, and nothing else', async () => {
         renderConsole(stubDesktop(), 'live');
         await screen.findByRole('heading', { name: 'Who do you want to reach?' });
         await waitFor(() => expect(attention.loaded.value).toBe(true));
         await waitFor(() => expect(sections().agents).toBeTruthy());
-        expect(side().getAllByRole('img', { name: 'Jason AI, GTM Harness', hidden: true }).length).toBeGreaterThan(0);
+        expect(side().getAllByRole('img', { name: 'Jason Harness', hidden: true }).length).toBeGreaterThan(0);
         // The two wide buttons are gone: each section's plus makes its kind.
         expect(side().queryByRole('button', { name: 'New GTM agent' })).toBeNull();
         expect(document.querySelector('.side .newstack, .side .newbtn')).toBeNull();
@@ -104,7 +104,7 @@ describe('the sidebar in Live', () => {
                     .querySelector('.count')?.textContent,
             ).toBe('4'),
         );
-        await waitFor(() => expect(names()).toEqual(['SearchCtrl K', 'Needs you', 'Feed', 'Accounts']));
+        await waitFor(() => expect(names()).toEqual(['SearchCtrl K', 'Needs you', 'Feed', 'Accounts', 'Plugins']));
         for (const gone of ['More to create', 'Dashboard', 'People', 'Agents', 'More'])
             expect(side().queryByRole('button', { name: gone }), gone).toBeNull();
         expect(sections().chats).toBeTruthy();
@@ -157,7 +157,7 @@ describe('the sidebar in Live', () => {
 });
 
 describe('the sidebar', () => {
-    it('lists Search, Dashboard, Needs you, Feed, People, Agents, Accounts and More in that order, then AGENTS and CHATS, with Settings in the foot', async () => {
+    it('lists Search, Dashboard, Needs you, Feed, People, Agents, Accounts, Plugins and More in that order, then AGENTS and CHATS, with Settings in the foot', async () => {
         renderConsole();
         await waitFor(() => within(menu()).getByRole('button', { name: /^Feed/ }));
         const names = within(menu())
@@ -172,6 +172,7 @@ describe('the sidebar', () => {
             'People',
             'Agents',
             'Accounts',
+            'Plugins',
             'More',
         ]);
         // The two groups are gone; the demo draws the same two sections as Live, AGENTS above CHATS, each under its
@@ -198,7 +199,10 @@ describe('the sidebar', () => {
         fireEvent.click(side().getByRole('button', { name: 'Agents' }));
         await waitFor(() => expect(inFront()).toBe('Agents'));
         // The desktop refuses, so the click opens nothing: where the agent opens is the agent's own test's.
-        desktop.refuse.set('chat.createAgent', 'Jason is not running. Start it, then try again.');
+        desktop.refuse.set(
+            'chat.createAgent',
+            'Jason is not running. Start it with jason runtime start in a terminal, then try again.',
+        );
         fireEvent.click(newAgent());
         const alert = await waitFor(() => side().getByRole('alert'));
         expect(alert.textContent).toContain('Jason is not running.');

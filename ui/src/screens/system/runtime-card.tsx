@@ -3,14 +3,16 @@ import { relative } from '../../time/format';
 
 /**
  * What the runtime says of itself: its version, when it started, where it listens, and its data directory and
- * database. One card, drawn by the System screen and, in Live, by Settings, from the same `system.info` answer.
+ * database. One card, drawn by the System screen and, in Live, by Settings, from the same `system.info` answer. With the
+ * runtime not `answering`, the answer is the last one it gave, and the card says so.
  */
-export function RuntimeCard({ info, now }: { info: SystemInfo; now: Date }) {
+export function RuntimeCard({ info, now, answering }: { info: SystemInfo; now: Date; answering: boolean }) {
     const listening = info.listening;
     return (
         <section className="card">
             <h2>
-                Runtime <span className="badge success">running</span>
+                Runtime{' '}
+                <span className={`badge ${answering ? 'success' : ''}`}>{answering ? 'running' : 'not answering'}</span>
             </h2>
             <dl className="facts">
                 <dt>Version</dt>

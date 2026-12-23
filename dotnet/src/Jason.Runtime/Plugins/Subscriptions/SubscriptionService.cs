@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
+using Jason.Contracts.Json;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Contacts;
 using Jason.Runtime.Domain;
@@ -21,7 +21,7 @@ namespace Jason.Runtime.Plugins.Subscriptions;
 /// A rewind bumps the cursor's revision, so a chain in flight for the kind ends superseded at its end's guarded update,
 /// and the next scan offers the kind from where the rewind put it.
 /// </remarks>
-public sealed partial class SubscriptionService(JasonDbContext db, JournalWriter journal, PluginRegistry plugins, SubscriptionRunner runner, TimeProvider clock)
+public sealed class SubscriptionService(JasonDbContext db, JournalWriter journal, PluginRegistry plugins, SubscriptionRunner runner, TimeProvider clock)
 {
     /// <summary>The longest reason a rewind keeps, as the journal keeps a reason elsewhere.</summary>
     public const int MaxReasonLength = 2000;
@@ -97,8 +97,9 @@ public sealed partial class SubscriptionService(JasonDbContext db, JournalWriter
                 "exactly one of line and since is required: the line of the kind to hand again first, or the moment from which every line of the kind is handed again.");
         }
 
-        DateTime since = default;
-        if (byMoment && !TryMoment(request.Since!, out since))
+        // A moment with no offset names none here: what is handed again is decided by it, so nothing is assumed.
+        DateTimeOffset since = default;
+        if (byMoment && !IsoMoment.TryReadWithOffset(request.Since, out since))
         {
             errors.Add("since", "invalid", "since must be an ISO-8601 moment with its offset, such as 2026-01-15T09:00:00Z.");
         }
@@ -134,7 +135,8 @@ public sealed partial class SubscriptionService(JasonDbContext db, JournalWriter
         }
         else
         {
-            first = await db.Journal.Where(entry => entry.Ts >= since).MinAsync(entry => (int?)entry.Id, ct).ConfigureAwait(false);
+            var moment = since.UtcDateTime;
+            first = await db.Journal.Where(entry => entry.Ts >= moment).MinAsync(entry => (int?)entry.Id, ct).ConfigureAwait(false);
         }
 
         var target = first is { } from
@@ -226,23 +228,6 @@ public sealed partial class SubscriptionService(JasonDbContext db, JournalWriter
         return string.IsNullOrWhiteSpace(actor.Id) ? throw DomainErrors.SubscriptionRewindActorRequired() : actor;
     }
 
-    /// <summary>An ISO-8601 moment that carries its offset, <c>Z</c> or <c>±hh:mm</c>: one with none names no moment.</summary>
-    private static bool TryMoment(string text, out DateTime utc)
-    {
-        utc = default;
-        if (!Moment().IsMatch(text)
-            || !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var moment))
-        {
-            return false;
-        }
-
-        utc = moment.UtcDateTime;
-        return true;
-    }
-
     private static ValidationException InvalidCursor() =>
         new([new ErrorDetail("cursor", "invalid", "cursor must be the next_cursor returned by an earlier page.")]);
-
-    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})\z", RegexOptions.CultureInvariant)]
-    private static partial Regex Moment();
 }

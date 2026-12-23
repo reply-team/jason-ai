@@ -27,7 +27,7 @@ export interface DeskDeps {
     /** The CLI, unlogged: the count is read every half minute, and only a change of what the tray shows is logged. */
     cli: Cli;
     log: Logger;
-    /** Pairs the window again and loads the page fresh. */
+    /** Pairs the window again; the page is loaded afresh only where the runtime answers on another port. */
     reload(): void;
     /** Open Jason at login: offered only by a packaged application, whose executable is the one to start. */
     login: LoginItem;
@@ -255,7 +255,7 @@ export class Desk {
         if (act === 'restart') {
             const moved = this.deps.packageMoved?.() ?? null;
             if (!byKey) this.deps.restart?.();
-            else if (moved !== null) void this.box(restartQuestion(moved)).then((chosen) => chosen === 0 && this.deps.restart?.());
+            else if (moved !== null) void this.box(restartQuestion(moved, process.platform)).then((chosen) => chosen === 0 && this.deps.restart?.());
             return;
         }
         const { updates } = this.deps;

@@ -238,8 +238,8 @@ export const cliCommandTree: readonly string[] = [
     'campaign update', 'campaign update-context', 'contact archive', 'contact create', 'contact get',
     'contact list', 'contact thread', 'contact threads', 'contact update', 'decision answer', 'decision get', 'decision list', 'decision raise',
     'doctor', 'events backfill', 'events signal', 'events sources', 'export', 'feedback preview', 'feedback send', 'import', 'install', 'journal append', 'journal kinds', 'journal list',
-    'journal watch', 'launches lift', 'launches list', 'logs', 'notification disable', 'notification enable', 'operation describe', 'plugin grant', 'plugin info', 'plugin install', 'plugin list',
-    'plugin new', 'plugin reload', 'plugin remove', 'plugin revoke', 'plugin search', 'plugin submit', 'plugin update', 'plugin validate', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
+    'journal watch', 'launches lift', 'launches list', 'logs', 'notification disable', 'notification enable', 'notification name', 'notification test', 'operation describe', 'plugin grant', 'plugin info', 'plugin install', 'plugin list',
+    'plugin new', 'plugin reload', 'plugin remove', 'plugin revoke', 'plugin search', 'plugin set-config', 'plugin submit', 'plugin unset-config', 'plugin update', 'plugin validate', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
     'profile get', 'profile list', 'profile set-default', 'profile unset-default', 'profile update', 'project create', 'project get', 'project link',
     'project list', 'project update', 'reply count', 'reply record', 'report get', 'report list', 'report submit', 'role add', 'role list',
     'role set-profile', 'rolenote get', 'rolenote list', 'rolenote set', 'route list', 'route resolve', 'route set', 'route unset',
@@ -266,7 +266,7 @@ export function modeFence(fence: ChatFence, mode: ChatMode): ChatFence {
 
 /**
  * The verbs of the CLI that read a request's content from a file or from standard input, by an option its one reader of
- * such content serves (`--file`, `--value-file`, `--note-file`, `--result-file`). Below the floor of Full access no hook
+ * such content serves (`--file`, `--value-file`, `--note-file`, `--result-file`, `--binding-file`). Below the floor of Full access no hook
  * rides an Ask first or Auto-edit turn to read where such content comes from, so the host is given no allow rule for a
  * form of one of these verbs (`withoutRequestFiles`): each reaches the permission tool, which refuses a redirect from
  * the installation's own data and runs a plain form with no card, as the host's rule would (`plainForm`), so it costs no
@@ -275,7 +275,7 @@ export function modeFence(fence: ChatFence, mode: ChatMode): ChatFence {
  */
 export const requestFileVerbs: readonly string[] = [
     'campaign add-contacts', 'campaign archive', 'campaign continue-contacts', 'campaign create', 'campaign finish-contacts', 'campaign pause',
-    'campaign remove-contacts', 'campaign reopen-contacts', 'campaign start', 'campaign update', 'campaign update-context', 'contact archive', 'contact create', 'contact update', 'feedback preview', 'journal append', 'preference set', 'profile create',
+    'campaign remove-contacts', 'campaign reopen-contacts', 'campaign start', 'campaign update', 'campaign update-context', 'contact archive', 'contact create', 'contact update', 'feedback preview', 'journal append', 'notification name', 'preference set', 'profile create',
     'profile update', 'project create', 'project update', 'report submit', 'role add', 'rolenote set', 'workitem cancel', 'workitem complete',
     'workitem create', 'workitem resume', 'workitem set-result', 'workitem update',
 ];

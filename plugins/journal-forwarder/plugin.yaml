@@ -1,6 +1,6 @@
 manifest_version: 1
 id: journal-forwarder
-version: 1.9.0
+version: 1.12.2
 kind: subscriber
 name: Journal forwarder
 description: Pushes each journal line of a kind it was granted, as JSON, to one URL the person names, a file in a directory they grant, or both - the smallest complete subscriber.
@@ -69,8 +69,11 @@ subscriptions:
   - message_bounce_observed
   - message_sent_observed
   - message_unsent_observed
+  - notification_channel_named
   - notification_channel_updated
   - notification_sent
+  - notification_tested
+  - plugin_config_updated
   - plugin_grants_updated
   - plugins_reloaded
   - preference_set
@@ -109,3 +112,20 @@ subscriptions:
   - workitem_succeeded
   - workitem_updated
   - workitem_waiting
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:journal-forwarder or in the granted variable, never in this file. None is
+# required alone: the plugin needs a receiver's URL or a file, either or both.
+config:
+  - key: url
+    label: Receiver URL
+    help: The address each line is posted to as JSON. A host other than the loopback is granted under Http.
+    variable: JOURNAL_FORWARDER_URL
+  - key: token
+    label: Bearer token
+    help: Sent to the receiver as Authorization Bearer, where it asks for one.
+    secret: true
+    variable: JOURNAL_FORWARDER_TOKEN
+  - key: file
+    label: File
+    help: The full path of a file each line is appended to, directly in a directory granted under Files.
+    variable: JOURNAL_FORWARDER_FILE

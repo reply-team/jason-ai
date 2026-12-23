@@ -163,6 +163,14 @@ public static partial class JournalKinds
     /// </summary>
     public const string NotificationChannelUpdated = "notification_channel_updated";
 
+    /// <summary>
+    /// One notification plugin was named as a channel, or named again, by <c>notification.name</c> through the settings
+    /// writer: the setting's path, and before and after the names of the binding's properties its plugin's schema declares
+    /// and a count of the others — never a value, since a topic on a public server is as good as a password, nor a name a
+    /// schema left open, which can be a person's own text.
+    /// </summary>
+    public const string NotificationChannelNamed = "notification_channel_named";
+
     /// <summary>A new plugin snapshot became the active one: which packages, at which digests, from when.</summary>
     public const string PluginsReloaded = "plugins_reloaded";
 
@@ -180,6 +188,14 @@ public static partial class JournalKinds
     /// the reload that froze it activated.
     /// </summary>
     public const string PluginGrantsUpdated = "plugin_grants_updated";
+
+    /// <summary>
+    /// One setting a plugin's manifest declares was given a value or taken out by <c>plugin.set_config</c> or
+    /// <c>plugin.unset_config</c> through the settings writer, and the reload that froze it activated: the declared
+    /// setting's key, whether a destination shaped the key the act wrote, and whether the setting held a value before and
+    /// after. Never the value, its size or its hash, and never the key a destination shaped, which holds a person's text.
+    /// </summary>
+    public const string PluginConfigUpdated = "plugin_config_updated";
 
     /// <summary>A plugin's own identifier for one of our entities was learned and written down for good.</summary>
     public const string ExternalIdPinned = "external_id_pinned";
@@ -215,6 +231,14 @@ public static partial class JournalKinds
     /// outcome. It names no campaign, so it never wakes a manager.
     /// </summary>
     public const string NotificationSent = "notification_sent";
+
+    /// <summary>
+    /// A person sent one test notification on one channel by <c>notification.test</c>: its id and what the channel did with
+    /// it, recorded as a <c>notification_sent</c> line records a channel. A kind of its own, so that no reader of
+    /// <c>notification_sent</c> — the notifier's watermark, the report's last outcomes, a subscriber — ever counts a test as
+    /// a notification that reached anybody.
+    /// </summary>
+    public const string NotificationTested = "notification_tested";
 
     /// <summary>
     /// A read of a campaign's conversations found a thread that moved since the read began: the thread, the moment it
@@ -471,10 +495,12 @@ public static partial class JournalKinds
         ProfileEnabled,
         DefaultProfileUpdated,
         NotificationChannelUpdated,
+        NotificationChannelNamed,
         PluginsReloaded,
         RoutesUpdated,
         GlobalRoutesUpdated,
         PluginGrantsUpdated,
+        PluginConfigUpdated,
         ExternalIdPinned,
         ExternalIdDiverged,
         ExternalIdOrigin,
@@ -483,6 +509,7 @@ public static partial class JournalKinds
         DecisionAnswered,
         DecisionCancelled,
         NotificationSent,
+        NotificationTested,
         InboundReplyObserved,
         ProviderEventObserved,
         ProviderSendObserved,

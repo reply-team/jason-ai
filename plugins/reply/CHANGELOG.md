@@ -3,28 +3,7 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
-## 0.21.1
-
-- A file is added with `reply api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`, the
-  Reply CLI's form option, and the CLI that sends files is the one where `reply api --help` lists `--form`, since the
-  option 0.21.0 asked for never came in a release of the CLI.
-- A request that may have been made (`feedback_outcome_unknown`) no longer says the item is not sent again. The runtime
-  keeps only the mark from going again, and a new preview of the same item may make a second request, so the runtime's
-  own words tell the person not to send it again by either, and the package's say only what Reply did or did not
-  confirm.
-- Three feedback refusals read as one message each. `feedback_limit_reached` no longer says the next may go once
-  Reply's wait is over, since the runtime says when, from the wait Reply named; `feedback_outcome_unknown` no longer says
-  that Reply's email answers, since the runtime says so; and `feedback_unauthorized` names `reply.cmd auth login` for
-  Windows PowerShell in a few words, without the execution policy's explanation, which every other reader read too. The
-  README says that `feedback_limit_reached`, `permanent` in the contract, is answered as retryable: a class of feedback
-  says what kind of end it was, and not whether the item may go again.
-- Known, as in 0.21.0: an item sent again with its files, which Reply answers under the key with the request the item
-  made the first time, puts them on that request a second time, since `reply api` prints that answer as it prints a new
-  request. With ten files Reply refuses each, as the request holds its ten from the first send, and each is answered
-  `not_attached`.
-- Needs Jason 0.53.0 or newer, as 0.21.0 did.
-
-## 0.21.0
+## 0.22.0
 
 - Sends a person's feedback on Jason. The manifest declares the feedback contract, `contracts.feedback: [1]`, and the
   runtime hands the package `feedback.send`: one item a person read, masked, and agreed to send to the team that makes
@@ -34,7 +13,7 @@ absorbed by a release of this package alone.
   package asks the CLI once, by `reply api --help`, whether its raw call sends a file and a header. Where it sends a
   header, the request carries the item's key, a digest of the item, as Reply's `Idempotency-Key`, so a repeat of the same
   item answers the first request. Where the item has files and the CLI sends a file, each is added after the request is
-  made, one call a file, `reply api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`, and the
+  made, one call a file, and the
   answer says of each whether it was attached, not attached, or unknown; a request made is answered whatever became of
   its files, and neither a file nor the request is tried again. Where the item has files and the CLI sends none, the send
   is refused before anything goes (`feedback_files_unsupported`), saying to update it with `npm install -g reply-cli`;
@@ -44,10 +23,37 @@ absorbed by a release of this package alone.
   Reply refused, named by the field alone (`feedback_invalid`); the account refused (`feedback_refused`) or its user not
   taken as the one who asks (`feedback_requester_unresolved`), which the runtime hands to the person to post themselves; the day's limit
   (`feedback_limit_reached`) and Reply busy (`feedback_busy`), each with the wait Reply named; and a request Reply could
-  not confirm, or whose answer was lost (`feedback_outcome_unknown`), which is not sent again. Needs Jason 0.53.0 or
+  not confirm, or whose answer was lost (`feedback_outcome_unknown`). Needs Jason 0.53.0 or
   newer, the release that reads the contract: an older runtime refuses the package at the reload, `unknown_field`.
   reply-cli 0.25.0 is still the oldest it takes: `reply api` is in every release from long before it, and an item without
   files goes through it as it is, without the key.
+- A file is added with `reply api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`, the
+  Reply CLI's form option, and the CLI that sends files is the one where `reply api --help` lists `--form`.
+- A request that may have been made (`feedback_outcome_unknown`) does not say the item is not sent again. The runtime
+  keeps only the mark from going again, and a new preview of the same item may make a second request, so the runtime's
+  own words tell the person not to send it again by either, and the package's say only what Reply did or did not
+  confirm.
+- Three feedback refusals read as one message each. `feedback_limit_reached` does not say the next may go once
+  Reply's wait is over, since the runtime says when, from the wait Reply named; `feedback_outcome_unknown` does not say
+  that Reply's email answers, since the runtime says so; and `feedback_unauthorized` names `reply.cmd auth login` for
+  Windows PowerShell in a few words, without the execution policy's explanation, which every other reader read too. The
+  README says that `feedback_limit_reached`, `permanent` in the contract, is answered as retryable: a class of feedback
+  says what kind of end it was, and not whether the item may go again.
+- Known: an item sent again with its files, which Reply answers under the key with the request the item
+  made the first time, puts them on that request a second time, since `reply api` prints that answer as it prints a new
+  request. With ten files Reply refuses each, as the request holds its ten from the first send, and each is answered
+  `not_attached`.
+
+## 0.21.1
+
+- Words only. The README gives the commands first for the program's grant and the global route (`jason plugin grant reply --exec reply` and `jason route set --global`), as the way that changes only its own entry of the settings file, and says that the blocks it shows hold keys to add inside the file's one `Plugins` and `Routes` entries, never pasted in place of the file nor as a second `Plugins` key. Nothing the package does changes.
+
+## 0.21.0
+
+- The manifest says the package reads no setting, `config: []`: the account is a reply-cli profile's own sign-in, which
+  a route's binding names. `jason plugin list` names none as missing. Jason 0.52.5 or newer: an earlier runtime rejects
+  the reload, as every package problem does, over the manifest's new section (`unknown_field`). Needs reply-cli 0.25.0
+  or newer, as 0.20.1 did. Nothing the package does changes.
 
 ## 0.20.1
 

@@ -90,6 +90,48 @@ public class CampaignEndpointTests
         Assert.Equal("LatAm", (await api.PostOkAsync<CampaignDto>(Operations.CampaignGet, new { CampaignId = created.Id }, Ct)).Name);
     }
 
+    /// <summary>
+    /// A name made of characters nobody sees leaves an empty row where the campaign should be, so it is refused as an empty
+    /// one is; and one holding a mark that hides or turns around the text beside it is refused as one holding a control
+    /// character is.
+    /// </summary>
+    [Theory]
+    [InlineData("\u200B", "required")]
+    [InlineData("\u2060\u2060", "required")]
+    [InlineData(" \u200D ", "required")]
+    [InlineData("\u3164", "required")]
+    [InlineData("Autumn\u200Boutreach", "invalid")]
+    [InlineData("Autumn \u202Ehcaertuo", "invalid")]
+    public async Task A_name_nobody_can_read_is_refused_on_create_and_on_update(string name, string code)
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct);
+        var created = await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { Name = "LatAm" }, Ct);
+
+        var refusals = new[]
+        {
+            await api.PostErrorAsync(Operations.CampaignCreate, new { Name = name }, HttpStatusCode.BadRequest, Ct),
+            await api.PostErrorAsync(Operations.CampaignUpdate, new { CampaignId = created.Id, Name = name }, HttpStatusCode.BadRequest, Ct),
+        };
+
+        foreach (var error in refusals)
+        {
+            var detail = Assert.Single(error.Details!);
+            Assert.Equal(("validation_failed", "name", code), (error.Code, detail.Field, detail.Code));
+        }
+
+        Assert.Equal("LatAm", (await api.PostOkAsync<CampaignDto>(Operations.CampaignGet, new { CampaignId = created.Id }, Ct)).Name);
+    }
+
+    /// <summary>The joiners are how some scripts and emoji write one word, so a name keeps them.</summary>
+    [Fact]
+    public async Task A_name_keeps_the_joiners_a_script_is_written_with()
+    {
+        const string name = "\u0646\u0627\u0645\u0647\u200C\u0627\u06CC";
+        await using var api = await RuntimeApiFixture.StartAsync(Ct);
+
+        Assert.Equal(name, (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { Name = name }, Ct)).Name);
+    }
+
     [Fact]
     public async Task A_caller_cannot_claim_to_be_the_runtime_itself()
     {

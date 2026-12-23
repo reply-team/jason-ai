@@ -26,8 +26,11 @@ const desktop = {
         onEvent: (handler: Handler) => subscribe('jason:chat.event', handler),
         list: () => ipcRenderer.invoke('jason:chat.list'),
         open: (chatId: string) => ipcRenderer.invoke('jason:chat.open', chatId),
-        // Start's box adds the one word that marks a chat begun there; the Chats plus and a campaign send the campaign alone.
-        create: (campaignId?: string | null, begun?: 'start') => (begun === undefined ? ipcRenderer.invoke('jason:chat.create', campaignId) : ipcRenderer.invoke('jason:chat.create', campaignId, begun)),
+        // Start's box, and the Plugins page's button, add the one word that marks a chat begun there; the Chats plus and a
+        // campaign send the campaign alone.
+        create: (campaignId?: string | null, begun?: 'start' | 'plugin') => (begun === undefined ? ipcRenderer.invoke('jason:chat.create', campaignId) : ipcRenderer.invoke('jason:chat.create', campaignId, begun)),
+        // The words of beginning `create` takes, which an earlier desktop, which names none here, drops but for `start`.
+        begins: ['start', 'plugin'] as const,
         createAgent: (clickId: string) => ipcRenderer.invoke('jason:chat.createAgent', clickId),
         remove: (chatId: string) => ipcRenderer.invoke('jason:chat.remove', chatId),
         restart: (chatId: string) => ipcRenderer.invoke('jason:chat.restart', chatId),
@@ -85,8 +88,12 @@ const desktop = {
         setProviderKey: (providerId: string, key: string) => ipcRenderer.invoke('jason:setup.setProviderKey', providerId, key),
         installProgram: (programId: string) => ipcRenderer.invoke('jason:setup.installProgram', programId),
         useProgram: (programId: string) => ipcRenderer.invoke('jason:setup.useProgram', programId),
-        configurePlugin: (pluginId: string, values: unknown) => ipcRenderer.invoke('jason:setup.configurePlugin', pluginId, values),
-        disconnectPlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.disconnectPlugin', pluginId),
+        installPlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.installPlugin', pluginId),
+        // An id goes on the channel only where the page names one: none is every package the release publishes.
+        updatePlugins: (pluginId?: string) => (pluginId === undefined ? ipcRenderer.invoke('jason:setup.updatePlugins') : ipcRenderer.invoke('jason:setup.updatePlugins', pluginId)),
+        removePlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.removePlugin', pluginId),
+        pluginCatalog: () => ipcRenderer.invoke('jason:setup.pluginCatalog'),
+        pluginInfo: (pluginId: string) => ipcRenderer.invoke('jason:setup.pluginInfo', pluginId),
         replyConnect: (channel: 'email' | 'linkedin', options: unknown, account?: unknown) =>
             account === undefined ? ipcRenderer.invoke('jason:setup.replyConnect', channel, options) : ipcRenderer.invoke('jason:setup.replyConnect', channel, options, account),
         replyReconnect: (channel: 'email' | 'linkedin', senderId: string, options?: unknown, account?: unknown) =>

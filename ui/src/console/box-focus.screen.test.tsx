@@ -298,6 +298,22 @@ describe('an agent’s chat the person opens', () => {
         await focusedBox(`chat:${spring}`);
     });
 
+    it('from the Plugins page’s Find a plugin in a new chat has the caret in the new chat’s box', async () => {
+        const desktop = await renderConsole();
+        flush(() => here().dock.page({ screen: 'plugins' }));
+        // The page is drawn again once the catalog is read: the button is the one drawn after it.
+        await waitFor(() => expect(desktop.calls.some((each) => each.name === 'setup.pluginCatalog')).toBe(true));
+        await flush(async () => {});
+        const button = await waitFor(() =>
+            within(document.querySelector<HTMLElement>('.plugins-page')!).getByRole('button', {
+                name: 'Find a plugin in a new chat',
+            }),
+        );
+        press(button);
+        await waitFor(() => expect(activePanel.value?.startsWith('chat:conv_')).toBe(true));
+        await focusedBox(activePanel.value!);
+    });
+
     it('from the Agents page’s New chat, with no agent yet, has the caret in the new chat’s box', async () => {
         const fake = screenApi().answerAnyRequest('campaign.list', 'campaign.list/screen-empty');
         await renderConsole(fake);

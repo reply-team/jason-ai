@@ -7,7 +7,6 @@ import type {
     DesktopHost,
     DesktopLoginTeam,
     DesktopLoginTeams,
-    DesktopPlugin,
     DesktopReplySender,
     DesktopReplyChannel,
     DesktopReplyCopied,
@@ -62,15 +61,6 @@ const realBusy = (busy: Html | null): Html | null => (inDemo() ? html`disabled` 
  */
 const asking = (busy: Html | null): Html | null =>
     realBusy(busy ?? (waitingAsks.value.size > 0 ? html`disabled` : null));
-
-/** The plugin whose Disconnect waits on the person's confirmation; null when none does. */
-const confirming = signal<string | null>(null);
-
-// A confirmation is forgotten once the plugin it names is no longer configured, so configuring it again asks afresh.
-effect(() => {
-    const id = confirming.value;
-    if (id !== null && !setup.value?.plugins.some((each) => each.id === id && each.configured)) confirming.value = null;
-});
 
 /**
  * Reply's web app, where what the card does not do is managed: a mailbox other than Gmail or Outlook (SMTP/IMAP),
@@ -1409,48 +1399,9 @@ define('connect.providerKey', ([provider, remove]) => {
         });
 });
 
-defineReal('connect.plugin', ([id]) => {
-    const plugin = setup.value?.plugins.find((each) => each.id === id);
-    if (!plugin) return;
-    const keys = ['token', 'target', 'server'].map((name) => `plugin:${plugin.id}:${name}`);
-    const [token, target, typedServer] = keys.map(typedOf);
-    const server = plugin.serverLabel ? typedServer : '';
-    // A blank field is left out, which keeps what the file holds; removing a server is a button of its own.
-    const values = { ...(token ? { token } : {}), ...(target ? { target } : {}), ...(server ? { server } : {}) };
-    if (Object.keys(values).length === 0) return;
-    void doing(`Configuring ${plugin.label}…`, async () => {
-        await here().desktop.setup.configurePlugin(plugin.id, values);
-        forget(...keys);
-    });
-});
-
-defineReal('connect.pluginServerClear', ([id]) => {
-    const plugin = setup.value?.plugins.find((each) => each.id === id);
-    if (plugin?.serverLabel)
-        void doing(`Configuring ${plugin.label}…`, () =>
-            here().desktop.setup.configurePlugin(plugin.id, { server: '' }),
-        );
-});
-
-define('connect.disconnect', ([id]) => {
-    if (typeof id === 'string') confirming.value = id;
-});
-
-define('connect.disconnectCancel', () => {
-    confirming.value = null;
-});
-
-defineReal('connect.disconnectConfirm', ([id]) => {
-    const plugin = setup.value?.plugins.find((each) => each.id === id);
-    confirming.value = null;
-    if (plugin) void doing(`Disconnecting ${plugin.label}…`, () => here().desktop.setup.disconnectPlugin(plugin.id));
-});
-
-// Reload is the configure call with no values: it writes nothing, has the runtime read its plugins again, and reads
-// them back. The reload is the installation's, so any of the plugins names it.
-define('connect.reload', () => {
-    const first = setup.value?.plugins[0];
-    if (first) void doing('Reading the settings again…', () => here().desktop.setup.configurePlugin(first.id, {}));
+// Plugins are set up on the Plugins page, through the runtime's own verbs, so the Connect panel only points there.
+define('connect.plugins', () => {
+    here().dock.page({ screen: 'plugins' });
 });
 
 const field = (key: string, label: string, kind: 'text' | 'password'): Html =>
@@ -1602,9 +1553,27 @@ function program(host: DesktopHost, busy: Html | null): Html {
     </div>`;
 }
 
+/** The programs the desktop installs with npm on a click, besides the Reply CLI, which its own card speaks of. */
+const npmPrograms: ReadonlySet<string> = new Set(['claude', 'codex']);
+
+/**
+ * Where a program the desktop installs with npm is not here and none can be installed, npm is missing: what to install,
+ * from where, and what to do after, as the Reply card says it of its CLI. Null where there is nothing to say.
+ */
+function noNpm(hosts: readonly DesktopHost[]): Html | null {
+    const missing = hosts.filter((each) => npmPrograms.has(each.id) && !each.found);
+    if (missing.length === 0 || missing.some((each) => each.install)) return null;
+    const one = missing.length === 1;
+    return html`<div class="meta no-npm">
+        ${missing.map((each) => each.label).join(' and ')} ${one ? 'is' : 'are'} installed from here with npm, and npm
+        was not found on this computer. Install Node.js from nodejs.org, which brings npm, then quit Jason and open it
+        again: this card will offer to install ${one ? 'it' : 'them'}.
+    </div>`;
+}
+
 /**
  * The hosts not found, on one quiet line that names them: those that can be installed first, each followed by its own
- * Install button, then the others.
+ * Install button, then the others; and under it, where npm is missing, how to get it.
  */
 function notFound(hosts: readonly DesktopHost[], busy: Html | null): Html | null {
     if (hosts.length === 0) return null;
@@ -1628,6 +1597,7 @@ function notFound(hosts: readonly DesktopHost[], busy: Html | null): Html | null
                         }</span
                     >`,
         )}
+        ${noNpm(hosts)}
     </div>`;
 }
 
@@ -2291,91 +2261,18 @@ function accountCard(state: DesktopSetup, view: AccountView, busy: Html | null, 
     </div>`;
 }
 
-function runtimeWords(plugin: DesktopPlugin): string {
-    if (plugin.runtime === null) return 'The runtime has not read it.';
-    if (!plugin.runtime.valid) return 'The runtime does not take its package or configuration as they stand.';
-    const grants = plugin.runtime.grants === 1 ? '1 grant' : `${plugin.runtime.grants} grants`;
-    return `The runtime reads it as valid, with ${grants}.`;
-}
-
-function plugin(each: DesktopPlugin, busyReal: Html | null, refused: boolean): Html {
-    const busy = realBusy(busyReal);
-    return html`<div class="setrow plugin" data-id="${each.id}">
-        <div class="grow">
-            <b>${each.label}</b> <span class="meta">${each.description}</span>
-            <div class="meta">
-                ${runtimeWords(each)}
-                ${each.binding === false ? html` It has no binding yet: set its ${each.target.label.toLowerCase()}.` : null}
-            </div>
-            ${each.note ? html`<div class="meta">${each.note}</div>` : null}
-        </div>
-        ${
-            each.configured
-                ? html`<span class="pillc green">Configured</span>`
-                : html`<span class="pillc gray">Not configured</span>`
-        }
-        ${
-            refused
-                ? null
-                : html`${field(`plugin:${each.id}:target`, each.target.label, 'text')}
-                      ${each.serverLabel ? field(`plugin:${each.id}:server`, each.serverLabel, 'text') : null}
-                      ${each.tokenLabel ? secret(`plugin:${each.id}:token`, each.tokenLabel) : null}
-                      ${
-                          each.serverLabel
-                              ? html`<button
-                                    class="btn sm"
-                                    type="button"
-                                    ${busy}
-                                    ${act('connect.pluginServerClear', each.id)}
-                                >
-                                    Use the public server
-                                </button>`
-                              : null
-                      }
-                      <button class="btn sm" type="button" ${busy} ${act('connect.plugin', each.id)}>Configure</button>
-                      ${disconnect(each, busy)}`
-        }
-    </div>`;
-}
-
-/**
- * Disconnect, on a configured notification plugin only: the forwarder (the plugin with no binding) has none, since
- * without its receiver it would fail every journal line it is still granted. It asks once before the desktop acts.
- */
-function disconnect(each: DesktopPlugin, busy: Html | null): Html | null {
-    if (each.binding === null || !each.configured) return null;
-    if (confirming.value !== each.id)
-        return html`<button class="btn sm" type="button" ${busy} ${act('connect.disconnect', each.id)}>
-            Disconnect
-        </button>`;
-    return html`<div class="note am" role="alertdialog" aria-label="Disconnect ${each.label}">
-        Disconnect ${each.label}? Every value under its configuration in the settings file and its notification target
-        are removed. Jason stops sending notifications there. The plugin stays installed.
-        <button class="btn sm" type="button" ${busy} ${act('connect.disconnectConfirm', each.id)}>
-            Disconnect ${each.label}
-        </button>
-        <button class="btn sm" type="button" ${act('connect.disconnectCancel')}>Cancel</button>
-    </div>`;
-}
-
-function plugins(state: DesktopSetup, busy: Html | null): Html {
-    const refused = state.settingsRefused !== null;
-    return html`<div class="card">
+/** The Plugins card: a pointer to the Plugins page, where every plugin's settings, access and channel are set up. */
+function pluginsPointer(): Html {
+    return html`<div class="card plugins-pointer">
         <div class="hd">
-            <b>Plugins</b>
-            <span class="meta">Where Jason tells you something waits, and where the journal goes.</span>
+            <b>${t('connect.plugins.title')}</b>
+            <span class="meta">${t('connect.plugins.lede')}</span>
         </div>
         <div class="bd">
-            ${notInDemo()}
-            ${
-                refused
-                    ? html`<div class="note am" role="alert">
-                          ${state.settingsRefused} Edit it by hand, then press Reload.
-                          <button class="btn sm" type="button" ${busy} ${act('connect.reload')}>Reload</button>
-                      </div>`
-                    : null
-            }
-            ${state.plugins.map((each) => plugin(each, busy, refused))}
+            <div class="setrow">
+                <div class="grow meta">${t('connect.plugins.where')}</div>
+                <button class="btn sm" type="button" ${act('connect.plugins')}>${t('connect.plugins.open')}</button>
+            </div>
         </div>
     </div>`;
 }
@@ -2386,6 +2283,8 @@ export const replyDismissed = signal<readonly string[]>([]);
 /** The AI card alone, for a screen that needs an AI before it goes on: the hosts, found or not, and what they ask. */
 export function aiCardView(): Html {
     const state = setup.value;
+    const programs = state?.hosts.filter((each) => each.kind === 'program') ?? [];
+    const npm = noNpm(programs);
     const busy = setupBusy.value;
     const failure = setupError.value;
     const disabled = busy === null ? null : html`disabled`;
@@ -2396,7 +2295,8 @@ export function aiCardView(): Html {
             ${failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
             ${
                 state
-                    ? state.hosts.filter((each) => each.kind === 'program').map((each) => program(each, disabled))
+                    ? html`${programs.map((each) => program(each, disabled))}
+                      ${npm === null ? null : html`<div class="setrow"><div class="grow">${npm}</div></div>`}`
                     : failure
                       ? null
                       : html`<div class="empty">Reading what is set up…</div>`
@@ -2554,8 +2454,7 @@ export function connectView(): Html {
     return html`<div class="panel-body">
         ${header} ${busy ? html`<div class="note" role="status"><span class="spin"></span>${busy}</div>` : null}
         ${failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
-        ${aiCards(programs, providers, disabled)} ${replyCard(state, disabled)}
-        ${state.plugins.length ? plugins(state, disabled) : null}
+        ${aiCards(programs, providers, disabled)} ${replyCard(state, disabled)} ${pluginsPointer()}
         <div class="meta versions">
             Jason Desktop ${state.bundleVersion} · runtime ${state.runtimeVersion ?? 'not running'}
         </div>

@@ -82,6 +82,51 @@ public sealed record PluginDto(
     IReadOnlyList<PluginProblemDto> Problems)
 {
     public JsonObject? AudienceDefinition { get; init; }
+
+    /// <summary>The plugin's settings by name: what its manifest declares, which hold a value, and which it will miss.</summary>
+    public PluginConfigDto Config { get; init; } = PluginConfigDto.None;
+}
+
+/// <summary>
+/// One setting a plugin's manifest declares under <c>config</c>, as the manifest wrote it: the key <c>host.config</c> reads,
+/// what to call it, whether it is a secret a page masks and whether the plugin cannot work without it, a line of help, the
+/// variable that stands in for it, the template of the key read for a named destination, and the texts it accepts. The
+/// label, the help and the texts are the package's own words, a stranger's: shown as text, never as markup, and never a
+/// link. No member holds a text a person typed as a value: <see cref="Value"/> is one of the manifest's own texts.
+/// </summary>
+public sealed record PluginConfigEntryDto(
+    string Key,
+    string Label,
+    bool Secret,
+    bool Required,
+    string? Help,
+    string? Variable,
+    string? DestinationKey,
+    IReadOnlyList<string>? Values)
+{
+    /// <summary>
+    /// Which of <see cref="Values"/> the key the plugin will read holds, said as the manifest spells it; null where the
+    /// setting lists no texts, where that key holds nothing, and where it holds a text that equals none of them exactly.
+    /// </summary>
+    public string? Value { get; init; }
+}
+
+/// <summary>
+/// A plugin's settings, as names, and a value only as one of the manifest's own texts. <c>Declared</c> is the manifest's
+/// <c>config</c> in its order, null where the manifest has no section. <c>Set</c> names the keys under <c>Plugins:Config:&lt;id&gt;</c> that held text at
+/// the load, declared or not, sorted without regard to case. <c>Variables</c> names the declared settings' variables that
+/// were granted and held text in the runtime's environment at the load. <c>Missing</c> names the keys of the required
+/// settings the plugin will read and that neither gives, worked out at each read against the binding a notification
+/// channel is named with; null where <c>Declared</c> is.
+/// </summary>
+public sealed record PluginConfigDto(
+    IReadOnlyList<PluginConfigEntryDto>? Declared,
+    IReadOnlyList<string> Set,
+    IReadOnlyList<string> Variables,
+    IReadOnlyList<string>? Missing)
+{
+    /// <summary>A plugin that declares no section and has nothing set: what an answer without the member reads as.</summary>
+    public static PluginConfigDto None { get; } = new(null, [], [], null);
 }
 
 public sealed record SnapshotDto(string Id, DateTimeOffset LoadedAt, SnapshotSource Source, int PluginCount);
@@ -189,3 +234,19 @@ public static class PluginGrantEntries
 /// the settings file and in force when the request answers, which answers as <c>plugin.reload</c> does.
 /// </summary>
 public sealed record PluginGrantRequest(string? PluginId, PluginGrantCapability? Capability, string? Entry, ActorRef? Actor, string? Reason);
+
+/// <summary>
+/// One setting a plugin's manifest declares, given a value by <c>plugin.set_config</c>: the key <c>host.config</c> reads, its
+/// own or the one its template makes for a destination the plugin's binding admits, and the text it holds, written under
+/// <c>Plugins:Config:&lt;id&gt;</c> in the settings file and in force when the request answers, which answers as
+/// <c>plugin.reload</c> does. A key the manifest does not declare is refused. The value is a secret of the invocation: no
+/// answer, refusal, journal line or log holds it, and the line the act writes names the declared setting, never the key a
+/// destination shaped.
+/// </summary>
+public sealed record PluginSetConfigRequest(string? PluginId, string? Key, string? Value, ActorRef? Actor, string? Reason);
+
+/// <summary>
+/// One setting a plugin's manifest declares, taken out of <c>Plugins:Config:&lt;id&gt;</c> by <c>plugin.unset_config</c>, by
+/// the key <c>plugin.set_config</c> takes, and out of force when the request answers.
+/// </summary>
+public sealed record PluginUnsetConfigRequest(string? PluginId, string? Key, ActorRef? Actor, string? Reason);

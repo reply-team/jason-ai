@@ -11,9 +11,17 @@ import type {
     DecisionListRequest,
     DecisionSummary,
     ErrorEnvelope,
+    NotificationNameRequest,
     NotificationSwitchRequest,
+    NotificationTestRequest,
+    NotificationTestResponse,
     NotificationsInfo,
     Page,
+    PluginGrantRequest,
+    PluginRegistry,
+    PluginSetConfigRequest,
+    SubscriptionKind,
+    SubscriptionRun,
     Project,
     RouteResolution,
     RouteResolveRequest,
@@ -352,6 +360,7 @@ import journalListByFailedItem from '../../../docs/api/fixtures/journal.list/by-
 import journalListBySucceededItem from '../../../docs/api/fixtures/journal.list/by-succeeded-item.json';
 import journalListByWorkItem from '../../../docs/api/fixtures/journal.list/by-work-item.json';
 import journalListOli from '../../../docs/api/fixtures/journal.list/oli.json';
+import journalListPluginsPageTested from '../../../docs/api/fixtures/journal.list/plugins-page-tested.json';
 import journalListSummer from '../../../docs/api/fixtures/journal.list/summer.json';
 // A person's acts on campaign A since the moment a choice was asked in its chat: a pause, and none.
 import journalListCardChoiceActs from '../../../docs/api/fixtures/journal.list/card-choice-acts.json';
@@ -373,6 +382,9 @@ import routeResolveOnAChannel from '../../../docs/api/fixtures/route.resolve/on-
 import routeListCardAccounts from '../../../docs/api/fixtures/route.list/card-accounts.json';
 import pluginListCardAccounts from '../../../docs/api/fixtures/plugin.list/card-accounts.json';
 import routeListCardPlanGlobalChannels from '../../../docs/api/fixtures/route.list/card-plan-global-channels.json';
+import systemInfoReleasedPluginBehind from '../../../docs/api/fixtures/system.info/released-plugin-behind.json';
+import systemInfoReleasedPluginCurrent from '../../../docs/api/fixtures/system.info/released-plugin-current.json';
+import systemInfoReleasedPluginNotInstalled from '../../../docs/api/fixtures/system.info/released-plugin-not-installed.json';
 import systemInfoSendModesSet from '../../../docs/api/fixtures/system.info/send-modes-set.json';
 // What the chat's data cards read: an agent's status, its people and what waits, in the cards' story.
 import campaignGetCardStatus from '../../../docs/api/fixtures/campaign.get/card-status.json';
@@ -657,6 +669,110 @@ import launchesListLimits from '../../../docs/api/fixtures/launches.list/limits.
 import launchesListLifted from '../../../docs/api/fixtures/launches.list/lifted.json';
 import launchesLiftFromNeedsYou from '../../../docs/api/fixtures/launches.lift/from-needs-you.json';
 import launchesLiftNotHuman from '../../../docs/api/fixtures/launches.lift/not-human.json';
+// The Plugins page's story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a channel and granted
+// nothing, beside crm-notes, a subscriber granted what it asks for; its host allowed and taken back, a reload, its channel
+// switched off and on, and one of crm-notes's kinds sent again since a day.
+import pluginListPluginsPage from '../../../docs/api/fixtures/plugin.list/plugins-page.json';
+import systemInfoPluginsPage from '../../../docs/api/fixtures/system.info/plugins-page.json';
+import subscriptionListPluginsPage from '../../../docs/api/fixtures/subscription.list/plugins-page.json';
+import subscriptionRunsPluginsPageSent from '../../../docs/api/fixtures/subscription.runs/plugins-page-sent.json';
+import subscriptionRunsPluginsPageReply from '../../../docs/api/fixtures/subscription.runs/plugins-page-reply.json';
+import subscriptionRunsPluginsPageSuppression from '../../../docs/api/fixtures/subscription.runs/plugins-page-suppression.json';
+import subscriptionRewindPluginsPageSent from '../../../docs/api/fixtures/subscription.rewind/plugins-page-sent.json';
+import pluginGrantPluginsPageChatHost from '../../../docs/api/fixtures/plugin.grant/plugins-page-chat-host.json';
+import pluginRevokePluginsPageChatHost from '../../../docs/api/fixtures/plugin.revoke/plugins-page-chat-host.json';
+import pluginReloadPluginsPage from '../../../docs/api/fixtures/plugin.reload/plugins-page.json';
+import pluginReloadPluginsPageRefused from '../../../docs/api/fixtures/plugin.reload/plugins-page-refused.json';
+import pluginListPluginsPageRefused from '../../../docs/api/fixtures/plugin.list/plugins-page-refused.json';
+import notificationDisablePluginsPageChat from '../../../docs/api/fixtures/notification.disable/plugins-page-chat.json';
+import notificationEnablePluginsPageChat from '../../../docs/api/fixtures/notification.enable/plugins-page-chat.json';
+// What the Plugins page reads of an installation Jason Desktop's old setup cards set up (DesktopCardSettingsTests): the
+// settings file they wrote for Slack, Telegram, ntfy and the journal forwarder, beside the four packages the release ships.
+import pluginListDesktopCards from '../../../docs/api/fixtures/plugin.list/desktop-cards.json';
+import systemInfoDesktopCards from '../../../docs/api/fixtures/system.info/desktop-cards.json';
+import subscriptionListDesktopCards from '../../../docs/api/fixtures/subscription.list/desktop-cards.json';
+import journalListDesktopCardsTested from '../../../docs/api/fixtures/journal.list/desktop-cards-tested.json';
+// The same installation with Slack named as no channel: what the page reads of it, the forwarder's receiver saved again
+// from its row, and Slack named from its form with the channel typed.
+import pluginListDesktopCardsUnnamed from '../../../docs/api/fixtures/plugin.list/desktop-cards-unnamed.json';
+import systemInfoDesktopCardsUnnamed from '../../../docs/api/fixtures/system.info/desktop-cards-unnamed.json';
+import subscriptionListDesktopCardsUnnamed from '../../../docs/api/fixtures/subscription.list/desktop-cards-unnamed.json';
+import journalListDesktopCardsUnnamedTested from '../../../docs/api/fixtures/journal.list/desktop-cards-unnamed-tested.json';
+import pluginSetConfigDesktopCardsUnnamedForwarderUrl from '../../../docs/api/fixtures/plugin.set_config/desktop-cards-unnamed-forwarder-url.json';
+import notificationNameDesktopCardsUnnamedSlack from '../../../docs/api/fixtures/notification.name/desktop-cards-unnamed-slack.json';
+// A person giving a plugin's settings their values (PluginSettingsExchangesTests): what the Plugins page reads as it opens
+// on crm-sync, a stand-in whose manifest declares a choice of two plan tiers among its settings, and that choice saved.
+import pluginListSettings from '../../../docs/api/fixtures/plugin.list/settings.json';
+import systemInfoSettings from '../../../docs/api/fixtures/system.info/settings.json';
+import subscriptionListSettings from '../../../docs/api/fixtures/subscription.list/settings.json';
+import journalListSettingsTested from '../../../docs/api/fixtures/journal.list/settings-tested.json';
+import pluginSetConfigSettingsChoice from '../../../docs/api/fixtures/plugin.set_config/settings-choice.json';
+// The Plugins page while a person sets up two shipped plugins (SubscriberScreenExchangesTests): HubSpot, its token given
+// and nothing granted, pointed at a stand-in on the loopback; its host, the read family and every kind allowed, the kinds
+// read after each, a note written for a person put on the do-not-contact list, a phone number skipped, and the next run
+// failed on the token. Beside it Microsoft Teams, named as a channel: its URL saved, a whole URL refused where a host
+// goes, the URL's host allowed as one of the person's own, and a test its stand-in flow refused.
+import pluginListSubscriberBefore from '../../../docs/api/fixtures/plugin.list/subscriber-before.json';
+import systemInfoSubscriber from '../../../docs/api/fixtures/system.info/subscriber.json';
+import subscriptionListSubscriberBefore from '../../../docs/api/fixtures/subscription.list/subscriber-before.json';
+import subscriptionListSubscriberHost from '../../../docs/api/fixtures/subscription.list/subscriber-host.json';
+import subscriptionListSubscriberRead from '../../../docs/api/fixtures/subscription.list/subscriber-read.json';
+import subscriptionListSubscriberKinds from '../../../docs/api/fixtures/subscription.list/subscriber-kinds.json';
+import subscriptionListSubscriberWritten from '../../../docs/api/fixtures/subscription.list/subscriber-written.json';
+import subscriptionListSubscriberFailed from '../../../docs/api/fixtures/subscription.list/subscriber-failed.json';
+import pluginGrantSubscriberHost from '../../../docs/api/fixtures/plugin.grant/subscriber-host.json';
+import pluginGrantSubscriberRead from '../../../docs/api/fixtures/plugin.grant/subscriber-read.json';
+import pluginGrantSubscriberKinds from '../../../docs/api/fixtures/plugin.grant/subscriber-kinds.json';
+import subscriptionRunsSubscriberSent from '../../../docs/api/fixtures/subscription.runs/subscriber-sent.json';
+import subscriptionRunsSubscriberProviderSent from '../../../docs/api/fixtures/subscription.runs/subscriber-provider-sent.json';
+import subscriptionRunsSubscriberBounce from '../../../docs/api/fixtures/subscription.runs/subscriber-bounce.json';
+import subscriptionRunsSubscriberReply from '../../../docs/api/fixtures/subscription.runs/subscriber-reply.json';
+import subscriptionRunsSubscriberVerdict from '../../../docs/api/fixtures/subscription.runs/subscriber-verdict.json';
+import subscriptionRunsSubscriberSuppression from '../../../docs/api/fixtures/subscription.runs/subscriber-suppression.json';
+import subscriptionRunsSubscriberWritten from '../../../docs/api/fixtures/subscription.runs/subscriber-written.json';
+import subscriptionRunsSubscriberFailed from '../../../docs/api/fixtures/subscription.runs/subscriber-failed.json';
+import pluginListSubscriberGranted from '../../../docs/api/fixtures/plugin.list/subscriber-granted.json';
+import systemInfoSubscriberGranted from '../../../docs/api/fixtures/system.info/subscriber-granted.json';
+import subscriptionListSubscriberSkipped from '../../../docs/api/fixtures/subscription.list/subscriber-skipped.json';
+import subscriptionRunsSubscriberSkipped from '../../../docs/api/fixtures/subscription.runs/subscriber-skipped.json';
+import journalListSubscriberUntested from '../../../docs/api/fixtures/journal.list/subscriber-untested.json';
+import journalListSubscriberTested from '../../../docs/api/fixtures/journal.list/subscriber-tested.json';
+import pluginSetConfigSubscriberTeamsUrl from '../../../docs/api/fixtures/plugin.set_config/subscriber-teams-url.json';
+import pluginGrantSubscriberTeamsBadHost from '../../../docs/api/fixtures/plugin.grant/subscriber-teams-bad-host.json';
+import pluginGrantSubscriberTeamsHost from '../../../docs/api/fixtures/plugin.grant/subscriber-teams-host.json';
+import notificationTestSubscriberTeams from '../../../docs/api/fixtures/notification.test/subscriber-teams.json';
+import subscriptionRunsPluginsPageSentLatest from '../../../docs/api/fixtures/subscription.runs/plugins-page-sent-latest.json';
+import subscriptionRunsSubscriberWrittenLatest from '../../../docs/api/fixtures/subscription.runs/subscriber-written-latest.json';
+import subscriptionRunsSubscriberSkippedLatest from '../../../docs/api/fixtures/subscription.runs/subscriber-skipped-latest.json';
+import subscriptionRunsSubscriberSkippedEarlier from '../../../docs/api/fixtures/subscription.runs/subscriber-skipped-earlier.json';
+import subscriptionRunsSubscriberFailedLatest from '../../../docs/api/fixtures/subscription.runs/subscriber-failed-latest.json';
+import pluginListSubscriberEveryKind from '../../../docs/api/fixtures/plugin.list/subscriber-every-kind.json';
+import systemInfoSubscriberEveryKind from '../../../docs/api/fixtures/system.info/subscriber-every-kind.json';
+import subscriptionListSubscriberEveryKind from '../../../docs/api/fixtures/subscription.list/subscriber-every-kind.json';
+import subscriptionRunsSubscriberEveryKind from '../../../docs/api/fixtures/subscription.runs/subscriber-every-kind.json';
+import pluginReloadSubscriberEveryKind from '../../../docs/api/fixtures/plugin.reload/subscriber-every-kind.json';
+import notificationNameBindingInvalid from '../../../docs/api/fixtures/notification.name/binding-invalid.json';
+import pluginListSharedChainRemoved from '../../../docs/api/fixtures/plugin.list/shared-chain-removed.json';
+import subscriptionListSharedChainRemoved from '../../../docs/api/fixtures/subscription.list/shared-chain-removed.json';
+import subscriptionRunsSharedChainRemovedLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-removed-latest.json';
+import subscriptionRunsSharedChainRemovedEarlier from '../../../docs/api/fixtures/subscription.runs/shared-chain-removed-earlier.json';
+import pluginListSharedChain from '../../../docs/api/fixtures/plugin.list/shared-chain.json';
+import pluginListSharedChainGranted from '../../../docs/api/fixtures/plugin.list/shared-chain-granted.json';
+import systemInfoSharedChain from '../../../docs/api/fixtures/system.info/shared-chain.json';
+import pluginSetConfigSharedChainUrl from '../../../docs/api/fixtures/plugin.set_config/shared-chain-url.json';
+import pluginGrantSharedChainHost from '../../../docs/api/fixtures/plugin.grant/shared-chain-host.json';
+import subscriptionListSharedChain from '../../../docs/api/fixtures/subscription.list/shared-chain.json';
+import subscriptionListSharedChainRetrying from '../../../docs/api/fixtures/subscription.list/shared-chain-retrying.json';
+import subscriptionListSharedChainFailed from '../../../docs/api/fixtures/subscription.list/shared-chain-failed.json';
+import subscriptionListSharedChainSent from '../../../docs/api/fixtures/subscription.list/shared-chain-sent.json';
+import subscriptionRewindSharedChain from '../../../docs/api/fixtures/subscription.rewind/shared-chain.json';
+import subscriptionRunsSharedChain from '../../../docs/api/fixtures/subscription.runs/shared-chain.json';
+import subscriptionRunsSharedChainRetryingLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-retrying-latest.json';
+import subscriptionRunsSharedChainRetrying from '../../../docs/api/fixtures/subscription.runs/shared-chain-retrying.json';
+import subscriptionRunsSharedChainFailedLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-failed-latest.json';
+import subscriptionRunsSharedChainFailed from '../../../docs/api/fixtures/subscription.runs/shared-chain-failed.json';
+import subscriptionRunsSharedChainSentLatest from '../../../docs/api/fixtures/subscription.runs/shared-chain-sent-latest.json';
+import subscriptionRunsSharedChainSent from '../../../docs/api/fixtures/subscription.runs/shared-chain-sent.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -1479,6 +1595,12 @@ export const fixtures = {
     'route.list/card-plan-global-channels': routeListCardPlanGlobalChannels satisfies Exchange<object, Routes>,
     'route.list/card-accounts': routeListCardAccounts satisfies Exchange<object, Routes>,
     'plugin.list/card-accounts': pluginListCardAccounts satisfies Exchange<object, object>,
+    'system.info/released-plugin-behind': systemInfoReleasedPluginBehind satisfies Exchange<object, SystemInfo>,
+    'system.info/released-plugin-current': systemInfoReleasedPluginCurrent satisfies Exchange<object, SystemInfo>,
+    'system.info/released-plugin-not-installed': systemInfoReleasedPluginNotInstalled satisfies Exchange<
+        object,
+        SystemInfo
+    >,
     'system.info/send-modes-set': systemInfoSendModesSet satisfies Exchange<object, SystemInfo>,
     'campaign.get/card-status': campaignGetCardStatus satisfies Exchange<{ campaign_id: string }, Campaign>,
     'campaign.get/card-status-draft': campaignGetCardStatusDraft satisfies Exchange<{ campaign_id: string }, Campaign>,
@@ -2248,6 +2370,296 @@ export const fixtures = {
     'launches.list/lifted': launchesListLifted satisfies Exchange<LaunchesListRequest, LaunchesList>,
     'launches.lift/from-needs-you': launchesLiftFromNeedsYou satisfies Exchange<LaunchesLiftRequest, LaunchesLift>,
     'launches.lift/not-human': launchesLiftNotHuman satisfies Exchange<{ actor: ActorRef }, ErrorEnvelope>,
+    'plugin.list/plugins-page': pluginListPluginsPage satisfies Exchange<object, PluginRegistry>,
+    'system.info/plugins-page': systemInfoPluginsPage satisfies Exchange<object, SystemInfo>,
+    'subscription.list/plugins-page': subscriptionListPluginsPage satisfies Exchange<object, Page<SubscriptionKind>>,
+    'journal.list/plugins-page-tested': journalListPluginsPageTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'subscription.runs/plugins-page-sent': subscriptionRunsPluginsPageSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/plugins-page-reply': subscriptionRunsPluginsPageReply satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/plugins-page-suppression': subscriptionRunsPluginsPageSuppression satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.rewind/plugins-page-sent': subscriptionRewindPluginsPageSent satisfies Exchange<
+        { kind: string; since: string; actor: ActorRef },
+        SubscriptionKind
+    >,
+    'plugin.grant/plugins-page-chat-host': pluginGrantPluginsPageChatHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.revoke/plugins-page-chat-host': pluginRevokePluginsPageChatHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.reload/plugins-page': pluginReloadPluginsPage satisfies Exchange<{ actor: ActorRef }, PluginRegistry>,
+    'plugin.reload/plugins-page-refused': pluginReloadPluginsPageRefused satisfies Exchange<
+        { actor: ActorRef },
+        ErrorEnvelope
+    >,
+    'plugin.list/plugins-page-refused': pluginListPluginsPageRefused satisfies Exchange<object, PluginRegistry>,
+    'notification.disable/plugins-page-chat': notificationDisablePluginsPageChat satisfies Exchange<
+        NotificationSwitchRequest & { actor: ActorRef },
+        NotificationsInfo
+    >,
+    'notification.enable/plugins-page-chat': notificationEnablePluginsPageChat satisfies Exchange<
+        NotificationSwitchRequest & { actor: ActorRef },
+        NotificationsInfo
+    >,
+    'plugin.list/desktop-cards': pluginListDesktopCards satisfies Exchange<object, PluginRegistry>,
+    'system.info/desktop-cards': systemInfoDesktopCards satisfies Exchange<object, SystemInfo>,
+    'subscription.list/desktop-cards': subscriptionListDesktopCards satisfies Exchange<object, Page<SubscriptionKind>>,
+    'journal.list/desktop-cards-tested': journalListDesktopCardsTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.list/desktop-cards-unnamed': pluginListDesktopCardsUnnamed satisfies Exchange<object, PluginRegistry>,
+    'system.info/desktop-cards-unnamed': systemInfoDesktopCardsUnnamed satisfies Exchange<object, SystemInfo>,
+    'subscription.list/desktop-cards-unnamed': subscriptionListDesktopCardsUnnamed satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'journal.list/desktop-cards-unnamed-tested': journalListDesktopCardsUnnamedTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.set_config/desktop-cards-unnamed-forwarder-url':
+        pluginSetConfigDesktopCardsUnnamedForwarderUrl satisfies Exchange<
+            PluginSetConfigRequest & { actor: ActorRef },
+            PluginRegistry
+        >,
+    'notification.name/desktop-cards-unnamed-slack': notificationNameDesktopCardsUnnamedSlack satisfies Exchange<
+        NotificationNameRequest & { actor: ActorRef },
+        NotificationsInfo
+    >,
+    'plugin.list/settings': pluginListSettings satisfies Exchange<object, PluginRegistry>,
+    'system.info/settings': systemInfoSettings satisfies Exchange<object, SystemInfo>,
+    'subscription.list/settings': subscriptionListSettings satisfies Exchange<object, Page<SubscriptionKind>>,
+    'journal.list/settings-tested': journalListSettingsTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.set_config/settings-choice': pluginSetConfigSettingsChoice satisfies Exchange<
+        PluginSetConfigRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.list/subscriber-before': pluginListSubscriberBefore satisfies Exchange<object, PluginRegistry>,
+    'system.info/subscriber': systemInfoSubscriber satisfies Exchange<object, SystemInfo>,
+    'subscription.list/subscriber-before': subscriptionListSubscriberBefore satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-host': subscriptionListSubscriberHost satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-read': subscriptionListSubscriberRead satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-kinds': subscriptionListSubscriberKinds satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-written': subscriptionListSubscriberWritten satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-failed': subscriptionListSubscriberFailed satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'plugin.grant/subscriber-host': pluginGrantSubscriberHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/subscriber-read': pluginGrantSubscriberRead satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/subscriber-kinds': pluginGrantSubscriberKinds satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'subscription.runs/subscriber-sent': subscriptionRunsSubscriberSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-provider-sent': subscriptionRunsSubscriberProviderSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-bounce': subscriptionRunsSubscriberBounce satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-reply': subscriptionRunsSubscriberReply satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-verdict': subscriptionRunsSubscriberVerdict satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-suppression': subscriptionRunsSubscriberSuppression satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-written': subscriptionRunsSubscriberWritten satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-failed': subscriptionRunsSubscriberFailed satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/plugins-page-sent-latest': subscriptionRunsPluginsPageSentLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-written-latest': subscriptionRunsSubscriberWrittenLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-skipped-latest': subscriptionRunsSubscriberSkippedLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-skipped-earlier': subscriptionRunsSubscriberSkippedEarlier satisfies Exchange<
+        { kind: string; limit: number; cursor: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-failed-latest': subscriptionRunsSubscriberFailedLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'notification.name/binding-invalid': notificationNameBindingInvalid satisfies Exchange<object, ErrorEnvelope>,
+    'plugin.list/shared-chain-removed': pluginListSharedChainRemoved satisfies Exchange<object, PluginRegistry>,
+    'subscription.list/shared-chain-removed': subscriptionListSharedChainRemoved satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/shared-chain-removed-latest': subscriptionRunsSharedChainRemovedLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-removed-earlier': subscriptionRunsSharedChainRemovedEarlier satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'plugin.list/shared-chain': pluginListSharedChain satisfies Exchange<object, PluginRegistry>,
+    'plugin.list/shared-chain-granted': pluginListSharedChainGranted satisfies Exchange<object, PluginRegistry>,
+    'system.info/shared-chain': systemInfoSharedChain satisfies Exchange<object, SystemInfo>,
+    'plugin.set_config/shared-chain-url': pluginSetConfigSharedChainUrl satisfies Exchange<
+        PluginSetConfigRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/shared-chain-host': pluginGrantSharedChainHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'subscription.list/shared-chain': subscriptionListSharedChain satisfies Exchange<object, Page<SubscriptionKind>>,
+    'subscription.list/shared-chain-retrying': subscriptionListSharedChainRetrying satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/shared-chain-failed': subscriptionListSharedChainFailed satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/shared-chain-sent': subscriptionListSharedChainSent satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.rewind/shared-chain': subscriptionRewindSharedChain satisfies Exchange<
+        { kind: string; since: string; actor: ActorRef },
+        SubscriptionKind
+    >,
+    'subscription.runs/shared-chain': subscriptionRunsSharedChain satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-retrying-latest': subscriptionRunsSharedChainRetryingLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-retrying': subscriptionRunsSharedChainRetrying satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-failed-latest': subscriptionRunsSharedChainFailedLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-failed': subscriptionRunsSharedChainFailed satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-sent-latest': subscriptionRunsSharedChainSentLatest satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/shared-chain-sent': subscriptionRunsSharedChainSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'plugin.list/subscriber-every-kind': pluginListSubscriberEveryKind satisfies Exchange<object, PluginRegistry>,
+    'plugin.reload/subscriber-every-kind': pluginReloadSubscriberEveryKind satisfies Exchange<
+        { actor: ActorRef },
+        PluginRegistry
+    >,
+    'system.info/subscriber-every-kind': systemInfoSubscriberEveryKind satisfies Exchange<object, SystemInfo>,
+    'subscription.list/subscriber-every-kind': subscriptionListSubscriberEveryKind satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/subscriber-every-kind': subscriptionRunsSubscriberEveryKind satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'plugin.list/subscriber-granted': pluginListSubscriberGranted satisfies Exchange<object, PluginRegistry>,
+    'system.info/subscriber-granted': systemInfoSubscriberGranted satisfies Exchange<object, SystemInfo>,
+    'subscription.list/subscriber-skipped': subscriptionListSubscriberSkipped satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/subscriber-skipped': subscriptionRunsSubscriberSkipped satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'journal.list/subscriber-untested': journalListSubscriberUntested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'journal.list/subscriber-tested': journalListSubscriberTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
+    'plugin.set_config/subscriber-teams-url': pluginSetConfigSubscriberTeamsUrl satisfies Exchange<
+        PluginSetConfigRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/subscriber-teams-bad-host': pluginGrantSubscriberTeamsBadHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        ErrorEnvelope
+    >,
+    'plugin.grant/subscriber-teams-host': pluginGrantSubscriberTeamsHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'notification.test/subscriber-teams': notificationTestSubscriberTeams satisfies Exchange<
+        NotificationTestRequest & { actor: ActorRef },
+        NotificationTestResponse
+    >,
 } as const;
 
 export type FixtureName = keyof typeof fixtures;

@@ -190,7 +190,8 @@ snapshots together — or refuses the lot and keeps what was working. `plugin li
 with its digest and what it was granted; `route resolve` says which plugin would perform one operation for one
 campaign, and why it could not. After a reload, `jason status` also names a plugin that is installed but
 unavailable, with its problem codes, in its `plugin_availability` check. Beside it, `plugin_grants` names a plugin
-that asks for a capability and is granted nothing of it, by its id and the capability's key.
+that asks for a capability and is granted nothing of it, by its id and the capability's key; a variable standing in
+for a setting that holds a value is not asked for.
 
 ## 6. Create the work
 

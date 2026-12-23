@@ -32,7 +32,9 @@ public static class InsideARun
     /// on no person's word, and a check-in that asked for its own successor would review for ever. A provider's block cleared
     /// is one: a clear is the person's word that the block's cause is gone, and the work it holds then runs again. A
     /// subscription's cursor moved back is one: a plugin is handed again what it was already handed. A send of feedback is
-    /// one: an item goes to the team that makes Jason under the person's own account, only once they have read it.
+    /// one: an item goes to the team that makes Jason under the person's own account, only once they have read it. A test
+    /// notification is one: it is the person's own check of a channel, and a run that sent one would reach the person on no
+    /// person's word.
     /// </summary>
     public static IReadOnlySet<string> PersonsWord { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -50,12 +52,14 @@ public static class InsideARun
         Operations.BlockClear,
         Operations.SubscriptionRewind,
         Operations.FeedbackSend,
+        Operations.NotificationTest,
     };
 
     /// <summary>
-    /// The operations that change Jason itself: what a plugin may use and which plugins are in force, what program agent
-    /// work is started with, which profiles are in service and which one work runs on by default, which roles there are and
-    /// what each one's work is started with, whether the runtime runs and claims work, and which channels tell the person.
+    /// The operations that change Jason itself: what a plugin may use, what it is configured with and which plugins are in
+    /// force, what program agent work is started with, which profiles are in service and which one work runs on by default,
+    /// which roles there are and what each one's work is started with, whether the runtime runs and claims work, and which
+    /// channels tell the person and where each delivers.
     /// A role Jason launches is no person granting it, nor the person who chose the host its kind of work runs on, what that
     /// host is started with, when the runtime works, or how they are told.
     /// </summary>
@@ -63,6 +67,8 @@ public static class InsideARun
     {
         Operations.PluginGrant,
         Operations.PluginRevoke,
+        Operations.PluginSetConfig,
+        Operations.PluginUnsetConfig,
         Operations.PluginReload,
         Operations.ProfileCreate,
         Operations.ProfileUpdate,
@@ -77,6 +83,7 @@ public static class InsideARun
         Operations.SystemResume,
         Operations.NotificationEnable,
         Operations.NotificationDisable,
+        Operations.NotificationName,
     };
 
     /// <summary>Every operation that refuses a request from inside a run.</summary>
@@ -89,7 +96,8 @@ public static class InsideARun
         Operations.RoleAdd or Operations.RoleSetProfile => Domain.DomainErrors.RoleInsideARun(attempt),
         Operations.SystemShutdown or Operations.SystemDrain or Operations.SystemResume => Domain.DomainErrors.RuntimeInsideARun(attempt),
         Operations.ProfileSetDefault or Operations.ProfileUnsetDefault => Domain.DomainErrors.DefaultProfileInsideARun(attempt),
-        Operations.NotificationEnable or Operations.NotificationDisable => Domain.DomainErrors.NotificationInsideARun(attempt),
+        Operations.NotificationEnable or Operations.NotificationDisable or Operations.NotificationName => Domain.DomainErrors.NotificationInsideARun(attempt),
+        Operations.NotificationTest => Domain.DomainErrors.TestInsideARun(attempt),
         Operations.CampaignStart => Domain.DomainErrors.StartInsideARun(attempt),
         Operations.LaunchesLift => Domain.DomainErrors.LiftInsideARun(attempt),
         Operations.CampaignReview => Domain.DomainErrors.ReviewInsideARun(attempt),

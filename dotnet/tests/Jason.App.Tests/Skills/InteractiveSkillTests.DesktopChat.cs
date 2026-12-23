@@ -72,10 +72,10 @@ public partial class InteractiveSkillTests
     public void A_chat_about_no_agent_sets_one_up_only_when_the_person_asks()
     {
         const string Sentence =
-            "In the chat of Jason Desktop, a conversation about no campaign that is not the Feed is either a chat about no "
-            + "agent or one begun from Start, and Jason's first paragraph says which. In a chat about no agent a plain greeting "
-            + "gets a plain answer, and you offer no set-up; the set-up starts there only when the person asks you to make an "
-            + "agent. In one begun from Start, which Jason's first paragraph says is where a campaign is set up, it starts at "
+            "In the chat of Jason Desktop, a conversation about no campaign that is not the Feed is a chat about no agent, "
+            + "one begun from Start, or one begun from the Plugins page to find a plugin, and Jason's first paragraph says "
+            + "which. In a chat about no agent, or one begun to find a plugin, a plain greeting gets a plain answer, and you "
+            + "offer no set-up; the set-up starts there only when the person asks you to make an agent. In one begun from Start, which Jason's first paragraph says is where a campaign is set up, it starts at "
             + "once. Either way it goes as `managed-campaign-work` says under \"Setting a campaign up, and starting it\", with "
             + "at most one campaign created in it.";
         const string Pointer =

@@ -19,12 +19,14 @@ export default defineConfig({
         buildNotices(),
     ],
     // The screen tests import the two published prompt texts under docs/prompts as raw text (`?raw`). That folder is
-    // outside this project, and without this entry vitest refuses it ("Denied ID ... docs/prompts/approval.txt?raw"): the
-    // list names the project and that one folder, and nothing wider.
+    // outside this project, and without this entry vitest refuses it ("Denied ID ... docs/prompts/approval.txt?raw"). The
+    // desktop's stand-in reads the plugin catalog's address the same way, from the CLI's one constant, the one place the
+    // code writes it, in the CLI's plugins folder (an entry naming the file alone is refused as well). The list names the
+    // project and those two folders, and nothing wider.
     // The console shows the browser shell's screens in a panel; their stylesheet is scoped to that panel here, at build
     // time, because the page may not inject one.
     css: { postcss: { plugins: [scopePlugin('console/harness.css', '.harness')] } },
-    server: { fs: { allow: ['.', '../docs/prompts'] } },
+    server: { fs: { allow: ['.', '../docs/prompts', '../dotnet/src/Jason.Cli/Plugins'] } },
     build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0, sourcemap: false },
     test: {
         projects: [

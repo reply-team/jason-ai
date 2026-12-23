@@ -23,6 +23,24 @@ public class SuppressionCommandsTests
             "{\"channel\":\"email\",\"value\":\"ada@example.com\",\"reason\":\"they replied stop\"}");
     }
 
+    /// <summary>
+    /// The help says how far one entry reaches. Without it, somebody puts a company's domain on the register, sees it
+    /// listed, and believes the company is out of reach while every address at it still is not.
+    /// </summary>
+    [Fact]
+    public void The_help_of_add_says_one_entry_stops_one_value_and_never_a_domain()
+    {
+        using var cli = new CliRun(descriptor: false);
+        var suppression = Jason.Cli.Commands.SuppressionCommands.Build(cli.Environment, ActorOption.Create());
+        var add = suppression.Subcommands.Single(each => each.Name == "add");
+
+        Assert.Contains("One entry stops one value of one channel: one email address, one phone number, one profile.", add.Description, StringComparison.Ordinal);
+        Assert.Contains("A whole domain is not something the register holds.", add.Description, StringComparison.Ordinal);
+        Assert.Equal(
+            "The channel the value belongs to: email, phone, whatsapp or linkedin, or one that a contact here has. Any other is refused, unless the register already holds this very entry.",
+            add.Options.Single(each => each.Name == "--channel").Description);
+    }
+
     [Fact]
     public async Task Add_without_a_value_is_a_usage_error()
     {

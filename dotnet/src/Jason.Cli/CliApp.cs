@@ -149,7 +149,7 @@ namespace Jason.Cli;
 /// </para>
 /// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
-/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's five operations,
+/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's seven operations,
 /// <c>install</c>, <c>search</c>, <c>info</c>, <c>new</c>, <c>submit</c>, <c>update</c> and <c>remove</c>, held by name and,
 /// for <c>validate</c> and <c>new</c>, by what they send, and the
 /// <c>session</c> noun's one verb,
@@ -176,6 +176,15 @@ public static class CliApp
         var unknown = UnknownOptions(parseResult);
         if (unknown.Count > 0 || parseResult.Errors.Count > 0)
         {
+            // The two verbs whose value travels on standard input: the parser's message would repeat a word given where none
+            // belongs, and that word may be the value, typed there by habit. The rule is said instead, and no word of it.
+            if (PluginCommands.TakesItsValueOnStandardInput(Verb(parseResult)))
+            {
+                env.Error.WriteLine($"'jason {Verb(parseResult)}' {PluginCommands.ValueNeverOnTheCommandLine}");
+                env.Error.WriteLine($"Run 'jason {Verb(parseResult)} --help' for usage.");
+                return ExitCodes.Usage;
+            }
+
             foreach (var option in unknown)
             {
                 env.Error.WriteLine($"'{option}' is not an option of 'jason {Verb(parseResult)}', or give it after -- to use it as a value.");

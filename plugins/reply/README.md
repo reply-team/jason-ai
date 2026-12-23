@@ -123,7 +123,9 @@ trace, the key and the moment included.
   reference, their state and the codes they end with — and reads the list at the claim, so a template goes only on a
   channel the package lists. Among those arguments is `follows` on an email, the earlier email a message follows,
   which a runtime admits only where its `message.send` document names it: an older one refuses it at the reload,
-  `argument_invalid`, and with it the whole reload, as it refuses any package problem. Update Jason before the package;
+  `argument_invalid`, and with it the whole reload, as it refuses any package problem. The manifest says too that the
+  package reads no setting (`config: []`), so `jason plugin list` names none as missing; a runtime older than 0.52.5
+  does not know the section and refuses the package at the reload, `unknown_field`. Update Jason before the package;
   `jason update apply` brings the two together. The manifest also declares the feedback contract
   (`contracts.feedback`), which a runtime older than 0.53.0 does not read: it refuses the package at the reload,
   `unknown_field`, in the same way. The package keys a LinkedIn profile with the plugin SDK's `host.channelKey`, and the
@@ -183,8 +185,18 @@ reply auth login
 In Windows PowerShell, type `reply.cmd auth login`: its default execution policy refuses the `reply.ps1`
 that npm installs beside the command. PowerShell 7 and Command Prompt take `reply auth login` as written.
 
-**3. Grant the program**, in `~/.jason/config/settings.json`. A manifest that requests an executable is
-not permission to start it, and without the grant every call fails at `host.exec`:
+**3. Grant the program.** A manifest that requests an executable is not permission to start it, and without the grant
+every call fails at `host.exec`. The command comes first, because it changes only its own list of the settings file and
+so cannot damage the rest of it, and it reloads the plugins in the same act:
+
+```sh
+jason plugin grant reply --exec reply --actor human:you@example.com
+```
+
+Or write the grant by hand, in `~/.jason/config/settings.json`. Every block of steps 3 and 4 shows only the keys to
+**add**: put them inside the `Plugins` and `Routes` entries the file already has, beside what is there, and make an entry
+only where the file has none. Never paste a block in place of the file, which may hold `Roles`, routes and grants for other
+plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -192,8 +204,16 @@ not permission to start it, and without the grant every call fails at `host.exec
 }
 ```
 
-**4. Write a global route, if a global route is what you want** — in the same file. `Default` sends every
-operation to this plugin; a key under `Operations` names one:
+**4. Write a global route, if a global route is what you want.** The command comes first, on a running runtime: it
+writes the `Routes` section of `settings.json` and freezes it by the reload in the same act, so steps 4 and 5 become one,
+and every other byte of the file is kept ([routing](../../docs/routing.md)):
+
+```sh
+jason route set --global --plugin reply --binding '{"profile":"outbound"}' --actor human:you@example.com
+```
+
+Or write it by hand, in the same file. `Default` sends every operation to this plugin; a key under `Operations` names
+one:
 
 ```json
 {
@@ -217,14 +237,6 @@ has to be in the active snapshot already, which is why this comes after the relo
 ```sh
 jason route set --campaign cmp_… --plugin reply --binding '{"profile":"outbound"}' --actor human:you@example.com
 jason route resolve --campaign cmp_… --operation list_membership.add --human
-```
-
-**A global route can be set from the command line too**, on a running runtime. The command writes the
-same `Routes` section of `settings.json` and freezes it by the reload in the same act, so steps 4 and 5
-become one, and every other byte of the file is kept ([routing](../../docs/routing.md)):
-
-```sh
-jason route set --global --plugin reply --binding '{"profile":"outbound"}' --actor human:you@example.com
 ```
 
 **And two things that are not true yet.** There is **no signing and no publisher identity**: the

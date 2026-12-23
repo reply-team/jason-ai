@@ -241,6 +241,17 @@ to `false` in the same file turns replies alone off, with no verb, and leaves ev
 Naming a notification plugin in `settings.json` sends a pointer to a third party's server. Do it only when the person
 asks, with the topic they choose. On the public ntfy server a topic is readable by anyone who knows its name, so tell
 them that before they pick one; the plugin's own README is the procedure.
+`jason notification name <id> --binding '<json>' --actor human:<Name>` names it, with the binding the README gives and
+nothing else of the file touched: it checks the binding first as a notification would and refuses one that would not
+be tried, saying what is wrong, so say that refusal as Jason says it. In Windows PowerShell 5.1, which takes the
+double quotes out of the JSON, the binding is given from a file instead, `--binding-file <path>`, or `-` for standard
+input. A binding never holds a credential.
+
+`jason notification test <channel> --actor human:<Name>` sends one channel, `toast` or a named plugin, a test now and
+says what it did. It exits 0 whatever happened, so read `channel.outcome`: `delivered`, or `failed` with the code and
+the detail, which is the thing to mend; `on` says whether the channel is turned on, and one that is off is tried all the
+same. It counts toward nothing, and it is the person's own check: run it when they ask whether a channel reaches them,
+never on your own, and never from inside a run, where it is refused.
 
 When someone says nothing ever tells them anything, read `jason status`'s `notifications` check and say what it found
 rather than guessing. What a channel did last, which the `Notify:` line says, is history where it is older than the
@@ -292,8 +303,8 @@ terminal can be unavailable to a runtime that started at logon. `jason status` n
 with its problem codes in its optional `plugin_availability` check, which never makes the installation not
 ready: work routed to such a plugin fails at the claim, and a notification plugin delivers nothing; nothing
 else stops. Beside it, the optional `plugin_grants` check names each plugin, an unavailable one included, that asks
-for a capability and is granted nothing of it, by its id and the capability's key under `Plugins:Grants:<id>`; it
-never decides `ready` either, and `jason plugin list --human` says what the plugin asks for, the key and the
+for a capability and is granted nothing of it, by its id and the capability's key under `Plugins:Grants:<id>`, and
+not for a variable that stands in for a setting holding a value; it never decides `ready` either, and `jason plugin list --human` says what the plugin asks for, the key and the
 settings file.
 
 On macOS a runtime started at logon is a LaunchAgent, and launchd's default search path is
@@ -320,16 +331,23 @@ A provider on a fresh installation is connected by four acts, in this order, and
 4. Reload: `jason plugin reload`, which reads the grant and the route together.
 
 `jason plugin install --human` and `jason plugin list --human` name each capability a plugin asks for and is granted
-nothing of, with the `jason plugin grant` command that grants it: that sentence is what to ask the person to allow. The
+nothing of, with the `jason plugin grant` command that grants it: that sentence is what to ask the person to allow. A
+variable that stands in for a setting holding a value is not asked for, since the plugin reads the setting first.
+`jason plugin list --human` also says which of a plugin's settings are set and which are missing, never a value:
+`jason plugin set-config <id> <key> --actor human:<Name>` gives one its value, read from standard input and in force at
+once, and a secret is the person's to type, in a terminal of their own, where the verb asks for it without showing it
+(`customising-jason`). In a terminal whose input is not the console, Git Bash's own window (mintty) or `ssh` without
+`-t`, the verb asks for nothing and seems to hang, so there the value is piped in or read from a file, as the verb's
+`--help` says. The
 program a package runs comes first, the Reply CLI section of `docs/golden-path.md`. Where `npm install -g` is refused
 with `EACCES`, npm's global prefix is a directory this account does not own: install it under a prefix of the
 account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin` on the search path the runtime
 sees.
 
-`search`, `info`, `install`, `update`, `remove`, `list`, `reload`, `grant` and `revoke`, with `validate`, `new` and
-`submit` for an author, are the whole plugin vocabulary, and **there is no `jason plugin get`**. One plugin by name is
-that listing read down to its row — `--human` for a person, or the default JSON for a session that is going to pick the
-row out itself. `jason plugin search` and `jason plugin info <id>` read the plugin store's catalog, not this
+`search`, `info`, `install`, `update`, `remove`, `list`, `reload`, `grant`, `revoke`, `set-config` and `unset-config`,
+with `validate`, `new` and `submit` for an author, are the whole plugin vocabulary, and **there is no `jason plugin get`**.
+One plugin by name is that listing read down to its row — `--human` for a person, or the default JSON for a session
+that is going to pick the row out itself. `jason plugin search` and `jason plugin info <id>` read the plugin store's catalog, not this
 installation: what the store lists, and whether an entry is ready or coming soon; `info --human` alone also says whether
 it is placed here, with the version, and names `jason plugin update <id>` where the catalog lists a newer one. `jason plugin update [<id>]` brings the
 packages placed here that this release publishes to the version it publishes, leaves one edited here as it is, and says
@@ -536,8 +554,9 @@ message prints, installs it; after either, opening Jason Desktop sets the instal
 `jason install` and `jason update apply --finish`, and `jason status`'s `update` check says so until it has. Where the
 runtime still runs the earlier version, that start offers Restart Jason and Its Runtime to Finish the Update in its menu
 and restarts nothing by itself, since a restart ends a running turn: tell the person, who chooses when, or run
-`jason runtime restart` only on their word. `jason update apply --finish` typed alone brings the plugins, the skills and
-the UI up to the version, and the check still says the update is not finished.
+`jason runtime restart` only on their word. It is so on a Mac after a new Jason was dragged over the old one. Until that
+restart run none of `jason plugin install`, `jason plugin update` and `jason update apply --finish`: each places packages
+the earlier runtime may refuse.
 
 **A command-line install moving into Jason Desktop.** On macOS, Windows and Linux, `jason update apply` typed into a
 command-line install of an earlier version updates it and then moves it into Jason Desktop: it installs the application,

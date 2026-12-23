@@ -235,7 +235,7 @@ public class VerbMapTests
     }
 
     /// <summary>
-    /// The <c>plugin</c> group is its five operations and seven verbs that are none: <c>install</c>, which places the package
+    /// The <c>plugin</c> group is its seven operations and seven verbs that are none: <c>install</c>, which places the package
     /// the release names in the plugins directory, as <c>ui install</c> places the release's UI, and asks the runtime only
     /// the reload <c>plugin reload</c> asks, the eighth exception; <c>search</c> and <c>info</c>, which read the plugin
     /// catalog from the address this CLI was built with and ask the runtime nothing but, for <c>info --human</c>,
@@ -248,7 +248,7 @@ public class VerbMapTests
     /// and <c>new</c> by what they send; what each other verb sends is held in its own test class.
     /// </summary>
     [Fact]
-    public async Task The_plugin_verb_group_is_its_five_operations_install_search_info_new_submit_update_and_remove()
+    public async Task The_plugin_verb_group_is_its_seven_operations_install_search_info_new_submit_update_and_remove()
     {
         using var paths = new TempPaths();
         var group = Jason.Cli.Commands.PluginCommands.Build(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths), new System.CommandLine.Option<string?>("--actor"));
@@ -258,9 +258,9 @@ public class VerbMapTests
             .Where(field => field.IsLiteral)
             .Select(field => (string)field.GetRawConstantValue()!)
             .Where(name => name.StartsWith("plugin.", StringComparison.Ordinal))
-            .Select(name => name["plugin.".Length..]);
+            .Select(name => name["plugin.".Length..].Replace('_', '-'));
 
-        Assert.Equal(["grant", "info", "install", "list", "new", "reload", "remove", "revoke", "search", "submit", "update", "validate"], verbs);
+        Assert.Equal(["grant", "info", "install", "list", "new", "reload", "remove", "revoke", "search", "set-config", "submit", "unset-config", "update", "validate"], verbs);
         Assert.Equal(["info", "install", "new", "remove", "search", "submit", "update"], verbs.Except(operations, StringComparer.Ordinal));
         Assert.All(["install", "search", "info", "catalog", "new", "submit", "update", "remove"], verb => Assert.DoesNotContain(verb, operations));
 

@@ -8,7 +8,7 @@ import { loopbackOrigin, pairingLink, runtimeOrigin } from '../src/descriptor.ts
 import { feedArguments, verbOf } from '../src/installation.ts';
 import { dataDirectory, dataLayout, desktopPaths } from '../src/paths.ts';
 import { permissionAllowed } from '../src/permissions.ts';
-import { findOnPath, launchOf, npmScript } from '../src/program-path.ts';
+import { findOnPath, launchOf, npmImage, npmScript } from '../src/program-path.ts';
 import { pathOf, withPath } from '../src/programs.ts';
 import { hosts, keyedFolder, keyProviders, keyWord, notTheChatYet, providerEnvironment, signInSentence, withoutKey } from '../src/providers-model.ts';
 import { isFeed, isTheme, parseSettings } from '../src/settings.ts';
@@ -159,6 +159,16 @@ test('the system screen’s sentence names Check for Updates when the runtime is
     assert.doesNotMatch(sentence, /jason update/);
 });
 
+test('the system screen’s sentence names the restart when the runtime is the desktop’s own older build, which no update of the desktop replaces', () => {
+    // The file replaced by hand under its running runtime: the application is the new one already, so its check finds nothing.
+    // Where the start offers the restart item, on the deb and on macOS, the sentence names it too (update-earlier-runtime.test.ts).
+    for (const [runtime, bundle] of [['0.52.4', '0.52.5'], ['0.52.5-rc.7+7a5ceb70', '0.52.5']] as const) {
+        const sentence = versionsDifferSentence(runtime, bundle, true, 'Cmd+Shift+D') ?? '';
+        assert.match(sentence, /Run `jason runtime restart` to bring them to one version\./, runtime);
+        assert.doesNotMatch(sentence, /Check for Updates|jason update|press/, runtime);
+    }
+});
+
 test('on the deb the system screen’s sentence never names Check for Updates, which the deb has no item for', () => {
     // This application's own runtime of an older build: the restart item the start offers, or the CLI's restart.
     const ours = versionsDifferSentence('0.49.1', '0.49.2', true, null, true) ?? '';
@@ -216,6 +226,39 @@ test('a program is found on the PATH by the PATH itself, on Windows by PATHEXT',
     assert.equal(findOnPath('codex', windows), null);
     const posix = { platform: 'darwin' as const, path: '/usr/bin:/opt/homebrew/bin', isProgram: (file: string) => file === '/opt/homebrew/bin/claude' };
     assert.equal(findOnPath('claude', posix), '/opt/homebrew/bin/claude');
+});
+
+// claude.cmd as npm 11 wrote it on Windows for @anthropic-ai/claude-code 2.1.357, byte for byte.
+const claudeShim =
+    '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n';
+
+test('a batch file npm wrote for a package that ships an executable starts that executable itself, with no Node, and only in npm’s own shape', () => {
+    const image = 'node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe';
+    assert.equal(npmImage(claudeShim), image);
+    const there = (file: string) => file === `C:\\npm\\${image}`;
+    assert.deepEqual(launchOf('C:\\npm\\claude.cmd', 'win32', () => claudeShim, null, there), { file: `C:\\npm\\${image}`, prefix: [] }, 'no Node on the PATH is needed');
+    assert.deepEqual(launchOf('C:\\npm\\claude.cmd', 'win32', () => claudeShim, 'C:\\node\\node.exe', () => false), {
+        refused: `claude.cmd starts C:\\npm\\${image}, which is not there: install the program again.`,
+    });
+    const call = `"%dp0%\\${image}"   %*`;
+    const calling = (other: string) => claudeShim.replace(call, () => other);
+    for (const other of [
+        `"%dp0%\\node_modules\\x\\run.cmd"   %*`,
+        `"%dp0%\\node_modules\\x\\cli.js"   %*`,
+        `"%dp0%\\node_modules\\..\\..\\evil.exe"   %*`,
+        `"%dp0%\\node_modules\\C:\\evil.exe"   %*`,
+        `"%dp0%\\evil.exe"   %*`,
+        `"%dp0%\\node_modules\\%x%\\evil.exe"   %*`,
+        `"C:\\evil.exe"   %*`,
+        `${call} & del /q C:\\`,
+        `del /q C:\\\r\n${call}`,
+    ]) {
+        assert.notEqual(calling(other), claudeShim);
+        assert.equal(npmImage(calling(other)), null, other);
+        assert.ok('refused' in launchOf('C:\\npm\\claude.cmd', 'win32', () => calling(other), 'C:\\node\\node.exe', () => true), other);
+    }
+    // Elsewhere npm links the executable itself, and no batch file is read.
+    assert.deepEqual(launchOf('/usr/local/bin/claude', 'linux', () => claudeShim, null, () => false), { file: '/usr/local/bin/claude', prefix: [] });
 });
 
 test('a batch file npm wrote is started as the script it names with Node, and any other batch file is refused', () => {

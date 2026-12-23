@@ -53,7 +53,13 @@
         "binding_schema": null,
         "status": "valid",
         "problems": [],
-        "audience_definition": null
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
       },
       {
         "id": "records-tool",
@@ -94,11 +100,17 @@
         "binding_schema": null,
         "status": "valid",
         "problems": [],
-        "audience_definition": null
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
       },
       {
         "id": "reply",
-        "version": "0.21.1",
+        "version": "0.22.0",
         "kind": "provider",
         "name": "Reply",
         "description": "Jason's canonical provider operations, performed against a Reply account through the Reply CLI, which owns the credential and keeps it out of this package entirely.",
@@ -588,6 +600,12 @@
               "side": "person"
             }
           }
+        },
+        "config": {
+          "declared": [],
+          "set": [],
+          "variables": [],
+          "missing": []
         }
       }
     ],

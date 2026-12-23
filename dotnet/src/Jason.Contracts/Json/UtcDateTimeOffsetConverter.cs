@@ -4,7 +4,10 @@ using System.Text.Json.Serialization;
 
 namespace Jason.Contracts.Json;
 
-/// <summary>Writes every timestamp as ISO-8601 UTC with millisecond precision and a <c>Z</c> suffix.</summary>
+/// <summary>
+/// Writes every timestamp as ISO-8601 UTC with millisecond precision and a <c>Z</c> suffix, and reads what
+/// <see cref="IsoMoment"/> takes.
+/// </summary>
 /// <remarks>
 /// A text that is not a timestamp is refused as a <see cref="JsonException"/>, the way the serializer refuses every
 /// other value it cannot read, and the refusal does not quote the text. The framework's own parse throws a
@@ -18,10 +21,10 @@ public sealed class UtcDateTimeOffsetConverter : JsonConverter<DateTimeOffset>
 
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        var text = reader.GetString() ?? throw new JsonException("Expected an ISO-8601 timestamp.");
-        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var value)
+        var text = reader.GetString() ?? throw new JsonException("Expected an " + IsoMoment.Expected + ".");
+        return IsoMoment.TryRead(text, out var value)
             ? value
-            : throw new JsonException("The value is not an ISO-8601 timestamp.");
+            : throw new JsonException("The value is not an " + IsoMoment.Expected + ".");
     }
 
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>

@@ -1,0 +1,7 @@
+{
+  "kind": "notification_channel_named",
+  "version": 1,
+  "case": "a name the plugin's binding schema does not declare is counted, never named",
+  "body": { "key": "Notifications:Plugins:open-room:Binding", "old": null, "new": { "properties": ["topic"], "undeclared": 1 } },
+  "expect": "valid"
+}

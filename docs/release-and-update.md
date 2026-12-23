@@ -63,6 +63,12 @@ whose only releases are flagged has no "latest" for anything to resolve to.
 | `jason-plugin-ntfy.zip` | the ntfy plugin's package: the files of `plugins/ntfy` at the tag, at the archive's root |
 | `jason-plugin-slack.zip` | the Slack plugin's package: the files of `plugins/slack` at the tag, at the archive's root |
 | `jason-plugin-telegram.zip` | the Telegram plugin's package: the files of `plugins/telegram` at the tag, at the archive's root |
+| `jason-plugin-discord.zip` | the Discord plugin's package: the files of `plugins/discord` at the tag, at the archive's root |
+| `jason-plugin-hubspot.zip` | the HubSpot plugin's package: the files of `plugins/hubspot` at the tag, at the archive's root |
+| `jason-plugin-pushover.zip` | the Pushover plugin's package: the files of `plugins/pushover` at the tag, at the archive's root |
+| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at the tag, at the archive's root |
+| `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at the tag, at the archive's root |
+| `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at the tag, at the archive's root |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at the tag, with the release's version in its `manifest.json`; `jason ui install` places it |
 | `jason-skills.zip` | the skills' package: `skills/` at the tag, under `skills/`, and a `source.json` naming the repository, the tag and its commit; `jason skills install` deploys from it when it is given no `--source` |
 | `jason-desktop-windows-x64-setup.exe` | the desktop's Windows installer, signed, carrying this release's signed `jason.exe` |
@@ -111,8 +117,8 @@ at the tag, and `jason plugin install journal-forwarder` places it in `~/.jason/
 on another host takes a grant and a configuration and no edit of the package, as
 [its README](../plugins/journal-forwarder/README.md) says, and a copy a person does edit is theirs, which an update
 leaves in place. ntfy, Slack and Telegram are published the same way from 0.32.0 on, as `jason-plugin-ntfy.zip`,
-`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`. Any other plugin
-is installed as `docs/plugins.md` §4 says.
+`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`, and Discord,
+HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on, as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, placed the same way. Any other plugin is installed as `docs/plugins.md` §4 says.
 
 **The UI Jason Desktop draws is published the same way, as `jason-ui.zip`:** `ui/` built once per release at the tag, with the
 release's version in its `manifest.json`, and listed in `checksums.txt` but not in the manifest. It is built at the
@@ -259,7 +265,7 @@ nothing to break when an API version retires.
 | `asset` (in `artifacts.<rid>`) | a file name, and only a file name: letters, digits, dot, dash, underscore. Never a path and never a URL. |
 | `sha256` (in `artifacts.<rid>`) | 64 lowercase hexadecimal characters, with no `sha256:` prefix. |
 | `size` (in `artifacts.<rid>`) | the archive's size in bytes, a positive number. |
-| `plugins` | the plugin packages the release publishes beside its archives, by plugin id, or `null`: every release from 0.20.0 names the Reply plugin's, every release from 0.30.0 the journal forwarder's beside it, every release from 0.32.0 ntfy's, Slack's and Telegram's beside those, and a release with no list names none. The last field, after `artifacts`. A reader before 0.20.0 skips it, as it skips every root field it does not read. Read by `jason update check` (§5) and by the applier's `plugins` step (§7), not by the advertisement. A malformed `plugins` is refused with the whole feed by every reader from 0.20.0 on, the applier included, so its shape changes only with the schema. |
+| `plugins` | the plugin packages the release publishes beside its archives, by plugin id, or `null`: every release from 0.20.0 names the Reply plugin's, every release from 0.30.0 the journal forwarder's beside it, every release from 0.32.0 ntfy's, Slack's and Telegram's beside those, every release from 0.52.5 Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's beside them, and a release with no list names none. The last field, after `artifacts`. A reader before 0.20.0 skips it, as it skips every root field it does not read. Read by `jason update check` (§5) and by the applier's `plugins` step (§7), not by the advertisement. A malformed `plugins` is refused with the whole feed by every reader from 0.20.0 on, the applier included, so its shape changes only with the schema. |
 | `version` (in `plugins.<id>`) | the version of the package the release publishes, SemVer. |
 | `asset` (in `plugins.<id>`) | the package's file name beside the archives, under the rule an archive's `asset` follows; its line in `checksums.txt` is the one the package is checked against. |
 | `digest` (in `plugins.<id>`) | the package's content digest, `sha256:` and 64 hexadecimal characters: what the runtime computes over the unpacked files, and what `jason plugin list` shows for an installed copy. |
@@ -348,7 +354,7 @@ published, and none that came before.
 
 `system.info` carries a `released_plugins` section as well, read with no network: the runtime carries the plugin
 packages its own release publishes beside its archives — today the Reply plugin's, the journal forwarder's, ntfy's,
-Slack's and Telegram's — and says, for each, how the package of that id installed stands against it:
+Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's — and says, for each, how the package of that id installed stands against it:
 
 ```json
 [{ "id": "journal-forwarder", "state": "not_installed", "released": { "version": "1.0.1", "digest": "sha256:…" }, "installed": null },
@@ -620,8 +626,10 @@ uninstall of the application and of everything placed for it on macOS, Windows a
 rollback act on the file the update record names, not on the one they run as, so another `jason` sharing the data
 directory, one the install line put on the PATH say, refuses both where that record names a carried file other than
 itself. `jason update check` and `jason status` answer as they do anywhere. When the runtime the desktop finds is
-another version than the one it carries, its system screen names Check for Updates where that runtime runs from the
-carried `jason`, and `jason update` where it is another installation's.
+another version than the one it carries, its system screen names Check for Updates where that runtime is newer than the
+application (on the deb, the system's update). Where it is older, it names `jason runtime restart` where that runtime
+runs from the carried `jason` (on the deb and on a Mac, beside the restart item), and `jason update` where it is another
+installation's.
 
 A desktop whose `jason` was built before 0.49.0 carries the record too. One built before the refusal that came before this
 hand-over, the candidate 0.34.0-rc.1, takes every step up to `swapped` in its own process before it hands the rest to the
@@ -662,7 +670,8 @@ install location and the package directory as they were. Homebrew replaces the i
 deletes the old keg, and a running runtime starts every plugin host from its own image, so provider work fails at launch
 until the runtime is restarted. A runtime left running across such an upgrade, or across a file copied over by hand, is
 still the old build; `jason status` says so in its required `runtime_version` check, whose repair is
-`jason runtime restart`. A runtime newer than the `jason` asking is the other way round, and its repair is
+`jason runtime restart`. On a Mac, a new Jason Desktop dragged over the old one asks to restart that runtime when it opens,
+before it brings anything to its version ([desktop.md](desktop.md#updating)). A runtime newer than the `jason` asking is the other way round, and its repair is
 `jason update apply`: a restart from the older `jason` would start the older build on the newer data.
 
 **On Linux the deb's updates come with the system's.** The package is one of the system's, read from Jason's apt
@@ -929,6 +938,14 @@ differs, with the earlier package kept there: the runtime you went back to canno
 can without the skills and the UI, and a package changed since the update is somebody's later install, which a rollback
 does not undo.
 
+**A plugin installed after the update is not one the update replaced**, so a rollback leaves it where it is. Going back
+from 0.52.5, take off each plugin you installed since the update, with `jason plugin remove <id>`, before
+`jason update rollback`: every package of 0.52.5 declares its settings under `config`, which an earlier runtime
+refuses, and a refused package rejects the whole load, so the runtime you went back to starts with no earlier set of
+plugins to keep and loads none, Reply's included, while the rollback says only that it started. The plugin's settings
+stay in `settings.json`, and once you are back `jason plugin install <id>` places the earlier release's package where
+that release publishes one ("Applying an older release", below).
+
 **The database is restored only while it is certain that nothing has happened since.** That is decided from the
 chronicle: the line it stood at when the new version was declared healthy, against the line it stands at now. If
 it has moved on, work has been recorded that the older schema has no place for, and silently discarding it would
@@ -986,7 +1003,7 @@ apply prints a line such as `plugins: journal-forwarder differs from every packa
 and the newer package stays in `~/.jason/plugins/<id>/`. A release before 0.32.0 names no `ntfy` at all, so the apply says
 nothing about it and the package simply stays. The older runtime then loads a package written for a newer one.
 
-Three packages make that matter. A runtime older than 0.31.0 does not know the manifest key
+Every package can make that matter. A runtime older than 0.31.0 does not know the manifest key
 `capabilities.http.any_granted_host`, which `ntfy` 1.0.3 and the journal forwarder 1.1.0 carry, and it refuses a manifest
 with a key it does not know. A package problem rejects the whole load, and at a start there is no earlier set to keep
 ([plugins](plugins.md), "Two kinds of problem"), so the runtime starts with **no plugin loaded at all**, Reply's included.
@@ -995,8 +1012,11 @@ naming the package and the manifest key it refused. The same holds for a copy of
 than 0.32.0, which refuses `capabilities.files` in the same way, for the forwarder 1.3.0 on a runtime older than 0.36.0,
 which refuses the reserve and search kinds it declares as kinds it does not write, for the forwarder 1.8.0 on a
 runtime older than 0.50.0, which refuses the four kinds of a person's line it subscribes to, for the forwarder 1.9.0
-on a runtime older than 0.51.0, which refuses `message_unsent_observed` in the same way, and for Reply 0.20.0 on a
-runtime older than 0.51.0, which refuses `follows` among the arguments of `message.send` (`argument_invalid`).
+on a runtime older than 0.51.0, which refuses `message_unsent_observed` in the same way, for Reply 0.20.0 on a runtime
+older than 0.51.0, which refuses `follows` among the arguments of `message.send` (`argument_invalid`), and for every one
+of the eleven packages 0.52.5 publishes on a runtime older than 0.52.5, which refuses the manifest key `config` each of
+them carries, and the forwarder's `notification_channel_named`, `notification_tested` and `plugin_config_updated` as
+kinds it does not write.
 
 To go back cleanly, put the package the older release published in its place, which depends on whether that release
 published it. `jason plugin install` places the package of the release the running executable is, so it only works for a
@@ -1017,7 +1037,10 @@ publishes no such package. Move `~/.jason/plugins/ntfy/` out of the plugins dire
 jason plugin reload
 ```
 
-The same holds for the forwarder on a release older than 0.30.0. Either way, `jason plugin list` then shows the plugins
+The same holds for the forwarder on a release older than 0.30.0. Going back from 0.52.5, Slack's, Telegram's and
+ntfy's packages are put back by `jason plugin install <id> --replace`, since every release from 0.32.0 on publishes them,
+and Discord's, HubSpot's, Pushover's, Microsoft Teams', the Resend email plugin's and Pipedrive's are moved out, since no
+release before 0.52.5 publishes them. Either way, `jason plugin list` then shows the plugins
 loaded. Settings you wrote for the newer package, a grant of a host by name, say, stay in `settings.json` and are read
 again if you update forward later.
 
@@ -1425,7 +1448,10 @@ error.
 | `ui` | the release's UI for the installed version, where the build in place is not already that version for this build's API |
 
 It starts and stops no runtime: where a package changed and a runtime answers, it asks the reload `jason plugin install`
-asks, and where none answers the package loads at the runtime's next start. Run again it changes nothing and says each
+asks, and where none answers the package loads at the runtime's next start. It does not ask that runtime's version, and
+one older than the packages may refuse them, so on a Mac Jason Desktop's start runs this step only once an earlier
+runtime of its own was restarted ([desktop.md](desktop.md#updating)); a runtime started from another file is left running,
+and the packages are placed under it. Run again it changes nothing and says each
 part is there already. Where no data directory exists — a machine that only ever opened the Demo — it does nothing,
 makes nothing under one, asks nothing of the network, and says so; and so it does where the data directory holds nothing
 of an installation but Jason Desktop's own folder and its log, as on the Desktop's first start. That is the one
@@ -2093,7 +2119,8 @@ older note already stands it writes none and leaves that one as it is, whatever 
 answers to the data directory, none running or no data directory at all, it stops nothing, writes nothing and makes no
 folder. A note it cannot write is said on standard error, and the stop's exit code is the stop's. Jason Desktop's own
 stop for its installer, `--stop-runtime`, which `desktop/installer/uninstall.nsh` runs before an install, an update and
-an uninstall alike, always passes it, since that start is only ever made on an installer's behalf. So an uninstall run
+an uninstall alike, always passes it, since that start is only ever made on an installer's behalf; so does its stop of an
+earlier version's runtime on a Mac, on the person's Restart. So an uninstall run
 through the installer leaves no note: its stop writes one, and `jason uninstall` after it takes it back where it keeps
 the data, or takes it with the data under `--purge-data`.
 

@@ -25,7 +25,9 @@ stays an underscore. The token is never part of the binding, and the plugin neve
   `chat:write` scope, install it to your workspace and copy the *Bot User OAuth Token* (it starts with `xoxb-`).
 - **The bot in the channel.** Invite it from the channel itself (`/invite @your-bot`); a bot that is not a member cannot
   post to a channel, except a public one when the bot has `chat:write.public`.
-- **Jason 0.32.0 or newer**, which installs the package with `jason plugin install slack`.
+- **Jason 0.32.0 or newer**, which installs the package with `jason plugin install slack`. This version, 1.1.1, declares
+  its setting in its manifest (`config`), which a runtime older than 0.52.5 refuses; every release installs the version
+  its own runtime reads.
 
 ## Installing it
 
@@ -35,7 +37,24 @@ stays an underscore. The token is never part of the binding, and the plugin neve
 jason plugin install slack
 ```
 
-**2. Name it, grant it and give it the token**, in `~/.jason/config/settings.json`:
+**2. Name it, grant it and give it the token.** The commands come first, because each changes only its own entry of the
+settings file and so cannot damage the rest of it, and each reloads the plugins in the same act:
+
+```sh
+jason plugin grant slack --http slack.com --actor human:<Your name>
+jason plugin set-config slack token --actor human:<Your name>
+jason notification name slack --binding '{"channel":"C0123ABCDEF"}' --actor human:<Your name>
+```
+
+`set-config` asks for the value without showing it, or reads it from standard input, and never takes it as an argument,
+so the token stays out of your shell's history. The last line names the channel with its binding, as the `Notifications`
+entry does, after checking the binding as a notification would. `jason plugin list --human` says whether the token is
+set.
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. The block below shows only the keys to
+**add**: put them inside the `Notifications` and `Plugins` objects the file already has, beside what is there, and make
+either object only where the file has none. Never paste the block in place of the file, which may hold `Routes`, `Roles`
+and grants for other plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -62,6 +81,16 @@ The grant gives the package the one host its manifest asks for; declaring is not
 shows it at the bottom): an id survives a rename. A name, with or without the leading `#`, is sent as written. The
 binding takes `channel` and nothing else.
 
+**A channel name of digits only works from 1.0.1.** `settings.json` is read through a string store that turns `"2026"`
+back into the number `2026`, and 1.0.0's schema took text only, so every notification to such a channel ended
+`not_attempted` `binding_invalid` with the detail `/channel type`. 1.0.1 takes the number and sends it as text. A name of
+digits past 9007199254740991, the largest whole number every runtime holds exactly, is refused rather than sent to other
+digits. The file's store reads other spellings as numbers too, since a Slack name may hold an `e`, a `.` and a `-`, and
+a number is sent as JavaScript writes it: `-0` reaches the channel `0`, `2.0` the channel `2`, `1e5` the channel `100000`
+and `12e2` the channel `1200`; a spelling that is not a whole number, such as `2.5` or `1e-5`, or is past the limit, such
+as `1e400`, is refused. The plugin cannot see how the name was spelled, so **write such a channel by its id**. A name
+with any other letter in it stays text; `true` and `false` are read back as booleans and refused.
+
 **The token** is read from `Plugins:Config:slack:token`, and where that says nothing from the environment variable
 `SLACK_BOT_TOKEN`. To keep it out of the settings file, grant the variable instead —
 `"slack": { "Http": ["slack.com"], "Env": ["SLACK_BOT_TOKEN"] }` — and put `SLACK_BOT_TOKEN` in the environment of the
@@ -77,6 +106,17 @@ jason plugin list --human
 
 `slack` is listed `valid`, of kind `notification`. The next burst of waiting things is posted to your channel as well as
 shown as a toast; `jason runtime status --human` says what each channel did last.
+
+**When the first one comes.** Not at once: nothing is sent in the first minute after the runtime starts, and a burst of
+waiting things is sent only after about 60 quiet seconds (`Notifications:QuietSeconds`). After a notification that
+reached anybody, the toast included, the next waits `Notifications:MinIntervalMinutes`, 30 by default. A test checks the
+channel at once, without waiting, and [the notifications page](../../docs/notifications.md#2-when) has the rule. To try
+the channel now, send it a test, which says what it did, delivered, or failed with the code and the detail, and counts
+toward nothing:
+
+```sh
+jason notification test slack --actor human:<Your name>
+```
 
 ## What it reports
 

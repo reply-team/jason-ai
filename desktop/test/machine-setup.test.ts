@@ -40,7 +40,7 @@ import {
 import { cliAt } from '../src/cli.ts';
 import { keepFirstStart, readMode } from '../src/mode.ts';
 import { desktopPaths, namedDataDirectory } from '../src/paths.ts';
-import { handedPath, loginPath, shellPath, withUsualPlaces } from '../src/shell-path.ts';
+import { handedPath, loginPath, shellPath, startPath, withUsualPlaces } from '../src/shell-path.ts';
 import { isNewInstallation } from '../src/theme.ts';
 import { memoryLog } from './harness.ts';
 
@@ -174,10 +174,52 @@ test('THE TERMINAL’S PATH: a desktop started by an earlier one is handed that 
     // included, and the usual places once.
     const programs = await handed({ PATH: path, HOME: home, SHELL: shell, APPDIR: mount }, () => loginPath(handedPath(path, mount, home, process.platform), home, shellPath()));
     assert.equal(programs, withUsualPlaces(archSession, home, process.platform));
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    const run = main.slice(main.indexOf('async function run('), main.indexOf('async function runDemo('));
-    assert.ok(run.includes("const handed = handedPath(pathOf(process.env), process.env['APPDIR'], home, process.platform);"));
-    assert.ok(run.includes('const pathRead = loginPath(handed, home, shellRead);'));
+    // And so the environment every jason of this start is given, the set-up's among them: the same PATH, no mount.
+    const given = await handed({ PATH: path, HOME: home, SHELL: shell, APPDIR: mount }, () => startPath(shellPath, home).environment({ form: 'appimage', file: '/home/a/Jason.AppImage' }));
+    assert.equal(given.PATH, programs);
+});
+
+test('THE RUNTIME’S PATH: a jason of a start made before the login shell has answered, the set-up’s say, waits for it and has its PATH, never the one the start was handed', { skip: process.platform === 'win32' }, async () => {
+    const home = folder();
+    const own = join(home, 'only-the-profile-names-it');
+    const shell = loginShellIn(home, `sleep 1; PATH="${own}:$PATH"`);
+    // An application opened from the Finder: launchd's PATH.
+    const finder = '/usr/bin:/bin:/usr/sbin:/sbin';
+    let asked = 0;
+    await handed({ PATH: finder, HOME: home, SHELL: shell, APPDIR: undefined }, async () => {
+        const start = startPath(() => {
+            asked += 1;
+            return shellPath();
+        }, home);
+        // As the set-up's is made: at once, before anything has asked the shell.
+        const cli = cliAt(process.execPath, () => start.environment(null), ['-e', 'process.stdout.write(process.env.PATH)']);
+        const door = runtimeDoor(cli, join(home, 'none'));
+        assert.equal(await door.start(), null);
+        const ran = await cli.run([]);
+        assert.equal(ran.stdout, withUsualPlaces(`${own}:${finder}`, home, process.platform));
+        assert.equal(await start.path(), ran.stdout, 'the window’s run gives its children the same one');
+        assert.equal(await start.terminal(), `${own}:${finder}`);
+    });
+    assert.equal(asked, 1, 'the login shell is asked once a start');
+});
+
+test('THE RUNTIME’S PATH: every jason of the desktop that may start a runtime is given the start’s own environment', () => {
+    const source = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+    const main = source('main.ts');
+    // The three the main module makes: the window's run, a Linux Demo start's for the note, the set-up's.
+    assert.deepEqual(
+        [...main.matchAll(/cliAt\((.*)\);/g)].map((made) => made[1]),
+        ['executable, env', 'jason, () => thisStart.environment(form)', 'executable, () => thisStart.environment(linuxForm())'],
+    );
+    assert.ok(main.includes('const env = await thisStart.environment(form);'));
+    assert.equal(main.includes('childEnvironment('), false);
+    // A window-less update's: the start of a runtime by the start's own; the handed one for the jason that only stops one.
+    const update = source('update-start.ts');
+    assert.ok(update.includes('cliAt(executable, () => thisStart.environment(thisForm()))'));
+    assert.equal(update.split('childEnvironment(').length - 1, 1);
+    // No other module makes the environment of a jason from the PATH the start was handed, but the uninstall's, which stops.
+    const handing = readdirSync(new URL('../src/', import.meta.url)).filter((name) => name.endsWith('.ts') && source(name).includes('childEnvironment('));
+    assert.deepEqual(handing.sort(), ['linux-package.ts', 'uninstall-start.ts', 'update-start.ts']);
 });
 
 test('THE TERMINAL’S PATH: ~/.local/bin that a person’s own profile puts last stays on the PATH the routine is told, so no profile line is written for it', { skip: process.platform === 'win32' }, async () => {
@@ -455,11 +497,11 @@ test('a windowed start runs the routine before the Demo or Live run goes on, and
     assert.equal(main.split('runtimeDoor(').length - 1, 2, 'two doors: the factory’s, and a Linux Demo start’s for the note alone');
     // The routine is told the login shell's PATH from the one read every start shares, never the desktop's own.
     const factory = main.slice(main.indexOf('function makeMachineSetup('), main.indexOf('function makeMachineSetup(') + 1500);
-    assert.ok(factory.includes('terminalPath: () => askedShell(),'));
+    assert.ok(factory.includes('terminalPath: () => thisStart.terminal(),'));
     assert.ok(factory.includes('runtime: runtimeDoor(cli, desktopPaths(runOn.person).runFile),'));
-    assert.ok(run.includes('const shellRead = askedShell();'));
-    assert.equal(main.includes('shellPath()'), true);
-    assert.equal(main.split('shellPath()').length - 1, 1, 'the login shell is asked once a start');
+    assert.ok(run.includes('const pathRead = thisStart.path();'));
+    assert.ok(run.includes('const terminalPath = await thisStart.terminal();'));
+    assert.equal(main.includes('shellPath('), false, 'the login shell is asked once a start, by the start’s own');
 });
 
 test('on Linux the PATH command and its menu stay as they are; on macOS and Windows the item is the routine’s status', () => {

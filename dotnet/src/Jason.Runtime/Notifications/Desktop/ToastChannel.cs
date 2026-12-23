@@ -22,8 +22,9 @@ namespace Jason.Runtime.Notifications.Desktop;
 /// the toast's <c>jason:</c> link, as a Windows toast's click does, which opens Jason Desktop on the item or the list, or
 /// opens nothing and says why; where it opened nothing, a notification says why, and nothing else opens. The runtime holds
 /// at most <see cref="MaxWaiting"/> such senders, ending the oldest before it shows another, and ends every one when it
-/// stops: a notification shown by a runtime that stopped is no longer clicked through. gdbus, where notify-send is not
-/// there, shows a notification no click reaches.
+/// stops: a notification shown by a runtime that stopped is no longer clicked through. A person's test has nothing to
+/// open, so it is shown as the toast no click reaches and never takes one of those places. gdbus, where notify-send is
+/// not there, shows a notification no click reaches.
 /// </para>
 /// <para>
 /// A toast shown while the person has switched Jason off is <c>silenced</c>, not <c>delivered</c>: nobody saw it, nothing
@@ -170,6 +171,12 @@ public sealed class ToastChannel(
         if (notifySend is null)
         {
             return Ended(await LaunchAsync(ToastCommands.LinuxGdbus(gdbus!, message), cancellationToken).ConfigureAwait(false));
+        }
+
+        // A test has nothing to open: it is shown as the toast no click reaches, and never held in a waiting place.
+        if (!message.Opens)
+        {
+            return Ended(await LaunchAsync(ToastCommands.LinuxNotifySendPlain(notifySend, message), cancellationToken).ConfigureAwait(false));
         }
 
         var form = await FormAsync(notifySend, cancellationToken).ConfigureAwait(false);

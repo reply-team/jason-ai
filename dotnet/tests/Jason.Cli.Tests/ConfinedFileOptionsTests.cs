@@ -39,6 +39,7 @@ public class ConfinedFileOptionsTests
         ["contact archive --file"] = ["contact", "archive", "cnt_A"],
         ["feedback preview --file"] = ["feedback", "preview"],
         ["journal append --file"] = ["journal", "append", "cmp_A", "--kind", "decision"],
+        ["notification name --binding-file"] = ["notification", "name", "ntfy", "--actor", "human:ada"],
         ["preference set --value-file"] = ["preference", "set", "tone_of_voice", "--actor", "human:ada"],
         ["profile create --file"] = ["profile", "create", "local-claude"],
         ["profile update --file"] = ["profile", "update", "local-claude"],

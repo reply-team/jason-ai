@@ -1,0 +1,545 @@
+/* The Plugins page and a plugin's own page (`plugins-page.ts`), drawn inside the area's screen frame: every rule is under
+   `.plugins-page`, and the buttons are given the console's own look again there, since the browser shell's sheet, which
+   the frame carries, has a button of its own. Light and dark come from the console's tokens alone. */
+
+/* The sidebar's number of plugins that wait on the person: amber, where Needs you's number is red. */
+.jc-console .item .count.am {
+    background: var(--amber-2);
+    color: var(--note-am-ink);
+    border: 1px solid var(--note-am-line);
+    line-height: 15px;
+}
+
+.jc-console .harness .plugins-page .pl-page {
+    max-width: 980px;
+    padding: 28px 32px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+}
+.jc-console .harness .plugins-page h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+}
+.jc-console .harness .plugins-page h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page p {
+    margin: 0;
+}
+.jc-console .harness .plugins-page .pl-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+.jc-console .harness .plugins-page .pl-head > div:first-child {
+    min-width: 260px;
+    flex: 1 1 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.jc-console .harness .plugins-page .pl-head > div:first-child > p {
+    color: var(--mute);
+}
+.jc-console .harness .plugins-page .pl-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.jc-console .harness .plugins-page .pl-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.jc-console .harness .plugins-page .pl-meta,
+.jc-console .harness .plugins-page .pl-reload,
+.jc-console .harness .plugins-page .pl-hint,
+.jc-console .harness .plugins-page .pl-soon {
+    color: var(--mute);
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-foot {
+    color: var(--faint);
+    font-size: 12.5px;
+}
+.jc-console .harness .plugins-page a {
+    color: var(--teal);
+}
+.jc-console .harness .plugins-page code {
+    font-family: var(--m);
+    font-size: 12.5px;
+}
+.jc-console .harness .plugins-page .pl-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--mute);
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-link {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--teal);
+    font: inherit;
+    cursor: pointer;
+}
+.jc-console .harness .plugins-page .pl-link:hover {
+    text-decoration: underline;
+}
+
+/* A link that widens a section (See all), set in from the card's edge. */
+.jc-console .harness .plugins-page .pl-card > .pl-link {
+    display: block;
+    margin: 10px 16px 14px;
+}
+
+/* A section: a framed card, its heading on the quiet ground, numbered where the page is a list of steps. */
+.jc-console .harness .plugins-page .pl-card {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--panel);
+}
+.jc-console .harness .plugins-page .pl-hd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    background: var(--panel-2);
+}
+.jc-console .harness .plugins-page .pl-hd > span:not(.pl-num) {
+    color: var(--mute);
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex: none;
+    background: var(--teal-2);
+    color: var(--teal);
+}
+.jc-console .harness .plugins-page .pl-body {
+    padding: 12px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid var(--line2);
+}
+.jc-console .harness .plugins-page [data-placeholder] {
+    color: var(--mute);
+}
+
+/* The list's tools: the search, beside it the place of the button that begins a chat to find a plugin, and under them
+   the filters, each with its count, and the acts on every plugin. */
+.jc-console .harness .plugins-page .pl-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+.jc-console .harness .plugins-page .pl-search {
+    flex: 1 1 340px;
+    max-width: 520px;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-search .inp {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 40px;
+}
+.jc-console .harness .plugins-page .pl-find:empty {
+    display: none;
+}
+.jc-console .harness .plugins-page .pl-filterline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+}
+.jc-console .harness .plugins-page .pl-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: center;
+    flex: 1 1 520px;
+    min-width: 0;
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.jc-console .harness .plugins-page .pl-filter input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--teal);
+}
+.jc-console .harness .plugins-page .pl-count {
+    color: var(--mute);
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page .pl-filterline > .pl-acts {
+    margin-left: auto;
+}
+
+/* The list: one framed sheet, a thin caption over each group, one row per plugin on one grid: its mark, name, description
+   and one line, which take the room the other columns leave, its kind, its chips, then its acts in three columns of their
+   own. The main act has one width in every row, wide enough for its longest word in any language, and the quiet Update
+   and Remove a column each after it, so the main act's edges are the same in every row whether a row has them or not.
+   Where no row of the whole list has the quiet Update (`data-second`), its column takes no room in any. In a narrow list the row's text goes
+   above its acts, which keep their columns, left-aligned. */
+.jc-console .harness .plugins-page .pl-list {
+    container: plugins-list / inline-size;
+}
+.jc-console .harness .plugins-page .pl-group {
+    margin: 0;
+    padding: 8px 16px;
+    background: var(--panel-2);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mute);
+}
+.jc-console .harness .plugins-page .pl-rows + .pl-group {
+    border-top: 1px solid var(--line);
+}
+.jc-console .harness .plugins-page .pl-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.jc-console .harness .plugins-page .pl-row {
+    --pl-act: 8.5rem;
+    --pl-quiet: 5.5rem;
+    --pl-second: var(--pl-quiet);
+    --pl-kind: 5.5rem;
+    --pl-state: 7rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--pl-kind) var(--pl-state) var(--pl-act) var(--pl-second) var(--pl-quiet);
+    gap: 10px 12px;
+    align-items: center;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+}
+.jc-console .harness .plugins-page .pl-list:not([data-second]) .pl-row {
+    --pl-second: 0px;
+}
+/* A description is read after its row is drawn: the row holds the place of its line, so it does not grow when it comes. */
+.jc-console .harness .plugins-page .pl-row[data-at='not_installed'] {
+    min-height: 84px;
+}
+.jc-console .harness .plugins-page .pl-row[data-at='coming_soon'] {
+    min-height: 64px;
+}
+.jc-console .harness .plugins-page .pl-who {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.jc-console .harness .plugins-page .pl-mark {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page .pl-name {
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page .pl-name .pl-link {
+    font-weight: 600;
+    text-align: left;
+}
+/* One line each under the name, the description and what the row says, cut with an ellipsis where the text is longer; the
+   whole text is the element's title. */
+.jc-console .harness .plugins-page .pl-desc {
+    color: var(--mute);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jc-console .harness .plugins-page .pl-kind {
+    min-width: 0;
+    color: var(--mute);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.jc-console .harness .plugins-page .pl-what {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+}
+.jc-console .harness .plugins-page .pl-line {
+    font-size: 13px;
+    margin-top: 4px;
+    color: var(--mute);
+}
+.jc-console .harness .plugins-page .pl-who .pl-line {
+    margin-top: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jc-console .harness .plugins-page .pl-act-main .btn {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: center;
+    text-align: center;
+}
+.jc-console .harness .plugins-page .pl-act-command {
+    grid-column: 4 / -1;
+}
+.jc-console .harness .plugins-page .pl-act-command > .pl-line {
+    margin-top: 0;
+}
+.jc-console .harness .plugins-page .pl-row > .pl-confirm {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+/* The mark, the gaps, the padding and the fixed columns take 648px: below this the text beside them would have under some
+   120px, so the row is stacked. */
+@container plugins-list (max-width: 772px) {
+    .jc-console .harness .plugins-page .pl-row {
+        grid-template-columns: var(--pl-act) var(--pl-second) var(--pl-quiet) minmax(0, 1fr);
+    }
+    .jc-console .harness .plugins-page .pl-who,
+    .jc-console .harness .plugins-page .pl-kind,
+    .jc-console .harness .plugins-page .pl-what,
+    .jc-console .harness .plugins-page .pl-act-command {
+        grid-column: 1 / -1;
+    }
+    /* A row with no chip, or no word for its kind, keeps no empty line for it. */
+    .jc-console .harness .plugins-page .pl-kind:empty,
+    .jc-console .harness .plugins-page .pl-what:empty {
+        display: none;
+    }
+}
+/* A quiet act: Remove on every installed row, Update beside the act of a row that waits on the person. */
+.jc-console .harness .plugins-page .pl-quiet {
+    border: 0;
+    background: none;
+    border-radius: 7px;
+    padding: 6px 8px;
+    min-height: 32px;
+    color: var(--mute);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.jc-console .harness .plugins-page .pl-quiet:hover {
+    color: var(--ink);
+    background: var(--panel-2);
+}
+.jc-console .harness .plugins-page .pl-quiet[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
+.jc-console .harness .plugins-page .pillc.amber {
+    border-color: var(--note-am-line);
+}
+.jc-console .harness .plugins-page .pl-list > .pl-soon {
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+}
+.jc-console .harness .plugins-page .pl-list > .pl-soon:first-child {
+    border-top: 0;
+}
+
+/* A line of a section: what it is on the left, its state and its act on the right. */
+.jc-console .harness .plugins-page .pl-line-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line2);
+}
+.jc-console .harness .plugins-page .pl-line-row > :first-child {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+/* A cell of words that may hold one long one, a host or a key: it breaks anywhere rather than run past its column and
+   under the row's button, which keeps its own width. */
+.jc-console .harness .plugins-page .pl-wrap {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+/* A setting's field and its Save: on one line, the field taking the room left and Save keeping its own width; in a narrow
+   window the row puts them under the setting's name, still together. */
+.jc-console .harness .plugins-page .pl-line-row > .pl-field {
+    flex: 1 1 260px;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-field .inp {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-field .sel {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-field .btn {
+    flex: none;
+}
+/* The field for a host of the person's own takes the room it is given and no more. */
+.jc-console .harness .plugins-page .pl-line-row > .pl-own {
+    flex: 1 1 260px;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-own .inp {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-table {
+    border-top: 1px solid var(--line2);
+    overflow-x: auto;
+}
+.jc-console .harness .plugins-page .pl-table table {
+    margin: 0;
+}
+.jc-console .harness .plugins-page .pl-runs td {
+    background: var(--panel-2);
+}
+.jc-console .harness .plugins-page .pl-runlist {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-reasons {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+.jc-console .harness .plugins-page .pl-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A question asked before an act that cannot be taken back with one press: sending facts again, removing a package. */
+.jc-console .harness .plugins-page .pl-confirm {
+    margin: 0 16px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--accent-line);
+    border-radius: 8px;
+    background: var(--teal-2);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.jc-console .harness .plugins-page .pl-page > .pl-confirm {
+    margin: 0;
+}
+.jc-console .harness .plugins-page .pl-fields {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 260px);
+    gap: 8px 12px;
+    align-items: center;
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-field-help {
+    grid-column: 2;
+    margin-top: -4px;
+}
+.jc-console .harness .plugins-page .pl-fields select,
+.jc-console .harness .plugins-page .pl-fields input {
+    min-height: 32px;
+    border: 1px solid var(--field-line);
+    border-radius: 7px;
+    background: var(--field-bg);
+    color: var(--ink);
+    padding: 4px 8px;
+    font: inherit;
+}
+
+/* The console's buttons, as the console draws them everywhere else. */
+.jc-console .harness .plugins-page .btn {
+    height: auto;
+    min-height: 32px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.jc-console .harness .plugins-page .btn.sm {
+    min-height: 0;
+    padding: 4px 9px;
+    font-size: 12.5px;
+}
+.jc-console .harness .plugins-page .btn.p {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: var(--on-teal);
+}
+.jc-console .harness .plugins-page .btn[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
+.jc-console .harness .plugins-page .btn[role='switch'][aria-checked='true'] {
+    border-color: var(--accent-line);
+    background: var(--teal-2);
+    color: var(--teal);
+}
+/* The chat for finding a plugin (`plugins-chat.ts`): its button with the chat's mark, and a line under it, at its end. */
+.jc-console .harness .plugins-page .pl-chat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+.jc-console .harness .plugins-page .pl-chat > .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+}
+.jc-console .harness .plugins-page .pl-chat > p {
+    color: var(--mute);
+    font-size: 12px;
+}

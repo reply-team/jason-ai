@@ -26,4 +26,13 @@ public sealed class NotificationChannels(ToastChannel toast, PluginRegistry regi
                 .Select(plugin => new PluginNotificationChannel(plugin.Key, plugin.Value, registry, scopes, timing)),
         ];
     }
+
+    public INotificationChannel Alone(NotificationsOptions options, string channel)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(channel);
+        return channel == NotificationSwitch.Toast
+            ? toast
+            : new PluginNotificationChannel(channel, options.Plugins[channel], registry, scopes, timing);
+    }
 }

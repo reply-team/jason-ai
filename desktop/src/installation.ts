@@ -139,6 +139,11 @@ export interface InstallationDeps {
     ownChatFolder?: (chat: string, records: string) => boolean | void;
     /** Held from that pass to the last deploy into the chat folder, so a turn sent meanwhile waits (`SkillsGate`). */
     gate?: SkillsGate;
+    /**
+     * Whether the machine set-up is held for a runtime of an earlier version (`MachineSetup.held`): the chat's skills
+     * recorded in its folder then stay the ones there, as everything else of this version waits for the restart.
+     */
+    held?: boolean;
 }
 
 function said(result: CliResult): string {
@@ -234,7 +239,7 @@ export async function startInstallation(deps: InstallationDeps): Promise<Started
         // The desktop's record says what it deployed for this version, not what is still there: `jason uninstall` with the
         // data kept takes the role skills off and leaves the record, so a role root `jason status` finds with no deployment
         // gets the role skills again, and the chat folder, whose records still stand, nothing.
-        const bundleDeployed = deps.settings.skillsDeployedFor === deps.bundleVersion && !unrecorded;
+        const bundleDeployed = (deps.held === true || deps.settings.skillsDeployedFor === deps.bundleVersion) && !unrecorded;
         if (!bundleDeployed || facts.roleSkillsUnrecorded) {
             let deployed = true;
             if (facts.sameVersion) {

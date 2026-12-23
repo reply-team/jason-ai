@@ -31,10 +31,10 @@ namespace Jason.Runtime.Notifications;
 /// </para>
 /// <para>
 /// <b>A channel that could deliver.</b> A plugin is a channel only where the settings name it, with the binding that says
-/// where it delivers, which this act cannot write; one installed and not named is refused, and so is turning on a named one
-/// that a notification would not be tried on — the checks are the ones a notification meets before anything is launched
-/// (<see cref="Plugins.PluginNotificationChannel.BeforeLaunch"/>), so the refusal says what is missing. A name that is
-/// neither the toast nor a plugin installed here is no channel.
+/// where it delivers, which this act does not write (<see cref="NotificationNaming"/> does); one installed and not named is
+/// refused, and so is turning on a named one that a notification would not be tried on — the checks are the ones a
+/// notification meets before anything is launched (<see cref="Plugins.PluginNotificationChannel.BeforeLaunch"/>), so the
+/// refusal says what is missing. A name that is neither the toast nor a plugin installed here is no channel.
 /// </para>
 /// <para>
 /// <b>In force, or put back — <c>profile.set_default</c>'s order.</b> The section is read live, so nothing is reloaded: the
@@ -102,7 +102,7 @@ public sealed class NotificationSwitch(
         try
         {
             var options = settings.Current;
-            Check(channel!, on, options);
+            Check(channel!, on ? NotificationAct.TurnOn : NotificationAct.TurnOff, options, registry.Snapshot, paths);
             var before = InForce(options, channel!);
             return await writer.WriteAsync(
                 file => Edits(file, setting, on),
@@ -144,7 +144,7 @@ public sealed class NotificationSwitch(
 
                     return Report();
                 },
-                (refused, putBack, _) => PutBackSaid(refused, putBack),
+                (refused, putBack, _) => PutBackSaid(refused, putBack, "switch"),
                 cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -154,41 +154,53 @@ public sealed class NotificationSwitch(
     }
 
     /// <summary>
-    /// What refuses before anything is written: a name that is no channel, an installed plugin nothing names, every
+    /// What refuses a switch or a test before anything is written or sent: a name that is no channel, an installed plugin
+    /// nothing names, and — for turning a channel on and for a test, which both need a channel that could deliver — every
     /// notification held off as a whole, and a named channel that a notification would not be tried on.
     /// </summary>
-    private void Check(string channel, bool on, NotificationsOptions options)
+    internal static void Check(string channel, NotificationAct act, NotificationsOptions options, PluginSnapshot plugins, JasonPaths paths)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(plugins);
+        ArgumentNullException.ThrowIfNull(paths);
         if (channel != Toast && !options.Plugins.ContainsKey(channel))
         {
-            if (registry.Snapshot.Find(channel) is null && !Directory.Exists(paths.PluginPackageDirectory(channel)))
-            {
-                throw DomainErrors.NotificationChannelNotFound(channel);
-            }
+            Installed(channel, plugins, paths);
 
             // What the plugin is, read by the same check a named channel's readiness is, with nothing named: a plugin
             // that could be a channel reads ready or binding_invalid, and is told to be named; any other is told why not.
-            var (what, said) = NotificationStatus.Readiness(channel, new NotificationPluginEntry(), registry.Snapshot);
+            var (what, said) = NotificationStatus.Readiness(channel, new NotificationPluginEntry(), plugins);
             throw DomainErrors.NotificationChannelNotNamed(
                 channel,
                 what is NotAttemptedReasons.Unavailable or NotAttemptedReasons.NotDeclared ? what : "not_named",
                 said,
-                on);
+                act);
         }
 
-        if (!on)
+        if (act == NotificationAct.TurnOff)
         {
             return;
         }
 
         if (!options.Enabled)
         {
-            throw DomainErrors.NotificationsOff();
+            throw DomainErrors.NotificationsOff(act);
         }
 
-        if (channel != Toast && NotificationStatus.Readiness(channel, options.Plugins[channel], registry.Snapshot) is var (word, detail) && word != ChannelReadiness.Ready)
+        if (channel != Toast && NotificationStatus.Readiness(channel, options.Plugins[channel], plugins) is var (word, detail) && word != ChannelReadiness.Ready)
         {
-            throw DomainErrors.NotificationChannelNotConfigured(channel, word, detail);
+            throw DomainErrors.NotificationChannelNotConfigured(channel, word, detail, act);
+        }
+    }
+
+    /// <summary>A plugin this installation holds, loaded or not; any other name is no channel there could be.</summary>
+    internal static void Installed(string channel, PluginSnapshot plugins, JasonPaths paths)
+    {
+        ArgumentNullException.ThrowIfNull(plugins);
+        ArgumentNullException.ThrowIfNull(paths);
+        if (plugins.Find(channel) is null && !Directory.Exists(paths.PluginPackageDirectory(channel)))
+        {
+            throw DomainErrors.NotificationChannelNotFound(channel);
         }
     }
 
@@ -220,15 +232,19 @@ public sealed class NotificationSwitch(
 
     private NotificationsInfo Report() => status.Info(settings.Current, presence, registry.Snapshot);
 
-    /// <summary>A refusal after the write, with what became of the file said in one more detail under the settings file's own field.</summary>
-    private static DomainException PutBackSaid(DomainException refused, SettingsPutBack putBack)
+    /// <summary>
+    /// A refusal after the write, with what became of the file said in one more detail under the settings file's own field;
+    /// <paramref name="written"/> is what the act wrote, a switch or a binding, as the detail names it.
+    /// </summary>
+    internal static DomainException PutBackSaid(DomainException refused, SettingsPutBack putBack, string written)
     {
+        ArgumentNullException.ThrowIfNull(refused);
         var detail = putBack switch
         {
             SettingsPutBack.PutBack => "The settings file was put back as it was; the channel in force is unchanged.",
             SettingsPutBack.ChangedSince => "The settings file was changed by another writer after this one wrote it, so it was left as that writer left it; the channel in force is unchanged.",
-            SettingsPutBack.Held => "Another program held the settings file open, so it was not put back: it holds the switch this wrote, which is not in force. Mend the Notifications section, or put the switch back by hand.",
-            _ => "The settings file could not be written again, so it was not put back: it holds the switch this wrote, which is not in force. Mend the Notifications section, or put the switch back by hand.",
+            SettingsPutBack.Held => $"Another program held the settings file open, so it was not put back: it holds the {written} this wrote, which is not in force. Mend the Notifications section, or put the {written} back by hand.",
+            _ => $"The settings file could not be written again, so it was not put back: it holds the {written} this wrote, which is not in force. Mend the Notifications section, or put the {written} back by hand.",
         };
         return new DomainException(
             refused.StatusCode,

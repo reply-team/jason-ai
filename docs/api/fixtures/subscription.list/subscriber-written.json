@@ -1,0 +1,83 @@
+{
+  "operation": "subscription.list",
+  "case": "subscriber-written",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "kind": "inbound_reply_observed",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_1",
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "message_bounce_observed",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_1",
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "message_sent_observed",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_1",
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "provider_send_observed",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_1",
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "reply_classified",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_1",
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "suppression_added",
+        "chain": [
+          "hubspot"
+        ],
+        "cursor": "jrn_2",
+        "head": "jrn_2",
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

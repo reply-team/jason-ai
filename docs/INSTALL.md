@@ -436,7 +436,9 @@ Command Line item says to move Jason first. From its place, the application's fi
 `jason install` it carries, which puts `jason` in the terminal and Jason's skills for Claude Code and Codex, where each
 is found, and its Command Line item says what that placed
 ([desktop.md](desktop.md#the-command-line-and-the-login-items)); the Windows installer runs it too, at every install
-and update. The Windows and macOS packages are signed.
+and update. On macOS Jason's runtime goes on in the background, also when its window is closed. So after a new
+Jason is dragged over the old one, its first start asks to restart that runtime, and sets nothing up before you say so;
+`jason runtime restart` does it by hand ([desktop.md](desktop.md#updating)). The Windows and macOS packages are signed.
 
 On Linux it is the installation too, which the install script above installs: the deb where there is apt, the
 AppImage elsewhere. Each is also one download, `jason-desktop-linux-x64.deb` (`sudo apt install
@@ -717,7 +719,7 @@ is the update's: the check says the runtime is draining for the update, and its 
 resume in the middle of it. A dispatcher the settings turn off (`Dispatcher:Enabled`) is said there and never failed.
 
 `plugin_package` compares each plugin package the release you run publishes — today the Reply plugin's, the journal
-forwarder's, ntfy's, Slack's and Telegram's — with the package
+forwarder's, ntfy's, Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's — with the package
 of that id installed, by content digest, offline: the runtime carries its release's package and asks no network. An
 earlier release's package fails it: a package manager's upgrade replaces the executable and leaves
 `~/.jason/plugins/reply` as it was, and so does an update whose `plugins:` line says the package was not replaced. Its
@@ -749,7 +751,9 @@ installation. `jason plugin list` says which kinds each plugin declares and whic
 it, with the keys under `Plugins:Grants:<id>` that would grant it — `reply is granted nothing it asks for under Exec.`
 It quotes a plugin's id and those keys and never what the manifest asks for, and it never decides `ready`: such a
 plugin runs without what it is not granted, and nothing else stops. `jason plugin list --human` says what each asks
-for and the `jason plugin grant` command that grants it, in force at once.
+for and the `jason plugin grant` command that grants it, in force at once. A variable the manifest declares as the
+stand-in of a setting is not asked for by either while that setting holds a value, from the settings file or a
+`JASON_` variable: the plugin reads the setting first, so the grant would add nothing.
 
 To check a provider's own CLI as well, name it — this build knows no vendor's command by heart:
 

@@ -6,6 +6,7 @@ import { define, parseArgs } from './actions';
 import { agentFacts } from './agent-facts';
 import { campaigns } from './campaigns';
 import { isRefusal, reloadConversations } from './chat';
+import { unseen } from './chat-model';
 import { changeChat, conversations, here, messageOf } from './state';
 
 // Rename in the row of AGENTS or CHATS: the row's name becomes a field in place. An agent's row renames its campaign
@@ -40,6 +41,12 @@ export const typedName = (): string => typed;
 
 /** The longest name a conversation keeps, as the desktop cuts it: sixty characters, never a character split in two. */
 const chatNameLength = 60;
+
+/**
+ * The characters a name may not hold and nobody sees, pasted along with it: every control and format character but the
+ * two joiners, which some scripts and emoji are written with. The runtime refuses a name for one, so it is dropped here.
+ */
+const hiddenInName = /(?![\u200C\u200D])[\p{Cc}\p{Cf}]/gu;
 
 /** The row of a key, where it is drawn. */
 function rowOf(id: string): HTMLElement | undefined {
@@ -122,12 +129,13 @@ function inTime<T>(asked: Promise<T>): Promise<T | 'late'> {
 }
 
 /**
- * The runtime's refusal of a name: a name longer than it keeps, by the field and code its details name, in a person's
- * sentence; any other refusal in the runtime's own words.
+ * The runtime's refusal of a name: one longer than it keeps, and one it finds nothing to see in, by the field and code
+ * its details name, in a person's sentence; any other refusal in the runtime's own words.
  */
 function refusalOfName(error: unknown): string {
-    if (error instanceof ApiError && error.details?.some((each) => each.field === 'name' && each.code === 'too_long'))
-        return t('side.rename.tooLong');
+    const codes = error instanceof ApiError ? error.details?.filter((each) => each.field === 'name') : undefined;
+    if (codes?.some((each) => each.code === 'too_long')) return t('side.rename.tooLong');
+    if (codes?.some((each) => each.code === 'required')) return t('side.rename.empty');
     return messageOf(error);
 }
 
@@ -179,9 +187,9 @@ async function rename(at: RowRename, name: string): Promise<{ kept: () => void }
 async function keep(): Promise<void> {
     const at = rowRename.value;
     if (at === null || at.busy) return;
-    const name = typed.trim();
-    if (name === at.was.trim()) return close(true);
-    if (name === '') return refused(at.id, t('side.rename.empty'));
+    const name = typed.replace(hiddenInName, '').trim();
+    if (typed === at.was || name === at.was.trim()) return close(true);
+    if (name.replace(unseen, '').trim() === '') return refused(at.id, t('side.rename.empty'));
     const mine = ++attempt;
     rowRename.value = { ...at, said: null, busy: true };
     const asked = rename(at, name);

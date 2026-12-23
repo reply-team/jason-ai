@@ -96,6 +96,71 @@ public static class ApiFixtures
     // search-top-up) and what waits read again (approval.list search-after-top-up). Its plugin is a stand-in named reply
     // whose definition takes the Reply package's shape.
     //
+    // The "plugins-page" files are the console's Plugins page, recorded as one story (PluginsScreenExchangesTests): two
+    // stand-in packages, team-chat (a notification plugin named as a channel and granted nothing) and crm-notes (a
+    // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
+    // plugin.list|system.info|subscription.list plugins-page, journal.list plugins-page-tested (the channels' tests, none
+    // yet), subscription.runs plugins-page-sent-latest|-reply|-suppression (the newest run of each kind, none, which the
+    // list and the subscriber's own page read), subscription.runs|rewind plugins-page-sent (one kind's runs whole, for its
+    // History, then its lines since a day sent again), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
+    // back), plugin.reload plugins-page, notification.disable|enable plugins-page-chat (its channel off, then on), and
+    // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
+    // the plugins read again, with the last reload's reasons).
+    //
+    // The "subscriber-" files are the Plugins page while a person sets up two shipped plugins from it, recorded as one story
+    // (SubscriberScreenExchangesTests): the HubSpot package, its token given and nothing granted, pointed at a stand-in of
+    // HubSpot on the loopback interface (its port written as 61001), beside the Microsoft Teams package, named as a channel
+    // with nothing set or granted, pointed at a stand-in flow that refuses every post (its port written as 61002), with a
+    // release that publishes no package. plugin.list subscriber-before, system.info subscriber, journal.list
+    // subscriber-untested (no test) and subscription.list subscriber-before (no kind), then plugin.grant and
+    // subscription.list subscriber-host|-read|-kinds (the stand-in's host, the read family and every kind, the kinds read
+    // after each), subscription.runs subscriber-sent|-provider-sent|-bounce|-reply|-verdict|-suppression (each kind's
+    // newest run, none), subscription.list|runs subscriber-written (a person put on the do-not-contact list, a note written
+    // for it: the kind's runs whole, and subscriber-written-latest its newest), subscription.list|runs subscriber-skipped (a
+    // phone number put on the list, skipped: the runs whole, subscriber-skipped-latest the newest, and
+    // subscriber-skipped-earlier the one before it, which a skipped run sends the page on to), subscription.list|runs
+    // subscriber-failed (the stand-in refusing the token, the next address's run failed: the runs whole, and
+    // subscriber-failed-latest the newest), plugin.set_config
+    // subscriber-teams-url (the flow's URL saved), plugin.grant subscriber-teams-bad-host (a whole URL refused where a host
+    // goes) and subscriber-teams-host (the URL's host allowed), notification.test subscriber-teams (the flow refusing the
+    // test), journal.list subscriber-tested (that test), and plugin.list and system.info subscriber-granted (the plugins
+    // and the report as they stand then). Beside it, the "subscriber-every-kind" files: the shipped journal forwarder told
+    // about every kind by the star and granted no host, beside the shipped ntfy, granted nothing; plugin.list, system.info
+    // and subscription.list subscriber-every-kind (every kind the forwarder declares), subscription.runs
+    // subscriber-every-kind (the newest run of one of them, none), and plugin.reload subscriber-every-kind (the page's
+    // Reload, nothing moved). Beside both, the "shared-chain" files: HubSpot, set up, and after it in one kind's
+    // chain the journal forwarder, set up to write a file alone, in a folder granted to it. plugin.list, system.info,
+    // subscription.list and subscription.runs shared-chain (no run yet), plugin.set_config shared-chain-url and plugin.grant
+    // shared-chain-host (an address given to the forwarder too, then its host), plugin.list shared-chain-granted, then
+    // subscription.list|runs shared-chain-retrying (HubSpot's handler succeeded, the receiver away, the run to be tried
+    // again), shared-chain-failed (the receiver refusing it), subscription.rewind shared-chain and
+    // subscription.list|runs shared-chain-sent (the line sent again, and taken), the runs whole each time and, as
+    // -latest, the newest alone; last plugin.list, subscription.list and subscription.runs shared-chain-removed (another run
+    // waiting on the forwarder, which was removed meanwhile: the newest run, and as -earlier the one before it).
+    //
+    // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
+    // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
+    // frozen under dotnet/tests/fixtures/settings/, beside the four packages the release ships, with notifications on and
+    // a release that publishes no package. plugin.list|system.info|subscription.list desktop-cards and journal.list
+    // desktop-cards-tested (the channels' tests, none). The packages are the real ones, so these files move with their
+    // manifests, which is what they are for: a manifest that no longer takes what the cards wrote shows here. Beside
+    // them, the "desktop-cards-unnamed" files: the same file with Slack's channel taken out, so Slack is placed and given
+    // its token but named as no channel. plugin.list|system.info|subscription.list desktop-cards-unnamed, journal.list
+    // desktop-cards-unnamed-tested, then plugin.set_config desktop-cards-unnamed-forwarder-url (the forwarder's receiver
+    // saved again) and notification.name desktop-cards-unnamed-slack (Slack named with the channel #sales).
+    //
+    // The "settings" files are a person giving a plugin's settings their values, recorded as one story
+    // (PluginSettingsExchangesTests): two stand-in packages, crm-sync (a subscriber that declares a secret token, a region,
+    // a switch and a choice of two plan tiers, its region already in the settings file) and team-room (a notification
+    // plugin whose one setting is read, for a destination, by the key its template makes), with a release that publishes
+    // no package. plugin.list|system.info|subscription.list settings and journal.list settings-tested (what the Plugins
+    // page reads as it opens), plugin.set_config settings-token (the
+    // token given a value), settings-switch (the switch one of its own texts) and settings-destination (the key the
+    // template makes for the destination sales), then three refused: settings-undeclared (a key the manifest does not
+    // declare), settings-not-allowed (a text the switch does not list) and settings-white-space (a value with white space
+    // at an end); then plugin.unset_config settings-token (the token taken out); last plugin.set_config settings-choice
+    // (the choice given premium, the second of its values). The value given is placeholder-value, and no answer holds it.
+    //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
     // its content is invented: (1) the test plugin of the message, invitation, status and no-route stories is a bare
@@ -520,13 +585,19 @@ public static class ApiFixtures
         "journal.list/by-work-item",
         "journal.list/card-choice-acts",
         "journal.list/card-choice-acts-none",
+        "journal.list/desktop-cards-tested",
+        "journal.list/desktop-cards-unnamed-tested",
         "journal.list/oli",
         "journal.list/panel-doubted",
         "journal.list/panel-doubted-approved",
         "journal.list/panel-moved",
         "journal.list/panel-moved-edited",
         "journal.list/person-sent-from-the-account",
+        "journal.list/plugins-page-tested",
         "journal.list/search-first",
+        "journal.list/settings-tested",
+        "journal.list/subscriber-tested",
+        "journal.list/subscriber-untested",
         "journal.list/summer",
         "launches.lift/already-lifted",
         "launches.lift/from-needs-you",
@@ -537,21 +608,68 @@ public static class ApiFixtures
         "launches.list/lifted",
         "launches.list/limits",
         "notification.disable/plugin",
+        "notification.disable/plugins-page-chat",
         "notification.disable/toast",
         "notification.enable/not-configured",
         "notification.enable/not-named",
         "notification.enable/notifications-off",
+        "notification.enable/plugins-page-chat",
         "notification.enable/toast",
         "notification.enable/unknown-channel",
+        "notification.name/binding-invalid",
+        "notification.name/desktop-cards-unnamed-slack",
+        "notification.name/no-binding",
+        "notification.name/not-declared",
+        "notification.name/plugin",
+        "notification.name/toast",
+        "notification.test/binding-invalid",
+        "notification.test/failed",
+        "notification.test/not-named",
+        "notification.test/notifications-off",
+        "notification.test/plugin",
+        "notification.test/subscriber-teams",
         "operation.describe/audience-search",
         "operation.describe/campaign-get",
         "operation.describe/on-a-channel",
         "operation.describe/unknown-channel",
+        "plugin.grant/plugins-page-chat-host",
+        "plugin.grant/shared-chain-host",
+        "plugin.grant/subscriber-host",
+        "plugin.grant/subscriber-kinds",
+        "plugin.grant/subscriber-read",
+        "plugin.grant/subscriber-teams-bad-host",
+        "plugin.grant/subscriber-teams-host",
         "plugin.list/card-accounts",
         "plugin.list/card-accounts-reply",
         "plugin.list/card-accounts-routes",
+        "plugin.list/desktop-cards",
+        "plugin.list/desktop-cards-unnamed",
         "plugin.list/none",
+        "plugin.list/plugins-page",
+        "plugin.list/plugins-page-refused",
         "plugin.list/reply-unavailable",
+        "plugin.list/settings",
+        "plugin.list/shared-chain",
+        "plugin.list/shared-chain-granted",
+        "plugin.list/shared-chain-removed",
+        "plugin.list/subscriber-before",
+        "plugin.list/subscriber-every-kind",
+        "plugin.list/subscriber-granted",
+        "plugin.reload/plugins-page",
+        "plugin.reload/plugins-page-refused",
+        "plugin.reload/subscriber-every-kind",
+        "plugin.revoke/plugins-page-chat-host",
+        "plugin.set_config/desktop-cards-unnamed-forwarder-url",
+        "plugin.set_config/settings-choice",
+        "plugin.set_config/settings-destination",
+        "plugin.set_config/settings-not-allowed",
+        "plugin.set_config/settings-switch",
+        "plugin.set_config/settings-token",
+        "plugin.set_config/settings-undeclared",
+        "plugin.set_config/settings-white-space",
+        "plugin.set_config/shared-chain-url",
+        "plugin.set_config/subscriber-teams-url",
+        "plugin.unset_config/settings-token",
         "preference.list/feedback-level-off",
         "preference.list/feedback-level-suggest",
         "preference.list/mode-automatic-voice-unset",
@@ -647,10 +765,56 @@ public static class ApiFixtures
         "sender.list/card-sender-other",
         "sender.list/card-sender-unnamed",
         "sender.list/card-sender-unread",
+        "subscription.list/desktop-cards",
+        "subscription.list/desktop-cards-unnamed",
         "subscription.list/one-kind",
+        "subscription.list/plugins-page",
+        "subscription.list/settings",
+        "subscription.list/shared-chain",
+        "subscription.list/shared-chain-failed",
+        "subscription.list/shared-chain-removed",
+        "subscription.list/shared-chain-retrying",
+        "subscription.list/shared-chain-sent",
+        "subscription.list/subscriber-before",
+        "subscription.list/subscriber-every-kind",
+        "subscription.list/subscriber-failed",
+        "subscription.list/subscriber-host",
+        "subscription.list/subscriber-kinds",
+        "subscription.list/subscriber-read",
+        "subscription.list/subscriber-skipped",
+        "subscription.list/subscriber-written",
         "subscription.rewind/not-human",
+        "subscription.rewind/plugins-page-sent",
+        "subscription.rewind/shared-chain",
         "subscription.rewind/since-without-offset",
         "subscription.rewind/to-a-line",
+        "subscription.runs/plugins-page-reply",
+        "subscription.runs/plugins-page-sent",
+        "subscription.runs/plugins-page-sent-latest",
+        "subscription.runs/plugins-page-suppression",
+        "subscription.runs/shared-chain",
+        "subscription.runs/shared-chain-failed",
+        "subscription.runs/shared-chain-failed-latest",
+        "subscription.runs/shared-chain-removed-earlier",
+        "subscription.runs/shared-chain-removed-latest",
+        "subscription.runs/shared-chain-retrying",
+        "subscription.runs/shared-chain-retrying-latest",
+        "subscription.runs/shared-chain-sent",
+        "subscription.runs/shared-chain-sent-latest",
+        "subscription.runs/subscriber-bounce",
+        "subscription.runs/subscriber-every-kind",
+        "subscription.runs/subscriber-failed",
+        "subscription.runs/subscriber-failed-latest",
+        "subscription.runs/subscriber-provider-sent",
+        "subscription.runs/subscriber-reply",
+        "subscription.runs/subscriber-sent",
+        "subscription.runs/subscriber-skipped",
+        "subscription.runs/subscriber-skipped-earlier",
+        "subscription.runs/subscriber-skipped-latest",
+        "subscription.runs/subscriber-suppression",
+        "subscription.runs/subscriber-verdict",
+        "subscription.runs/subscriber-written",
+        "subscription.runs/subscriber-written-latest",
         "subscription.runs/succeeded",
         "suppression.add/person-email",
         "suppression.add/person-linkedin",
@@ -667,11 +831,19 @@ public static class ApiFixtures
         "suppression.list/person-second-email-clear",
         "suppression.remove/person-email",
         "suppression.remove/person-linkedin",
+        "system.info/desktop-cards",
+        "system.info/desktop-cards-unnamed",
+        "system.info/plugins-page",
         "system.info/released-plugin-behind",
         "system.info/released-plugin-current",
         "system.info/released-plugin-differs",
         "system.info/released-plugin-not-installed",
         "system.info/send-modes-set",
+        "system.info/settings",
+        "system.info/shared-chain",
+        "system.info/subscriber",
+        "system.info/subscriber-every-kind",
+        "system.info/subscriber-granted",
         "system.info/with-ui",
         "system.info/without-ui",
         "ui.revoke/never-used",
@@ -883,11 +1055,15 @@ public sealed class CursorNotScrubbableException(string cursor)
 /// reads as it would on a person's machine, <c>~/Jason/projects/…</c> — and the values the clock does not control by
 /// fixed ones. A page's cursor is the base64 of the id of the row it stopped at, so where the ids are the runtime's own
 /// and not fixed by the test (<paramref name="cursors"/>) a cursor is decoded, its ids numbered like any other, and
-/// written again; a test that fixes its ids leaves it off, and its files keep the cursor as the runtime wrote it.
+/// written again; a test that fixes its ids leaves it off, and its files keep the cursor as the runtime wrote it. Where
+/// handlers ran as real children (<paramref name="durations"/>), what each took is written as <see cref="FixedDuration"/>.
 /// </summary>
-public sealed partial class FixtureScrubber(string dataDir, string? home = null, bool cursors = false)
+public sealed partial class FixtureScrubber(string dataDir, string? home = null, bool cursors = false, bool durations = false)
 {
     public const string FixedMoment = "2026-10-16T09:00:00.000Z";
+
+    /// <summary>What a measured <c>duration_ms</c> is written as where the recording asks for it (<c>durations</c>).</summary>
+    public const int FixedDuration = 250;
 
     private static readonly string[] MomentKeys = ["started_at", "loaded_at", "activated_at", "checked_at"];
 
@@ -896,6 +1072,19 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
     private readonly Dictionary<string, string> _digests = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, string> _leaves = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _ports = new(StringComparer.Ordinal);
+
+    /// <summary>A stand-in's port as a recorded exchange writes it: 61001 for the first one seen, 61002 for the next.</summary>
+    private int Port(string port)
+    {
+        if (!_ports.TryGetValue(port, out var written))
+        {
+            written = 61001 + _ports.Count;
+            _ports[port] = written;
+        }
+
+        return written;
+    }
 
     /// <summary>
     /// <see cref="FixedMoment"/> as a campaign folder's leaf writes a moment. Every leaf is written with it: it is fixed,
@@ -928,6 +1117,8 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
                 return JsonValue.Create(4242);
             case JsonValue value when key is "port" or "configured_port" && value.TryGetValue<int>(out _):
                 return JsonValue.Create(52766);
+            case JsonValue value when durations && key == "duration_ms" && value.GetValueKind() == JsonValueKind.Number:
+                return JsonValue.Create(FixedDuration);
             default:
                 return node?.DeepClone();
         }
@@ -984,6 +1175,10 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
             return "<bin>/" + Path.GetFileNameWithoutExtension(text);
         }
 
+        // A stand-in on the loopback interface listens on a port the run chose, which a package pointed at it names in its
+        // host: each port is a fixed number by the order it first appears, so a story with two stand-ins keeps them two.
+        text = LoopbackPort().Replace(text, match => "127.0.0.1:" + Port(match.Groups[1].Value));
+
         // An id inside a longer text, such as a URL or a message, is mapped the same way.
         return Ulid().Replace(text, match => Id(match.Value));
     }
@@ -1038,6 +1233,9 @@ public sealed partial class FixtureScrubber(string dataDir, string? home = null,
 
     [GeneratedRegex("\\b([a-z]{2,8})_[0-9A-HJKMNP-TV-Z]{26}\\b")]
     private static partial Regex Ulid();
+
+    [GeneratedRegex(@"\b127\.0\.0\.1:(\d+)\b")]
+    private static partial Regex LoopbackPort();
 
     [GeneratedRegex("^sha256:[0-9a-f]{64}$")]
     private static partial Regex Digest();

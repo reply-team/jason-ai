@@ -130,6 +130,35 @@ public class ProjectServiceTests
         Assert.True((detail.Field, detail.Code) == (field, code), $"A name of '{name}' was refused as {detail.Field}/{detail.Code}.");
     }
 
+    /// <summary>A project's name is held to what a campaign's is: read by people, so holding nothing they cannot see.</summary>
+    [Theory]
+    [InlineData("\u200B", "required")]
+    [InlineData(" \u200D ", "required")]
+    [InlineData("Acme\u001b[31m", "invalid")]
+    [InlineData("Ac\u200Bme", "invalid")]
+    [InlineData("Acme \u202Eproc", "invalid")]
+    public async Task A_name_nobody_can_read_is_refused_on_create_and_on_update(string name, string code)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var service = NewService(db);
+        var acme = await service.CreateAsync(new ProjectCreateRequest("Acme", null, null, null), Ct);
+
+        var refusals = new[]
+        {
+            await Assert.ThrowsAsync<ValidationException>(() => service.CreateAsync(new ProjectCreateRequest(name, null, null, null), Ct)),
+            await Assert.ThrowsAsync<ValidationException>(() => service.UpdateAsync(new ProjectUpdateRequest(acme.Id, Optional<string?>.Of(name), null, null), Ct)),
+        };
+
+        foreach (var refused in refusals)
+        {
+            var detail = Assert.Single(refused.Details!);
+            Assert.Equal(("name", code), (detail.Field, detail.Code));
+        }
+
+        Assert.Equal("Acme", (await service.GetAsync(new ProjectGetRequest(acme.Id, null), Ct)).Name);
+    }
+
     [Fact]
     public async Task A_name_too_long_and_a_slug_out_of_shape_are_both_said()
     {

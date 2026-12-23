@@ -1,0 +1,25 @@
+{
+  "operation": "notification.test",
+  "case": "subscriber-teams",
+  "request": {
+    "channel": "teams",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "notification_id": "ntf_1",
+    "on": true,
+    "channel": {
+      "channel": "teams",
+      "kind": "plugin",
+      "outcome": "failed",
+      "code": "notification_unauthorized",
+      "class": "permanent",
+      "detail": "the flow did not accept the URL (401): the URL may be wrong, or the flow turned off or deleted",
+      "attempts": 1
+    }
+  }
+}

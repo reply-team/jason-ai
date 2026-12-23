@@ -1,6 +1,6 @@
-# Jason AI GTM Harness
+# Jason Harness
 
-> Jason AI GTM Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use, such as Claude Code or Codex. It finds prospects, plans a line of contact for each person, writes and sends cold email and LinkedIn messages through your provider, reads the replies and follows up. Until you choose otherwise, every message waits for your approval. MIT-licensed, the runtime included; local-first; no model API key.
+> Jason Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use, such as Claude Code or Codex. It finds prospects, plans a line of contact for each person, writes and sends cold email and LinkedIn messages through your provider, reads the replies and follows up. Until you choose otherwise, every message waits for your approval. MIT-licensed, the runtime included; local-first; no model API key.
 
 Key facts:
 

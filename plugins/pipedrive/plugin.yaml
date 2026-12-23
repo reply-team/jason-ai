@@ -1,0 +1,49 @@
+manifest_version: 1
+id: pipedrive
+version: 1.1.5
+kind: subscriber
+name: Pipedrive
+description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a person only for a message Jason sent, where you turn that on.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/pipedrive
+contracts:
+  protocol: [1]
+capabilities:
+  http:
+    # Pipedrive's API, the one server its reference names for every company.
+    hosts: [api.pipedrive.com]
+  env:
+    # The token, read with host.env where Plugins:Config:pipedrive:token says nothing, and sent in the x-api-token header.
+    # A secret never belongs in this file.
+    variables: [PIPEDRIVE_API_TOKEN]
+  # contact.get, to find the person's email address. The read family opens no conversation: contact.threads and
+  # contact.thread are never granted, so a reply's text cannot be read.
+  api: [read]
+# The facts about a person this package writes down, one note each. The person narrows them by the grant
+# (Plugins:Grants:pipedrive:Subscriptions).
+subscriptions:
+  - message_sent_observed
+  - provider_send_observed
+  - message_bounce_observed
+  - inbound_reply_observed
+  - reply_classified
+  - suppression_added
+limits:
+  timeout_ms: 120000
+  # The host counts what a run allocates, every answer read and parsed among it, not what it holds. A person's notes can
+  # be long pasted threads, read 100 at a page and eight pages at most. Measured against the test stand-in: 64 MiB, the
+  # default, ends the check on a first page of a hundred notes of 15,000 characters, and eight pages near the host's 4 MiB
+  # cap on an answer fit in 384 MiB, not in 256. 512 is the most a default installation allows (Plugins:Limits:MaxMemoryMb).
+  memory_mb: 512
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:pipedrive or in the granted variable, never in this file.
+config:
+  - key: token
+    label: API token
+    help: A user's personal API token, from Company settings, Personal preferences, API, of a user who sees every person.
+    secret: true
+    required: true
+    variable: PIPEDRIVE_API_TOKEN
+  - key: create_persons
+    label: Create missing persons
+    help: When true, a message Jason sent by any channel, to someone whose email address Pipedrive holds no person for, creates a person at that address. A person made this way carries no note of an earlier opt-out. Off when unset.
+    values: ["true", "false"]

@@ -176,11 +176,29 @@
     },
     "released_plugins": [
       {
+        "id": "discord",
+        "state": "not_installed",
+        "released": {
+          "version": "1.1.3",
+          "digest": "sha256:recorded-1"
+        },
+        "installed": null
+      },
+      {
+        "id": "hubspot",
+        "state": "not_installed",
+        "released": {
+          "version": "1.1.5",
+          "digest": "sha256:recorded-2"
+        },
+        "installed": null
+      },
+      {
         "id": "journal-forwarder",
         "state": "not_installed",
         "released": {
-          "version": "1.9.0",
-          "digest": "sha256:recorded-1"
+          "version": "1.12.2",
+          "digest": "sha256:recorded-3"
         },
         "installed": null
       },
@@ -188,8 +206,26 @@
         "id": "ntfy",
         "state": "not_installed",
         "released": {
-          "version": "1.0.3",
-          "digest": "sha256:recorded-2"
+          "version": "1.1.1",
+          "digest": "sha256:recorded-4"
+        },
+        "installed": null
+      },
+      {
+        "id": "pipedrive",
+        "state": "not_installed",
+        "released": {
+          "version": "1.1.5",
+          "digest": "sha256:recorded-5"
+        },
+        "installed": null
+      },
+      {
+        "id": "pushover",
+        "state": "not_installed",
+        "released": {
+          "version": "1.1.3",
+          "digest": "sha256:recorded-6"
         },
         "installed": null
       },
@@ -197,8 +233,17 @@
         "id": "reply",
         "state": "not_installed",
         "released": {
-          "version": "0.21.1",
-          "digest": "sha256:recorded-3"
+          "version": "0.22.0",
+          "digest": "sha256:recorded-7"
+        },
+        "installed": null
+      },
+      {
+        "id": "resend-email",
+        "state": "not_installed",
+        "released": {
+          "version": "1.1.3",
+          "digest": "sha256:recorded-8"
         },
         "installed": null
       },
@@ -206,8 +251,17 @@
         "id": "slack",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
-          "digest": "sha256:recorded-4"
+          "version": "1.1.1",
+          "digest": "sha256:recorded-9"
+        },
+        "installed": null
+      },
+      {
+        "id": "teams",
+        "state": "not_installed",
+        "released": {
+          "version": "1.1.2",
+          "digest": "sha256:recorded-10"
         },
         "installed": null
       },
@@ -215,8 +269,8 @@
         "id": "telegram",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
-          "digest": "sha256:recorded-5"
+          "version": "1.1.2",
+          "digest": "sha256:recorded-11"
         },
         "installed": null
       }

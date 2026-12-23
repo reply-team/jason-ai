@@ -1,6 +1,6 @@
 <div align="center">
 
-# Jason AI GTM Harness
+# Jason Harness
 
 ### Your go-to-market, run by your AI.
 
@@ -20,7 +20,7 @@ and keeps going after the chat ends. Nine specialists, and you choose how much t
 
 ---
 
-**Jason AI GTM Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use,** such as
+**Jason Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use,** such as
 Claude Code or Codex ([full list](#runs-on-the-plan-you-already-pay-for)). It finds prospects, plans a line of contact
 for each person, writes and sends cold email and LinkedIn messages through your provider, reads the replies and follows
 up. Until you choose otherwise, every message waits for your approval. MIT-licensed, local-first, with no model API key.
@@ -188,9 +188,9 @@ to.
 | **Human in the loop** | Until you say otherwise, every operation that reaches a real person waits for your approval, in Jason Desktop. You can let messages go automatically, separately for people who have not answered and for people who have: a critic reads each one first, and a doubted message, one to a person whose reply has not been judged yet and anything past the day's limit still come to you. A named person can also pre-approve drafted replies to one category of reply in one campaign, with an optional expiry and ceiling. Only a person's recorded word lets a send go unasked, never a role's, and every such release is logged under that person's name. Nobody who asked not to be written to is written to again. Enrolment into a provider's sequence is approved once per person, and the provider then sends that sequence's steps. | [You choose how much it asks you](#you-choose-how-much-it-asks-you) |
 | **Integrations and CRM** | Any integration you can connect to Claude Code works: MCP server, CLI or API. Your agent connects it and uses it, with no Jason connector needed. HubSpot, Salesforce and Pipedrive sync two ways through Reply, or connect through the CRM's own MCP. Phone pushes go through ntfy. | [Any other integration](#any-other-integration) |
 | **Installation** | One prompt pasted into your agent, or one line in a shell. One installation on macOS, Windows and Linux, Jason Desktop and the `jason` it carries. No admin rights on macOS and Windows: on a Mac the application goes to `/Applications` where your account may write there, else `~/Applications`, and the rest is your account's own; on Windows all of it is. On Linux the deb asks for your password once and then updates with the system; the AppImage is your account's own. No Docker, Python or Node for Jason itself. | [Quick start](#quick-start) · [Install guide](https://github.com/reply-team/jason-ai/blob/main/docs/INSTALL.md) |
-| **Documentation** | 23 guides, 30 operation contracts in Markdown and JSON with 1064 test fixtures, a catalogue of 325 SDR operations, a page per skill, release notes, a self-check and a troubleshooting skill. | [Documentation](#documentation) |
+| **Documentation** | 23 guides, 30 operation contracts in Markdown and JSON with 1077 test fixtures, a catalogue of 325 SDR operations, a page per skill, release notes, a self-check and a troubleshooting skill. | [Documentation](#documentation) |
 | **Extensibility** | Skills and roles are plain Markdown you can edit. Plugins are small JavaScript packages against published contracts, with no private path: Reply's uses the same door as yours. You can register new roles and build on the Runtime API. A plugin can also subscribe to the runtime's journal: it is handed the lines of the kinds you granted it, after they are written, and acts back through the Runtime API only as far as you granted. | [Make it yours](#make-it-yours) |
-| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1355 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 11 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
+| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1387 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 11 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
 | **Security and compliance** | No telemetry. Campaign data stays on your machine, apart from what the plugins you install send to their services. Install scripts verify the download's SHA-256 before unpacking. Plugins run in their own short-lived process, only with the programs and hosts you granted, and are digest-checked. The provider's CLI holds the credential, so Jason never sees it. The do-not-contact list never relaxes. Staying within the law where you send stays your job. | [Local first, no telemetry](#under-the-hood) · [Responsible use](https://github.com/reply-team/jason-ai/blob/main/docs/responsible-use.md) |
 
 ---
@@ -338,8 +338,8 @@ found, and `jason update apply --finish`, which brings the plugins, the skills a
 Line item of its menu says what that placed and puts it back. It is not a second Jason: it works on the data directory
 the CLI uses and starts the runtime through `jason runtime start`. Its chat is a session with your own agent, started
 for you on this computer: Claude Code or Codex. A new chat opens in Full access and does what a session in a terminal does, except that on Claude Code it leaves Jason's own settings, run files and data to the `jason` commands; a menu beside the message box chooses a mode that asks first, only reads, or applies file changes in its own folder.
-Beside it are a tray that counts what waits for you and one-step setup of Reply, your notification channels and your AI
-provider's key.
+Beside it are a tray that counts what waits for you and one-step setup of Reply and your AI provider's key; your
+notification channels are set up on its Plugins page.
 
 It is published with every release, from the [releases page](https://github.com/reply-team/jason-ai/releases), as
 `jason-desktop-windows-x64-setup.exe` for Windows on x64, `jason-desktop-macos-arm64.dmg` and
@@ -425,8 +425,8 @@ are three ways to connect one:
 | **Any provider, through a plugin** | Ask your agent to write a plugin, or write it yourself | Your own Gmail, Microsoft or SMTP sending, Instantly, HeyReach, a WhatsApp or Telegram tool, an in-house system. A plugin is a small JavaScript package, and it implements only the operations you need. Routes choose the plugin per campaign, or even per operation |
 | **Any tool, through your agent** | Connect it to your agent as an MCP server, CLI or API | Your agent acts with it and records what happened in Jason with `jason report submit`, so the history stays true. Jason's approval gate covers plugin operations only, so this path relies on your agent asking you first |
 
-**What ships ready today:** the Reply plugin, the journal forwarder, and ntfy, Slack and Telegram for notifications, each
-one `jason plugin install` away. A direct Gmail, Microsoft or SMTP connection
+**What ships ready today:** the Reply plugin, the journal forwarder, HubSpot and Pipedrive for notes on your contacts, and ntfy,
+Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email for notifications, each one `jason plugin install` away. A direct Gmail, Microsoft or SMTP connection
 without Reply is a plugin to write, not a switch to flip: the [author's guide](https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md) and the
 [contracts](https://github.com/reply-team/jason-ai/blob/main/docs/contracts/README.md) are public, one document per operation, and your agent can work from them.
 Channel names are open: a provider's campaign can run on any channel a person has an address on. One-off direct messages
@@ -542,7 +542,7 @@ a Jason plugin.</sub>
 
 </details>
 
-**Also works with:** desktop notifications, and phone pushes, Slack and Telegram each one `jason plugin install` away · approvals in Jason
+**Also works with:** desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email each one `jason plugin install` away · HubSpot and Pipedrive, each one `jason plugin install` away · approvals in Jason
 Desktop · macOS (Apple silicon), Linux x64 and Windows x64.
 
 ---
@@ -699,8 +699,8 @@ jason profile create local-codex --host codex --program codex  # run background 
 
 Everything below is public, and every page is written to be followed by a person or by an agent.
 
-**In numbers:** 23 guides · 30 operation contracts, each in Markdown and machine-readable JSON · 1064 contract fixtures and
-697 API fixtures · a catalogue of 325 SDR operations in 21 families · 9 business skills, 11 runtime skills and 9 role
+**In numbers:** 23 guides · 30 operation contracts, each in Markdown and machine-readable JSON · 1077 contract fixtures and
+804 API fixtures · a catalogue of 325 SDR operations in 21 families · 9 business skills, 11 runtime skills and 9 role
 skills · release notes on every release.
 
 | To… | Read |
@@ -730,7 +730,7 @@ plan you already have, and what you pay for is what goes out: the sends, through
 [What it costs](#what-it-costs).
 
 **Is this the same as Jason AI in the Reply.io app?**
-No. Jason AI GTM Harness is a separate product: it runs on your machine, inside your own agent, and keeps its campaigns
+No. Jason Harness is a separate product: it runs on your machine, inside your own agent, and keeps its campaigns
 there. It uses Reply only as a provider, for data, mailboxes, sending, LinkedIn and the inbox. The AI SDR features inside
 Reply's web app are a different product.
 

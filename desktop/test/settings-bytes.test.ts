@@ -1,6 +1,7 @@
 // The Connect cards' writes, byte for byte: one row per card that writes the installation's settings file, each from the
 // same file a person wrote and held to the bytes recorded from the desktop before it knew the data directory's layout
-// (`fixtures/connect-card-bytes.jsonl`, one line per card, never rewritten). A missing layout stamp is layout 1, and in
+// (`fixtures/connect-card-bytes.jsonl`, one line per card, never rewritten; a card that goes away takes its line with it,
+// as the plugins' cards did when the Plugins page took their place). A missing layout stamp is layout 1, and in
 // layout 1 every card writes exactly what it wrote before the stamp. A stamp this build refuses refuses every one of them
 // before anything is placed or written.
 
@@ -42,13 +43,6 @@ const written = `{"Dispatcher":{"MaxParallel":2},"routes":{"Campaigns":{}},
 
 const rows: readonly { card: string; act: (setup: Setup) => Promise<void> }[] = [
     { card: 'Reply, after a sign-in', act: (setup) => setup.connectReplyWithKey('planted-reply-key') },
-    { card: 'Slack, Connect', act: (setup) => setup.configurePlugin('slack', { token: 'xoxb-2', target: 'C0999ZZZZ' }) },
-    { card: 'Telegram, Connect', act: (setup) => setup.configurePlugin('telegram', { token: '456:def', target: '-100123' }) },
-    { card: 'ntfy, Connect', act: (setup) => setup.configurePlugin('ntfy', { target: 'other-topic', server: 'https://ntfy.other.test' }) },
-    { card: 'Journal forwarder, Connect', act: (setup) => setup.configurePlugin('journal-forwarder', { token: 'bearer-1', target: 'https://receiver.example.test/lines' }) },
-    { card: 'Slack, Disconnect', act: (setup) => setup.disconnectPlugin('slack') },
-    { card: 'Telegram, Disconnect', act: (setup) => setup.disconnectPlugin('telegram') },
-    { card: 'ntfy, Disconnect', act: (setup) => setup.disconnectPlugin('ntfy') },
 ];
 
 /** The bytes each card wrote, recorded once from the desktop before the layout stamp. */

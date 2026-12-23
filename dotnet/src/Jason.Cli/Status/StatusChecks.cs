@@ -718,10 +718,10 @@ internal static partial class StatusChecks
             return new StatusCheck("plugin_registry", true, CheckState.Unknown, "The runtime did not answer, so its plugin registry was not asked about.", Repair.Start);
         }
 
-        // Zero plugins is alive. A registry that refused its last load is not, and that is the state worth
-        // telling apart: nothing is loaded, on purpose, and nothing will run until somebody looks at why.
+        // Zero plugins is alive. A registry that refused its last load is not, whatever is in force: a refused reload keeps
+        // the set loaded before it, a refused start has none to keep, and the count tells the two apart.
         return info.Plugins.LastReloadActivated == false
-            ? new StatusCheck("plugin_registry", true, CheckState.Failed, "The last plugin load was rejected, so nothing is active.", Repair.ReloadPlugins)
+            ? new StatusCheck("plugin_registry", true, CheckState.Failed, RefusedLoad(info.Plugins.ActiveCount), Repair.ReloadPlugins)
             : new StatusCheck(
                 "plugin_registry",
                 true,
@@ -729,6 +729,14 @@ internal static partial class StatusChecks
                 string.Create(CultureInfo.InvariantCulture, $"Alive: {info.Plugins.ActiveCount} plugins active, snapshot {info.Plugins.SnapshotId}."),
                 null);
     }
+
+    /// <summary>What is in force after a load that was refused, by how many plugins are.</summary>
+    private static string RefusedLoad(int active) => active switch
+    {
+        0 => "The last plugin load was rejected, and nothing is loaded.",
+        1 => "The last plugin load was rejected, so the 1 plugin loaded before it is still active; until what was refused is repaired, the next start may load none.",
+        _ => string.Create(CultureInfo.InvariantCulture, $"The last plugin load was rejected, so the {active} plugins loaded before it are still active; until what was refused is repaired, the next start may load none."),
+    };
 
     /// <summary>
     /// The harness root the runtime uses and what stands there, as the runtime reports it: where the person's files live is
@@ -1686,7 +1694,7 @@ internal static partial class StatusChecks
 
         var waiting = plugins
             .Where(plugin => plugin.Capabilities is not null)
-            .Select(plugin => (Plugin: plugin, Keys: PluginRenderers.Asked(plugin.Capabilities!).Select(ask => ask.Key).ToList()))
+            .Select(plugin => (Plugin: plugin, Keys: PluginRenderers.Asked(plugin.Capabilities!, plugin.Config).Select(ask => ask.Key).ToList()))
             .Where(entry => entry.Keys.Count > 0)
             .ToList();
         if (waiting.Count == 0)

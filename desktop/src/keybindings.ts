@@ -23,7 +23,7 @@ export const desktopCommands = [
 
 export type DesktopCommand = (typeof desktopCommands)[number];
 
-/** What the window does itself: pair again and load the page fresh, or open the developer tools of a build not packaged. */
+/** What the window does itself: pair again, or open the developer tools of a build not packaged. */
 export type WindowAction = 'reload' | 'devtools';
 
 export interface Binding {

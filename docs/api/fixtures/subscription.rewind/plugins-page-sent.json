@@ -1,0 +1,25 @@
+{
+  "operation": "subscription.rewind",
+  "case": "plugins-page-sent",
+  "request": {
+    "kind": "message_sent_observed",
+    "since": "2026-10-01T00:00:00Z",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "kind": "message_sent_observed",
+    "chain": [
+      "crm-notes"
+    ],
+    "cursor": null,
+    "head": null,
+    "lag": 0,
+    "waiting_on": [],
+    "in_flight": null,
+    "rest_until": null
+  }
+}

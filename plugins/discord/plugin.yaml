@@ -1,0 +1,48 @@
+manifest_version: 1
+id: discord
+version: 1.1.3
+kind: notification
+name: Discord
+description: Delivers Jason's notifications to a Discord channel through a webhook - the pointer the runtime composes, and nothing else.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/discord
+contracts:
+  protocol: [1]
+  # The delivery contract this package performs, notification.send version 1. A notification plugin implements no
+  # canonical operation: the `operations` list names versions of the delivery contract.
+  operations: [1]
+capabilities:
+  http:
+    # Discord's API, one host for every server and channel.
+    hosts: [discord.com]
+  env:
+    # The webhook's id and token, read with host.env where Plugins:Config:discord says nothing and the binding names no
+    # destination. Neither is ever part of the binding. Discord takes both in the path of the request; the plugin host
+    # masks them wherever it would write them.
+    variables: [DISCORD_WEBHOOK_ID, DISCORD_WEBHOOK_TOKEN]
+binding:
+  type: object
+  properties:
+    # The name of a second destination, whose id and token are the keys <name>_webhook_id and <name>_token of
+    # Plugins:Config:discord; without it, webhook_id and token. A name, never an id: it starts with a letter because a
+    # settings file reads a string of digits back as a number, which the binding's schema would then refuse.
+    destination:
+      type: string
+      pattern: "^[a-z][a-z0-9_-]{0,39}$"
+  additionalProperties: false
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:discord or in the granted variable, never in this file. A destination the binding
+# names reads its own pair, <name>_webhook_id and <name>_token, and no variable stands in for it.
+config:
+  - key: webhook_id
+    label: Webhook id
+    help: The digits in the webhook's URL between /webhooks/ and the token.
+    required: true
+    variable: DISCORD_WEBHOOK_ID
+    destination_key: "{destination}_webhook_id"
+  - key: token
+    label: Webhook token
+    help: The last part of the webhook's URL, after the id and its slash.
+    secret: true
+    required: true
+    variable: DISCORD_WEBHOOK_TOKEN
+    destination_key: "{destination}_token"

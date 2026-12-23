@@ -1,6 +1,6 @@
 manifest_version: 1
 id: reply
-version: 0.21.1
+version: 0.22.0
 kind: provider
 name: Reply
 description: >-
@@ -307,3 +307,6 @@ audience_definition:
     departments: { side: person, typeahead: departments }
     seniorities: { side: person, typeahead: seniorities }
     contactKeywords: { side: person }
+# The code reads no setting with host.config: the account is a reply-cli profile's own stored sign-in, which a route's
+# binding names with the team it acts in.
+config: []

@@ -11,7 +11,7 @@ import type {
 import { t } from '../platform/i18n';
 import { mode } from '../platform/mode';
 import { shownAgent } from './agent-place';
-import { activePanel, chats, currentChat } from './state';
+import { activePanel, chats, currentChat, messageOf } from './state';
 
 // "Open in": the split button of the console's top bar, in Live and in Demo alike. The main part opens the folder in the
 // default place, the arrow lists every place this computer has. The page names a place and, where a campaign's chat is
@@ -264,7 +264,7 @@ export function OpenIn({ desktop }: { desktop: JasonDesktop }) {
         } catch (error) {
             if (asked !== reads.current) return null;
             setAnswer(null);
-            setProblem(error instanceof Error ? error.message : String(error));
+            setProblem(messageOf(error));
             return null;
         }
     }, [desktop, campaignId, chatId]);
@@ -303,10 +303,9 @@ export function OpenIn({ desktop }: { desktop: JasonDesktop }) {
 
     const open = async (place: DesktopOpenInPlace) => {
         setMenu(false);
-        const said = await desktop.openIn.open(place, campaignId).then(
-            (result) => (result === null ? null : result.refused),
-            (error: unknown) => (error instanceof Error ? error.message : String(error)),
-        );
+        const said = await desktop.openIn
+            .open(place, campaignId)
+            .then((result) => (result === null ? null : result.refused), messageOf);
         // The place used last is the next default; a refusal stays on screen after the read, which also says which jason the
         // PATH finds now.
         const fresh = await read();
@@ -345,10 +344,9 @@ export function OpenIn({ desktop }: { desktop: JasonDesktop }) {
     const continueChat = async (offered: DesktopOpenInContinue) => {
         setMenu(false);
         if (chatId === undefined) return;
-        const said = await desktop.openIn.continueChat(chatId).then(
-            (result) => (result === null ? null : result.refused),
-            (error: unknown) => (error instanceof Error ? error.message : String(error)),
-        );
+        const said = await desktop.openIn
+            .continueChat(chatId)
+            .then((result) => (result === null ? null : result.refused), messageOf);
         await read();
         if (said !== null) {
             setProblem(said);
@@ -363,10 +361,7 @@ export function OpenIn({ desktop }: { desktop: JasonDesktop }) {
         changing.current = true;
         const said = await desktop.openIn
             .changeJason()
-            .then(
-                (result) => (result === null ? null : result.refused),
-                (error: unknown) => (error instanceof Error ? error.message : String(error)),
-            )
+            .then((result) => (result === null ? null : result.refused), messageOf)
             .finally(() => {
                 changing.current = false;
             });

@@ -135,8 +135,8 @@ export function NotificationsSection() {
             <p className="hint">
                 This is how Jason tells you that an approval or a question is waiting for you. Turn one channel on or
                 off with its switch, or with jason notification enable or disable
-                {provider && '; a provider’s channel is connected or disconnected on the Connect panel'}. A switch is
-                made in your name. Every notification at once is switched in the settings file.
+                {provider && '; a provider’s channel is set up on the Plugins page'}. A switch is made in your name.
+                Every notification at once is switched in the settings file.
             </p>
         </section>
     );

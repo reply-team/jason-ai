@@ -1,6 +1,6 @@
 manifest_version: 1
 id: slack
-version: 1.0.0
+version: 1.1.1
 kind: notification
 name: Slack
 description: Delivers Jason's notifications to a Slack channel - the pointer the runtime composes, and nothing else.
@@ -22,9 +22,22 @@ binding:
   type: object
   properties:
     # A channel id (C, D, G or U followed by capitals and digits), the one spelling that survives a rename, or a channel
-    # name with or without the leading #. Sent as written.
+    # name with or without the leading #. Sent as written. The settings file is read through a string store that turns a
+    # name of digits only back into a number, quoted or not, so such a name arrives as a number: the schema takes one
+    # while a number holds it exactly, and the plugin sends it as text, which chat.postMessage's channel is.
     channel:
-      type: string
+      type: [integer, string]
       pattern: "^(#?[a-z0-9._-]{1,80}|[CDGU][A-Z0-9]{8,})$"
+      minimum: -9007199254740991
+      maximum: 9007199254740991
   required: [channel]
   additionalProperties: false
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:slack or in the granted variable, never in this file.
+config:
+  - key: token
+    label: Bot token
+    help: The app's Bot User OAuth Token, which starts with xoxb-, with the chat:write scope.
+    secret: true
+    required: true
+    variable: SLACK_BOT_TOKEN

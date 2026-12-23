@@ -376,7 +376,7 @@ export const accountSentences = {
     defaultExists: 'Jason has a default already, and Jason Desktop does not move it, so nothing was changed.',
     routesUnreadAtSignIn: 'Signed in, but which Reply account is the default could not be read, so none was made the default.',
     noActor: 'Jason Desktop could not read the name you are signed in to this computer as, which a change of the default is recorded under, so nothing was changed.',
-    notRunning: 'Jason is not running, so nothing was changed. Start it, then try again.',
+    notRunning: 'Jason is not running, so nothing was changed. Start it with jason runtime start in a terminal, then try again.',
     notPlaced: 'Jason’s Reply plugin could not be placed or loaded, so nothing was changed.',
     notPlacedAtSignIn: 'Signed in, but Jason’s Reply plugin could not be placed or loaded.',
     notDefaultAtSignIn: 'Signed in, but this Reply account was not made the default: Make default on its card says why.',

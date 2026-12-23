@@ -56,9 +56,17 @@ public partial class PageClaimsTests
     /// 1.9.0, which the release after 0.50 places for a send that did not go, and Reply's 0.19.1, which 0.50 places for a
     /// reply's text written as the person it reaches reads it, and its 0.20.0, which the release after 0.50 places for a
     /// message sent into the thread of the email it follows, and its 0.20.1, which the release after 0.51.1 places for the
-    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs. A package a later release placed is data
-    /// in the data directory that no release after 0.49 has opened, as the section's steps say of every such data, and a
-    /// package that moves in a later release is appended here.
+    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs; and then, in the order the lines were
+    /// appended, every version the release after 0.52.4 records: each version of the six plugins it first publishes,
+    /// packages 0.48.7 never had (Discord, HubSpot, Pushover, Microsoft Teams, the Resend email plugin and Pipedrive), and
+    /// each later version of a package an earlier release published (ntfy's 1.0.4 and Telegram's 1.0.1 first, for a topic
+    /// or a chat id written in the settings file), then a version of every one of the eleven, for the settings each
+    /// manifest declares under <c>config</c>, then a words-only version of seven of them (Telegram, Pushover, Discord,
+    /// Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive), for what is asked of a variable that stands in for
+    /// a setting, and for the two CRM plugins the read family and the chain they share, then the forwarder's 1.12.0, for
+    /// <c>plugin_config_updated</c>, then its 1.12.1, for the chain it shares with the CRM plugins, then a words-only version of every one of the eleven (Slack and ntfy 1.1.1, the journal forwarder 1.12.2, Reply 0.21.1 and the other seven 1.1.2), for the commands the READMEs give before a settings block, the words that the block holds keys to add, and when the first notification comes, then a words-only 1.1.3 of five of them (Discord, Pushover, the Resend email plugin, HubSpot and Pipedrive), for README openings that say what the real service or a real account has proven, then a words-only 1.1.4 of the two CRM plugins, for a setting's help and a README that say a message of any channel creates the record at the person's email address, and a step 2 that gives the token by the Plugins page or set-config first, then a words-only 1.1.5 of the same two, for READMEs that say when a message Jason sent gets its note, and last Reply's 0.22.0, which the release after 0.52.5 places for a person's feedback on Jason. A package a later release placed is data in the data directory that no
+    /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
+    /// release, or that a later release first publishes, is appended here.
     /// </summary>
     private static readonly (string Plugin, string Line)[] PackagesAfter049 =
     [
@@ -67,8 +75,79 @@ public partial class PageClaimsTests
         ("reply", "0.19.1 sha256:3d462c58f6826657cfa331c2522d40c29c5ef3dfa8e1ca81acbd12820fc11491"),
         ("reply", "0.20.0 sha256:89579c646fef5f4f9b18818347fc3a9625337beae89c1a35cd8600dbaf2c926c"),
         ("reply", "0.20.1 sha256:60de4aba54afdbab2d7f6d20228d7964b6c5216e74141a6afbfc9816ff569630"),
-        ("reply", "0.21.0 sha256:c7bc976721f61a27fc705f572e97640ec7d74a4b8b10594b4487e66c0eaff598"),
-        ("reply", "0.21.1 sha256:46b4bdabb0dfb9cd17b3027f651f02bc589b6412258d13e172e88599d9c5b9ba"),
+        ("discord", "1.0.0 sha256:d2f244002c831e8f92b03cbdb50fd36351670e080fb34b9e126ea72ba766f343"),
+        ("discord", "1.0.1 sha256:fe23ce4b5e08059f60003e5887ad2eeed303837459ef00ccea44024b70ea4cff"),
+        ("hubspot", "1.0.0 sha256:cd43c18984e33e2cb7daf34d5b841d04b1c18612584112f0f9953fb73a8e08b5"),
+        ("hubspot", "1.0.1 sha256:d793b30dc136656e323409e2cbda1b46a973639dc4722fc60b9e8e416041c277"),
+        ("hubspot", "1.0.2 sha256:4f59cc784d19701c6412d25c050405981712371a045793ae771be4db784e0cbb"),
+        ("pushover", "1.0.0 sha256:b17111b556c88edc9905912bc5b2b71d4590bc97d0cdc0ca2851051d156b8aae"),
+        ("teams", "1.0.0 sha256:786609800a162930b94d4ab943e238a0e48f6973c1255872463457283d4899a9"),
+        ("ntfy", "1.0.4 sha256:14e8ba97b88ebe1dcc478fcc3f8589ec63ca0ac73736cd7c41990b73b9f0c3b9"),
+        ("telegram", "1.0.1 sha256:b3c4973cdc5421be188bd11295190ee317fc5fd4e120c2e1f9d1a71d92616555"),
+        ("resend-email", "1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17"),
+        ("pipedrive", "1.0.0 sha256:25920dd00ff91050507c077678ec5d00ae00929acdd14b9ad1328402312bf8b4"),
+        ("discord", "1.0.2 sha256:7ec4b67d2750313ae7ffe7a278fbccb7eaf79f67755f92d32649f52c2c5012ce"),
+        ("discord", "1.0.3 sha256:3f39e815f11a5b6df3374e6d88c7f57a099fe528d476397ac71c2a5854c33672"),
+        ("pushover", "1.0.1 sha256:19c79943dccec8d9cead55ac7ccba254acb832cfaf28265498577c5cd312baad"),
+        ("pushover", "1.0.2 sha256:827d6d622d376fc5ef751b02a3182de921bfa42b578c2193041c55ca2b5ccbda"),
+        ("teams", "1.0.1 sha256:24605e171a173599dd6304039eadbc7c3d28ec2a3e87eb68792311eb6ca9c6e9"),
+        ("teams", "1.0.2 sha256:74132fba5de42b63405e4a35cf7c9413e10daecd24aeab599c196c9e297f0a9c"),
+        ("telegram", "1.0.2 sha256:9d3e2df2beb98642542c0241e39ba6521eecf6e66714b8b5e17f6bf6b6ff371f"),
+        ("resend-email", "1.0.1 sha256:6a01a092d7cef950bbd0c3fa2a754174529dcb46e7f1e3decb9b13821481039e"),
+        ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
+        ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
+        ("pipedrive", "1.0.2 sha256:cc012841be5d438f365839c644881e0dc6b8dbe917677de96f5aebdf7130b233"),
+        ("hubspot", "1.0.3 sha256:10f42ad78c256a15f547fe9d2a651f42641d42554dff2b24891b414743361eb8"),
+        ("pipedrive", "1.0.3 sha256:506a080a81e3004f440abcd3e40651561216cc9e08dcd233a4ed00c76daa99ae"),
+        ("teams", "1.0.3 sha256:429c4bbe00d2307be6716d0016f54791e549de642cf6973c073261e0395c634f"),
+        ("slack", "1.0.1 sha256:0d670c3ea85495cb8c441a377e39b07607a1913f71bb4089929b8ad59fcb2b01"),
+        ("discord", "1.0.4 sha256:9c48f50124ccd8b19a5924093684a000edccce64ffdc837032cf9b274cc7b96d"),
+        ("pushover", "1.0.3 sha256:6d4f9806a2197d6f28ecf45216e25a799b8f93ad17ef504c99b9c1710c8c4c9f"),
+        ("telegram", "1.0.3 sha256:e9146d9361583ffb2af30a6c7c5f4a10bdecfa76c0c45299faed929421ac793a"),
+        ("ntfy", "1.0.6 sha256:95948f60aa683503c0eeab9e22efd86929aa96ff9c1dd98769a94d5db7e1cc84"),
+        ("resend-email", "1.0.2 sha256:6f2bfedc7e065aaf89e43e11808043b42f52c825b533b22ed80823f75696aa5c"),
+        ("journal-forwarder", "1.10.0 sha256:5d31056df65b03bd0c08e5c1b458117302485891761135c35611e40e67db9dc4"),
+        ("slack", "1.1.0 sha256:d8dd0933158badefc5fbfbdc036dc7425d18ff3de5538fa98bcf7e1bc5027bd8"),
+        ("telegram", "1.1.0 sha256:8c75a4ab9da970584e957f5d5d78eafdf9870120d4e4dd39f017f9eaeec5c950"),
+        ("ntfy", "1.1.0 sha256:16dc99d1512b96c442869dce32a05bc7888459b116b58d25a8090b32507115ef"),
+        ("pushover", "1.1.0 sha256:6ca72643a1f9cf68026bc4264d36f6ea5a79e5d565852689753699d886ca2ac9"),
+        ("discord", "1.1.0 sha256:7ef1f4b0e78b868eb7dd60beb26edc6c8a8f7310f4b82c66c4eb8dba3523c9f6"),
+        ("teams", "1.1.0 sha256:f8068226b5576e83db7d65cd99964b606acb6e386f32b8763b7997bde72369f7"),
+        ("resend-email", "1.1.0 sha256:de20a82ba4bc08bd06a8424b38c999739c3c6a1ca734aa95e4613d9de6d2f837"),
+        ("journal-forwarder", "1.11.0 sha256:dbfc9a4e5f3685746491acbe253ddfc5cf027b81d777030b6d20169bb5cc3b4c"),
+        ("hubspot", "1.1.0 sha256:d1713c767ddf7c947caf1eb245431b373d265da9a219f0e6592ac0c2b2610a5c"),
+        ("pipedrive", "1.1.0 sha256:7023b7aa0a2818346cb2755b6d1e7ff68da5bfaedd7beb8c0fe5f47e797b185e"),
+        ("reply", "0.21.0 sha256:727a5ae2f01ac4b339cc104c8f118ab639805f6694eb7fac4a1a67799c7172ca"),
+        ("telegram", "1.1.1 sha256:3e969c7b2b75cdca91da1c9852d9a7fbc99a7a4785f83a2c964bd4eab07d5ee1"),
+        ("pushover", "1.1.1 sha256:2015313ce8d09c0d473d49e3b9053f83972abca454876fa511a7a7f3110849e7"),
+        ("discord", "1.1.1 sha256:d972b671881fd6fda5ac69231231ef0a154e0ec172ef99f303d5be355e3ee381"),
+        ("teams", "1.1.1 sha256:6af7de27e3fd628ad2ced1eb229be9f337ad537790bb5fa707cfcb77eaa715ad"),
+        ("resend-email", "1.1.1 sha256:14fcc502207a84a0e670a87f3981ae5f0f0bd0e56b85d3b1a0117832f897a6d9"),
+        ("hubspot", "1.1.1 sha256:829d238960cb79cfc83ce780b015b6dba694948580fc5804f3a385d3839e4679"),
+        ("pipedrive", "1.1.1 sha256:9573635df7393d576f338298979d70be15ed091e91515ce2b6601bbb5c28c504"),
+        ("journal-forwarder", "1.12.0 sha256:0d48362b9d05d59310f4e406802ad01fd87256b778c0a7ddbfaa0c922de7ef08"),
+        ("journal-forwarder", "1.12.1 sha256:54d005ecb026ef7195867046f11785e728d64140c162546cddc07b33f9c11b43"),
+        ("telegram", "1.1.2 sha256:3f8c360a54a8e55ce1dee883115cdfc9f8a85d43f7e9b7615af0c53291565a3e"),
+        ("pushover", "1.1.2 sha256:b5effc09eba7ffc2a6e030ee6b0330a2cc1394f21e553131444b7deff68acec5"),
+        ("discord", "1.1.2 sha256:27f2d86572e96d46e5f759b8171904808b91912871d14cc7546d6f79469de065"),
+        ("teams", "1.1.2 sha256:cbe82c651d384d3bbe9aac10a58c6befe3b8cc3a7f406a68b0fb612af882defa"),
+        ("resend-email", "1.1.2 sha256:15763c3f722592442fc112b6c32a7b64ef4ad147dea327e5dcc0890ff3f300a3"),
+        ("hubspot", "1.1.2 sha256:96050fc727d11dcbf20de61a445fdac51ace6914ae078314f0c32e570801ab63"),
+        ("pipedrive", "1.1.2 sha256:b4c349135d2b0f1c27f74904797691e14556ea83cb04356c47fc3e03901aa620"),
+        ("slack", "1.1.1 sha256:791486b2811342cec6fc48d116ee5961260889c2ef301c680154888381692813"),
+        ("ntfy", "1.1.1 sha256:185222e6d382c30468c2d59c0d39bb8a5585cb68180b3e9722a27e4e452d6604"),
+        ("journal-forwarder", "1.12.2 sha256:639c9c3dbe965c5630f5b7debeb84ce0ae05e96a67f993a3d0fc70821aa1bdca"),
+        ("reply", "0.21.1 sha256:c737fe8312c9bb120a5c6241db8ba86811919ad9634e340a64816c01020de0c1"),
+        ("discord", "1.1.3 sha256:c4fbc70c918328a0a82b9f14037ea883cb7a539f1a0525580f931123022381bd"),
+        ("pushover", "1.1.3 sha256:379e67490a341f24d192ded3ff6fddbf3a168913f290659c53a100135184c7a0"),
+        ("resend-email", "1.1.3 sha256:cf166bcc7a0031a79e9f5dc51b1a00e54bf7ca7b2199fd0c670b30328d1e6553"),
+        ("hubspot", "1.1.3 sha256:8a5320de9d806277e7ea8d3c1709efb28d00463371a1ba67f8c8b49505c44bbf"),
+        ("pipedrive", "1.1.3 sha256:365359be4e3be6bb46fa6c09ed1912ae95a504e4a5dbae6acfc63cfaa41a0378"),
+        ("hubspot", "1.1.4 sha256:bb0f930b19bef0e8b33703652ee8dab63a0709944f38917daefddad404c531c4"),
+        ("pipedrive", "1.1.4 sha256:394f7264636a74a6148685c21e49f5a53895bf6a0b0af97a5fd5a1755d3a6049"),
+        ("hubspot", "1.1.5 sha256:215eb4bc4c7d5b14c59a7e395b5580e579c00cec3708f5cbbcc86c6e5d96401b"),
+        ("pipedrive", "1.1.5 sha256:e7cc2a2821ca14cfe84880efe5d34c555c9385a746a129687d7d5a4e04ccbf4b"),
+        ("reply", "0.22.0 sha256:adb0614ccb78bb3b6c1033bf28ef1a2985de2e91f81312ef360327d128e6c741"),
     ];
 
     /// <summary>
@@ -184,8 +263,8 @@ public partial class PageClaimsTests
     /// <summary>
     /// "plugins and their grants are data 0.48.7 reads as it is": each package's newest version and digest is the one
     /// v0.48.7 published, Reply's aside, which the section names as the newer one 0.49.2 placed and 0.48.7 still reads as
-    /// it is, and there is no
-    /// package 0.48.7 did not have. Any other package that moves in 0.49 turns this red, and so does a Reply package that
+    /// it is, and a package 0.48.7 did not have is one a later release first publishes, every line of its list among
+    /// <see cref="PackagesAfter049"/>. Any other package that moves in 0.49 turns this red, and so does a Reply package that
     /// moves without this list and the section.
     /// </summary>
     [Fact]
@@ -201,13 +280,13 @@ public partial class PageClaimsTests
             .ToArray();
 
         // A line a release after 0.49 appended stands at the end of its list, in the order declared, and the newest line
-        // before them is the one 0.48.7 shipped.
+        // before them is the one 0.48.7 shipped; a list that holds only such lines is a package 0.48.7 never had.
         var newest = lists.Select(list =>
         {
             var later = PackagesAfter049.Where(package => package.Plugin == list.Plugin).Select(package => package.Line).ToList();
             Assert.Equal(later, list.Lines.TakeLast(later.Count));
-            return (list.Plugin, Line: list.Lines[^(later.Count + 1)]);
-        }).ToArray();
+            return (list.Plugin, Line: later.Count == list.Lines.Count ? null : list.Lines[^(later.Count + 1)]);
+        }).Where(package => package.Line is not null).Select(package => (package.Plugin, Line: package.Line!)).ToArray();
         Assert.Equal(GoingBackToPackages, newest);
         if (PackagesAfter049.Length > 0)
         {

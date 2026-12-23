@@ -1,0 +1,37 @@
+{
+  "operation": "subscription.runs",
+  "case": "subscriber-failed-latest",
+  "request": {
+    "kind": "suppression_added",
+    "limit": 1
+  },
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "id": "sbr_3",
+        "kind": "suppression_added",
+        "line": "jrn_4",
+        "status": "failed",
+        "started_at": "2026-10-16T09:00:00.000Z",
+        "ended_at": "2026-10-16T09:00:00.000Z",
+        "handlers": [
+          {
+            "plugin_id": "hubspot",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "permanent",
+            "code": "hubspot_unauthorized",
+            "duration_ms": 250
+          }
+        ],
+        "failure": {
+          "plugin_id": "hubspot",
+          "class": "permanent",
+          "code": "hubspot_unauthorized"
+        },
+        "envelope": null
+      }
+    ],
+    "next_cursor": "Mw"
+  }
+}

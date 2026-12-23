@@ -191,6 +191,16 @@ test('an old token the runtime would not end is logged by the exit alone, and th
     assert.equal(JSON.stringify(log.lines).includes(oldId), false, 'the id is not logged');
 });
 
+test('an old token already ended, as the page ends its own on the same port, is no failure and nothing is logged', async () => {
+    const log = memoryLog();
+    let state: WindowPairingState = { cleared: true, tokenId: oldId };
+    const gone = JSON.stringify({ error: { code: 'ui_token_not_found', message: 'No such token.', retryable: false } });
+    const cli: Cli = { run: async () => ({ exit: 1, stdout: gone, stderr: '' }) };
+    await new WindowPairing({ cli, log, state: () => state, save: (next) => void (state = next) }).paired(newId);
+    assert.equal(state.tokenId, newId);
+    assert.deepEqual(log.lines, []);
+});
+
 test('the record is the desktop\'s own file beside its settings, with the flag and an id, and anything said wrongly is unset', (t) => {
     const file = desktopPaths(scratch(t)).windowPairing;
     assert.ok(file.endsWith(join('desktop', 'window-pairing.json')));

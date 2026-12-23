@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Jason.Cli;
+using Jason.Cli.Commands;
 using Jason.Cli.Tests.Commands;
 using Jason.Contracts.Api;
 using Jason.Runtime.Tests;
@@ -7,9 +8,10 @@ using Jason.Runtime.Tests;
 namespace Jason.Cli.Tests;
 
 /// <summary>
-/// A word that looks like an option and is not one of the verb's is a usage error that names it, on every verb — never
-/// a value a positional argument takes. A misspelt <c>--summary</c> read as a campaign id came back from the runtime as
-/// "no campaign with id '--sumary'": refused, and refused for the wrong reason.
+/// A word that looks like an option and is not one of the verb's is a usage error that names it, on every verb but the two
+/// that take a value on standard input, and is never read as a value a positional argument takes. A misspelt
+/// <c>--summary</c> read as a campaign id came back from the runtime as "no campaign with id '--sumary'": refused, and
+/// refused for the wrong reason.
 /// </summary>
 public class UnknownOptionTests
 {
@@ -66,6 +68,8 @@ public class UnknownOptionTests
     /// <summary>
     /// Every verb this program has, read from the program itself, so a verb added tomorrow is held by this row the day it
     /// arrives. The parse is refused before any action runs, so no verb here reaches a runtime, a file or the machine.
+    /// Every verb but two names the word; <c>plugin set-config</c> and <c>plugin unset-config</c> are held to their own rule
+    /// instead, that the refusal says the rule and never the word.
     /// </summary>
     [Theory]
     [MemberData(nameof(EveryVerb))]
@@ -76,7 +80,19 @@ public class UnknownOptionTests
         var exit = await cli.RunAsync([.. verb.Split(' '), "--bogus-option"]);
 
         Assert.True(exit == ExitCodes.Usage, $"'jason {verb} --bogus-option' exited {exit}, saying: {cli.Error}");
-        Assert.Contains("'--bogus-option'", cli.Error.ToString(), StringComparison.Ordinal);
+        if (PluginCommands.TakesItsValueOnStandardInput(verb))
+        {
+            // The one exception, and a deliberate one: these two verbs take their value on standard input, so a word given
+            // on the command line may be that value (`--value=...`, or a third positional). They refuse it with the rule's
+            // sentence and repeat no word, which the plugin commands' own tests hold; so the word must be absent here.
+            Assert.DoesNotContain("--bogus-option", cli.Error.ToString(), StringComparison.Ordinal);
+            Assert.Contains(PluginCommands.ValueNeverOnTheCommandLine, cli.Error.ToString(), StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("'--bogus-option'", cli.Error.ToString(), StringComparison.Ordinal);
+        }
+
         Assert.Equal(0, cli.Requests);
     }
 

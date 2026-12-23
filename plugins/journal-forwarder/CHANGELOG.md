@@ -3,6 +3,43 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
+## 1.12.2
+
+Words only. The README gives the commands first for the grants and the settings (`jason plugin grant` and `jason plugin set-config`), as the way that changes only its own entry of the settings file, and says that every block it shows holds keys to add inside the file's one `Plugins` object, never pasted in place of the file nor as a second `Plugins` key.
+
+## 1.12.1
+
+Words only. A new paragraph of the README, "Beside another subscriber", says that every plugin granted a kind shares that
+kind's one chain and one position, in plugin-id order unless `Subscriptions:Order:<kind>` says otherwise, so that with
+the HubSpot and Pipedrive plugins granted the same kind a failure of this plugin withholds the line from the Pipedrive
+plugin, and a failure of the HubSpot plugin withholds it from this one, until the kind is rewound.
+
+## 1.12.0
+
+The manifest declares `plugin_config_updated`, which Jason 0.52.5 writes when `jason plugin set-config` gives a setting a
+plugin's manifest declares a value or `jason plugin unset-config` takes it out, so a person can grant it. Nothing else
+changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over a kind it does not write.
+
+## 1.11.0
+
+The manifest declares the settings the plugin reads, under `config`: `url`, `token`, a secret, and `file`, for which
+`JOURNAL_FORWARDER_URL`, `JOURNAL_FORWARDER_TOKEN` and `JOURNAL_FORWARDER_FILE` stand in. None is required alone, since a
+receiver or a file will do. `jason plugin list` says which are set, and `jason plugin set-config journal-forwarder <key>`
+writes one; the README names that verb beside the settings file. Nothing the plugin does changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
+## 1.10.0
+
+The manifest declares `notification_channel_named` and `notification_tested`, which Jason 0.52.5 writes when a
+notification plugin is named as a channel by `jason notification name` and when one channel is sent a test by
+`jason notification test`, so a person can grant them. Nothing else changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over a kind it does not write.
+
 ## 1.9.0
 
 The manifest declares `message_unsent_observed`, which Jason 0.51.0 writes when a read of a send the provider took for a

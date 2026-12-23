@@ -1,0 +1,7 @@
+{
+  "kind": "notification_channel_named",
+  "version": 1,
+  "case": "a line that leaves out how many names the schema does not declare could be naming them all",
+  "body": { "key": "Notifications:Plugins:ntfy:Binding", "old": null, "new": { "properties": ["server", "topic"] } },
+  "expect": { "invalid": [{ "pointer": "/new/undeclared", "reason": "required" }] }
+}

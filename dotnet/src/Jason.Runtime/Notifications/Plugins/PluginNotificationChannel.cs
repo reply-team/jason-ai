@@ -40,6 +40,10 @@ public sealed class PluginNotificationChannel(
     /// <summary>How a binding, an input and an answer are matched against their patterns: the runtime's one default, which a test replaces.</summary>
     private readonly PatternTiming _timing = timing ?? PatternTiming.Default;
 
+    /// <summary>What a channel named with a destination no setting is read for is told: the property and the rule, never the name.</summary>
+    internal const string UnreadDestination =
+        "/destination names a destination none of the plugin's settings can be read for: a key its template makes of it holds __ or :, or is another setting's";
+
     public string Name => id;
 
     public string Kind => ChannelKinds.Plugin;
@@ -108,7 +112,8 @@ public sealed class PluginNotificationChannel(
 
     /// <summary>
     /// Everything about a channel that is decided before a child starts, against the snapshot in force: is the plugin loaded
-    /// and usable here, does it speak the delivery contract, does the binding satisfy its own schema. A channel that cannot
+    /// and usable here, does it speak the delivery contract, does the binding satisfy its own schema, and does a destination
+    /// it names give every setting with a template a key that setting is read by. A channel that cannot
     /// reach anybody has its outcome, with its reason; one that can has its plugin and the binding it would be handed. The
     /// switch that turns a channel on and the runtime's report read the same checks, so neither says a channel is ready that
     /// a notification would not be tried on.
@@ -159,6 +164,15 @@ public sealed class PluginNotificationChannel(
             return SchemaValidator.Verdicts(bindingProblems) is { Count: > 0 } wrong
                 ? Refused(NotAttemptedReasons.BindingInvalid, Listed(wrong))
                 : new(ChannelOutcome.Failed(id, ChannelKinds.Plugin, AttemptErrors.ValidationTimedOut, FailureClass.Transient, Listed(bindingProblems)), plugin, binding);
+        }
+
+        // A destination the schema admits that no setting is read for: a template makes of it a key holding `__`, or one
+        // another setting owns. The plugin reads that key and finds nothing, and no verb can set it, so it is refused as
+        // the schema's refusals are; a match that never finished is never called so. The name itself is not said: the line
+        // a notification writes reaches every subscriber of its kind.
+        if (ConfigKeys.ReadForNoSetting(plugin.Manifest, binding, timing))
+        {
+            return Refused(NotAttemptedReasons.BindingInvalid, UnreadDestination);
         }
 
         return new(null, plugin, binding);

@@ -148,14 +148,15 @@ function parse(text: string): Record<string, unknown> | null {
     }
 }
 
-function errorCode(result: CliResult): string | null {
+/** The code of the refusal a verb printed, or null where it printed none. */
+export function errorCode(result: CliResult): string | null {
     const error = parse(result.stdout.trim())?.['error'];
     const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : null;
     return typeof code === 'string' ? code : null;
 }
 
 /** Whether a field names the carried executable: an absolute path that resolves to it, on Windows without regard to case. */
-function namesCarried(deps: OwnRuntimeDeps, image: unknown): boolean {
+export function namesCarried(deps: OwnRuntimeDeps, image: unknown): boolean {
     if (typeof image !== 'string' || image === '') return false;
     if (!(deps.platform === 'win32' ? win32 : posix).isAbsolute(image)) return false;
     return sameResolved(deps.platform, image, deps.executable, deps.realpath);

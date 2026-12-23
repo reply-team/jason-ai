@@ -153,11 +153,11 @@ public class NotificationSwitchTests
 
     /// <summary>
     /// An installed notification plugin that is not named under <c>Notifications:Plugins</c> is no channel: it has no
-    /// binding, and the switch cannot make one. Both acts refuse it, each saying what is true for it: turning it on is
-    /// naming it with its binding, and there is nothing yet to turn off. Nothing is written.
+    /// binding, and the switch does not write one. Both acts refuse it, each saying what is true for it: turning it on
+    /// starts with naming it with its binding, by the verb that does, and there is nothing yet to turn off. Nothing is written.
     /// </summary>
     [Theory]
-    [InlineData(Operations.NotificationEnable, "The plugin pager is a notification plugin, but nothing names it under Notifications:Plugins:pager in the settings file with the binding that says where it delivers, and a switch does not write one. Name it there with its binding, then try again.")]
+    [InlineData(Operations.NotificationEnable, "The plugin pager is a notification plugin, but nothing names it under Notifications:Plugins:pager in the settings file with the binding that says where it delivers. Name it with jason notification name pager --binding <json>, then try again.")]
     [InlineData(Operations.NotificationDisable, "The plugin pager is a notification plugin, but nothing names it under Notifications:Plugins:pager in the settings file, so it is no channel yet and there is nothing to turn off.")]
     public async Task An_installed_plugin_nobody_named_is_not_configured_and_nothing_is_written(string operation, string message)
     {
@@ -232,7 +232,7 @@ public class NotificationSwitchTests
         Assert.Equal("notification_channel_not_configured", error.Code);
         Assert.StartsWith($"The notification channel {Chat} cannot be turned on: its binding does not satisfy the plugin's own schema (", error.Message, StringComparison.Ordinal);
         Assert.Contains("/chat", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith($"Mend Notifications:Plugins:{Chat}:Binding in the settings file, then try again.", error.Message, StringComparison.Ordinal);
+        Assert.EndsWith($"Name it again with jason notification name {Chat} --binding <json>, then try again.", error.Message, StringComparison.Ordinal);
         var detail = Assert.Single(error.Details!);
         Assert.Equal(("channel", NotAttemptedReasons.BindingInvalid), (detail.Field, detail.Code));
         Assert.Equal(bytes, File.ReadAllBytes(api.Paths.UserSettingsFile));

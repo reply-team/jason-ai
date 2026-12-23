@@ -14,8 +14,9 @@ that a person needs.
 | Step | How |
 | --- | --- |
 | Set the machine up, on macOS and Windows, at a windowed start of a version it has not yet completed for, in Demo as in Live, before Live brings the installation up; again on Put Back jason and the Skills (`src/machine-setup.ts`) | `jason install`, with `--terminal-path` naming the login shell's own PATH (the empty value where it printed none) on macOS and nothing on Windows; never `--roles`, so nothing is written under the data directory but the desktop's record `<data>/desktop/machine-setup.json`; then `jason update apply --finish`, after every run of `jason install` but one refused as `install_in_progress` or `update_in_progress`, which are later, no failure and no record; the record is written only when both completed (the finish's document `complete`, or an update's `step` at `complete`); once a start, both with no time limit, Live waiting for them at most thirty seconds and a runtime start refused meanwhile made again once they ended; a runtime that answered before them (`jason runtime status`, asked only where `<data>/run/runtime.json` is there), or the note `<data>/run/start-owed.json`, and none after them, whatever they reported, is started again with `jason runtime start`, in Demo as in Live and after Put Back, a refused start read again before it is said to have failed; the Command Line item shows the report as facts, saying that a new terminal finds `jason` only where the report's `command.placed` is true |
-| Pay the note that a start is owed, at every windowed start where no set-up runs (`payOwedStart` in `src/machine-setup.ts`) | where `<data>/run/start-owed.json` stands and `jason runtime status` finds none answering, `jason runtime start` from the carried `jason`; on Linux in a Demo start only, from the deb's `jason` or the AppImage's copy; the desktop never writes or removes the note |
-| Stop the runtime for the installer (`--stop-runtime`, `src/uninstall-start.ts`) | `jason runtime stop --start-owed`, always, so the next start owes a runtime; a person's own stop never passes it |
+| Ask to restart a runtime of an earlier version, on macOS, at a windowed start of an installed build, in Demo as in Live, before the set-up and whatever its record says (`src/update-earlier-runtime.ts`, `MachineSetup.atStart`) | the runtime `src/own-runtime.ts` finds to be this application's, answering (`jason runtime status`) and of an earlier version in its run file than the bundle's `version.json` (`comesBefore`: a candidate comes before its final, a build after a plus does not count), as after a new Jason.app dragged over the old one; one box over the window, Later its default. **Restart**: the runtime looked at once more, one restarted by hand meanwhile left running, then `jason runtime stop --start-owed`, then the set-up, and a runtime started after it from the carried `jason`, the two rows around this one. **Later**, a box ended with its window (`boxEnds` in `src/reply-senders.ts`: on macOS not by `hide`, which Electron says there of a window another one covers), a window out of view (a start at login), a stop that failed, a runtime that stopped answering, and one that never answered and that its run file says is this application's and earlier, about which nobody is asked: the set-up is `held`. Neither `jason install` nor the finishing step runs, no record is written, Put Back is not offered, the chat's recorded skills stay, the Reply CLI's start update is not run, and `setup.installPlugin`, `setup.updatePlugins` and the placing of the Reply plugin answer that the restart comes first (`runtime_restart_owed`); the next start asks again. A held set-up runs in the open window once it pairs with a runtime that is no longer the earlier one (`MachineSetup.resume`), and the window then loads the page it placed anew, by way of a page of its own (`Repairer.loadAnew`): a pairing link differs from the open page after its `#` alone, which loads nothing. While the person is asked, Live's thirty seconds do not run |
+| Pay the note that a start is owed, at every windowed start where no set-up runs (`payOwedStart` in `src/machine-setup.ts`) | where `<data>/run/start-owed.json` stands and `jason runtime status` finds none answering, `jason runtime start` from the carried `jason`; on Linux in a Demo start only, from the deb's `jason` or the AppImage's copy; the desktop never writes or removes the note itself |
+| Stop the runtime for the installer (`--stop-runtime`, `src/uninstall-start.ts`) | `jason runtime stop --start-owed`, always, so the next start owes a runtime; a person's own stop never passes it, and of the window's own stops only the one above does |
 | Put back a missing carried `jason.exe` on Windows (`src/carried-restore.ts`) | at a windowed start, before the set-up: a stored image under `%LOCALAPPDATA%\jason-desktop-updater\jason-carried\<request>\` whose `jason.version` names the version the bundle's `version.json` names, copied through a file beside the target |
 | Know whether a runtime is up and whether it is this build | `jason status` |
 | Start one when none is up | `jason runtime start` (never `jason runtime run` as a child of its own) |
@@ -23,7 +24,7 @@ that a person needs.
 | Deploy the skills | `jason skills install --roles-only`, `jason skills install --root <data>/desktop/chat/.claude/skills --host claude_code` and `jason skills install --root <data>/desktop/chat/.agents/skills --host codex`, all from the skills package the desktop carries: the three once for each version it carries, recorded as `skills_deployed_for` in `<data>/desktop/settings.json`, and again where a chat folder's record under `<data>/desktop/skills-records/` is missing; the role skills alone again where the `role_skills` check of `jason status` carries no details, its role root holding no readable record of a deployment, as after `jason uninstall` with the data kept; the role skills only when the runtime is the version the desktop carries |
 | Show the demo | `demo/index.html`, the page the application carries ([`demo/README.md`](demo/README.md)), in a sealed view of the window with the desktop's own Demo \| Live switch in a second view over it (`src/demo-page.ts`, `src/demo-window.ts`); no `jason` is run, no runtime started, no folder of an installation made and no host name resolved |
 | Load the window | the link `jason ui pair` prints |
-| Place a notification plugin | `jason plugin install <id>`, its settings written, then `jason plugin reload` and `jason plugin list` |
+| Place, update or take off a plugin package, and read the plugin store's catalog, on the Plugins page's ask (`Setup.installPlugin`, `updatePlugins`, `removePlugin`, `pluginCatalog`, `pluginInfo`) | an id refused before anything runs where it is not a plain plugin id (a lowercase letter, then 1 to 63 lowercase letters, digits or dashes); `jason plugin install <id>`, `jason plugin update` with or without an id, both with the desktop's `--feed`, and `jason plugin remove <id>`, each in the setup's queue and said as a change; `jason plugin search` with no words and `jason plugin info <id>`, which change nothing; each answers the page the JSON the verb printed, its refusal's envelope included, whatever it exited with, and a run that printed no JSON object is refused with what it said. No setting is written and nothing is granted |
 | Read the Reply accounts, one per profile (`Setup.status`, `src/accounts.ts`, `src/account-notes.ts`) | `jason route list` and `reply profile list --json`: one account for every profile the Reply CLI holds and every profile a route to `reply` names, a route that names no profile counting as `profile list`'s `current`; the default, the global default's account, and the marks of every other global route to `reply`; then for each profile the CLI holds, every run naming it, `reply --profile <name> auth status --json` and beside it `reply profile show --json -- <name>`, with no call to Reply, whose API address marks the card where it is not the CLI's built-in `https://api.reply.io` (`nonProductionApi`); with no sign-in since the account's note (`noSignInSince`: the Reply CLI's record, its pin and a key's own team as noted, the record held only against the record noted, since the CLI keeps the user Reply gave it at the sign-in, in the team pinned then under that day's address, and another record is a sign-in made in its files), `account list` and `account pending` for each channel alone, `team list` while the note owes its team's name, and `auth whoami` in the noted team where `whoIsAsked` says, whose answer only tells whether another user signed in; otherwise, or where Reply refuses those in the noted team, `reply --profile <name> team list --json`, the lists first where they alone can decide (`restsOnPin`), then `bindingOf` decides once, Reply's answer held only against the login noted and, where Reply did not say, the Reply CLI's record only against the record noted (`isNotedLogin`), and where it finds a login it cannot know, Reply naming it in no team its pin leaves it, `reply --profile <name> auth whoami --team-id <id> --json` in the first of the sign-in's own teams, which pins nothing, and `bindingOf` again with that answer, `reply --profile <name> team use <id> --json` binds where it says, and the lists follow where it is bound; `reply --profile <name> auth whoami --json` once at the look, in the team the sign-in acts in (`asksIn`) or else in the team just pinned: at every look after a sign-in until it is answered, a look while a notice waits among them, and with none since once in a run where the note holds no organization for the team or the Reply CLI does not name the sign-in (`whoIsAsked`); an account found bound is noted (below) as who Reply said it is wherever it answered, else as the Reply CLI's record tells (`recordedAs`), with that record beside it; for a browser's sign-in found bound with nothing changed, its teams once in a run where no read of the run gave them (`team list`), and again at the next look after a read that failed, to offer Change team where its login is in more than one (`changesTeam`); nothing for a profile only a route names, and none of it with a Reply CLI that is not found, below the minimum or of a version not read |
 | Sign a Reply account in, on its card's ask, while it is not signed in | `reply profile add --json -- <name>` first, only where `reply profile list --json`, asked again, does not hold the profile, and where it holds it, `reply --profile <name> auth status --json`, one found signed in, or whose sign-in cannot be read then, refused in the desktop's sentence; `reply --profile <name> auth login --json`, or `--with-token` with the key on standard input, its answer's `cleared_team_id` logged, a refusal said as the desktop's sentence and the detail, else the title, of the error the Reply CLI prints, never its hint; a browser's stopped on the card's Cancel (`Setup.cancelSignIn`), taken from the moment no other act on a Reply account runs, as at its limit of five minutes, the answer waiting for it to end, and one cancelled while it still waits its turn in the setup's queue ending with nothing run, then `reply --profile <name> auth status --json`, a sign-in found stored, or an answer of exit 0, taken as a sign-in and nothing else said; then what `jason plugin list` shows missing: `jason plugin install reply` where it lists no Reply plugin, the grant written where it does not hold `reply`, and `jason plugin reload` after either or where the plugin is listed and not valid, a placing that fails said as the desktop's sentence and the refusing program's reason; and where `jason route list` names no global default, that account made the default as Make default makes it, with the reason of a default made at a sign-in |
 | Make a Reply account the default (Make default), offered on a ready card only while no global default is set | in the setup's queue, `jason route list`, and nothing more where it names a default; what is missing of the plugin and its grant placed, or the plugin loaded again, as at a sign-in, a refusal said the same way; `jason route list` again, and nothing more where a default was set meanwhile; `jason route set --global --plugin reply --binding <its profile alone> --actor human:<this account's name> --reason <the desktop's fixed reason for a click>` |
@@ -264,42 +265,20 @@ carries it, and nothing of the CLI's own words is shown or logged.
 - `<data>/logs/desktop-YYYYMMDD[_NNN].jsonl`: its log, in the runtime log's shape and under the same limits
   (`Logging:RetainedFileCountLimit`, `Logging:FileSizeLimitBytes`). `jason logs --source desktop` reads it.
 
-A Connect card also writes, into `<data>/config/settings.json`, the keys of the plugin it configures and no other:
-`Plugins:Config:<id>`, `Plugins:Grants:<id>:Http` and `Notifications:Plugins:<id>:Binding`, each section made only when
-a value is written into it. The `Http` grant is written only where there is none, or where the server or receiver it
-derives from changed, so a grant you wrote yourself (a server of your own for ntfy, say) outlives a new token or topic.
-A Reply account's card writes one key, `Plugins:Grants:reply:Exec` (`["reply"]`, only where the grant `jason plugin
-list` answers does not already hold `reply`, so one you widened is kept), as the golden path writes it by hand. The
-global default, `Routes:Default`, it has the runtime write, through the runtime's one writer of this file (`jason route
-set --global`, which checks the route first, puts the file back on a refusal and journals the person who made it): at
-the first sign-in that finds no global default at all, naming the account signed in, and at Make default, only while
-no global default is set. The desktop never replaces a default. No other `Routes` key is ever written: every other route
-is `jason route set`'s. Every other key is kept as it was. `Roles:DefaultExecutionProfile` is not the
-desktop's to write: it asks the runtime to name the default with `jason profile set-default`, which the runtime writes
-into this file itself, only where the runtime answers no default in force and only after the profile it names was made
-(see the table above). Disconnect, on the `slack`, `telegram` and `ntfy` cards once configured, removes `Plugins:Config:<id>` and the plugin's entry under `Notifications:Plugins:<id>` whole, so
-the plugin is no longer a channel that is on; an entry whose `Enabled` is `false` keeps it and loses only its `Binding`.
-The plugin's grant under `Plugins:Grants:<id>` stays, except the Http grant derived from a server of the plugin's own,
-which goes with the server: an `Http` that is exactly the one host Configure derived from it, so a later Configure
-derives it again; any other, one you widened included, stays. A section the removal leaves empty is dropped; one empty
-before is kept. The package stays; `jason plugin reload` runs after, and `jason plugin list` only after a reload that
-exits 0.
+Of `<data>/config/settings.json`, a Reply account's card writes one key, `Plugins:Grants:reply:Exec` (`["reply"]`, only
+where the grant `jason plugin list` answers does not already hold `reply`, so one you widened is kept), as the golden
+path writes it by hand. The global default, `Routes:Default`, it has the runtime write, through the runtime's one writer
+of this file (`jason route set --global`, which checks the route first, puts the file back on a refusal and journals the
+person who made it): at the first sign-in that finds no global default at all, naming the account signed in, and at
+Make default, only while no global default is set. The desktop never replaces a default. No other `Routes` key is ever
+written: every other route is `jason route set`'s. Every other key is kept as it was. `Roles:DefaultExecutionProfile` is
+not the desktop's to write: it asks the runtime to name the default with `jason profile set-default`, which the runtime
+writes into this file itself, only where the runtime answers no default in force and only after the profile it names was
+made (see the table above). No plugin's settings are the desktop's to write: Connect's Plugins card points to the
+Plugins page, which sets them up through the runtime.
 
 A file the desktop cannot parse is refused and left as it is: the runtime reads comments and trailing commas, and the
-desktop, which writes plain JSON, will not rewrite them away. A target is checked against the pattern the plugin's
-binding declares before anything is written, and an empty one is refused. A card with no values runs only
-`jason plugin reload` and `jason plugin list`, and a reload that cannot read the settings file is what
-`setup.status().settingsRefused` says.
-
-| Plugin | Token | Target | Grant |
-| --- | --- | --- | --- |
-| `slack` | `Plugins:Config:slack:token` | `Notifications:Plugins:slack:Binding:channel` | `slack.com` |
-| `telegram` | `Plugins:Config:telegram:token` | `Notifications:Plugins:telegram:Binding:chat` | `api.telegram.org` |
-| `ntfy` | none: `NTFY_TOKEN` is read from the runtime's environment only | `Notifications:Plugins:ntfy:Binding:topic`, and `server` beside it for a server of your own | `ntfy.sh`, or that server's host |
-| `journal-forwarder` | `Plugins:Config:journal-forwarder:token` | `Plugins:Config:journal-forwarder:url` | the receiver's host |
-
-The desktop never writes an `Env` grant (ntfy's `NTFY_TOKEN`) or a `Subscriptions` grant (the journal kinds the
-forwarder is admitted to); each card's note says where those are set.
+desktop, which writes plain JSON, will not rewrite them away.
 
 ## The chat's conversations
 
@@ -340,9 +319,14 @@ does not find it.
   campaign the conversation is about, its name quoted on one line, with every control, format and separator character
   dropped and cut at 120 characters, and its folder; or, for a conversation about no campaign begun from Start's box
   (`chat.create(null, 'start')`, kept as `from_start` on its record), that it is about no campaign yet and is where a
-  campaign is set up; or, for any other, the Chats plus's, that it is a chat about no campaign, which the person's
+  campaign is set up; or, for one begun from the Plugins page's button (`chat.create(null, 'plugin')`, kept as
+  `for_plugin`), that the person began it there to find a plugin for something they want Jason to work with, to be
+  helped as the skill `offering-a-plugin` says, with a plugin installed only on their yes to it; or, for any other, the Chats plus's, that it is a chat about no campaign, which the person's
   screen calls a chat about no agent, with no word of setting one up (rule 7 of the instruction text makes an agent there
-  only when the person asks for one). A record written before the mark has none, and is read as the plain chat. Then
+  only when the person asks for one). A record written before the marks has neither, and is read as the plain chat; one
+  that carries both is read as begun from Start. The preload says which of the two words this desktop's `chat.create`
+  takes (`chat.begins`); an earlier desktop has no such member, takes `start` alone and makes a plain chat of any other
+  word, so the page offers the Plugins page's chat only where `begins` names `plugin`. Then
   the Reply accounts, as the setup's last whole look gave them (`Setup.lookedAccounts`, the read the Accounts page and
   the chat's accounts card draw, kept only by a look that began last, null before one ended in this run), taken once per
   turn through the chat's `replyAccounts` option (`accountsSentences` in `src/chat-header.ts`): a sentence that frames
@@ -1068,8 +1052,8 @@ naming run, whose command line `src/chat-naming.ts` gives), `src/chat-process.ts
 model listing, `codex app-server`, which only `src/model-lists.ts` starts), `src/open-in-start.ts` (an editor or the file
 manager that Open in names, started on its own with the folder), `src/shell-path.ts` (on macOS and Linux
 only, the login shell's PATH, read before anything is started) and `scripts/prepare.mjs` (`dotnet publish`).
-On Windows, a program npm installed is a batch file; the desktop reads which script it hands to Node and starts that
-with Node. `test/process-guard.test.ts` holds this, and also refuses a `require` of `child_process`, an IPC handler
+On Windows, a program npm installed is a batch file; the desktop reads what it starts and starts that itself: the script
+it hands to Node, with Node, or the executable the package ships, as Claude Code's does. `test/process-guard.test.ts` holds this, and also refuses a `require` of `child_process`, an IPC handler
 registered anywhere but `src/ipc.ts` (on `ipcMain` or on a `webContents.ipc`), `shell.openPath`, and `shell.openExternal`
 outside the navigation lock in `src/main.ts`, but for the Demo's opener there, `openDemoRepository`, which hands it the
 repository's address alone, once, and is called once, by the Demo window; `src/main.ts` binds no name of its own to that
@@ -1090,6 +1074,15 @@ Before an update installs, the desktop stops the runtime its own `jason` runs as
 further when that runtime does not stop, or when the run file names a runtime that did not answer while the process it
 names still runs, or when the run file is there and cannot be read (`src/own-runtime.ts`); it asks only the data
 directory it was started with.
+
+On macOS a new Jason.app can also be dragged over the old one while the old one's runtime runs in the background, with a
+window open or none, which no installer of ours sees. The new version's start asks to restart that runtime before it places anything (the table's row on an earlier
+version's runtime), and where the person said Later the update item is the deb's, "Restart Jason and Its Runtime to
+Finish the Update to <version>" (`runtimeBehind` and `menuItemOf` in `src/updates.ts`), before the updater's own steps:
+the runtime stopped, then a relaunch, whose set-up finishes the update. The versions-differ sentence names that item or
+`jason runtime restart`. A start that asked over its window shows no notice; one with its window out of view does. An
+AppImage replaced by hand is not covered: its runtime runs from the copy under `<data>/desktop/bundle/<old version>/`,
+which `src/own-runtime.ts` tells for another's, so nothing is asked and the set-up runs as before.
 
 On Windows, where PowerShell is available, the installer and the uninstaller also look for any process running from the
 carried `jason.exe`, whichever data directory started it (`installer/uninstall.nsh`). A server of Jason's cards, the

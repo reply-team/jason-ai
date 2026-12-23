@@ -634,6 +634,61 @@ public class SubscriptionRunnerTests
     }
 
     /// <summary>
+    /// A backoff that ends between two of the loop's looks at the clock still starts its retry by itself: the look that
+    /// takes what is due finds the retry a moment early, the next finds it due already, and the loop neither sleeps with
+    /// no wake-up of its own nor waits for a line of another kind. Nothing moves the clock and nothing else wakes the loop.
+    /// The test pins the loop's reads of the clock one by one, the read for its delay included, by design: a later change
+    /// to how many times the loop reads the clock may turn it red for a reason other than the defect, and it then fails
+    /// closed, never passing for a loop that has the defect.
+    /// </summary>
+    [Fact]
+    public async Task A_backoff_that_ends_between_two_of_the_loop_s_looks_at_the_clock_still_starts_its_retry_by_itself()
+    {
+        using var harness = new DispatchHarness(Noon);
+        Load(harness, Subscriber("watcher", Failed));
+        Lines(harness, Failed);
+        await CursorAsync(harness, Failed);
+        using var answer = new ManualResetEventSlim();
+        harness.Handlers.Answer("watcher", (_, ct) =>
+        {
+            answer.Wait(ct);
+            return Failure("watcher_busy", FailureClass.Transient);
+        });
+        var clock = new LoopReadClock(harness.Clock);
+        using var runner = NewRunner(harness, clock);
+        Assert.True(runner.TryStart(Failed));
+        await runner.StartAsync(Ct);
+        try
+        {
+            // The loop has started the turn and sleeps with nothing waiting: one look at its start, one after the offer.
+            Assert.True(await DispatchHarness.EventuallyAsync(() => harness.Handlers.Requests.Count == 1 && clock.LoopReads == 2, Ct));
+
+            // The turn's own read is the clock's, so the retry is due 30 s after noon; the loop's next look finds it a
+            // millisecond early, and every look after that finds it a millisecond past due: a look made later than the
+            // due moment, as every real second look is, and never on it, where a filter's ">" and ">=" would part.
+            var due = new DateTimeOffset(Noon.AddSeconds(30));
+            clock.HoldLoopReads(due.AddMilliseconds(-1), due.AddMilliseconds(1));
+            answer.Set();
+
+            var retried = await DispatchHarness.EventuallyAsync(() => harness.Handlers.Requests.Count == 2, Ct);
+            var runs = await RunsAsync(harness);
+            Assert.True(
+                retried,
+                $"The retry did not start: {harness.Handlers.Requests.Count} invocation(s), {clock.LoopReads} look(s) at the clock by the loop, "
+                + $"the record {string.Join(", ", runs.Select(run => $"{run.Status} retry_at {run.RetryAt:O}"))}.");
+            Assert.Equal(2, harness.Handlers.Requests[^1].Input["attempt"]!.GetValue<int>());
+            Assert.True(await DispatchHarness.EventuallyAsync(() => runner.InFlight.Count == 0, Ct));
+            var run = Assert.Single(await RunsAsync(harness));
+            Assert.Equal((SubscriptionRunStatus.Succeeded, (DateTime?)null), (run.Status, run.RetryAt));
+            Assert.Equal(new DateTimeOffset(Noon), harness.Clock.Now);
+        }
+        finally
+        {
+            await runner.StopAsync(Ct);
+        }
+    }
+
+    /// <summary>
     /// A turn that gives out is said by its kind and the failure's type, never its message, and the kind rests: it holds
     /// no child, the scan does not offer it again until its wait has passed, and the line it never reached is handed out
     /// then.

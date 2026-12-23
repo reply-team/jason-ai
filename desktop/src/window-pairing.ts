@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path';
 import type { Cli } from './cli.ts';
 import type { Logger } from './log.ts';
+import { errorCode } from './own-runtime.ts';
 
 /** The session the window's page runs in. With no `persist:` prefix, Electron keeps it in memory only. */
 export const windowPartition = 'jason-window';
@@ -184,6 +185,7 @@ export class WindowPairing {
         this.#deps.save({ ...state, tokenId });
         if (previous === null) return;
         const revoke = await this.#deps.cli.run(['ui', 'revoke', previous]);
-        if (revoke.exit !== 0) this.#deps.log.warn('window_token_revoke_failed', { Exit: revoke.exit });
+        // On the same port the page is not loaded again and ends the token it held by itself: one already ended is ended.
+        if (revoke.exit !== 0 && errorCode(revoke) !== 'ui_token_not_found') this.#deps.log.warn('window_token_revoke_failed', { Exit: revoke.exit });
     }
 }

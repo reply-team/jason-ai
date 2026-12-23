@@ -82,9 +82,10 @@ export function mountOf(form: LinuxPackage | null, env: Readonly<Record<string, 
 }
 
 /**
- * The environment a start of this application hands the jason it carries, and so the runtime that jason starts: the
- * person's PATH, and no folder of an AppImage's mount on any list (`withoutMount`). Every start builds what it hands a
- * child from this, the window's, the set-up's, a window-less update's and the uninstall's alike.
+ * The environment a start that only stops a runtime hands the jason it carries, a window-less update's and the
+ * uninstall's: the PATH it was handed itself, and no folder of an AppImage's mount on any list (`withoutMount`). A jason
+ * that may start a runtime is never given this one, whose PATH is launchd's on macOS, but the start's own
+ * (`StartPath.environment` in `shell-path.ts`).
  */
 export function childEnvironment(form: LinuxPackage | null, env: Readonly<Record<string, string | undefined>>): Record<string, string> {
     return withoutMount(withPath(env, pathOf(env)), mountOf(form, env));

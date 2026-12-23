@@ -103,14 +103,14 @@ Jason-Attempt: att_...
 The header says where a request comes from; it is not a credential, it opens nothing, and it fences nothing: an
 operation an executor fences keeps its `attempt_id` in the body. Every operation reads past it but the ones that are a
 person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the ones that change
-Jason itself: the three that change what a plugin may use and which plugins are in force, `plugin.grant`,
-`plugin.revoke` and `plugin.reload`; the four that make, change, take out of service or put back an execution profile,
-which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
+Jason itself: the five that change what a plugin may use, what it is configured with and which plugins are in force,
+`plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config` and `plugin.reload`; the four that make,
+change, take out of service or put back an execution profile, which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
 `profile.enable`; the two that name the profile agent work runs on by default, `profile.set_default` and
 `profile.unset_default`; the two that add a role or point one at a profile, `role.add` and `role.set_profile`; the three
 that stop the runtime, or stop and start again its claiming of work, `system.shutdown`, `system.drain` and
-`system.resume`; and the two that switch one notification channel, `notification.enable` and `notification.disable`;
-which answer it `403` with the code `decided_inside_a_run` before the body is read, and record nothing; each says, in a
+`system.resume`; and the three that switch one notification channel or name one, `notification.enable`,
+`notification.disable` and `notification.name`; which answer it `403` with the code `decided_inside_a_run` before the body is read, and record nothing; each says, in a
 sentence of its own or the one the plugins share, that nothing inside a run changes Jason itself. `jason` refuses more
 there by itself, before any request, as a higher bar of the same kind: the verbs that write this installation or move
 it, and a file read into a request from under the data directory's own entries but the attempt's own work directory,
@@ -137,7 +137,13 @@ so in one line on stderr, naming the variable and never its value.
   not take; inside a free-form object, such as a context or a patch's `set`, it is a key of its own beside the one it
   resembles; and among the arguments a work item carries for its operation, it is a name the operation's schema does
   not declare.
-- **Timestamps are ISO-8601 in UTC**, as `2026-10-26T09:00:00.000Z`.
+- **Timestamps are ISO-8601 in UTC**, as `2026-10-26T09:00:00.000Z`. A request may write one shorter: a date,
+  `2026-10-26`, or a date and a time to the minute, the second or a fraction of it, with a `T` or a space between
+  them, and `Z`, an offset such as `+02:00`, `+0200` or `+02`, or neither. One with neither is read as UTC, but in two
+  places, which refuse it: `subscription.rewind`, since what is handed again is decided by it, and an operation's own
+  arguments, a send's `send_after` say, which are held to their contract's `date-time` and so also want the `T`, the
+  seconds and an offset's colon. Nothing else is taken, and nothing is guessed: `01/02/2027`, `10:00` and `2 Jan` are
+  refused, and the refusal shows a moment written as it should be.
 - **Ids are prefixed ULIDs**, and the prefix says what an id names. Among them: `cmp_` a campaign, `cnt_` a contact,
   `wi_` a work item, `att_` an attempt, `apr_` an approval, `dec_` a question, `blk_` a block, `jrn_` a journal entry,
   `rpt_` a report, `prj_` a project, `aud_` a campaign's audience, `rol_` a role, `prf_` an execution profile, `sup_` a do-not-contact entry, `uit_` a
@@ -173,8 +179,9 @@ so in one line on stderr, naming the variable and never its value.
   no name, absent as before. The operations above that need a person, `workitem.resume`, `workitem.review` and
   `report.submit` take no such default: given no actor, the CLI refuses all thirteen itself, and `subscription.rewind` the same way, before any request, in one sentence that names the
   form — `--actor human:<Name>`, whoever ends the wait for a resume, and a person or a role for a report. Nor do
-  `suppression.remove`, `route.set`, `route.unset` and `role.set_profile`: the runtime takes them from any caller, but
-  the CLI will not put this account's name on them by itself and refuses them the same way, naming who does it.
+  `suppression.remove`, `route.set`, `route.unset`, `role.set_profile`, `plugin.set_config` and `plugin.unset_config`:
+  the runtime takes them from any caller, but the CLI will not put this account's name on them by itself and refuses
+  them the same way, naming who does it.
   `campaign.review` needs an actor of type `human` that names the person too, and there the CLI's default is one:
   `jason campaign review` with no `--actor` names this account's person, as a start does.
   `reason` is free text recorded beside the change, at most 2000 characters; `contact.create`, `contact.update`,
@@ -235,8 +242,10 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `campaign`
 
 - `campaign.create`: Jason's campaign; the provider's campaign is a `provider_op` work item. Takes a caller's
-  `idempotency_key`. A name is printed to people, so one holding a control character is refused, `validation_failed`
-  with the detail `invalid` on `name`, here and by `campaign.update`.
+  `idempotency_key`. A name is printed to people, so one holding a control character, or a format character that hides
+  or turns around the text beside it (a zero-width space, a right-to-left override), is refused, `validation_failed`
+  with the detail `invalid` on `name`, here and by `campaign.update`; the two zero-width joiners stay, since some
+  scripts and emoji are written with them. A name of nothing but characters that do not show is no name: `required`.
 - `campaign.get`: Jason's campaign, read without calling a provider. Every answer that carries a campaign whole says, in
   `deep_review_due_at`, the next moment of its deep review's grid: written when it goes live and moved by each deep
   review the summon makes, null until it next goes live where it has none, and taken by no request; only an active campaign is reviewed
@@ -330,7 +339,7 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `project`
 
 - `project.create`: makes a project; the same create sent again is refused as `project_exists`, naming the project the
-  first one made.
+  first one made. The name is held to what a campaign's is, here and by `project.update`.
 - `project.get`: the project, by exactly one of `project_id` and `slug`.
 - `project.list`: every project, in the order they were made.
 - `project.update`: renames a project; the slug and the folder stay as they are.
@@ -345,7 +354,8 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 ### `contact`
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
-  by `contact.update` and in a row of `campaign.add_contacts`.
+  by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
+  that do not show is left out, as a blank one is.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -637,6 +647,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 
 - `notification.enable`: turns one notification channel on.
 - `notification.disable`: turns one notification channel off.
+- `notification.name`: names one notification plugin as a channel, with the binding that says where it delivers.
+- `notification.test`: sends one notification channel a test now, and answers what it did.
 
   Each takes the `channel`, `toast` or a notification plugin's id (`validation_failed` on `channel` where it is missing
   or neither), and writes that channel's one setting into `settings.json` — `Notifications:Toast`, or
@@ -654,6 +666,36 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   refusals and `setting_not_in_force` are answered as for `profile.set_default`. Each change of the channel in force is
   journaled as `notification_channel_updated`, and from inside a run either is `403` `decided_inside_a_run`
   ([docs/notifications.md](notifications.md), §9).
+
+  `notification.name` takes the `channel`, a notification plugin's id (`validation_failed` on `channel` where it is
+  missing, is not a plugin's id, or is `toast`, which takes no binding), and an optional `binding`, a JSON object: absent
+  is the empty binding of a plugin that needs none, and anything but an object is `400` `invalid_request`. The binding is
+  checked as the settings file will hand it to the plugin, a value spelled like a number becoming the number, and keys
+  that differ only in case, which the file would read as one key written twice, are `validation_failed` on `binding`
+  (`not_representable`). Before anything is written it is checked as a notification checks it: a property named like a
+  credential, a binding larger than a notification takes, one the plugin's own schema refuses, or one whose destination
+  resolves to no setting the plugin declares, or to another of its settings (a key its `destination_key` template makes of it holds `__` or `:`, or is
+  another setting's) is `409` `notification_channel_not_configured` with `binding_invalid` under the field `channel`, the place and the reason in
+  the message; `404` `notification_channel_not_found`, and `409` `notification_channel_not_configured` with
+  `unavailable` or `not_declared`, are answered as for an enable. It then writes `Notifications:Plugins:<id>:Binding`
+  whole into `settings.json`, keeping every byte it does not own and leaving the channel's `Enabled` as it stands, and
+  answers the `notifications` section of `system.info` once the binding is in force; the settings file's own refusals
+  and `setting_not_in_force` are answered as for `profile.set_default`. It is written while `Notifications:Enabled` is
+  `false`. Each change of the binding in force is journaled as `notification_channel_named`, by the names of the
+  binding's properties its plugin's schema declares and a count of the others, never their values, and `system.info` never carries a binding. From inside a run it is
+  `403` `decided_inside_a_run`.
+
+  `notification.test` takes the `channel`, `toast` or a named plugin's id, and answers `200` whatever the channel did:
+  `notification_id`, `on`, whether the channel is turned on, and `channel`, its outcome as a `notification_sent` line
+  records a channel, `outcome` being `delivered`, `silenced`, `failed` or `not_attempted`, with `code`, `class`,
+  `reason`, `detail`, `receipt` and `attempts` as that outcome carries them. A channel turned off is tried all the same.
+  It is tried once, inside the request, with a fixed message whose counts are all 0, with no quiet time, no floor and no
+  second try, and journaled as `notification_tested`, never as `notification_sent`, so it moves nothing the notifier
+  keeps and nothing `system.info` says. It is `409` `notifications_off` while `Notifications:Enabled` is `false`;
+  `404` `notification_channel_not_found`, and `409` `notification_channel_not_configured` with `not_named`,
+  `unavailable`, `not_declared` or `binding_invalid`, as for an enable, the message saying the channel cannot be tested;
+  and from inside a run `403` `decided_inside_a_run`. `jason notification test` waits the delivery contract's
+  `timeout_ms` and a margin for the answer.
 
 ### `journal`
 
@@ -686,6 +728,27 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   entry a `*` in the same list grants: the star is never rewritten into the names it stands for. Nothing is written,
   and the answer is `409`, for the settings file's own refusals, as for `route.set` with scope `global`. Each line that
   changed what a plugin may use is journaled as `plugin_grants_updated` ([docs/plugins.md](plugins.md), §9).
+- `plugin.set_config`: gives one setting a plugin's manifest declares its value, written to `settings.json` and in force
+  at once.
+- `plugin.unset_config`: takes one setting out, the same way, with the sections it leaves empty.
+
+  Either takes `plugin_id` and `key`, and `plugin.set_config` takes `value` too: text of 1 to 4000 characters, with no
+  control character, no half of a surrogate pair and no white space at either end, and, where the setting lists
+  `values`, one of them exactly. The key is the setting's own, matched without regard to case, or the key the setting's
+  `destination_key` template makes for a destination the plugin's binding admits; the file keeps the spelling it already
+  holds. The runtime writes the one key under `Plugins:Config:<id>` into `settings.json`, keeping every byte of the file
+  it does not own, and runs the plugin reload in the same act, so the answer is what `plugin.reload` answers, and a reload
+  that refuses is answered as for `plugin.grant`, with the file put back. A value the settings already hold, and an unset
+  of a key that holds none, write nothing and answer success with `activated` false; one written by hand and not yet
+  loaded is put in force. A key the manifest does not declare is refused `409` `config_key_undeclared`, naming the keys it
+  declares, a plugin the active snapshot does not hold `404` `plugin_not_found`, a value that breaks a rule
+  `validation_failed` on `value` with the rule's own code (`not_allowed` for a text the setting does not list), never the
+  text, and a destination whose check against the binding's pattern did not finish in time `503` `validation_timed_out`,
+  which may be sent again. A key a `JASON_` variable sets is refused `409` `setting_shadowed`, and the settings file's other
+  refusals are answered as for `plugin.grant`. Nothing answers or records the value: the answer names the keys that hold
+  one, and each change of what the plugin reads is journaled as `plugin_config_updated`, which names the setting the
+  manifest declares, whether a destination shaped the key written and whether a value was held before and after, never
+  the value, its size or its hash, and never the key a destination shaped ([docs/plugins.md](plugins.md), §4).
 - `plugin.validate`: holds one package, in a folder of this machine, to the checks a reload makes, and hashes it, for an
   author before the package is placed or submitted. It loads nothing: the snapshot, the last reload's report and the
   journal stay as they were, nothing is written and no program is started — the version command a reload runs for a
@@ -775,9 +838,13 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
 ### `suppression`
 
 - `suppression.add`: adds to the do-not-contact list, global across campaigns and scoped to one channel; an existing
-  pair answers with the entry already there. The runtime adds entries of its own: an `opt_out` verdict (`reply.record`
-  above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id in the reason;
-  a read of a send that says the email bounced hard, or with no kind
+  pair answers with the entry already there. One entry stops one value of one channel: one email address, one phone
+  number, one profile. A whole domain is not something the register holds. A channel that is none of `email`, `phone`,
+  `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
+  entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
+  own, the contact comes first. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
+  in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by
   `system:bounce` with the bounce line's id in the reason.
 - `suppression.remove`: lifts a suppression; the reason is mandatory. It lifts that one entry: a contact an opt-out
@@ -990,7 +1057,9 @@ interrupted.
   held runs again, and a rewind hands a plugin again what it was already handed. So is `feedback.send`, which takes a
   person: an item goes to the team that makes Jason under the person's own account, and only once they have read it.
   Outside a run, `jason feedback send` given no `--actor` names the operating system account's user, as the CLI's
-  default actor does; inside one it is refused whatever it names.
+  default actor does; inside one it is refused whatever it names. So is `notification.test`, though it
+  takes any actor outside a run, as `campaign.start` does: a test is the person's own check of a channel, and a run
+  that sent one would page the person.
 - **Work**: `workitem.create`, with `kind` `ai_role` for a role's work or `provider_op` for an operation a plugin
   performs, its arguments in the context's `input` and checked against the operation's contract
   ([docs/contracts/](contracts/README.md)). Work that reaches a real person waits for a person's approval, however it

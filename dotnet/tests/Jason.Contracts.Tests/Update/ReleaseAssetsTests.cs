@@ -54,14 +54,14 @@ public class ReleaseAssetsTests
         Assert.Equal("jason-plugin-journal-forwarder.zip", ReleaseAssets.JournalForwarderPlugin);
 
     /// <summary>
-    /// The three packages that deliver Jason's notifications are named the same way, each by its id, which is the name
+    /// The seven packages that deliver Jason's notifications are named the same way, each by its id, which is the name
     /// <c>jason plugin install</c> downloads.
     /// </summary>
     [Fact]
     public void The_notification_packages_each_have_one_stable_asset_name() =>
         Assert.Equal(
-            ["jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip"],
-            [ReleaseAssets.NtfyPlugin, ReleaseAssets.SlackPlugin, ReleaseAssets.TelegramPlugin]);
+            ["jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip", "jason-plugin-resend-email.zip"],
+            [ReleaseAssets.NtfyPlugin, ReleaseAssets.SlackPlugin, ReleaseAssets.TelegramPlugin, ReleaseAssets.DiscordPlugin, ReleaseAssets.PushoverPlugin, ReleaseAssets.TeamsPlugin, ReleaseAssets.ResendEmailPlugin]);
 
     /// <summary>
     /// The UI's package, which <c>jason ui install</c> fetches beside the checksums: one name for every release, its
@@ -81,17 +81,17 @@ public class ReleaseAssetsTests
 
     /// <summary>
     /// Every file a release carries, in the order the workflow attaches them: the three archives, the feed and its
-    /// checksums, the two install scripts, the five plugins' packages, the UI's and the skills', and the desktop's
+    /// checksums, the two install scripts, the eleven plugins' packages, the UI's and the skills', and the desktop's
     /// thirteen: the Windows installer with its blockmap and feed, each Mac architecture's dmg, zip and the zip's blockmap,
     /// the Mac feed, and Linux's deb and AppImage with the feed that names both; then the apt repository's four index
-    /// files, Packages, Release, InRelease and Release.gpg. Thirty-one, and a thirty-second is a decision rather than a
+    /// files, Packages, Release, InRelease and Release.gpg. Thirty-seven, and a thirty-eighth is a decision rather than a
     /// drift.
     /// </summary>
     [Fact]
     [Critical(Family.I1, "the release's asset set")]
-    public void A_release_publishes_exactly_these_thirty_one_files() =>
+    public void A_release_publishes_exactly_these_thirty_seven_files() =>
         Assert.Equal(
-            ["jason-win-x64.zip", "jason-linux-x64.tar.gz", "jason-osx-arm64.tar.gz", "manifest.json", "checksums.txt", "install.sh", "install.ps1", "jason-plugin-reply.zip", "jason-plugin-journal-forwarder.zip", "jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-ui.zip", "jason-skills.zip",
+            ["jason-win-x64.zip", "jason-linux-x64.tar.gz", "jason-osx-arm64.tar.gz", "manifest.json", "checksums.txt", "install.sh", "install.ps1", "jason-plugin-reply.zip", "jason-plugin-journal-forwarder.zip", "jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-hubspot.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip", "jason-plugin-resend-email.zip", "jason-plugin-pipedrive.zip", "jason-ui.zip", "jason-skills.zip",
                 "jason-desktop-windows-x64-setup.exe", "jason-desktop-windows-x64-setup.exe.blockmap", "latest.yml",
                 "jason-desktop-macos-arm64.dmg", "jason-desktop-macos-arm64.zip", "jason-desktop-macos-arm64.zip.blockmap",
                 "jason-desktop-macos-x64.dmg", "jason-desktop-macos-x64.zip", "jason-desktop-macos-x64.zip.blockmap", "latest-mac.yml",
