@@ -73,6 +73,18 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
+    /// Catches an address passing because it was pasted with characters nobody sees: it reads as the address, and a
+    /// contact's is held without them, so it is masked whole wherever they stand, a contact's as the contact's.
+    /// </summary>
+    [Theory]
+    [InlineData("ask ines\u200B@brightline.example, twice", "ask [Contact-1 email], twice")]
+    [InlineData("\uFEFFines@bright\u00ADline.example\u2060 said", "\uFEFF[Contact-1 email]\u2060 said")]
+    [InlineData("in\u200Des%40brightline.exam\uDB40\uDD00ple", "[Contact-1 email]")]
+    [InlineData("bob\uFE0F@acme.example wrote", "[email] wrote")]
+    public void An_address_pasted_with_characters_nobody_sees_is_masked_whole(string text, string masked) =>
+        Assert.Equal(masked, MaskedAndClean(new FeedbackMasking(Nobody, Contacts), text));
+
+    /// <summary>
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
     /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, an at sign as <c>%40</c>, a page of LinkedIn's
     /// Sales Navigator or Recruiter, or its short address.

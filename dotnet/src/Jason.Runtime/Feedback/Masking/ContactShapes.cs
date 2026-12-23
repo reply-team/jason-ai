@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Jason.Contracts;
 
 namespace Jason.Runtime.Feedback.Masking;
 
@@ -22,9 +23,21 @@ internal static partial class ContactShapes
     /// are disjoint and the cost is linear in the text's length however long a run of letters without one is, and however
     /// many <c>%40</c> stand in a row, whose characters a local part may hold. An underscore before the local part is not
     /// part of it, so <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The
-    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it.
+    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it. An address pasted with characters nobody
+    /// sees reads as the address, so it is found with them (<see cref="HiddenText"/>).
     /// </summary>
     public static IReadOnlyList<(int Start, int End)> Emails(string text)
+    {
+        if (Ascii.IsValid(text))
+        {
+            return Addresses(text);
+        }
+
+        var (seen, at) = HiddenText.SeenIn(text);
+        return [.. Addresses(seen).Select(span => (at[span.Start], at[span.End - 1] + 1))];
+    }
+
+    private static List<(int Start, int End)> Addresses(string text)
     {
         var spans = new List<(int Start, int End)>();
         var floor = 0;
@@ -57,8 +70,8 @@ internal static partial class ContactShapes
         return spans;
     }
 
-    /// <summary>An address with its at sign as it is written, <c>%40</c> read as <c>@</c>, so both spellings are one address.</summary>
-    public static string WithAtSign(string address) => address.Replace(EncodedAt, "@", StringComparison.Ordinal);
+    /// <summary>An address with its at sign as it is written, <c>%40</c> read as <c>@</c>, and without the characters nobody sees, so every spelling is one address.</summary>
+    public static string WithAtSign(string address) => HiddenText.TakenOutOf(address).Replace(EncodedAt, "@", StringComparison.Ordinal);
 
     /// <summary>Whether the whole value is one email address.</summary>
     public static bool IsEmail(string value) => Emails(value) is [var only] && only.Start == 0 && only.End == value.Length;
