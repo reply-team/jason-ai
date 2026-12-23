@@ -4,6 +4,7 @@ using Jason.Runtime.Contacts;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Tests.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jason.Runtime.Tests.Contacts;
@@ -276,6 +277,148 @@ public class SuppressionServiceTests
 
         Assert.Equal(1, staged);
         Assert.Equal("signal", Assert.Single(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken)).Channel);
+    }
+
+    /// <summary>
+    /// The register is asked about a contact's value as it is stored, and a value that is not its own key is stopped by the
+    /// entry for the address it names, as well as by one left under the very text it holds: a start keys what an earlier
+    /// version stored, and a stop does not rest on that alone.
+    /// </summary>
+    [Theory]
+    [InlineData("b@example.com", true)]
+    [InlineData("b" + StoredBefore.Mark + "@example.com", true)]
+    [InlineData("c@example.com", false)]
+    [Critical(Family.S1, "a stored address with an invisible mark is still stopped")]
+    public async Task An_address_stored_with_a_mark_nobody_sees_is_stopped_by_the_entry_for_the_address(string entry, bool stopped)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        db.Suppressions.Add(new Suppression { PublicId = "sup_01K52JR0000000000000000001", Channel = "email", Value = entry, CreatedAt = Noon.UtcDateTime });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(stopped, await NewService(db, new FixedClock(Noon)).IsSuppressedAsync(db, "email", "b" + StoredBefore.Mark + "@example.com", TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// An entry stored with a mark before an update is listed and lifted by the address however it is given, with the mark
+    /// or without it and in any case, since a start gave it the address's key; adding the address again answers with it.
+    /// </summary>
+    [Theory]
+    [InlineData("b" + StoredBefore.Mark + "@example.com")]
+    [InlineData(" B" + StoredBefore.Mark + "@Example.com")]
+    [InlineData("b@example.com")]
+    public async Task An_entry_stored_with_a_mark_is_found_and_lifted_by_the_address_however_it_is_given(string given)
+    {
+        using var database = new TestDatabase();
+        await using (var before = database.Open())
+        {
+            before.Suppressions.Add(new Suppression { PublicId = "sup_01K52JR0000000000000000001", Channel = "email", Value = "b" + StoredBefore.Mark + "@example.com", CreatedAt = Noon.UtcDateTime });
+            await before.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        StoredBefore.Start(database);
+        using var db = database.Open();
+        var service = NewService(db, new FixedClock(Noon));
+
+        var added = await service.AddAsync(new SuppressionAddRequest("email", given, null, "said stop"), TestContext.Current.CancellationToken);
+        var listed = await service.ListAsync(new SuppressionListRequest("email", given, null, null), TestContext.Current.CancellationToken);
+        var removed = await service.RemoveAsync(new SuppressionRemoveRequest("email", given, null, "asked again"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(("sup_01K52JR0000000000000000001", "b@example.com"), (added.Id, added.Value));
+        Assert.Equal("sup_01K52JR0000000000000000001", Assert.Single(listed.Items).Id);
+        Assert.Equal(new SuppressionRemovedDto("email", "b@example.com", true), removed);
+        Assert.Empty(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// A text the rule refuses now, because nothing of an address is left once its marks are gone, stands as it stood: the
+    /// contact that holds it is stopped by the entry under the same text, and that entry is listed and lifted by the text.
+    /// </summary>
+    [Fact]
+    public async Task An_entry_whose_text_the_rule_refuses_still_stops_lists_and_is_lifted_by_that_text()
+    {
+        const string refused = StoredBefore.Mark + "@example.com";
+        using var database = new TestDatabase();
+        await using (var before = database.Open())
+        {
+            before.Suppressions.Add(new Suppression { PublicId = "sup_01K52JR0000000000000000001", Channel = "email", Value = refused, CreatedAt = Noon.UtcDateTime });
+            await StoreAsync(before, "email", refused);
+        }
+
+        StoredBefore.Start(database);
+        using var db = database.Open();
+        var service = NewService(db, new FixedClock(Noon));
+
+        Assert.True(await service.IsSuppressedAsync(db, "email", (await db.ContactChannels.SingleAsync(TestContext.Current.CancellationToken)).Value, TestContext.Current.CancellationToken));
+        Assert.Single((await service.ListAsync(new SuppressionListRequest("email", refused, null, null), TestContext.Current.CancellationToken)).Items);
+        Assert.Equal(
+            new SuppressionRemovedDto("email", refused, true),
+            await service.RemoveAsync(new SuppressionRemoveRequest("email", refused, null, "no address at all"), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// Entries that read the same on the list, all but one left with their marks by the start that found the key held. The
+    /// one holding the key is lifted alone: the earliest of the others takes the key in the same save, with its own
+    /// identifier, reason and moment, so nobody the list still names is written to. An entry of another address is not
+    /// touched, and on another channel, whose entries no start keys, nothing takes a key.
+    /// </summary>
+    [Fact]
+    [Critical(Family.F2, "the entry left beside the one lifted takes the key")]
+    public async Task Lifting_the_entry_that_holds_an_address_s_key_leaves_the_next_one_holding_it()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        const string marked = "b" + StoredBefore.Mark + "@example.com";
+        db.Suppressions.AddRange(
+            new Suppression { PublicId = "sup_01K52JR0000000000000000001", Channel = "email", Value = "b@example.com", Reason = "the key", CreatedAt = Noon.UtcDateTime },
+            new Suppression { PublicId = "sup_01K52JR0000000000000000002", Channel = "email", Value = marked + StoredBefore.Mark, Reason = "later", CreatedAt = Noon.UtcDateTime.AddDays(-1) },
+            new Suppression { PublicId = "sup_01K52JR0000000000000000003", Channel = "email", Value = marked, Reason = "earliest", CreatedAt = Noon.UtcDateTime.AddDays(-2) },
+            new Suppression { PublicId = "sup_01K52JR0000000000000000004", Channel = "email", Value = "c" + StoredBefore.Mark + "@example.com", CreatedAt = Noon.UtcDateTime.AddDays(-3) },
+            new Suppression { PublicId = "sup_01K52JR0000000000000000005", Channel = "linkedin", Value = "https://www.linkedin.com/in/marta-example", CreatedAt = Noon.UtcDateTime },
+            new Suppression { PublicId = "sup_01K52JR0000000000000000006", Channel = "linkedin", Value = "https://www.linkedin.com/in/marta-example?trk=feed", CreatedAt = Noon.UtcDateTime });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var service = NewService(db, new FixedClock(Noon));
+
+        await service.RemoveAsync(new SuppressionRemoveRequest("email", "b@example.com", null, "asked again"), TestContext.Current.CancellationToken);
+        await service.RemoveAsync(new SuppressionRemoveRequest("linkedin", "https://www.linkedin.com/in/marta-example", null, "asked again"), TestContext.Current.CancellationToken);
+
+        var left = await db.Suppressions.AsNoTracking().OrderBy(entry => entry.PublicId).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(
+            [
+                ("sup_01K52JR0000000000000000002", marked + StoredBefore.Mark, "later"),
+                ("sup_01K52JR0000000000000000003", "b@example.com", "earliest"),
+                ("sup_01K52JR0000000000000000004", "c" + StoredBefore.Mark + "@example.com", null),
+                ("sup_01K52JR0000000000000000006", "https://www.linkedin.com/in/marta-example?trk=feed", null),
+            ],
+            left.Select(entry => (entry.PublicId, entry.Value, entry.Reason)));
+        var lines = await db.Journal.Where(entry => entry.Kind == JournalKinds.SuppressionRemoved).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["b@example.com", "https://www.linkedin.com/in/marta-example"], lines.Select(line => (string?)line.New!["value"]));
+    }
+
+    /// <summary>
+    /// A stop the runtime writes for a contact stored with such a mark is written for the address, so it holds for the same
+    /// person stored again without it; two of the contact's own spellings are one entry.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S1, "the runtime's own stop is written under the key")]
+    public async Task The_runtime_s_own_entry_for_an_address_stored_with_a_mark_is_the_address()
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var clock = new FixedClock(Noon);
+
+        var staged = await SuppressionService.StageAsync(
+            db,
+            new JournalWriter(clock),
+            Noon.UtcDateTime,
+            Actors.OptOut,
+            [("email", "b" + StoredBefore.Mark + "@example.com"), ("email", "b@example.com")],
+            "Said stop.",
+            TestContext.Current.CancellationToken);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, staged);
+        Assert.Equal("b@example.com", Assert.Single(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken)).Value);
     }
 
     private static async Task StoreAsync(JasonDbContext db, string channel, string value, bool archived = false)

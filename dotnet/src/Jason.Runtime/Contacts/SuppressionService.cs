@@ -20,14 +20,17 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
 {
     /// <summary>
     /// Whether this address is out of reach, asked of the caller's own context: the claim asks inside its
-    /// transaction, and the entries are keyed by the normalized value, which is also how a channel is stored.
+    /// transaction, and the entries are keyed by the normalized value, which is also how a channel is stored. The register
+    /// is asked for the value's key as well as for the text it stands as, two reads of its one index: a start keys what an
+    /// earlier rule stored, and a value that is not its own key all the same is stopped by the entry for what it names.
     /// </summary>
     public Task<bool> IsSuppressedAsync(JasonDbContext context, string channel, string value, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        var key = KeyOf(channel, value);
         return context.Suppressions.AnyAsync(
-            suppression => suppression.Channel == channel && suppression.Value == value,
+            suppression => suppression.Channel == channel && (suppression.Value == value || suppression.Value == key),
             cancellationToken);
     }
 
@@ -84,8 +87,8 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// <summary>
     /// Puts each pair on the register that is not on it yet, in the caller's change set and unsaved, so the entries commit
     /// with the act that made them or not at all: the same entry and the same <c>suppression_added</c> line as
-    /// <see cref="AddAsync"/> writes, and none for a pair already there. The values are taken as they stand, so they are a
-    /// stored channel's, which the register's rule already keys; each entry is dated <paramref name="at"/>, the act's moment.
+    /// <see cref="AddAsync"/> writes, and none for a pair already there. The values are a stored channel's, each registered
+    /// under its key, or as it stands where the rule now refuses it; each entry is dated <paramref name="at"/>, the act's moment.
     /// No channel is refused here: a stop the runtime owes is written whatever its channel is called.
     /// </summary>
     internal static async Task<int> StageAsync(
@@ -99,7 +102,7 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     {
         ArgumentNullException.ThrowIfNull(db);
         var staged = 0;
-        foreach (var (channel, value) in pairs.Distinct())
+        foreach (var (channel, value) in pairs.Select(pair => (pair.Channel, Value: KeyOf(pair.Channel, pair.Value))).Distinct())
         {
             var held = await db.Suppressions.AnyAsync(s => s.Channel == channel && s.Value == value, cancellationToken).ConfigureAwait(false);
             if (!held)
@@ -171,6 +174,13 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
         }
 
         db.Suppressions.Remove(existing);
+        if (await LeftBesideAsync(existing, cancellationToken).ConfigureAwait(false) is { } beside)
+        {
+            // One entry is lifted, not the stop another makes: that one reads the same on the list, and takes the key now
+            // rather than at the next start, so between the two nobody is written to whom the list still names.
+            beside.Value = existing.Value;
+        }
+
         journal.Append(db, actor, JournalKinds.SuppressionRemoved, campaign: null, key: channel, updated: Pair(channel!, value!), reason: request.Reason);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -228,6 +238,9 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
         return Paging.ToPage(fetched, limit, suppression => suppression.PublicId, ToDto);
     }
 
+    /// <summary>The key of a stored channel's value, or the value as it stands where the rule now refuses it.</summary>
+    private static string KeyOf(string channel, string value) => ChannelRules.KeyOfStored(channel, value) ?? value;
+
     /// <summary>Both parts are required; the channel decides the rule the value is normalized with.</summary>
     private static (string? Channel, string? Value) Normalize(string? rawChannel, string? rawValue, ValidationErrors errors)
     {
@@ -262,6 +275,27 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// </summary>
     private async Task<Suppression?> LeftAsItStoodAsync(string channel, string? raw, CancellationToken cancellationToken) =>
         string.IsNullOrWhiteSpace(raw) ? null : await FindAsync(channel, raw.Trim(), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// The earliest entry left beside this one whose address reads the same: made before the characters nobody sees were
+    /// dropped, and left with them by the start that found its key held. An email address's alone, since only those are
+    /// keyed at every start; and only a text that may differ from its key is read, the rest passed over in the index.
+    /// </summary>
+    private async Task<Suppression?> LeftBesideAsync(Suppression entry, CancellationToken cancellationToken)
+    {
+        if (entry.Channel != ChannelRules.Email)
+        {
+            return null;
+        }
+
+        var others = await db.Suppressions
+            .Where(other => other.Channel == ChannelRules.Email && other.Id != entry.Id && EF.Functions.Glob(other.Value, StoredEmailKeys.MayDifferFromItsKey))
+            .OrderBy(other => other.CreatedAt)
+            .ThenBy(other => other.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return others.Find(other => KeyOf(other.Channel, other.Value) == entry.Value);
+    }
 
     /// <summary>
     /// Whether an entry on this channel could stop anybody: it is one of the four with a rule, or a stored contact has it,

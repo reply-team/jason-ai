@@ -355,7 +355,16 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
   by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
-  that do not show is left out, as a blank one is.
+  that do not show is left out, as a blank one is. An `email` value is kept in lower case and without the invisible
+  characters pasted along with it, a zero-width space or a variation selector say, so it is the same address to a match
+  and to the do-not-contact list as one typed by hand. One kind is kept: a zero-width joiner or non-joiner between two
+  characters outside ASCII, since some scripts spell words with it, so an address with it there and one without it are
+  two addresses. An address a version up to 0.53.0 stored with such characters is brought to this form when the runtime
+  starts, on the do-not-contact list and at the contacts together, before anything is answered or claimed. Nothing is
+  merged or deleted: a contact stored with them and one stored without them hold one address from then on, and
+  `contact.list` with `channel` and `value` answers both. A contact that held an address in both forms keeps both, the
+  one without them the primary where either was, and its channels sent back as read are refused as `duplicate` until one
+  is taken off. A text that is no address once they are gone stands as it stood.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -842,14 +851,17 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   number, one profile. A whole domain is not something the register holds. A channel that is none of `email`, `phone`,
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
   entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
-  own, the contact comes first. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  own, the contact comes first. An email address is one entry whatever its case and whatever invisible characters were
+  pasted along with it (`contact.create` above). The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by
   `system:bounce` with the bounce line's id in the reason.
 - `suppression.remove`: lifts a suppression; the reason is mandatory. It lifts that one entry: a contact an opt-out
   verdict stands for is still refused by the claim's `opted_out` lock, which only a person's own later verdict on that
-  reply lifts: recorded under their name, outside any run, saying what the reply is other than an opt-out.
+  reply lifts: recorded under their name, outside any run, saying what the reply is other than an opt-out. A list from
+  0.53.0 or before may hold one email address twice, one of them stored with invisible characters: the two read the same,
+  and the one left still stops the address, so lift both.
 - `suppression.list`: the do-not-contact list.
 
 ### `events`

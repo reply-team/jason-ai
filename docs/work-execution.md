@@ -1104,7 +1104,8 @@ In a period, removed people included, so a past period does not change when some
   for a bounce. It is read from the journal, so an entry lifted since still counts; an entry the runtime wrote for a
   bounce (`system:bounce`) says the address is dead, not that the person asked to be left alone, and never counts. An
   opt-out of an address a bounce already stopped writes no entry of its own and is not counted; the claim's opt-out
-  lock still holds the person.
+  lock still holds the person. The journal keeps an address as it was written: an opt-out of one that a version up to
+  0.53.0 stored with invisible characters is not counted for the days before the update that took them out.
 - `removed` — They were taken out of the campaign in the period, whether added back since or not.
 
 The same counts over time: `jason campaign activity-by-period` (`campaign.activity_by_period`) takes the campaigns named
