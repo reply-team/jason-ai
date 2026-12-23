@@ -1512,7 +1512,7 @@ public partial class InstallScriptTests
     /// the open, never by what the product then did: where that PATH named ~/.local/bin already the product writes no
     /// profile, and the leg holds the report's done to the product's own sentence for it, which is the sentence
     /// MachineSetup writes; elsewhere every profile the product names carries its line. Both legs read that PATH between
-    /// saying the open's environment and opening.
+    /// saying the open's environment and opening, with nothing between but the program one of them lays by that PATH.
     /// </summary>
     [Fact]
     [Critical(Family.I1, "the release proof\'s scripts keep what this row pins")]
@@ -1523,7 +1523,7 @@ public partial class InstallScriptTests
         var setup = File.ReadAllText(Path.Combine(root, "dotnet", "src", "Jason.Cli", "Installation", "MachineSetup.cs"));
         Assert.Contains("Done.Add($\"{places.LocalBin} is on the PATH a terminal has already, so no profile was written.\");", setup, StringComparison.Ordinal);
         Assert.Contains("grep -qxF \"$HOME/.local/bin is on the PATH a terminal has already, so no profile was written.\"", macos, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Matches(macos, @"\n    say_open_environment\n    read_terminal_before\n    window=""\$\(open_app ""\$placed"" ").Count);
+        Assert.Equal(2, Regex.Matches(macos, @"\n    say_open_environment\n    read_terminal_before\n(?:    \[ -z ""\$cli"" \] \|\| lay_path_proof\n)?    window=""\$\(open_app ""\$placed"" ").Count);
         var hold = macos[macos.IndexOf("\nhold_account_terminal() {\n", StringComparison.Ordinal)..];
         hold = hold[..hold.IndexOf("\n}\n", StringComparison.Ordinal)];
         Assert.Contains("if [ -s \"$OUT/terminal-before-names-local-bin.txt\" ]; then", hold, StringComparison.Ordinal);

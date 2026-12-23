@@ -26,16 +26,18 @@ const defaultLimit = 120_000;
 
 /**
  * The CLI at `file`. `prefix` comes before the verb's arguments; a test names Node and a stub script there, so the same
- * code that runs the real executable runs the stub.
+ * code that runs the real executable runs the stub. `env` is the environment, or what gives it, asked at each run: a jason
+ * that may start a runtime is given the start's own (`StartPath.environment`), which waits for the login shell's PATH.
  */
-export function cliAt(file: string, env: Record<string, string>, prefix: readonly string[] = []): Cli {
+export function cliAt(file: string, env: Record<string, string> | (() => Promise<Record<string, string>>), prefix: readonly string[] = []): Cli {
     return {
-        run(args, options) {
+        async run(args, options) {
+            const given = typeof env === 'function' ? await env() : env;
             return new Promise((resolve) => {
                 const child = execFile(
                     file,
                     [...prefix, ...args],
-                    { env: withoutSessionMarkers(env), cwd: options?.cwd, timeout: options?.timeoutMs ?? defaultLimit, windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' },
+                    { env: withoutSessionMarkers(given), cwd: options?.cwd, timeout: options?.timeoutMs ?? defaultLimit, windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' },
                     (error, stdout, stderr) => {
                         const code = (error as { code?: unknown } | null)?.code;
                         const exit = typeof code === 'number' ? code : error ? -1 : 0;
