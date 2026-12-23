@@ -33,7 +33,8 @@ namespace Jason.Runtime.Hosting;
 /// <summary>
 /// Composes one runtime process: a data directory this build may run (its layout, and a database no newer Jason migrated) →
 /// data directory → configuration → instance lock → logging → an update left
-/// part-way → database migration, the stored email addresses' keys with it → capability token → Kestrel on 127.0.0.1 → descriptor. The descriptor is published
+/// part-way → database migration, and the stored email addresses given their key → capability token → Kestrel on
+/// 127.0.0.1 → descriptor. The descriptor is published
 /// last so a client never finds an endpoint that is not yet listening, and off the caller's thread, so a reader holding it keeps
 /// the start's task from completing, never the caller from going on.
 /// </summary>
