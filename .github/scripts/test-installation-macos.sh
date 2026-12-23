@@ -227,10 +227,13 @@ plain_path() { printf '%s' "$PATH" | tr ':' '\n' | grep -vx "$HOME/.local/bin" |
 # Every application is started as a person's start starts it, with this PATH (env PATH="$(plain_path)"), the one
 # install.sh runs under: what the application's set-up finds on its own PATH is then the system's, never this job's. The
 # legs that hold what a person's opening of the application sets up - the one on a clean machine and the two over the
-# previous release's bundle - open it through LaunchServices instead (open_app), which gives it the environment a person's
-# application has; a leg uses one of the two ways, never both.
+# previous release's bundle - open it through LaunchServices instead (open_app), with the PATH a person's application has;
+# a leg uses one of the two ways, never both.
 
-# The application at the bundle $1 opened as a person opens it: through LaunchServices by the bundle's full path, never by
+# The PATH launchd gives an application opened from the Finder.
+FINDER_PATH=/usr/bin:/bin:/usr/sbin:/sbin
+# The application at the bundle $1 opened as a person opens it: with the Finder's PATH, since open hands the application
+# the environment it runs in, this job's; through LaunchServices by the bundle's full path, never by
 # name, since an older copy the runner's temporary folder holds may be known by it; what it writes to its standard output
 # and error goes to $2. Prints the process id of the one process then found running that bundle's executable, held to
 # run from that bundle before anything else is read; where none is found within 30 s, or more than one, or the one found
@@ -241,7 +244,9 @@ open_app() {
     rm -f "$OUT/open-app-failure.txt"
     # In a subshell: within ends its shell at the bound, and the failure is said here, not lost with the substitution.
     # At the bound the application open held is ended too, so it does not live into the next leg.
-    ( within 60 "open $bundle" open --stdout "$log" --stderr "$log" "$bundle" ) || { pkill -f "$bundle/Contents/MacOS/" 2>/dev/null || true; printf 'open %s did not end within 60 s, or failed; its quarantine attribute: %s\n' "$bundle" "$(xattr -p com.apple.quarantine "$bundle" 2>/dev/null || echo none)" > "$OUT/open-app-failure.txt"; return 1; }
+    (
+    export PATH="$FINDER_PATH"
+    within 60 "open $bundle" open --stdout "$log" --stderr "$log" "$bundle" ) || { pkill -f "$bundle/Contents/MacOS/" 2>/dev/null || true; printf 'open %s did not end within 60 s, or failed; its quarantine attribute: %s\n' "$bundle" "$(xattr -p com.apple.quarantine "$bundle" 2>/dev/null || echo none)" > "$OUT/open-app-failure.txt"; return 1; }
     pattern="^$(printf '%s' "$bundle" | sed 's#[][\.*^$+?(){}|]#\\&#g')/Contents/MacOS/Jason( |\$)"
     until=$(( $(date +%s) + 30 ))
     pids=""
@@ -259,7 +264,7 @@ open_app() {
     printf '%s\n' "$pids"
 }
 
-# The environment LaunchServices gives an application opened by open is launchd's, not this job's, and its SHELL is the
+# The environment of an application opened by open_app is this job's but for its PATH, and its SHELL is the
 # account's login shell, by which jason install picks the profiles it writes. The legs that open the application hold the
 # product to the shell the account really has, never to one this job sets: nothing here changes launchd's environment.
 # Said before each opening: the account's login shell, and launchd's SHELL and PATH, as they are.
@@ -345,18 +350,19 @@ hold_runtime_path() {
     while ! grep -q '"EventName":"machine_setup_runtime"' "$OUT/$3" && [ "$(date +%s)" -lt "$until" ]; do sleep 1; keep_desktop_log "$3"; done
     grep -q '"Started":true.*"EventName":"machine_setup_runtime"' "$OUT/$3" || fail "the set-up is not what started the runtime, so its PATH proves nothing of the set-up's: $(grep -E 'machine_setup_runtime|runtime_starting' "$OUT/$3" || echo 'no line of either start')"
     application="$(path_of_process "$2")"
+    [ -n "$application" ] || fail "the application's PATH could not be read from its process $2, so nothing is proved"
     case ":$application:" in *":$folder:"*) fail "the application's own PATH names $folder, so nothing is proved: $application" ;; esac
     runtime="$(path_of_process "$1")"
     [ -n "$runtime" ] || fail "the runtime's PATH could not be read from its process $1"
     while IFS= read -r entry; do
         [ -n "$entry" ] || continue
-        case ":$runtime:" in *":$entry:"*) ;; *) fail "the runtime the set-up started lacks $entry, a folder of the login shell's PATH; its PATH: $runtime; the application's: ${application:-none}" ;; esac
+        case ":$runtime:" in *":$entry:"*) ;; *) fail "the runtime the set-up started lacks $entry, a folder of the login shell's PATH; its PATH: $runtime; the application's: $application" ;; esac
     done < <(tr ':' '\n' < "$OUT/terminal-before-path.txt")
     within 60 'jason plugin list' "$4" plugin list > "$OUT/path-proof-plugins.json" || fail "jason plugin list failed: $(cat "$OUT/path-proof-plugins.json")"
     python3 -c 'import json,sys
 found = [p for p in json.load(open(sys.argv[1]))["plugins"] if p["id"] == "path-proof"]
 sys.exit(0 if found and found[0]["status"] == "valid" else str(found or "path-proof is not listed"))' "$OUT/path-proof-plugins.json" || fail "the plugin that needs $folder/$PATH_PROOF is not valid in the runtime the set-up started"
-    say "the application was handed the PATH '${application:-none}', and the runtime its set-up started has the login shell's: '$runtime'; the plugin that needs $folder/$PATH_PROOF is valid"
+    say "the application was handed the PATH '$application', and the runtime its set-up started has the login shell's: '$runtime'; the plugin that needs $folder/$PATH_PROOF is valid"
 }
 # The profiles the set-up's report says it wrote the lines into (its command's profiles), from the set-up record $1, one
 # per line in the file $2.

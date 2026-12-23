@@ -226,9 +226,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   script that puts its own channel on the register before the contacts must bring the contacts first. An earlier `domain`
   entry stays listed and stops nobody: lift it with `jason suppression remove`.
 - **A runtime that Jason Desktop's set-up starts finds your programs again.** On a Mac and on Linux, a runtime the set-up
-  started, after an update made while Jason was running, was given the short search path of an application opened from the
-  Finder or the menu and not your terminal's, so a plugin whose program is elsewhere, Reply's `reply` in Homebrew's folder
-  say, was unavailable (`executable_missing`) until `jason runtime restart` in a terminal. It now has your terminal's.
+  started, once Homebrew's upgrade, an installer or its own taking over of a command-line Jason had stopped the one before,
+  was given the short search path of an application opened from the Finder or the menu. A plugin whose program is
+  elsewhere, Reply's `reply` in a folder your shell's profile names say, was unavailable (`executable_missing`) until
+  `jason runtime restart` in a terminal. It now has the search path of your login shell.
 - **Jason no longer guesses at a date.** `01/02/2027 10:00` was read as January 2, a bare `10:00` as today and `2 Jan` as a
   day of 2002, with no warning. Every date and time you or an agent gives, on the command line and through the Runtime
   API, is now read as ISO-8601 alone, and anything else is refused with an example of what to write.
