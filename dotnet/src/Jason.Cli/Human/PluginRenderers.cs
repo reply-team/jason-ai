@@ -50,6 +50,13 @@ public static class PluginRenderers
             lines.AddRange(needs);
         }
 
+        var settings = registry.Plugins.Select(Settings).OfType<string>().ToList();
+        if (settings.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.AddRange(settings);
+        }
+
         if (registry.LastReload is { Activated: false } rejected)
         {
             lines.Add(string.Empty);
@@ -106,6 +113,46 @@ public static class PluginRenderers
                 (false, _, false) => $"{id} is still not granted the {noun} {entry}: the grants in force do not hold it.",
             },
         };
+        if (Reload(json) is { } reloaded)
+        {
+            lines.Add(reloaded);
+        }
+
+        return RenderText.Lines(lines);
+    }
+
+    /// <summary>
+    /// What <c>plugin set-config</c> or <c>plugin unset-config</c> left in force, said from the body the runtime answered:
+    /// whether the plugin's settings hold the key now, never what it holds; then the plugin's settings as
+    /// <c>plugin list --human</c> says them, and what the reload activated as <see cref="Reload"/> says it, where one ran.
+    /// Where the body does not hold what was asked, it says so rather than what was asked. The key is the person's own
+    /// text, shown inert.
+    /// </summary>
+    public static string? Configured(string json, string id, string key, bool unset)
+    {
+        var registry = RenderText.Read<PluginRegistryDto>(json);
+        if (registry?.Plugins is null)
+        {
+            return null;
+        }
+
+        var plugin = registry.Plugins.FirstOrDefault(each => string.Equals(each.Id, id, StringComparison.Ordinal));
+        var held = plugin?.Config?.Set?.Contains(key, StringComparer.OrdinalIgnoreCase) == true;
+        var lines = new List<string>
+        {
+            RenderText.Shown((unset, held) switch
+            {
+                (true, false) => $"{id}'s setting {key} holds no value now; work already running keeps what it was started with.",
+                (true, true) => $"{id}'s setting {key} still holds a value: the settings in force hold it.",
+                (false, true) => $"{id}'s setting {key} holds the value given, in force now.",
+                (false, false) => $"{id}'s setting {key} still holds no value: the settings in force do not hold it.",
+            })!,
+        };
+        if (plugin is not null && Settings(plugin) is { } settings)
+        {
+            lines.Add(settings);
+        }
+
         if (Reload(json) is { } reloaded)
         {
             lines.Add(reloaded);
@@ -192,11 +239,41 @@ public static class PluginRenderers
         plugins
             .SelectMany(plugin => plugin.Status switch
             {
-                PluginStatus.Unavailable => new[] { Problems(plugin), Ungranted(plugin.Id, plugin.Capabilities) },
-                PluginStatus.Valid => new[] { Ungranted(plugin.Id, plugin.Capabilities) },
+                PluginStatus.Unavailable => new[] { Problems(plugin), Ungranted(plugin.Id, plugin.Capabilities, plugin.Config) },
+                PluginStatus.Valid => new[] { Ungranted(plugin.Id, plugin.Capabilities, plugin.Config) },
                 _ => Array.Empty<string?>(),
             })
             .OfType<string>();
+
+    /// <summary>
+    /// One line of a plugin's settings, by key and never by value: the keys set, the variables of the environment that
+    /// stand in, and the keys of required settings the plugin will miss, or that nothing is missing; where the manifest
+    /// declares no setting, nobody can say what is missing, so the line stops at what is set. Null for a plugin that
+    /// declares none and has none set. A key is the settings' text, which anybody may have written, so the line is shown
+    /// inert.
+    /// </summary>
+    private static string? Settings(PluginDto plugin)
+    {
+        var config = plugin.Config;
+        if (config is null || ((config.Declared is null or { Count: 0 }) && (config.Set is null or { Count: 0 })))
+        {
+            return null;
+        }
+
+        var set = config.Set is { Count: > 0 } keys ? $"{string.Join(", ", keys)} set" : "nothing set";
+        if (config.Variables is { Count: > 0 } variables)
+        {
+            set += $", {string.Join(", ", variables)} in the environment";
+        }
+
+        var missing = config.Missing switch
+        {
+            null => string.Empty,
+            { Count: 0 } => "; nothing missing",
+            var names => $"; {string.Join(", ", names)} missing",
+        };
+        return RenderText.Shown($"{plugin.Id} settings: {set}{missing}.");
+    }
 
     /// <summary>
     /// Each problem that makes a plugin unavailable, by its code and the runtime's message, never the code alone: the
@@ -219,18 +296,26 @@ public static class PluginRenderers
     /// asks for and the <c>jason plugin grant</c> command that grants it, in force at once, per capability in the
     /// manifest's order. A capability granted part of what it asks has no sentence: it is granted something, and the
     /// table counts the rest. The CLI compares granted with requested, as the table's counts do, and reads no manifest.
+    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the address it sends to, a flow's or a
+    /// server's: the person's own, or the plugin's default where it has one and the person set none. So its sentence asks
+    /// for that host, with its port where that is not the scheme's default, since a grant is matched on host and port
+    /// (<c>HttpService.HostKey</c>), and names the host the manifest declares only as its default or an example, which may
+    /// not be that host: a declared host is there as an example (a Teams flow's) or a default (ntfy's public server, which a
+    /// binding that names no server uses), and offered as the answer it is the wrong one for anybody whose address is
+    /// elsewhere. The CLI cannot tell which of the two it is, so it names both.
     /// Null when there is nothing to say. What the manifest asks for is its author's text, so the sentence is shown inert.
     /// </summary>
     /// <param name="id">The plugin's id.</param>
     /// <param name="capabilities">Its capabilities, as the runtime answered them.</param>
-    public static string? Ungranted(string id, PluginCapabilitiesDto? capabilities)
+    /// <param name="config">Its settings, as the runtime answered them: a variable that stands in for one that holds a value is not asked for (<see cref="StoodIn"/>).</param>
+    public static string? Ungranted(string id, PluginCapabilitiesDto? capabilities, PluginConfigDto? config)
     {
         if (capabilities is null)
         {
             return null;
         }
 
-        var asked = Asked(capabilities);
+        var asked = Asked(capabilities, config);
         if (asked.Count == 0)
         {
             return null;
@@ -247,8 +332,11 @@ public static class PluginRenderers
             : $"{id} is loaded and granted nothing.");
         foreach (var (key, verb, names) in asked)
         {
-            sentence.Append(verb is null
-                ? $" It asks for directories to write to; grant one with `jason plugin grant {id} --files <absolute path> --actor human:<Name>`."
+            sentence.Append(
+                verb is null
+                    ? $" It asks for directories to write to; grant one with `jason plugin grant {id} --files <absolute path> --actor human:<Name>`."
+                : key == "Http" && capabilities.AnyGrantedHost == true
+                    ? $" It asks to reach the host of the address it sends to: the one you set, or its default where it has one and you set none (its manifest names {string.Join(", ", names)}, its default or an example, which may not be that host). Grant that host with `jason plugin grant {id} --http <host[:port]> --actor human:<Name>`, the port only where it is not the scheme's default, in force at once."
                 : $" It asks to {verb}: {string.Join(", ", names)}. Grant {(names.Count == 1 ? "it" : "them")} with `jason plugin grant {id} {GrantFlags[key]} --actor human:<Name>`, in force at once.");
         }
 
@@ -268,10 +356,13 @@ public static class PluginRenderers
     /// <summary>
     /// Each capability a plugin asks for and is granted nothing of, in the manifest's order: its key under
     /// <c>Plugins:Grants:&lt;id&gt;</c>, the verb that says it, and what it asks for. A capability granted part of what it
-    /// asks for is not one of them. <c>Files</c> names nothing requested, since a manifest names no directory.
+    /// asks for is not one of them. <c>Files</c> names nothing requested, since a manifest names no directory. A variable
+    /// that stands in for a setting holding a value is not asked for (<see cref="StoodIn"/>): <c>plugin list --human</c>,
+    /// <c>plugin install --human</c> and the status check <c>plugin_grants</c> all read this one list.
     /// </summary>
-    internal static IReadOnlyList<(string Key, string? Verb, IReadOnlyList<string> Names)> Asked(PluginCapabilitiesDto capabilities)
+    internal static IReadOnlyList<(string Key, string? Verb, IReadOnlyList<string> Names)> Asked(PluginCapabilitiesDto capabilities, PluginConfigDto? config)
     {
+        var stoodIn = StoodIn(config);
         var asked = new List<(string Key, string? Verb, IReadOnlyList<string> Names)>();
         void Ask(string key, string verb, IReadOnlyList<string>? requested, IReadOnlyList<string>? granted)
         {
@@ -283,7 +374,7 @@ public static class PluginRenderers
 
         Ask("Exec", "run", capabilities.Exec?.Requested?.Select(executable => executable.Name).ToList(), capabilities.Exec?.Granted);
         Ask("Http", "reach", capabilities.Http?.Requested, capabilities.Http?.Granted);
-        Ask("Env", "read", capabilities.Env?.Requested, capabilities.Env?.Granted);
+        Ask("Env", "read", capabilities.Env?.Requested?.Where(variable => !stoodIn.Contains(variable)).ToList(), capabilities.Env?.Granted);
         Ask("Api", "call", capabilities.Api?.Requested, capabilities.Api?.Granted);
         Ask("Subscriptions", "be told of", capabilities.Subscriptions?.Requested, capabilities.Subscriptions?.Granted);
 
@@ -295,6 +386,19 @@ public static class PluginRenderers
 
         return asked;
     }
+
+    /// <summary>
+    /// The variables a plugin does not need granted because the setting each stands in for holds a value: the
+    /// <c>variable</c> of every setting the manifest declares whose key is among those set under
+    /// <c>Plugins:Config:&lt;id&gt;</c>, by the settings file or a <c>JASON_</c> variable alike, the key matched without regard to
+    /// case as the settings are. The plugin reads the key first and the variable only where the key says nothing, so a
+    /// grant of it would add nothing, and asking for it sends a person who has done the set-up to do one more step.
+    /// </summary>
+    internal static IReadOnlySet<string> StoodIn(PluginConfigDto? config) =>
+        (config?.Declared ?? [])
+            .Where(entry => entry?.Variable is { Length: > 0 } && config!.Set is { } set && set.Contains(entry.Key, StringComparer.OrdinalIgnoreCase))
+            .Select(entry => entry.Variable!)
+            .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The operations the plugin implements, two of them at most — the full list is in the JSON — and whether it reads

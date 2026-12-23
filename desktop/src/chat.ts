@@ -55,7 +55,7 @@ import {
     type Conversation,
     type KeptEntry,
 } from './chat-conversations.ts';
-import { agentActor, agentKey, agentName, agentRefused, agentRuntimeAway, clickIdShape, nextAgentNumber, notAClick } from './chat-agent.ts';
+import { agentActor, agentKey, agentName, agentRefused, clickIdShape, nextAgentNumber, notAClick } from './chat-agent.ts';
 import { ExportRefused, exportInto, exportName, exportNotTyped, exportStart } from './chat-export.ts';
 import { feedBlock, givenTitle, header, nameOf, recap, titleOf, turnInput, type About, type AccountsLook } from './chat-header.ts';
 import { digestsOf, memoryBlock, memoryReadLimitMs, memorySecondLookMs, memoryToGive, type GivenDigests, type MemoryGiving, type MemoryLevel, type MemoryPlace, type MemoryRead } from './chat-memory.ts';
@@ -107,7 +107,7 @@ import {
     type ChatMode,
     type NamedMode,
 } from './chat-modes.ts';
-import type { Cli } from './cli.ts';
+import type { Cli, CliResult } from './cli.ts';
 import { feedKinds, feedTitle, lineOf, linesWaiting, markGiven, succeededKind, take, trimmed, type LineEntry } from './feed.ts';
 import { codexFloorSentence, compareVersions, floorSentence, printedCodexVersion, printedVersion, versionLimitMs } from './host-version.ts';
 import { settingsFilesOf, type DesktopPaths } from './paths.ts';
@@ -127,6 +127,7 @@ import {
     SandboxUnproven,
     type SandboxCheck,
 } from './codex-sandbox.ts';
+import { runtimeAway } from './ipc.ts';
 import { hosts, keyedFolder, keyProvider, providerEnvironment, withoutKey, withoutWholeKey } from './providers-model.ts';
 import { lastChosenHost } from './roles-profile.ts';
 
@@ -208,6 +209,8 @@ export interface ConversationSummary {
     ownFolder?: true;
     /** Present, and true, for an agent's conversation made with its campaign at the click on New GTM agent. */
     madeAtClick?: true;
+    /** Present, and true, for a conversation about no campaign begun from the Plugins page to find a plugin. */
+    forPlugin?: true;
 }
 
 /** What a click on New GTM agent made: the agent's conversation, kept, and its campaign as the runtime made it. */
@@ -995,6 +998,7 @@ export class Chat {
             mode: this.#modeOf(conversation),
             ...(conversation.folder === 'own' ? { ownFolder: true as const } : {}),
             ...(conversation.made_at_click === true ? { madeAtClick: true as const } : {}),
+            ...(conversation.for_plugin === true ? { forPlugin: true as const } : {}),
         };
     }
 
@@ -1160,13 +1164,15 @@ export class Chat {
      * A conversation to start in: a new chat about no campaign when no campaign is named, else the campaign's
      * conversation, the one it has or a new one named after it. A chat about no campaign begun from Start's box, which
      * `begun` names by the one word `start`, is marked so (`from_start`), and its header says it is where a campaign is set
-     * up; any other chat about no campaign, the Chats plus's, is a chat about no agent, and anything else in `begun` is no
-     * mark. A new conversation is in Full access, works in a folder of its own, and is kept once its first turn has started.
+     * up; one begun from the Plugins page, by the word `plugin`, is marked so too (`for_plugin`), and its header says it
+     * was begun to find a plugin; any other chat about no campaign, the Chats plus's, is a chat about no agent, and
+     * anything else in `begun` is no mark. A new conversation is in Full access, works in a folder of its own, and is kept once its first turn has started.
      */
     async create(campaignId?: unknown, begun?: unknown): Promise<ConversationSummary> {
         if (campaignId === undefined || campaignId === null) {
             const made = this.#made(null, 'New chat');
             if (begun === 'start') made.from_start = true;
+            if (begun === 'plugin') made.for_plugin = true;
             return this.#summaryOf(made);
         }
         if (typeof campaignId !== 'string' || !campaignIdShape.test(campaignId)) throw new ChatRefused("That is not an agent's id.");
@@ -1198,21 +1204,21 @@ export class Chat {
     async #makeAgent(clickId: string): Promise<AgentMade> {
         let chosen = this.#clickNames.get(clickId);
         if (chosen === undefined) {
-            const listed = await this.#listCampaigns();
-            if (listed === null) throw new ChatRefused(agentRuntimeAway);
+            const listed = await this.#readCampaigns();
+            if ('unread' in listed) throw new ChatRefused(listed.unread.exit === 3 ? runtimeAway : agentRefused(listed.unread));
             // The default project, named by its id: never the project of a folder the desktop happens to run in.
             const read = await this.#options.cli.run(['project', 'get', '--slug', 'default']);
-            if (read.exit === 3) throw new ChatRefused(agentRuntimeAway);
+            if (read.exit === 3) throw new ChatRefused(runtimeAway);
             const project = read.exit === 0 ? objectOf(read.stdout) : null;
             if (typeof project?.id !== 'string' || !projectIdShape.test(project.id) || project.default !== true) throw new ChatRefused(agentRefused(read));
-            chosen = { name: agentName(nextAgentNumber([...listed.values()].map((each) => each.name))), project: project.id };
+            chosen = { name: agentName(nextAgentNumber([...listed.campaigns.values()].map((each) => each.name))), project: project.id };
             this.#clickNames.set(clickId, chosen);
         }
         const { name } = chosen;
         const actor = agentActor(this.#options.account);
         const args = ['campaign', 'create', '--name', name, '--project', chosen.project, '--idempotency-key', agentKey(clickId), ...(actor === null ? [] : ['--actor', actor])];
         const answer = await this.#options.cli.run(args);
-        if (answer.exit === 3) throw new ChatRefused(agentRuntimeAway);
+        if (answer.exit === 3) throw new ChatRefused(runtimeAway);
         const campaign = answer.exit === 0 ? objectOf(answer.stdout) : null;
         const id = campaign?.id;
         if (typeof id !== 'string' || !campaignIdShape.test(id)) throw new ChatRefused(agentRefused(answer));
@@ -1879,26 +1885,38 @@ export class Chat {
         return read.filter((each): each is MemoryRead => each !== null);
     }
 
-    /** Every campaign of the installation, archived ones included, read page by page; null when any page was not. */
+    /** Every campaign of the installation, as `#readCampaigns` reads them; null when any page was not read. */
     async #listCampaigns(): Promise<Listed | null> {
+        const read = await this.#readCampaigns();
+        return 'unread' in read ? null : read.campaigns;
+    }
+
+    /**
+     * Every campaign of the installation, archived ones included, read page by page; or how the CLI ended where a page was
+     * not read, its output left out where it succeeded and its answer was no such list.
+     */
+    async #readCampaigns(): Promise<{ campaigns: Listed } | { unread: CliResult }> {
+        const notAList = { unread: { exit: 0, stdout: '', stderr: '' } };
         const found: Listed = new Map();
         let cursor: string | null = null;
         for (let page = 0; page < listPages; page++) {
             const args = ['campaign', 'list', '--all-projects', '--include-archived', '--limit', String(listPage)];
             if (cursor !== null) args.push('--cursor', cursor);
-            const answer = await this.#readJson(args);
-            if (answer === null || !Array.isArray(answer.items)) return null;
+            const read = await this.#options.cli.run(args);
+            if (read.exit !== 0) return { unread: read };
+            const answer = objectOf(read.stdout);
+            if (answer === null || !Array.isArray(answer.items)) return notAList;
             for (const item of answer.items as unknown[]) {
                 const each = (item ?? {}) as Record<string, unknown>;
                 const created = typeof each.created_at === 'string' ? Date.parse(each.created_at) : Number.NaN;
-                if (typeof each.id !== 'string' || !campaignIdShape.test(each.id) || Number.isNaN(created)) return null;
+                if (typeof each.id !== 'string' || !campaignIdShape.test(each.id) || Number.isNaN(created)) return notAList;
                 found.set(each.id, { created, name: typeof each.name === 'string' ? each.name : '' });
             }
-            if (answer.next_cursor === null || answer.next_cursor === undefined) return found;
-            if (typeof answer.next_cursor !== 'string') return null;
+            if (answer.next_cursor === null || answer.next_cursor === undefined) return { campaigns: found };
+            if (typeof answer.next_cursor !== 'string') return notAList;
             cursor = answer.next_cursor;
         }
-        return null;
+        return notAList;
     }
 
     /**
@@ -1961,7 +1979,7 @@ export class Chat {
         const replyTo = running.replyTo;
         const main = conversation.main === true;
         const setup = conversation.campaign_id === null && !main;
-        let about: About = main ? { main: true, campaign: null } : conversation.from_start === true ? { fromStart: true, campaign: null } : { campaign: null };
+        let about: About = main ? { main: true, campaign: null } : conversation.from_start === true ? { fromStart: true, campaign: null } : conversation.for_plugin === true ? { forPlugin: true, campaign: null } : { campaign: null };
         let added: string[] = [];
         let places: MemoryPlace[] = [];
         let before: Listed | null = null;

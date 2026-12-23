@@ -1,0 +1,22 @@
+{
+  "operation": "notification.test",
+  "case": "not-named",
+  "request": {
+    "channel": "pager"
+  },
+  "status": 409,
+  "response": {
+    "error": {
+      "code": "notification_channel_not_configured",
+      "message": "The plugin pager is a notification plugin, but nothing names it under Notifications:Plugins:pager in the settings file with the binding that says where it delivers, so it cannot be tested. Name it with jason notification name pager --binding <json>, then try again.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "channel",
+          "code": "not_named",
+          "message": "Nothing names the plugin under Notifications:Plugins."
+        }
+      ]
+    }
+  }
+}

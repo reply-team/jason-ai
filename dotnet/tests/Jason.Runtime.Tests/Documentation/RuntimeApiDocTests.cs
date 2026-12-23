@@ -49,6 +49,19 @@ public partial class RuntimeApiDocTests
         Assert.True(missing.Count == 0, $"docs/runtime-api.md does not list: {string.Join(", ", missing)}");
     }
 
+    /// <summary>
+    /// The register's section says how far one entry reaches, so a caller who holds a company's domain knows the register
+    /// does not take it for its addresses.
+    /// </summary>
+    [Fact]
+    public void The_page_says_one_entry_of_the_register_stops_one_value()
+    {
+        var section = System.Text.RegularExpressions.Regex.Replace(Section(Page(), "### `suppression`"), @"\s+", " ");
+
+        Assert.Contains("One entry stops one value of one channel: one email address, one phone number, one profile. A whole domain is not something the register holds", section, StringComparison.Ordinal);
+        Assert.Contains("A channel that is none of `email`, `phone`, `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an entry there would stop nobody; a pair the register already holds is still answered.", section, StringComparison.Ordinal);
+    }
+
     [Fact]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
     public void Every_path_the_page_names_is_in_the_tree()

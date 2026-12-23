@@ -8,8 +8,8 @@ no installation. Nothing in the runtime exists for the desktop.
 
 Its screens are a UI the runtime serves ([ui.md](ui.md)), and it adds three things of its own: a chat that is a session
 with your own agent, started for you on this computer (Claude Code or Codex, each starting a new chat in Full access,
-where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your notification
-channels and your AI provider's key. The terminal stays open to you at any time:
+where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply and your AI provider's key; your
+plugins, the notification channels among them, are set up on the console's [Plugins](#plugins) page. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
 Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
@@ -34,7 +34,7 @@ one of 0.49.0 or later that is already there, and moves the command line into it
 | System | File | Notes |
 | --- | --- | --- |
 | Windows on x64 | `jason-desktop-windows-x64-setup.exe` | Run it. It installs for your account, with no administrator rights. The installer, its uninstaller, `Jason.exe` and the `jason.exe` it carries are signed. |
-| macOS on Apple silicon | `jason-desktop-macos-arm64.dmg` | Open it and drag Jason into Applications, then open Jason from there: opened from the disk image itself, it sets nothing up and says to move it first. Signed, notarized and stapled. |
+| macOS on Apple silicon | `jason-desktop-macos-arm64.dmg` | Open it and drag Jason into Applications, then open Jason from there: opened from the disk image itself, it sets nothing up and says to move it first. Dragged over an older Jason, it asks to restart the runtime when it opens, even if Jason's window was closed, since the runtime goes on in the background ([Updating](#updating)); `jason runtime restart` does it by hand. Signed, notarized and stapled. |
 | macOS on Intel | `jason-desktop-macos-x64.dmg` | The same, with an Intel `jason`. It is built and signed like the Apple silicon one, and the test suite does not run on an Intel Mac. A `jason` carried by the Intel application is updated through the application's own updater, which `jason update apply` there hands the update to, as on Apple silicon. |
 | Linux on x64, Debian and Ubuntu | `jason-desktop-linux-x64.deb` | `sudo apt install ./jason-desktop-linux-x64.deb`. It installs to `/opt/Jason`, puts Jason in the applications menu and `jason` in every terminal (`/usr/bin/jason`), and adds Jason's apt repository, so its updates come with the system's. This is the package to take on Ubuntu 24.04 and later. Not signed. |
 | Linux on x64, any | `jason-desktop-linux-x64.AppImage` | Make it executable and run it from where you keep it; the install line puts it at `~/Applications/jason-desktop-linux-x64.AppImage` with a menu entry. It updates itself. Not signed. |
@@ -65,8 +65,10 @@ started as its child. It places the release's UI with `jason ui install` when th
 carries and no UI is served, deploys the role skills (`jason skills install --roles-only`) and the chat's skills from the
 package it carries, once for each desktop version, and the role skills again at a start where `jason status` finds no
 readable record of their deployment, as after `jason uninstall` kept the data, deploys the Reply skills when you sign in to Reply on a card, and again at a start that finds them unrecorded while any profile of the Reply CLI is signed in, and loads the link `jason ui pair` prints. When the runtime is another version, the UI it
-serves is loaded as it is and the window says the versions differ: it names the desktop's own update where that runtime
-is the one the application carries, and `jason update` otherwise.
+serves is loaded as it is and the window says the versions differ: it names the desktop's own update (on the deb, the
+system's) where that runtime is newer than the application; where it is older, `jason runtime restart` where it runs from
+the `jason` the application carries (on the deb and on a Mac, beside the restart item), and `jason update` where it is
+another installation's.
 
 **The agents' roles run on the AI the chat runs on.** An installation starts with no execution profile, and with none no
 AI role can run. In Live, once the runtime is up at a start, and as each chat turn starts until one look has settled it
@@ -119,7 +121,7 @@ shows before anything is typed and what you send waits, while the window is open
 Jason's mark at the top of the sidebar opens it again, with the words you typed there and did not send; it closes
 nothing, and in the Demo it opens the Demo's Start. Its box then has the caret, as a chat you open does.
 
-Under Search, Needs you, the Feed and Accounts the sidebar holds two sections, **Agents** above **Chats**, each a
+Under Search, Needs you, the Feed, Accounts and Plugins the sidebar holds two sections, **Agents** above **Chats**, each a
 header with a small plus at its right. **Agents** lists the agents that are not archived, each by the agent's name,
 with a dot for its state or amber while something waits on you, the number waiting and its age, the one active most
 recently first: by the later of its conversation's last turn and the agent's own last change, so an agent made anywhere,
@@ -137,11 +139,12 @@ one more than the highest number such a name carries, archived agents included, 
 moment so its row comes at the top of **Agents**, marked, and survives a restart. Its place opens on its Chat, which asks Start's question about it, "Who
 should New agent 3 reach?", with Start's box, its menus, the AI card where no AI is connected, and the chips; the first
 message goes in that agent's own conversation. A draft with no brief and no one in it offers no Start yet. A click that
-made no agent says why in the sidebar, "Jason is not running. Start it, then try again." or "Jason could not make the
+made no agent says why in the sidebar, "Jason is not running. Start it with jason runtime start in a terminal, then try again." or "Jason could not make the
 agent: …", with **Try again**, which repeats the same click, so a click makes one agent at most. The Dashboard's,
 Search's and Needs you's New GTM agent do the same. **New chat**, the plus over **Chats**, makes a chat about no agent directly, as Ctrl+N (⌘N) does, and such
-a chat says so on a line at its top, "Chat · no agent", from before its first message; an agent's chat is named by the
-agent's header instead, and the Feed by its own.
+a chat says so on a line at its top, "Chat · no agent", from before its first message; a chat begun to find a plugin
+([Conversations](#conversations)) says "Chat · finding a plugin" there instead; an agent's chat is named by the
+agent's header, a chat that became an agent's among them, and the Feed by its own.
 
 - **Needs you** lists approvals and questions, says for an approval who it reaches, from which account and on which
   channel (a reply in a conversation names no account: it says it goes from the account this conversation is in), and
@@ -201,15 +204,16 @@ agent's header instead, and the Feed by its own.
 - In the console's Live the sidebar draws the essentials:
   **Search**, whose box also opens with Ctrl K (⌘K on macOS) and finds every page, agent, chat and
   person; **Needs you**, with the number of approvals and questions waiting; the **Feed** under it; **Accounts**, where
-  an account is connected; the two sections **Agents** and **Chats**, as the Demo draws them; and **Settings** alone at the foot. The pages it
+  an account is connected; **Plugins**, with the number of installed plugins that wait on you, by their state or for
+  an update the release publishes ([ui.md](ui.md#plugins)); the two sections **Agents** and **Chats**, as the Demo draws them; and **Settings** alone at the foot. The pages it
   does not draw keep their addresses and are found by **Search**; an agent opens on its **Chat** (in the desktop), **People**, **Inbox** and
   **Settings**, and **Settings** also holds **Models**, what Connect holds for the AI and its keys, and **Runtime**, what
   System holds. **Back**, at the left of Settings' head, and the Escape key, where no field, menu or dialog is using
   it, return to the place you opened Settings from, or to Start when the page does not remember one (after a reload,
   say); this is kept by the page alone.
-- **Connect** shows the agent hosts found on the machine, the model keys, the Reply connection and the notification
-  channels (below).
-- The other screens, People, Performance, Work items, System, Accounts and Settings, open in the same area.
+- **Connect** shows the agent hosts found on the machine, the model keys and the Reply connection, and a pointer to the
+  Plugins page, where the notification channels are set up (below).
+- The other screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area.
   [ui.md](ui.md) describes each.
 
 **Appearance** (Settings) offers Light, Dark and the system's, in that order. A new installation meets Light when you first choose Live (the demo's page is
@@ -319,12 +323,10 @@ runtime's start at logon is the machine set-up's, and no item of the menu's.
 conversation or of a keyed folder, and `jason uninstall --purge-data` removes `<data>/desktop/` with the rest of the data
 directory.
 
-A Connect card writes, into `<data>/config/settings.json`, the keys of the plugin it configures and no other, as a person
-would write them (`Plugins:Config:<id>`, `Plugins:Grants:<id>:Http`, `Notifications:Plugins:<id>:Binding`), and then runs
-`jason plugin reload`. A file it cannot parse is refused and left as it is. [desktop/README.md](../desktop/README.md)
-lists each key and each card's grant. A Reply account's card writes one key, Jason's Reply plugin's grant of the
+Of `<data>/config/settings.json`, a Reply account's card writes one key, Jason's Reply plugin's grant of the
 `reply` program (`Plugins:Grants:reply:Exec`), where it does not hold `reply`, and has the runtime write the global
-default (`jason route set --global`). The desktop writes no key there of its own: `Roles:DefaultExecutionProfile` is
+default (`jason route set --global`); a file it cannot parse is refused and left as it is. No other plugin's key is the
+desktop's to write: plugins are set up on the Plugins page, through the runtime. The desktop writes no key there of its own: `Roles:DefaultExecutionProfile` is
 written by the runtime, which the desktop asks to name the default ([What it does at a start](#what-it-does-at-a-start)).
 
 ## A plugin your routes name that cannot run
@@ -491,7 +493,8 @@ says to move Jason to Applications, or to the Applications folder in your home, 
 set-up is not run: nothing is placed, retired or stopped by it, no finishing step runs, a start that is owed is not paid
 and nothing is recorded, so each start from there asks again, and the first start from Applications sets the machine up, the same version included, since the set-up is recorded by the
 place as well as the version. The set-up writes nothing under your
-data directory but the desktop's record of it, so the demo still opens first. It never keeps the window from you: the
+data directory but the desktop's record of it, so the demo still opens first. On a Mac, where the runtime of the version
+before still runs, the application [asks first](#updating) and sets nothing up until that runtime is restarted. It never keeps the window from you: the
 window says what is being done, and in Live the start waits for it at most thirty seconds before it brings the runtime up,
 and then goes on while it finishes; a runtime start an update in flight refused meanwhile is made again once the set-up
 has ended, the window saying meanwhile that it waits for the set-up to finish updating the installation. A start that
@@ -511,7 +514,8 @@ goes on showing its samples.
 `<data>/run/start-owed.json`, which stands until a runtime starts on that data directory again (§9). At every start of its
 own, Demo or Live, the application starts a runtime from the `jason` it carries where it finds the note standing and none
 answering: after the set-up where one runs, and on its own where none does; on Linux from the deb's `jason`, or from
-the AppImage's copy. The application writes no note of its own and removes none: the runtime's own start takes it away. A runtime you
+the AppImage's copy. The application writes no note itself and removes none: `jason` writes it, also when the application
+has it stop an earlier version's runtime on your word, and the runtime's own start takes it away. A runtime you
 stop yourself while the set-up runs is started again too, since one answered before the set-up and none after it. A start
 that fails is in the desktop's log, and in the Demo it is tried again at the next start, through the same note.
 
@@ -574,9 +578,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 
 ## Connect
 
-- **Agent hosts.** The cards detect the agent hosts (Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor CLI and GitHub Copilot CLI), `reply` and `node`. A missing program is explained with its install
-  command and a link, and the command runs on a click when `npm` is present, and a missing program is never installed
-  without one; an installed Reply CLI older than the one Jason needs is updated at a start (below, Reply). Node itself is
+- **Agent hosts.** The cards detect the agent hosts (Claude Code, Codex, Gemini CLI, Antigravity CLI, Cursor CLI and GitHub Copilot CLI), `reply` and `node`. A missing program is named as not found. Claude Code,
+  Codex and the Reply CLI have an **Install** button where `npm` is present, which installs the program with it; where `npm` is
+  missing the card says to install Node.js from nodejs.org, which brings it, then to quit Jason and open it again. The other
+  hosts are only named: each is installed by its own instructions. A missing program is never installed
+  without a click; an installed Reply CLI older than the one Jason needs is updated at a start (below, Reply). Node itself is
   never installed. The desktop never signs in to a host: sign in once by running the host in a terminal, and the chat uses that
   sign-in; a host that does not drive the chat, Gemini CLI say, runs campaign work alone, and that work uses it.
   Under Claude Code and Codex, Connect names the MCP servers set up in your own settings for each: Claude Code's user
@@ -896,8 +902,50 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   The chat's own **Accounts** card shows the default Reply account's mailboxes and LinkedIn accounts ([Cards in the
   chat](#cards-in-the-chat)). The notification channels as the runtime reports them are in Settings, under
   Notifications; see [ui.md](ui.md#notifications-in-settings).
-- **Notification channels** (Slack, Telegram, ntfy, the journal forwarder). One act configures a plugin, and Disconnect, on the Slack, Telegram
-  and ntfy cards, removes what it wrote.
+- **Plugins.** The card points to the Plugins page, where every plugin is set up, the notification channels among them;
+  Connect writes no plugin's settings. The settings and grants the cards of Jason Desktop 0.52 and earlier wrote for
+  Slack, Telegram, ntfy and the journal forwarder carry over, since the keys they wrote are the ones those plugins'
+  manifests declare: Slack, Telegram and ntfy read as set up there. The journal forwarder's journal kinds, which no card
+  granted, are granted on its page; until then it reads as needing them.
+
+## Plugins
+
+**Plugins** is a screen of the console's sidebar, after Accounts, where a plugin is set up from its installation to a
+working channel; [ui.md](ui.md#plugins) says what each part of it shows. It is one list, with a search and six filters
+above it, of the plugins installed here, each with one state word (**Needs setup**, **Cannot deliver**, **Unavailable**,
+**Off**, **Working**), of what the release publishes and is not installed yet, with **Install**, and of what the catalog
+says is coming soon, in fixed groups, those that wait on you first; every installed row has **Remove**. Beside the search, **Find a plugin in a new chat** makes the chat for picking a
+plugin, where Jason Desktop takes one ([Conversations](#conversations)). A plugin's own page takes a person through its
+**Settings**, the **Access** it asks for, for a notification plugin its channel and a **Check** with a test
+notification, and for a subscriber what it writes.
+
+Every act on it is a command a person or an agent could type, and none is the desktop's own; the table maps the main
+ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
+
+| On the page | The command |
+|---|---|
+| **Install**, **Update**, **Update all**, **Remove** | `jason plugin install <id>`, `jason plugin update [<id>]`, `jason plugin remove <id>` |
+| the rows not installed and coming soon, and their descriptions | `jason plugin search` and `jason plugin info <id>` |
+| **Save**, **Replace**, **Clear** on a setting | `jason plugin set-config <id> <key>` and `jason plugin unset-config <id> <key>` |
+| **Allow**, **Take back**, **Allow all**, **Take back all** | `jason plugin grant` and `jason plugin revoke`, the last two for `*` and for each kind allowed by itself |
+| **Allow a host of your own**, where the manifest says `any_granted_host` | `jason plugin grant <id> --http <host>`, the host as typed |
+| **History**, **Send earlier facts** on a subscriber | `jason subscription runs` and `jason subscription rewind --since` |
+| **Reload** | `jason plugin reload` |
+| **Name it as a channel** and **Change** on a named one, the channel's switch, **Send a test** | `jason notification name`, `enable` or `disable`, and `test` |
+
+Only the package acts and the catalog reads are run by the desktop, since placing a package is the command line's and no
+operation of the runtime's: the page asks it to run its own `jason` for them, install and update from the release feed its settings name, and
+install, update and remove one at a time with every other change it makes to the installation; the catalog reads wait
+on nothing. Every other act is the runtime's, asked over the Runtime API
+in the paired person's name, as the command names who acts. Only a package the release publishes is offered to install,
+and a refusal is said in the command's own words. Removing asks first, and the package's settings, grants and channel
+stay in the settings file, as the command leaves them.
+
+The window writes no plugin's setting itself (the Reply account's card writes one grant, above): a value you type reaches the settings file only through the runtime, which
+writes it and loads the plugins again in the same act, and a secret is never shown again once saved. A setting saved on
+the page, a secret among them, is written to the settings file, `settings.json`; a secret that is to stay out of that
+file is given as a variable of the runtime's environment instead ([plugins.md](plugins.md#hostconfig)). What you did by
+hand keeps working, since the page and the commands read and write the same file.
 
 ## The chat
 
@@ -1028,7 +1076,12 @@ Each campaign has one conversation, and any number of set-up chats are about no 
 made at your first message or choice in it: opening its Chat, by a link, a reload, Back or the Agents list, makes
 nothing. The window opens on Start, and a set-up chat is made when you send from it: what you send there asks for an
 agent, and the AI sets one up at once. A chat the plus over **Chats** makes is a plain chat about no agent: the AI there
-answers what you ask, may speak of any agent, and offers to make none; it makes one only when you ask it to. A set-up chat whose turn made exactly one campaign becomes that
+answers what you ask, may speak of any agent, and offers to make none; it makes one only when you ask it to.
+**Find a plugin in a new chat**, on the [Plugins](#plugins) page, makes the chat for picking a plugin, which opens with a line
+asking what you want Jason to work with and says "Chat · finding a plugin" at its top for as long as it is about no
+agent: the AI there looks through the plugin catalog, offers a plugin that does it in
+one sentence with its state, installs one only on your yes, and offers to make no agent. A Jason Desktop of an earlier
+version shows no such button. A set-up chat whose turn made exactly one campaign becomes that
 campaign's conversation; one that made more, or ran beside another turn, offers what it made to pick from. A
 conversation is kept from its first turn, and one never sent to leaves nothing. An agent's conversation is its **Chat**
 tab, the first of its tabs, under the agent's one header, which stays while you move between its tabs: its name, its
@@ -1411,9 +1464,9 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   limits, reviewing a send, a
   report, rewinding a subscription), everything that changes the installation, follows it without end or carries it off the machine
   (`runtime`, `plugin install`, `plugin update`, `plugin remove`, `plugin reload`, `plugin new`, `plugin submit`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
-  `journal watch`, `export`, `import`), and eight more that decide who is reached or what runs (`suppression remove`,
-  `route set`, `route unset`, `plugin grant`, `plugin revoke`, `role set-profile`, `notification enable`,
-  `notification disable`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that
+  `journal watch`, `export`, `import`), and twelve more that decide who is reached or what runs (`suppression remove`,
+  `route set`, `route unset`, `plugin grant`, `plugin revoke`, `plugin set-config`, `plugin unset-config`, `role set-profile`,
+  `notification enable`, `notification disable`, `notification name`, `notification test`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that
   names an operation these verbs call is refused there too. In every other mode none of them is refused: those the bullet
   above names run with no card; every other one, a standing approval, another preference and a campaign's send mode
   among them, is a card in Ask first and Auto-edit on an older Claude Code and runs in Full access, as any `jason`
@@ -1657,6 +1710,46 @@ the runtime up too; `jason status` names it until then. `sudo apt-mark hold jaso
 stops its updates. `jason status` says when Jason's apt source is gone or turned off, as a release upgrade of Ubuntu turns
 it off: turn it on again in Software & Updates, Other Software.
 
+**A new Jason dragged over the old one, on a Mac.** Jason's runtime goes on in the background when Jason's window is
+closed, and when Jason is quit. So dragging Jason from the disk image into Applications replaces the application and
+leaves the runtime of the version before running, window or no window. The first time you open the new Jason, it asks
+before it sets anything up: "Restart Jason’s runtime to finish the update to Jason `<version>`?" Until you answer, it
+writes only files of its own, its log, its records and the chat's instructions.
+
+- **Restart** stops that runtime, brings the plugin packages, the skills and the UI to the new version, and starts the
+  runtime on it. An agent's work in progress goes on and reports to the new runtime, or is tried again: a runtime that was
+  started at login may end its agents' runs with it. A send cut off before its answer came may wait for you to check it
+  ([work-execution.md](work-execution.md), "Stopping and restarting").
+- **Later**, or closing the window, leaves the runtime running with the plugins it has. Nothing of the new version is set
+  up, and Jason asks again each time it starts. A part of the runtime that was not used before the drag may fail until the
+  restart, since its file is now the new version's. Until the restart:
+  - the window shows the UI that runtime serves. One of 0.52.4 or earlier has no Plugins page, and its Connect shows no
+    notification channels here, so change a channel in `settings.json` or a terminal;
+  - the update item, in the menu and in Settings, says "Restart Jason and Its Runtime to Finish the Update to
+    `<version>`", the foot of Connect says the two versions, and `jason status` says the runtime is the earlier one and is
+    not ready;
+  - Install and Update on the Plugins page, and an act on a Reply card that would place the Reply plugin, place nothing and
+    answer that the restart comes first, and the Command Line item offers no Put Back;
+  - do not run `jason plugin install`, `jason plugin update` or `jason update apply --finish`, and let no agent run them,
+    the window's own chat included: they place the new version's packages, which the earlier runtime may refuse. If one was
+    run, `jason runtime restart` mends it.
+- **`jason runtime restart`** in a terminal does it by hand: the runtime starts on the new version with the plugins it
+  finds, and the open window finishes the update once it sees that runtime and then loads the new version's page; with no
+  window open, Jason finishes it the next time it starts. So it is where the earlier runtime ends by itself or with the
+  computer: the one started next is the new version's. The new page opens without what you typed in a chat and did not
+  send, and without a message waiting for the turn's end; a turn that is running goes on.
+
+A runtime that does not stop is left as it is, nothing is set up, and Jason says why. Jason asks in the demo too, since
+the set-up runs there. It asks only about a runtime started from this application's own `jason`, by the application, at
+login or in a terminal, that answers and is older than the application. Where such a runtime does not answer, Jason sets
+nothing up and asks nothing, and in Live a notification and the update item offer the restart. For a newer one and one of the same
+version the start goes on as it always did. So it does for one started from another file, a second Jason.app's say, which
+is left running: where it is older it may refuse the new plugin packages placed under it, and those plugins do not run
+until `jason runtime restart`. A start your computer made at sign-in, whose window stays in the tray, asks nothing: in
+Live a notification says it, and its click restarts. The application's own update and `jason update apply` stop the
+runtime before the application is replaced, so they never meet the question. Homebrew's cask stops it too, and where that
+stop did not work, Jason asks.
+
 **The runtime restarts.** When the runtime runs from the application's own `jason`, the update item says so, "Restart
 Jason and Its Runtime to Install": the desktop stops that runtime with `jason runtime stop` before the installer replaces
 the file, and the new version starts it again when it opens. Work that is running keeps its lease, as at any stop. A
@@ -1695,7 +1788,13 @@ runtime is started. The Connect cards that write refuse before they sign in, pla
 the CLI gives, without the line and byte it names for a file that is not JSON.
 
 **Not covered.** An update of the desktop from one build to the next through the updater is checked by nothing: a
-candidate is installed by hand and the stable channel offers it nothing. The first run of the macOS login agent and of the
+candidate is installed by hand and the stable channel offers it nothing. The question a Mac asks after a drag is held by
+tests of what each answer does, against a stand-in of `jason`; no test drags an application, shows the box or presses it.
+That the earlier runtime goes on running its plugins once its file is the new version's was seen by hand on Linux, 0.52.4
+under 0.52.5-rc.7, two builds on one version of .NET, and not on a Mac. Between two versions of .NET, as from 0.52.2 or
+earlier to 0.52.5, a part of the runtime first used after its file was replaced fails until the restart: adding a contact
+by email is one. An AppImage replaced by hand while its runtime runs is not asked about: the
+set-up runs, and the plugins it replaced do not run until `jason runtime restart`. The first run of the macOS login agent and of the
 hardened runtime is at a candidate, and the Linux behaviour above that only a real machine shows is built so and not yet
 seen. The x64 Mac executable is built and signed and not covered by the suite.
 

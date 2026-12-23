@@ -1,0 +1,18 @@
+# The digest of each version of the Resend email plugin's package, plugins/resend-email: one line per version, the version,
+# a space, and the sha256 of the whole package as the runtime computes it — the number `jason plugin list` shows for an installed
+# copy. It is the digest of the package a release publishes, which that release's runtime reports in `system.info`'s
+# `released_plugins`; it is not the archive's checksum in `checksums.txt`. Each release's manifest carries the whole list as
+# plugins.resend-email.recorded, from which `jason update check` reads an installed copy's version by digest.
+# The list starts with 1.0.0, the package's first version. It holds every version the package has had, published or not,
+# because every bump appends a line.
+# A version is its content: any change to a file of the package is a new version, and a new version appends its line at
+# the end, after the last edit to the package, since every edit changes the digest; once the version is bumped, the
+# package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
+# in a diff is refused in review.
+1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17
+1.0.1 sha256:6a01a092d7cef950bbd0c3fa2a754174529dcb46e7f1e3decb9b13821481039e
+1.0.2 sha256:6f2bfedc7e065aaf89e43e11808043b42f52c825b533b22ed80823f75696aa5c
+1.1.0 sha256:de20a82ba4bc08bd06a8424b38c999739c3c6a1ca734aa95e4613d9de6d2f837
+1.1.1 sha256:14fcc502207a84a0e670a87f3981ae5f0f0bd0e56b85d3b1a0117832f897a6d9
+1.1.2 sha256:15763c3f722592442fc112b6c32a7b64ef4ad147dea327e5dcc0890ff3f300a3
+1.1.3 sha256:cf166bcc7a0031a79e9f5dc51b1a00e54bf7ca7b2199fd0c670b30328d1e6553

@@ -115,11 +115,14 @@ internal static class SubscriptionsBed
     }
 
     /// <summary>A runner of a runtime that has just started over the same database: nothing in flight, nothing in memory.</summary>
-    public static SubscriptionRunner NewRunner(DispatchHarness harness) => new(
+    public static SubscriptionRunner NewRunner(DispatchHarness harness) => NewRunner(harness, harness.Clock);
+
+    /// <summary>The same, reading the clock given.</summary>
+    public static SubscriptionRunner NewRunner(DispatchHarness harness, TimeProvider clock) => new(
         harness.Resolve<LiveSettings<SubscriptionsOptions>>(),
         harness.Scopes,
         harness.Resolve<PluginRegistry>(),
-        harness.Clock,
+        clock,
         harness.Resolve<ILogger<SubscriptionRunner>>());
 
     /// <summary>The journal's lines of the kind, oldest first.</summary>

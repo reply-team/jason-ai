@@ -143,7 +143,11 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   the manifest does not request, where one written by hand is only a warning; a manifest's `any_granted_host` lets a person
   grant a host it does not declare, and `*` still means the declared hosts alone. Configuration is `Plugins:Config:<id>`:
   text only, frozen at each load, handed on stdin and read with `host.config`, a secret of the invocation, never in a
-  package. A failure carries one of
+  package; a manifest may declare the settings its code reads, and the runtime answers their keys, and a value only as
+  one of the texts the manifest lists, never a text a person typed; `plugin.set_config` and `plugin.unset_config` write
+  one declared setting through the same writer and run that load in the same act, refuse a key the manifest does not
+  declare, and journal `plugin_config_updated`, which names the declared setting and never a value or a key a destination
+  shaped, and the CLI sends them only for a named actor, the value on stdin and never on argv. A failure carries one of
   five classes — `transient` is retried, `permanent`, `validation` and `blocked` are final, and `ambiguous` says the
   provider may already have acted, so it is repeated only where the operation's own contract declares
   that repeating it is safe or that a recovery read makes it safe. An activated load journals
@@ -187,8 +191,11 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   pointer — counts and where to look — by a scan step after the dispatch, delivered off the scan and recorded in a
   reserved `notification_sent` line. One channel, the toast or a named plugin, is turned on or off by
   `notification.enable` and `notification.disable`, written through the runtime's one writer of the settings file and
-  journaled as `notification_channel_updated`; notifications as a whole stay a line of that file.
-  `docs/notifications.md` is the contract.
+  journaled as `notification_channel_updated`; a plugin is named as one, with the binding that says where it delivers,
+  by `notification.name` through the same writer, journaled as `notification_channel_named` by the property names its
+  schema declares, the rest counted, and never its values; and one channel is sent a test by `notification.test`, tried once inside the request,
+  journaled as its own `notification_tested` line and counted toward nothing; notifications as a whole stay a line of
+  that file. `docs/notifications.md` is the contract.
 - Projects and preferences: every campaign is in exactly one project — the default one, which every installation has,
   unless it names another — and a project's slug is unique and never changes. The client is the installation and has
   no entity; what a person states about it is a named preference, a fourth contract family under
@@ -222,7 +229,7 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   files, placing the release's UI as the default build, placing a plugin package the release publishes — rather than ask the runtime anything (`ui install`
   and `plugin install` are verbs under nouns whose other verbs are operations, `plugin install` asks only the reload
   `plugin reload` asks and never starts a runtime, and the verb-map tests hold the `ui` group to its three
-  operations, `install` and `open`, by what each verb sends, and the `plugin` group to its five operations, `install`,
+  operations, `install` and `open`, by what each verb sends, and the `plugin` group to its seven operations, `install`,
   `search`, `info`, `new`, `submit`, `update` and `remove` by name, and `validate` and `new` by what they send); `jason plugin search` and `jason plugin info` read the plugin
   store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another
   (refused in a chat of Jason Desktop and inside a run), as `plugin install` reads the release feed — they read no settings,
@@ -282,8 +289,10 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   whose answers they carry, and the standing approvals
   people set: their categories, reactions, goals and limits, the effect, tool and operation a report
   names, the failure text and receipts notification channels reported, entries people and agents wrote
-  themselves, the names actors gave, and the reasons they typed — and it prints a warning; a plugin's configuration under
-  `Plugins:Config` travels under no flag, withheld whole, keys and values; the runtime's
+  themselves, the names actors gave, and the reasons they typed — and it prints a warning; a plugin's configuration:
+  `Plugins:Config` of the settings file, and a `JASON_` variable that sets it, travel under no flag, keys and values; the
+  journal names the declared setting a person set or unset, never its value and never a key a destination shaped; a
+  channel's failure text travels under `--include-journal`, as the list already says; the runtime's
   own report (`system_info`) travels projected, withholding channel detail, presence detail outside the
   runtime's own words, skill problem text and the release-notes URL, and the bundle says so; and before
   anything is written the home directory becomes `~`, a data directory other than `~/.jason` `<data>`

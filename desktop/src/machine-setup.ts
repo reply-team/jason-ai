@@ -23,6 +23,11 @@
  *   or the note that a start is owed stands (`<data>/run/start-owed.json`, §9), one is started from the carried file
  *   (`jason runtime start`): in Demo as in Live, and on Put Back alike, since whoever asked for the stop starts a runtime
  *   again. A start that runs no routine pays the note alone (`payOwedStart`); the desktop never writes one.
+ * - **Never under a runtime of an earlier version** (`update-earlier-runtime.ts`), on macOS, where a new application dragged over
+ *   the old one leaves the old one's runtime running: before anything else of a start's run the person is asked to restart
+ *   it. Restart stops it and the run goes on with none up; anything else holds the whole set-up (`held`): neither the
+ *   routine nor the finishing step runs, nothing is recorded, put back runs nothing, and the next start asks again. A set-up
+ *   held is run in the open window once the runtime is this version's (`resume`).
  * - **The PATH it is told** is the login shell's own, as that shell printed it, or the empty value where it gave none, on
  *   macOS; never the desktop's, which adds places to it. Windows reads none.
  * - **Its report is shown as facts**: where a new terminal finds `jason`, only where the routine read it back as placed,
@@ -33,12 +38,14 @@
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import type { Cli, CliResult } from './cli.ts';
+import type { EarlierRuntimeDoor } from './update-earlier-runtime.ts';
 import { wrapperTarget } from './command-line.ts';
 import type { Logger } from './log.ts';
 import type { LinuxPackage } from './linux-package.ts';
 import { sameFinalFile, type JasonOnPath } from './path-command.ts';
 import { findOnPath } from './program-path.ts';
 import { hosts } from './providers-model.ts';
+import type { StopOutcome } from './own-runtime.ts';
 import { hostWords } from './roles-profile.ts';
 
 /**
@@ -214,9 +221,10 @@ export function runtimeDoor(cli: Cli, runFile: string, exists: (path: string) =>
 /**
  * What the desktop did for a runtime that answered before the routine, or was owed a start by the note, and did not answer
  * after it: started one, found one answering after its own start was refused (`answering`), or could not. `owed` where
- * none answered before and the note is what asked.
+ * none answered before and the note is what asked; `asked` where the person said to restart an earlier version's
+ * (`EarlierRuntimeDoor`), and it was stopped for that.
  */
-export type RuntimeAfter = { act: 'started'; owed?: true } | { act: 'answering'; owed?: true } | { act: 'not_started'; why: string; owed?: true };
+export type RuntimeAfter = ({ act: 'started' } | { act: 'answering' } | { act: 'not_started'; why: string }) & { owed?: true; asked?: true };
 
 /**
  * The start of a runtime from the carried file, read again before it is said to have failed: a start refused because a
@@ -310,6 +318,10 @@ export type SetupState =
     | { state: 'unoffered' }
     /** Offered, and nothing of a run of this version to show. */
     | { state: 'idle' }
+    /** The person is being asked to restart the runtime of an earlier version, before anything is run. */
+    | { state: 'asking'; runtime: string }
+    /** Not run, and not recorded, while that runtime runs on: until it is restarted, or the next start asks again. */
+    | { state: 'held'; runtime: string }
     /** `long` once it has run past `setupLongMs`. */
     | { state: 'running'; long?: boolean }
     /** `later` where the routine reported and the finishing step was left for the next start. */
@@ -354,6 +366,11 @@ export interface MachineSetupDeps {
     startOwed?: string;
     /** Whether a path is there; `existsSync` unless a test names another. */
     exists?(path: string): boolean;
+    /**
+     * The runtime of an earlier version a start finds under this application, and the question about it
+     * (`update-earlier-runtime.ts`), on macOS. Absent, no start looks and none is held.
+     */
+    earlier?: EarlierRuntimeDoor;
 }
 
 /**
@@ -405,26 +422,44 @@ export function finishingOf(result: CliResult): FinishingStep {
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** What stood before a start's run (`EarlierRuntimeDoor`): nothing, a restart the person asked for, or the hold. */
+type Before = 'clear' | 'restart' | 'held';
+
+/** Why a run was made: a start, the person's put back, Live's bringing up of a new installation, or a held one once the runtime was restarted. */
+type RunWhy = 'start' | 'put_back' | 'live' | 'restarted';
+
 export class MachineSetup {
     readonly #deps: MachineSetupDeps;
     #state: SetupState;
     #running: Promise<SetupState> | null = null;
     #atStart: Promise<void> | null = null;
     #afterLive: Promise<void> | null = null;
+    /** The look at an earlier runtime, its question and its stop: what a start does before its run. */
+    #before: Promise<Before> | null = null;
+    /** Up from the question's asking to its end, the stop included: a person's answer has no bound. */
+    #question: Promise<void> | null = null;
+    #resuming: Promise<boolean> | null = null;
     #changed: (() => void)[] = [];
 
     constructor(deps: MachineSetupDeps) {
         this.#deps = deps;
-        if (!deps.offered) {
-            this.#state = { state: 'unoffered' };
-        } else {
-            const kept = readSetupRecord(deps.record);
-            this.#state = recordHolds(kept, deps.version, deps.executable, deps.platform) && kept.report !== null ? { state: 'reported', report: kept.report } : { state: 'idle' };
-        }
+        this.#state = deps.offered ? this.#recorded() : { state: 'unoffered' };
+    }
+
+    /** What the record of an earlier run shows: its report where it stands for this version from this place. */
+    #recorded(): SetupState {
+        const { record, version, executable, platform } = this.#deps;
+        const kept = readSetupRecord(record);
+        return recordHolds(kept, version, executable, platform) && kept.report !== null ? { state: 'reported', report: kept.report } : { state: 'idle' };
     }
 
     get state(): SetupState {
         return this.#state;
+    }
+
+    /** Whether the set-up is held for a runtime of an earlier version (`EarlierRuntimeDoor`). */
+    get held(): boolean {
+        return this.#state.state === 'held';
     }
 
     get executable(): string {
@@ -443,18 +478,91 @@ export class MachineSetup {
     /**
      * The start's run: once a start, where it is offered and the record names another version than the one carried, or
      * another place than the one this application runs from, or none; that run pays the note that a start is owed after
-     * it. A start that runs no routine pays the note alone (`payOwedStart`), in Demo as in Live.
+     * it. A start that runs no routine pays the note alone (`payOwedStart`), in Demo as in Live. Where a runtime of an
+     * earlier version runs under this application, neither goes on before the person said to restart it, whatever the
+     * record says: an earlier candidate may have placed this version's packages under it already.
      */
     atStart(): Promise<void> {
         this.#atStart ??= (async () => {
-            const { offered, version, record, startOwed, runtime, log, executable, platform } = this.#deps;
-            if (offered && version !== null && !recordHolds(readSetupRecord(record), version, executable, platform)) {
-                await this.#run('start');
+            this.#before = this.#clearOfEarlier();
+            const before = await this.#before;
+            if (before === 'held') return;
+            if (this.#due()) {
+                await this.#run('start', before === 'restart');
                 return;
             }
-            if (startOwed !== undefined) await payOwedStart({ note: startOwed, exists: this.#exists, runtime, log });
+            const { startOwed, runtime, log } = this.#deps;
+            // The person said to restart it: one is started even where the CLI could write no note of it.
+            if (before === 'restart' && !(await runtime.answers().catch(() => false))) await startAgain(runtime);
+            else if (startOwed !== undefined) await payOwedStart({ note: startOwed, exists: this.#exists, runtime, log });
         })();
         return this.#atStart;
+    }
+
+    /** Whether a start owes the set-up: offered, and not recorded for this version from this place. */
+    #due(): boolean {
+        const { offered, version, record, executable, platform } = this.#deps;
+        return offered && version !== null && !recordHolds(readSetupRecord(record), version, executable, platform);
+    }
+
+    /**
+     * Whether a start may go on: at once where no runtime of an earlier version runs under this application (`clear`), and
+     * where one does, only once the person said to restart it and it stopped, or had been stopped or restarted by hand
+     * while they were asked (`restart`: a runtime is to run once the set-up ended). Anything else holds the set-up, and so
+     * does an earlier runtime of this application's that did not answer, about which nobody is asked.
+     */
+    async #clearOfEarlier(): Promise<Before> {
+        const { earlier, offered, version, log } = this.#deps;
+        if (earlier === undefined || !offered || version === null) return 'clear';
+        const look = await earlier.look().catch(() => null);
+        if (look?.kind === 'silent') {
+            log.warn('earlier_runtime_silent', { RuntimeVersion: look.runtime, BundleVersion: version });
+            this.#set({ state: 'held', runtime: look.runtime });
+            return 'held';
+        }
+        if (look?.kind !== 'earlier') return 'clear';
+        const { runtime } = look;
+        const shown = this.#state;
+        let over: () => void = () => undefined;
+        this.#question = new Promise((resolve) => (over = resolve));
+        this.#set({ state: 'asking', runtime });
+        try {
+            const answer = await earlier.ask(runtime).catch(() => 'unshown' as const);
+            log.info('earlier_runtime_asked', { RuntimeVersion: runtime, BundleVersion: version, Answer: answer });
+            if (answer === 'restart') {
+                const stopped = await earlier.stop().catch((): StopOutcome => ({ kind: 'failed', exit: -1 }));
+                if (stopped.kind !== 'failed' && stopped.kind !== 'unanswered') {
+                    this.#set(shown);
+                    return 'restart';
+                }
+                log.warn('earlier_runtime_kept', { Outcome: stopped.kind });
+                earlier.refused(stopped);
+            }
+            this.#set({ state: 'held', runtime });
+            return 'held';
+        } finally {
+            this.#question = null;
+            over();
+        }
+    }
+
+    /**
+     * The set-up that is held, run once the runtime is no longer the earlier one: restarted in a terminal, or gone and
+     * started again by the window. While that runtime runs on, or one does not answer, which may be it, nothing is run.
+     * True to the one call that ran it: the page it placed is to be loaded anew.
+     */
+    resume(): Promise<boolean> {
+        if (this.#resuming !== null) return this.#resuming.then(() => false);
+        this.#resuming = (async () => {
+            if (!this.held || (await this.#deps.earlier?.look().catch(() => null))?.kind !== 'clear') return false;
+            const due = this.#due();
+            if (due) await this.#run('restarted');
+            else this.#set(this.#recorded());
+            return due;
+        })().finally(() => {
+            this.#resuming = null;
+        });
+        return this.#resuming;
     }
 
     readonly #exists = (path: string): boolean => (this.#deps.exists ?? existsSync)(path);
@@ -471,11 +579,28 @@ export class MachineSetup {
 
     /**
      * Resolves once the run under way has ended (`ended`), the start's or a put back's, or once `boundMs` has passed with it
-     * still running (`running`), whichever is first; the run itself goes on either way.
+     * still running (`running`), whichever is first; the run itself goes on either way. While a person is being asked to
+     * restart an earlier runtime no bound runs: it begins again once they have answered.
      */
-    async settledWithin(boundMs: number): Promise<'ended' | 'running'> {
-        const run = this.#running ?? this.#atStart;
+    settledWithin(boundMs: number): Promise<'ended' | 'running'> {
+        return this.#endedWithin(this.#running ?? this.#atStart, boundMs);
+    }
+
+    /** The same for what a start does before its run: the look at an earlier runtime, and the question where it asks one. */
+    askedWithin(boundMs: number): Promise<'ended' | 'running'> {
+        return this.#endedWithin(this.#before, boundMs);
+    }
+
+    async #endedWithin(run: Promise<unknown> | null, boundMs: number): Promise<'ended' | 'running'> {
         if (run === null) return 'ended';
+        for (;;) {
+            const how = await this.#bounded(run, boundMs);
+            if (how === 'ended' || this.#question === null) return how;
+            await this.#question;
+        }
+    }
+
+    async #bounded(run: Promise<unknown>, boundMs: number): Promise<'ended' | 'running'> {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const bound = new Promise<'running'>((resolve) => {
             timer = setTimeout(() => resolve('running'), boundMs);
@@ -503,13 +628,13 @@ export class MachineSetup {
         return this.#afterLive;
     }
 
-    /** Put back, on the person's word: the routine run again, unless it is running already. */
+    /** Put back, on the person's word: the routine run again, unless it is running already, or held or asked about for an earlier runtime. */
     putBack(): Promise<SetupState> {
-        if (!this.#deps.offered || this.#deps.version === null) return Promise.resolve(this.#state);
+        if (!this.#deps.offered || this.#deps.version === null || this.held || this.#question !== null) return Promise.resolve(this.#state);
         return this.#run('put_back');
     }
 
-    #run(why: 'start' | 'put_back' | 'live'): Promise<SetupState> {
+    #run(why: RunWhy, restart = false): Promise<SetupState> {
         if (this.#running !== null) return this.#running;
         this.#set({ state: 'running' });
         // Said once, as taking long; the run is never ended for it.
@@ -520,7 +645,8 @@ export class MachineSetup {
         this.#running = (async (): Promise<SetupState> => {
             const { runtime, log } = this.#deps;
             // Whether a runtime answers on the data directory before the routine, which may stop it.
-            const before = await runtime.answers().catch(() => false);
+            // One the person said to restart, and that was stopped for it, is taken for one that answered.
+            const before = restart || (await runtime.answers().catch(() => false));
             let next: Extract<SetupState, { state: 'reported' | 'refused' | 'later' }>;
             try {
                 next = await this.#routine(why);
@@ -535,7 +661,7 @@ export class MachineSetup {
             if ((!before && !owed) || (await runtime.answers().catch(() => false))) return next;
             const after = await startAgain(runtime);
             log.info('machine_setup_runtime', { Why: why, Started: after.act !== 'not_started' });
-            return { ...next, runtimeAfter: owed ? { ...after, owed: true } : after };
+            return { ...next, runtimeAfter: { ...after, ...(owed ? { owed: true as const } : {}), ...(restart ? { asked: true as const } : {}) } };
         })().then((next) => {
             clearTimeout(long);
             this.#running = null;
@@ -550,7 +676,7 @@ export class MachineSetup {
      * as `later` runs no finishing step, which would meet the same lock; any other outcome runs it, so a carried update in
      * flight is finished at this start whatever the routine came to.
      */
-    async #routine(why: 'start' | 'put_back' | 'live'): Promise<Extract<SetupState, { state: 'reported' | 'refused' | 'later' }>> {
+    async #routine(why: RunWhy): Promise<Extract<SetupState, { state: 'reported' | 'refused' | 'later' }>> {
         const { cli, platform, log, record } = this.#deps;
         const version = this.#deps.version ?? '';
         let terminalPath: string | null = null;
@@ -735,8 +861,9 @@ export function reportLines(report: SetupReport): string[] {
 /** Pure: what became of a runtime that answered before the run and not after it, where the desktop started one or tried. */
 export function runtimeLines(after: RuntimeAfter | undefined, report: SetupReport | null): string[] {
     if (after === undefined) return [];
-    const stopped =
-        after.owed === true
+    const stopped = after.asked === true
+        ? 'The runtime of the earlier version was stopped, as you asked'
+        : after.owed === true
             ? 'A runtime was stopped for an install or an update and was owed a start'
             : report?.runtime === 'stopped'
               ? 'The set-up stopped the runtime of the older command-line install'
@@ -751,6 +878,11 @@ export function laterLine(why: string): string {
     return `Left for the next start, since another jason holds the update: ${why}`;
 }
 
+/** What the item says of a set-up held for a runtime of an earlier version. */
+export function heldLine(runtime: string): string {
+    return `The set-up of this version waits: Jason’s runtime is still ${runtime.split('+')[0]}. Restarting it runs the set-up.`;
+}
+
 /** Pure: the Command Line submenu on macOS and Windows: the executable, where the set-up stands, and put back. */
 export function setupMenuOf(state: SetupState, executable: string): { lines: string[]; acts: { label: string; act: 'put_back' }[] } {
     const lines = [`The jason executable: ${executable}`];
@@ -760,6 +892,10 @@ export function setupMenuOf(state: SetupState, executable: string): { lines: str
             return { lines: [...lines, 'A development build sets nothing up: its jason is the checkout’s.'], acts: [] };
         case 'running':
             return { lines: [...lines, state.long === true ? takingLongSentence : settingUpSentence], acts: [] };
+        // Nothing is offered while the runtime is the earlier one: put back would place this version's packages under it.
+        case 'asking':
+        case 'held':
+            return { lines: [...lines, heldLine(state.runtime)], acts: [] };
         case 'idle':
             return { lines: [...lines, 'No set-up of this version is recorded.'], acts: putBack };
         case 'refused':

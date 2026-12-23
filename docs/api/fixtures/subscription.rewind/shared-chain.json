@@ -1,0 +1,26 @@
+{
+  "operation": "subscription.rewind",
+  "case": "shared-chain",
+  "request": {
+    "kind": "suppression_added",
+    "since": "2026-10-01T00:00:00Z",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "kind": "suppression_added",
+    "chain": [
+      "hubspot",
+      "journal-forwarder"
+    ],
+    "cursor": null,
+    "head": "jrn_1",
+    "lag": 1,
+    "waiting_on": [],
+    "in_flight": null,
+    "rest_until": null
+  }
+}

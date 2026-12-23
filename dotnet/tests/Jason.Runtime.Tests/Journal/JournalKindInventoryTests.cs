@@ -50,12 +50,16 @@ public sealed class JournalKindInventoryTests
         [JournalKinds.ProviderBlocked] = "provider identifiers",
         [JournalKinds.ExternalEffectReported] = "the effect, tool and operation a report names",
         [JournalKinds.NotificationSent] = "the failure text and receipts notification channels reported",
+        [JournalKinds.NotificationTested] = "the failure text and receipts notification channels reported",
     };
 
     /// <summary>
     /// The kinds whose entries hold only metadata: ids, counts, statuses, attempt numbers, moments, codes, sizes and
     /// hashes, the names of fields that changed, the names of roles, profiles and plugins, the keys of named
-    /// preferences — whose values the chronicle never holds — and a setting's path with whether a channel was on.
+    /// preferences — whose values the chronicle never holds — and a setting's path with whether a channel was on, or with the
+    /// names of a notification binding's properties and never their values; and the keys of plugin settings, each a
+    /// manifest's own word for a setting it declares, with whether it holds a value and whether a destination shaped the
+    /// key written — never the value, its size or its hash, and never a key a destination shaped, which holds a person's text.
     /// </summary>
     /// <remarks>
     /// <c>external_id_origin</c> is keyed like the pin it follows, by plugin and kind, and its value is one of two words,
@@ -106,7 +110,9 @@ public sealed class JournalKindInventoryTests
         JournalKinds.ProfileEnabled,
         JournalKinds.DefaultProfileUpdated,
         JournalKinds.NotificationChannelUpdated,
+        JournalKinds.NotificationChannelNamed,
         JournalKinds.PluginsReloaded,
+        JournalKinds.PluginConfigUpdated,
         JournalKinds.ExternalIdOrigin,
         JournalKinds.DecisionRaised,
         JournalKinds.DecisionCancelled,

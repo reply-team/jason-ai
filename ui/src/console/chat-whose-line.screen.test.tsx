@@ -13,10 +13,12 @@ import { bringForward, shown, shownPane } from '../test/area';
 import { styleOf } from '../test/stylesheet';
 import * as consoleCampaigns from './campaigns';
 import { Console } from './console';
-import { chats, conversations, feedId } from './state';
+import { startChat } from './chat';
+import { chats, conversations, feedId, here } from './state';
 
 // A chat that belongs to no agent says so on one standing line at the top of its panel, "Chat · no agent", before its
-// first message and after it. An agent's chat carries no such line, since its header already names the agent, and the
+// first message and after it; one begun from the Plugins page to find a plugin says that instead, "Chat · finding a
+// plugin", also when it is read back from the desktop's record. An agent's chat carries no such line, since its header already names the agent, and the
 // Feed carries none.
 
 function renderConsole(where: Mode = 'live', desktop: StubDesktop = chatDesktop()): StubDesktop {
@@ -100,6 +102,49 @@ describe('the line that says whose chat it is', () => {
         flush(() => desktop.emit(id, { kind: 'done', error: null }));
         await waitFor(() => expect(chats.value[id]?.running).toBe(false));
         expect(lineText()).toBe('Chat · no agent');
+    });
+
+    it('says "Chat · finding a plugin" on a chat the Plugins page began, before its first message and after it', async () => {
+        const desktop = renderConsole('live', chatDesktop());
+        await screen.findByRole('heading', { name: 'Who do you want to reach?' });
+        await flush(async () => {
+            here().dock.showChat((await startChat(undefined, 'plugin'))!);
+        });
+        await waitFor(() => expect(lineText()).toBe('Chat · finding a plugin'));
+        const id = await send(desktop, 'Can Jason post to our Mattermost?');
+        flush(() => desktop.emit(id, { kind: 'done', error: null }));
+        await waitFor(() => expect(chats.value[id]?.running).toBe(false));
+        expect(lineText()).toBe('Chat · finding a plugin');
+    });
+
+    it('says a plain chat and one begun to find a plugin each by its own line when they are read back from the record', async () => {
+        const desktop = chatDesktop();
+        const entries = [{ kind: 'user' as const, text: 'The kept words' }];
+        desktop.keep({ id: 'conv_01JDKEPT0000000000000000P1', title: 'Mattermost', forPlugin: true, entries });
+        desktop.keep({ id: 'conv_01JDKEPT0000000000000000P2', title: 'Replies', entries });
+        renderConsole('live', desktop);
+        await screen.findByRole('heading', { name: 'Who do you want to reach?' });
+        fireEvent.click(await waitFor(() => side().getByRole('button', { name: 'Mattermost' })));
+        expect(await screen.findByText('The kept words')).toBeTruthy();
+        await waitFor(() => expect(lineText()).toBe('Chat · finding a plugin'));
+        fireEvent.click(side().getByRole('button', { name: 'Replies' }));
+        await waitFor(() => expect(lineText()).toBe('Chat · no agent'));
+    });
+
+    it('draws no line on a chat begun to find a plugin once it is a campaign’s, which its header names', async () => {
+        const desktop = renderConsole('live', chatDesktop());
+        await screen.findByRole('heading', { name: 'Who do you want to reach?' });
+        await flush(async () => {
+            here().dock.showChat((await startChat(undefined, 'plugin'))!);
+        });
+        const id = await send(desktop, 'Make an agent for spring instead');
+        expect(lineText()).toBe('Chat · finding a plugin');
+        flush(() => {
+            desktop.emit(id, { kind: 'attached', campaignId: 'cmp_1', title: 'Spring' });
+            desktop.emit(id, { kind: 'done', error: null });
+        });
+        await waitFor(() => expect(document.querySelector('.agent-head')?.textContent).toContain('Spring'));
+        expect(line()).toBeNull();
     });
 
     it('draws no line on an agent’s chat, whose header names it, before its first message or after it', async () => {

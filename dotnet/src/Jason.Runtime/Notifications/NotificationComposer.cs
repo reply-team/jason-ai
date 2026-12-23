@@ -322,6 +322,12 @@ public static class NotificationComposer
 public sealed record NotificationMessage(string Title, string Summary, string Look, int Approvals, int Decisions, int ProtectiveFailures = 0, int EventGaps = 0, int Blocks = 0, string? Item = null, int Held = 0, int Bounces = 0, int Replies = 0)
 {
     public string Text => $"{Summary} {Look}";
+
+    /// <summary>
+    /// Whether a click on it has something to open: every notification's does, and a person's test of a channel's does
+    /// not, so a toast that waits for its click is never held for a test.
+    /// </summary>
+    public bool Opens { get; init; } = true;
 }
 
 /// <summary>

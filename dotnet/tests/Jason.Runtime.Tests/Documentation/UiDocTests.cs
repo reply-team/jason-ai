@@ -28,6 +28,22 @@ public class UiDocTests
     [InlineData("the runtime takes only the route's half of the claim, the plugin is loaded and available, it performs the operation, and the route's binding passes its checks, and skips the rest of it, and with it the attempt, provenance, the journal, pins, approval and retry; it has no bound of its own, running outside the handler pool `Dispatcher:MaxParallel` sizes, one child each.")]
     public void The_page_names_it(string text) => Assert.Contains(text, Page(), StringComparison.Ordinal);
 
+    /// <summary>
+    /// Jason Desktop's window is paired again once every token is revoked by Reload, by a runtime that came back, or by a
+    /// new start. On the same port the link differs from the page the window shows only after its #, so nothing is loaded:
+    /// the page takes the ticket from its changed address (<c>Session.follow</c> in <c>ui/src/api/session.ts</c>).
+    /// </summary>
+    [Fact]
+    public void The_page_says_what_pairs_a_window_unpaired_by_revoke_all_again()
+    {
+        var page = Page();
+
+        Assert.Contains("until the desktop pairs it again: at **Reload** (Ctrl+R; on a Mac, Cmd+R or the View menu), once the runtime has restarted, or at its next start", page, StringComparison.Ordinal);
+        Assert.Contains("Paired again before it has said that it is not paired, the window keeps the page shown and everything typed.", page, StringComparison.Ordinal);
+        Assert.Contains("a form not saved and an open dialog are gone", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("does not pair it", page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_page_prints_the_numbers_and_names_from_the_code()
     {

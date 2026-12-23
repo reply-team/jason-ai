@@ -34,8 +34,6 @@ export const templates = {
     program_exited: '{Program} {Verb} exited {Exit} after {ElapsedMs} ms',
     settings_refused: 'The settings file at {Path} could not be read as JSON; nothing was written to it',
     settings_layout_refused: 'A Connect card wrote nothing: the data directory’s layout was refused with {Code}',
-    plugin_configured: 'Plugin {PluginId} was configured; token {TokenChanged}, target {TargetChanged}, server {ServerChanged}; jason plugin reload exited {Exit}; valid {Valid}',
-    plugin_disconnected: 'Plugin {PluginId} was disconnected; settings file written {Written}; jason plugin reload exited {Exit}; valid {Valid}',
     provider_key_stored: 'The key of provider {ProviderId} was stored',
     provider_key_removed: 'The key of provider {ProviderId} was removed',
     reply_connected: 'Reply sign-in by {Method} exited {Exit}; the Reply CLI cleared a team pin the sign-in cannot use: {ClearedPin}',
@@ -64,7 +62,7 @@ export const templates = {
     attention_notified: 'A notification said that {Approvals} approvals and {Questions} questions wait on the person',
     // The restart re-pair.
     runtime_gone: 'The run file names no runtime; the window waits for one',
-    window_repaired: 'The runtime moved from {From} to {Origin}; the window was paired again and reloaded',
+    window_repaired: 'The runtime moved from {From} to {Origin}; the window was paired again',
     repair_failed: 'Pairing the window again at {Origin} failed: jason ui pair exited {Exit}',
     // The login items.
     login_item_set: 'Open Jason at login was set to {On} on {Platform}',
@@ -81,6 +79,10 @@ export const templates = {
     machine_setup_later: 'jason install ran at {Why} and found the update lock held; it is run again at the next start',
     machine_setup_unrecorded: 'The record that jason install ran for {Version} could not be written',
     machine_setup_runtime: 'A runtime answered before jason install ran at {Why}, or a start was owed, and none after it; one was started again {Started}',
+    // The earlier version's runtime a start on macOS finds running under a new application (update-earlier-runtime.ts).
+    earlier_runtime_asked: 'The runtime is still {RuntimeVersion} under the application {BundleVersion}; the person was asked to restart it: {Answer}',
+    earlier_runtime_silent: 'The run file names a runtime {RuntimeVersion} of this application, {BundleVersion}, that did not answer; nobody was asked, and the set-up is held',
+    earlier_runtime_kept: 'The earlier runtime was to be restarted and did not stop: {Outcome}; the set-up is held',
     // The note that a start is owed (docs/release-and-update.md §9), paid at a start where the set-up did not run.
     start_owed_paid: 'A start was owed and no runtime answered; one was started from the carried jason {Started}',
     // The carried jason.exe put back from the updater's store at a start (docs/release-and-update.md §7).

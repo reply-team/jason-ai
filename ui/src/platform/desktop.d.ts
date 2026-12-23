@@ -227,6 +227,12 @@ export interface DesktopConversation {
      * (`chat.createAgent`): while it is empty, its chat asks Start's question. Absent from an earlier desktop.
      */
     madeAtClick?: true;
+    /**
+     * Present, and true, for a conversation about no campaign begun from the Plugins page (`chat.create` with the word
+     * `plugin`), which the desktop's header says was begun to find a plugin: while it is empty, its chat draws the line that
+     * asks what the person wants Jason to work with. Absent from an earlier desktop.
+     */
+    forPlugin?: true;
 }
 
 /** What `chat.createAgent` answers: the agent's conversation, kept, and its campaign as the runtime made it. */
@@ -794,34 +800,120 @@ export interface DesktopReplyDone {
 }
 
 /**
- * A plugin the release carries that the desktop can configure: the three notification channels (slack, telegram, ntfy)
- * and the journal forwarder. The desktop knows these four from a table of its own and reads no manifest.
+ * A refusal as the jason CLI prints it on standard output, the Runtime API's own envelope: a code to branch on, a sentence
+ * to show, and the field problems where there are some.
  */
-export interface DesktopPlugin {
+export interface DesktopCliRefusal {
+    error: DesktopCliError;
+}
+
+export interface DesktopCliError {
+    code: string;
+    message: string;
+    retryable: boolean;
+    details?: { field: string; code: string; message: string }[];
+}
+
+/** Whether the runtime loaded what a package verb left: it did, it kept the plugins it had, or none answered. */
+export type DesktopPluginLoad = 'activated' | 'rejected' | 'at_next_start';
+
+/**
+ * What `jason plugin install <id>` printed. After a reload that answered, the plugin as the runtime answered it (its
+ * status, problems and capabilities, as `plugin.list` gives them) and the settings file a grant is written to; with no
+ * runtime answering, none of them. `error` is the runtime's refusal of the reload, where it refused.
+ */
+export interface DesktopPluginInstalled {
     id: string;
-    label: string;
+    version: string;
+    directory: string;
+    digest: string;
+    files: number;
+    placed: 'new' | 'replaced' | 'already_in_place';
+    load: DesktopPluginLoad;
+    error?: DesktopCliError;
+    status?: 'valid' | 'unavailable';
+    problems?: { code: string; path: string; message: string }[];
+    capabilities?: Record<string, unknown>;
+    settings_file?: string;
+}
+
+/** What `jason plugin update [<id>]` printed: each package it looked at, and the reload where one was replaced. */
+export interface DesktopPluginsUpdated {
+    release: string;
+    plugins: {
+        id: string;
+        installed: string | null;
+        published: string;
+        state: 'updated' | 'current' | 'left' | 'failed';
+        reason: string | null;
+    }[];
+    load?: DesktopPluginLoad;
+    error?: DesktopCliError;
+}
+
+/**
+ * What `jason plugin remove <id>` printed. `settings_kept` names, by key and never by value, what the settings file
+ * still holds for the id; `routes` and `refused_packages` what kept a refused reload from going without it; `left_at`
+ * where the package is when it is neither deleted nor back in its place.
+ */
+export interface DesktopPluginRemoved {
+    id: string;
+    directory: string;
+    removed: boolean;
+    load: DesktopPluginLoad;
+    error?: DesktopCliError;
+    routes?: string[];
+    settings_kept?: string[];
+    settings_file?: string;
+    refused_packages?: string[];
+    left_at?: string;
+}
+
+/** A catalog entry's state: `ready` has a package; `coming_soon` is planned and not installable. */
+export type DesktopCatalogState = 'ready' | 'coming_soon' | 'not_installable';
+
+/** What `jason plugin search` printed with no words: every entry of the plugin store's catalog, brief. */
+export interface DesktopPluginCatalog {
+    catalog: string;
+    generated_at: string | null;
+    plugins: { id: string; name: string; state: DesktopCatalogState; kind: string; tags: string[] }[];
+    /** How many entries of the file were no entry this Jason reads, and were left out. */
+    skipped: number;
+}
+
+/**
+ * What `jason plugin info <id>` printed: one entry of the catalog. On an entry that is not ready a package's fields
+ * (version, digest, licence, stars) are null; `install_command` is set only for a ready entry of Jason's own.
+ */
+export interface DesktopPluginInfo {
+    catalog: string;
+    id: string;
+    name: string;
     description: string;
-    /**
-     * The one value `configurePlugin`'s `target` sets, by the key the plugin reads it under: slack `channel`, telegram
-     * `chat` and ntfy `topic` in its notification binding, the forwarder's `url` in its configuration. `label` names
-     * the field.
-     */
-    target: { key: 'channel' | 'chat' | 'topic' | 'url'; label: string };
-    /** What the token is called on the plugin's side, for the field's label; null where the desktop sets no token. */
-    tokenLabel: string | null;
-    /** The label of the server field for the one plugin that takes a server of its own (ntfy); null for the others. */
-    serverLabel: string | null;
-    /** A sentence for under the fields: what the desktop does not set for this plugin, and where that is set instead. */
-    note: string | null;
-    /** Whether the settings file holds the desktop's keys for this plugin. Neither the token nor the target comes back. */
-    configured: boolean;
-    /**
-     * What the runtime answered for the plugin when it last read its plugins: whether its package and configuration
-     * are valid, and how many grants it holds. Null while the runtime is not running or does not list the plugin.
-     */
-    runtime: { valid: boolean; grants: number } | null;
-    /** Whether the plugin's notification binding is in the settings file; null for the forwarder, which has none. */
-    binding: boolean | null;
+    state: DesktopCatalogState;
+    kind: string;
+    author: string | null;
+    source_type: string | null;
+    category: string | null;
+    tags: string[];
+    version: string | null;
+    digest: string | null;
+    license: string | null;
+    stars: number | null;
+    repo: string | null;
+    path: string | null;
+    url: string | null;
+    operations: string[];
+    capabilities: {
+        http: string[];
+        http_any_granted_host: boolean;
+        exec: string[];
+        env: string[];
+        api: string[];
+        files: boolean;
+        subscriptions: string[];
+    } | null;
+    install_command: string | null;
 }
 
 /** `setup.status()`: what the Connect cards show. */
@@ -836,18 +928,17 @@ export interface DesktopSetup {
     /** The version of the release the desktop carries. */
     bundleVersion: string;
     /**
-     * When the runtime's version is not the bundle's, the desktop's sentence saying so, which names `jason update` as
-     * the way to bring them together; null otherwise.
+     * When the runtime's version is not the bundle's, the desktop's sentence saying so, which names the way to bring
+     * them together; null otherwise.
      */
     versionsDiffer: string | null;
-    /** The plugins the release carries that the desktop can configure. */
-    plugins: DesktopPlugin[];
     /**
-     * Why the settings file could not be read, in the words of the desktop's parse or of the runtime's reload
-     * (`settings_file_unreadable`); null when it could. While it cannot, no plugin is configured from here: the person
-     * edits the file by hand and presses Reload.
+     * Always empty: sent for a page of an earlier version, which drew its plugin cards from it. This page reads the
+     * plugins from the runtime.
      */
-    settingsRefused: string | null;
+    plugins: [];
+    /** Always null: sent for a page of an earlier version, which read it inside those cards. */
+    settingsRefused: null;
 }
 
 /**
@@ -1057,10 +1148,17 @@ export interface JasonDesktop {
         /**
          * A conversation to start in: with a campaign, that campaign's own conversation, found or made with its name;
          * without one, a new chat about no campaign: with `begun` the word `start`, one begun from Start's box, which its
-         * header says is where a campaign is set up; without it, the Chats plus's plain chat about no agent. A
-         * conversation newly made is in Full access, its `mode` saying so in this answer.
+         * header says is where a campaign is set up; with the word `plugin`, one begun from the Plugins page, which its
+         * header says was begun to find a plugin, and which only a desktop whose `begins` names that word takes; without
+         * it, the Chats plus's plain chat about no agent. A desktop drops a word it does not take and makes that plain chat.
+         * A conversation newly made is in Full access, its `mode` saying so in this answer.
          */
-        create(campaignId?: string, begun?: 'start'): Promise<DesktopConversation | DesktopRefusal>;
+        create(campaignId?: string, begun?: 'start' | 'plugin'): Promise<DesktopConversation | DesktopRefusal>;
+        /**
+         * The words of beginning `create` takes, in the order they were added. A desktop of an earlier version has no such member
+         * and takes `start` alone, so the page offers a chat begun elsewhere only where this lists its word.
+         */
+        begins: readonly ('start' | 'plugin')[];
         /**
          * New GTM agent's click: the desktop makes a campaign in the default project, "New agent N" after the highest
          * number such a name carries, archived agents included, under the key `clickId` gives it, and its conversation,
@@ -1158,38 +1256,30 @@ export interface JasonDesktop {
          */
         useProgram(programId: string): Promise<void>;
         /**
-         * Configures one of `status().plugins` in one edit of the settings file. It writes `Plugins:Config:<id>` (the
-         * token where the plugin reads one from there; the forwarder's `url` from `target`), `Plugins:Grants:<id>:Http`,
-         * and for the three notification plugins `Notifications:Plugins:<id>:Binding` with `target` under the plugin's
-         * own key. Every key the desktop does not own is kept and the file is written whole beside itself and renamed
-         * over; a file the desktop cannot parse is refused, never overwritten.
+         * The Plugins page's acts on packages and its reads of the plugin store's catalog. Each runs one verb of the jason
+         * the desktop carries, with a file and its arguments and never through a shell, and answers the JSON that verb
+         * printed, a body or the envelope of its refusal, whatever it exited with: the page reads `error` and `load` to
+         * know how it ended. A run that printed no JSON object (a jason that could not be started, say) rejects with what
+         * it said. An id that is not a plain plugin id (a lowercase letter, then 1 to 63 lowercase letters, digits or
+         * dashes) rejects before anything runs.
          *
-         * A value absent keeps what the file holds; an empty one removes it: `token: ""` removes the token key and
-         * `server: ""` the binding's server, putting the grant back to `["*"]`. `target: ""` is refused, since every
-         * plugin's binding requires its target. `server` is ntfy's alone (the plugin whose `serverLabel` is set; any
-         * other is refused as validation), checked before anything is written against the binding's own pattern and
-         * the host rule, `https`, or `http` only to localhost, 127.0.0.1 or ::1; it goes into the binding beside the
-         * topic, and the grant becomes the URL's host, with its port when that is not the scheme's default.
-         *
-         * Then the runtime reads its plugins again and the desktop reads them back. With no values at all the call
-         * opens the file for nothing and only does that, which is what Reload is; a refusal the reload answers is what
-         * `status().settingsRefused` then says. `status()` says what the runtime answered, which is "configured", never
-         * that anything was delivered. No token ever comes back.
+         * `installPlugin` runs `jason plugin install <id>`, from the release feed the desktop's settings name: only a
+         * package the release publishes is placed, and the CLI refuses any other id as `plugin_not_published`. Placing
+         * one writes no setting and grants nothing.
          */
-        configurePlugin(
-            pluginId: string,
-            settings: { token?: string; target?: string; server?: string },
-        ): Promise<void>;
+        installPlugin(pluginId: string): Promise<DesktopPluginInstalled | DesktopCliRefusal>;
+        /** `jason plugin update`: with no id, every package placed here that the release publishes; with one, that one. */
+        updatePlugins(pluginId?: string): Promise<DesktopPluginsUpdated | DesktopCliRefusal>;
+        /** `jason plugin remove <id>`: its grants, configuration and notification entry stay in the settings file. */
+        removePlugin(pluginId: string): Promise<DesktopPluginRemoved | DesktopCliRefusal>;
         /**
-         * Disconnects one of the three notification plugins (slack, telegram, ntfy; the journal forwarder and any other
-         * id are refused), so that it is no longer a channel that is on: `Plugins:Config:<id>` and the entry under
-         * `Notifications:Plugins:<id>` are removed whole, except that an entry whose `Enabled` is false keeps it and loses
-         * only its `Binding`, and a section left empty is dropped. Its grant, `Plugins:Grants:<id>`, stays, except the
-         * Http grant derived from a server of the plugin's own, which goes with the server; every other key and its
-         * package stay. Then the runtime reads its plugins again, as after `configurePlugin`; a settings file the desktop
-         * cannot parse or keep is refused, never overwritten.
+         * The acts on packages wait for one another and for every other change of the setup, and `onChanged` is told
+         * after each. The two reads change nothing and tell nothing: `pluginCatalog` is `jason plugin search` with no
+         * words, the whole catalog, and `pluginInfo` is `jason plugin info <id>`. Offline, each answers the CLI's
+         * `plugin_catalog_unreachable`.
          */
-        disconnectPlugin(pluginId: string): Promise<void>;
+        pluginCatalog(): Promise<DesktopPluginCatalog | DesktopCliRefusal>;
+        pluginInfo(pluginId: string): Promise<DesktopPluginInfo | DesktopCliRefusal>;
         /**
          * Connects a new sender by a link the Reply CLI makes, which the desktop opens in the person's browser: a
          * LinkedIn account under `name` (one line, 1 to 100 characters), a mailbox for its `provider`. `copy` asks the

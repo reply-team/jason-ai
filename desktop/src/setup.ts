@@ -67,6 +67,7 @@ import { usableAccount, type AccountsLook } from './chat-header.ts';
 import { AgentFolderUnowned } from './chat-agent-folder.ts';
 import { offeredModels, type KeptLists, type ModelOffer } from './chat-models.ts';
 import type { Cli, CliResult } from './cli.ts';
+import { packagesHeldAnswer } from './update-earlier-runtime.ts';
 import { feedArguments } from './installation.ts';
 import type { Logger } from './log.ts';
 import { compareVersions, floorSentence, printedVersion, versionLimitMs } from './host-version.ts';
@@ -128,29 +129,21 @@ import {
 } from './reply-cli-account.ts';
 import type { DesktopSettings, RolesMark } from './settings.ts';
 import {
-    bundledPlugin,
-    bundledPlugins,
-    hasBinding,
-    isConfigured,
     parseInstallationSettings,
     parseReplySenders,
+    pluginIdOf,
     readReplyAuth,
     readReplyChannel,
     type ReplyAuth,
     replyChannels,
     type ReplyChannel,
-    pluginRuntimes,
     programInstalls,
     replyMinimumVersion,
     replyPlacement,
     Refused,
     versionAtLeast,
     versionIn,
-    withPluginConfigured,
-    withPluginDisconnected,
     withReplyGranted,
-    type PluginRuntime,
-    type PluginValues,
     type ReplySender,
 } from './setup-model.ts';
 import { npmLine, readUpdateSwitch, replyAtWork, runtimeReplyVersion, startUpdateSentences, versionUnsaid } from './reply-update.ts';
@@ -442,19 +435,6 @@ export interface ReplyDone {
 
 export type { ReplyRefusal } from './reply-senders.ts';
 
-export interface PluginState {
-    id: string;
-    label: string;
-    description: string;
-    target: { key: 'channel' | 'chat' | 'topic' | 'url'; label: string };
-    tokenLabel: string | null;
-    serverLabel: string | null;
-    note: string | null;
-    configured: boolean;
-    runtime: PluginRuntime | null;
-    binding: boolean | null;
-}
-
 export interface SetupState {
     hosts: HostState[];
     reply: ReplyState;
@@ -464,18 +444,19 @@ export interface SetupState {
     bundleVersion: string;
     /**
      * When the runtime is another version than the one the desktop carries, the sentence that says so and names the way
-     * to one version: Check for Updates when the runtime runs from the jason the desktop carries, which `jason update`
-     * refuses to change, and `jason update` when it is another installation's; on the deb the restart item or `jason
-     * runtime restart`, or the system's update where this desktop is behind; null when they are one version or no runtime
-     * answers.
+     * to one version: Check for Updates when the runtime is newer than this desktop; when it is older, `jason runtime
+     * restart` where it runs from the jason the desktop carries, and `jason update` where it is another installation's; on
+     * the deb and on macOS the restart item too, and on the deb the system's update where this desktop is behind; null when
+     * they are one version or no runtime answers.
      */
     versionsDiffer: string | null;
-    plugins: PluginState[];
     /**
-     * Why the settings file could not be read, in the words of the desktop's parse or of the runtime's last reload
-     * (`settings_file_unreadable`); null when it could.
+     * Always empty, for a page of an earlier version, which drew its plugin cards from it unguarded: this desktop serves
+     * one where its first start left that UI in place. The Plugins page reads the plugins from the runtime instead.
      */
-    settingsRefused: string | null;
+    plugins: [];
+    /** Always null, nothing refused, for the same page, which read it inside those cards alone. */
+    settingsRefused: null;
 }
 
 export interface SetupDeps {
@@ -492,6 +473,13 @@ export interface SetupDeps {
     updateKey?(): string | null;
     /** Whether this is the deb, which the system updates and which has no update item of its own; absent, it is not. */
     deb?: boolean;
+    /** Whether the update item offers the restart that brings this application's own earlier runtime up: the deb's, and on macOS; absent, as `deb` says. */
+    restarts?: boolean;
+    /**
+     * The version whose update waits for that restart on macOS (`runtimeBehind`), or null: while it stands no plugin package
+     * is placed, since the earlier runtime may refuse it and the plugin would fail. Absent, nothing waits.
+     */
+    packagesHeld?(): string | null;
     settings(): DesktopSettings;
     /**
      * Writes the desktop's own settings whole, and holds them as `settings()` answers from then on: the mark of a profile
@@ -603,11 +591,28 @@ export function writeAtomically(file: string, text: string): void {
     }
 }
 
-/** What the page adds to `settingsRefused`, and what a refusal thrown for the same file ends with. */
-const editByHand = 'Edit it by hand, then press Reload.';
+/** What a refusal thrown for a settings file the desktop cannot keep ends with. */
+const editByHand = 'Edit it by hand, then press Reload on the Plugins page.';
 
 function words(result: RunResult, otherwise: string): string {
     return (result.stderr.trim() || result.stdout.trim() || otherwise).slice(-1000);
+}
+
+/**
+ * What a verb of the CLI printed, where it printed one JSON object: its body, or its envelope of a refusal, whatever it
+ * exited with, since a body (a reload refused after a package was placed, say) says more than the exit. Anything else (a
+ * usage error, a start that failed, a body that is no object) is refused with what the CLI said, or that `verb` did not
+ * answer.
+ */
+function cliAnswer(result: CliResult, verb: string): Record<string, unknown> {
+    const printed = result.stdout.trim();
+    try {
+        const value: unknown = JSON.parse(printed);
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+    } catch {
+        // Said below.
+    }
+    throw new Refused(words(result, `${verb} did not answer.`));
 }
 
 /**
@@ -659,14 +664,14 @@ export function settingsUnreadable(stdout: string): string | null {
 }
 
 /**
- * Pure: what the system screen says when the runtime and the desktop are two versions. A runtime that runs from the jason
- * the desktop carries is brought to one version by the desktop's own update, since `jason update` refuses to change a
- * carried file; another installation's runtime older than this desktop by `jason update`; and one newer than this desktop
- * by the desktop's own update too, since it is this desktop that is behind, and updating the other installation brings
- * nothing. The deb (`deb`) has no such update of its own: the system updates it, and this application's own runtime of an
- * older build is brought up by the restart the start offers (`packageMovedTo`), or the CLI's.
+ * Pure: what the system screen says when the runtime and the desktop are two versions. A runtime newer than this desktop,
+ * whosever it is, is met by the desktop's own update, since it is this desktop that is behind. An older one that runs from
+ * the jason the desktop carries is the old build still running behind a file already replaced, as when Jason is dragged
+ * from its disk image over the old one: no update is left to find, and `jason runtime restart` starts the new build, beside
+ * the update item's restart where the start offers it (`restarts`: on the deb and on macOS, `runtimeBehind`). Another
+ * installation's older one is brought up by `jason update`. The deb (`deb`) has no update of its own: the system updates it.
  */
-export function versionsDifferSentence(runtimeVersion: string | null, bundleVersion: string, ours: boolean, key: string | null, deb = false): string | null {
+export function versionsDifferSentence(runtimeVersion: string | null, bundleVersion: string, ours: boolean, key: string | null, deb = false, restarts = deb): string | null {
     // A build after a plus names the commit, not another version.
     const bare = (version: string) => version.split('+')[0];
     if (runtimeVersion === null || bare(runtimeVersion) === bare(bundleVersion)) return null;
@@ -676,9 +681,9 @@ export function versionsDifferSentence(runtimeVersion: string | null, bundleVers
     // that shows no tray leaves as the one way in; the key only where the item can act (`updateKeyWords`).
     const menus = "in the desktop's Jason menu, or in the menu of its icon in the tray";
     if (deb && desktopBehind) return `${said} Update Jason Desktop through your system, with Software Updater or \`sudo apt update && sudo apt upgrade\` in a terminal, to bring them to one version.`;
-    if (deb && ours) return `${said} Choose Restart Jason and Its Runtime to Finish the Update to ${bundleVersion} ${menus}, or run \`jason runtime restart\`, to bring them to one version.`;
+    if (restarts && ours && !desktopBehind) return `${said} Choose Restart Jason and Its Runtime to Finish the Update to ${bundleVersion} ${menus}, or run \`jason runtime restart\`, to bring them to one version.`;
     const menu = `Choose Check for Updates… ${menus}`;
-    const way = ours || desktopBehind ? (key === null ? menu : `${menu}, or press ${key},`) : 'Run `jason update`';
+    const way = desktopBehind ? (key === null ? menu : `${menu}, or press ${key},`) : ours ? 'Run `jason runtime restart`' : 'Run `jason update`';
     return `${said} ${way} to bring them to one version.`;
 }
 
@@ -872,7 +877,10 @@ export class Setup {
      * below the floor of Full access.
      */
     async #claude(): Promise<{ version: string | null; belowFloor: string | null; fullAccess: string | null }> {
-        const version = printedVersion(await this.#run('claude', '--version', ['--version'], { timeoutMs: versionLimitMs }));
+        // A Claude Code the system throws on starting has no version either, and takes nothing else off the listing: on
+        // Windows an `.exe` that is no program image, which its npm package leaves where npm ran no install script.
+        const said = await this.#run('claude', '--version', ['--version'], { timeoutMs: versionLimitMs }).catch(() => null);
+        const version = said === null ? null : printedVersion(said);
         return { version, belowFloor: floorSentence(version), fullAccess: fullAccessSentence(version) };
     }
 
@@ -978,14 +986,6 @@ export class Setup {
             return { window: steps(false), tab: steps(true) };
         };
 
-        let settings: unknown = {};
-        let settingsRefused = this.#reloadRefusal;
-        try {
-            settings = parseInstallationSettings(readText(dataLayout(this.#deps.paths.data).userSettingsFile));
-        } catch (error) {
-            settings = {};
-            settingsRefused = (error as Error).message;
-        }
         const roles = await this.#rolesDefault();
 
         const programHosts: HostState[] = [];
@@ -1032,9 +1032,8 @@ export class Setup {
             ...(stored.has('codex-api-key') ? ['codex-api-key'] : []),
         ]);
 
-        // One question to the runtime answers both the Reply card and the plugins' cards.
+        // One question to the runtime answers the Reply card: whether its plugin is valid, and the Reply CLI it found.
         const listed = await this.#deps.cli.run(['plugin', 'list']);
-        const answered = listed.exit === 0 ? pluginRuntimes(listed.stdout) : new Map<string, PluginRuntime>();
 
         const runtimeVersion = this.#deps.runtimeVersion();
         const { reply, accounts } = await this.#reply(begun, replyPlacement(listed)?.valid ?? null, listed.exit === 0 ? runtimeReplyVersion(listed.stdout) : null);
@@ -1044,20 +1043,9 @@ export class Setup {
             accounts,
             runtimeVersion,
             bundleVersion: this.#deps.bundleVersion,
-            versionsDiffer: versionsDifferSentence(runtimeVersion, this.#deps.bundleVersion, this.#deps.runtimeIsOurs?.() ?? false, this.#deps.updateKey?.() ?? null, this.#deps.deb ?? false),
-            plugins: bundledPlugins.map((plugin) => ({
-                id: plugin.id,
-                label: plugin.label,
-                description: plugin.description,
-                target: { key: plugin.target.key, label: plugin.target.label },
-                tokenLabel: plugin.tokenLabel,
-                serverLabel: plugin.serverLabel,
-                note: plugin.note,
-                configured: isConfigured(settings, plugin),
-                runtime: answered.get(plugin.id) ?? null,
-                binding: hasBinding(settings, plugin),
-            })),
-            settingsRefused,
+            versionsDiffer: versionsDifferSentence(runtimeVersion, this.#deps.bundleVersion, this.#deps.runtimeIsOurs?.() ?? false, this.#deps.updateKey?.() ?? null, this.#deps.deb ?? false, this.#deps.restarts ?? this.#deps.deb ?? false),
+            plugins: [],
+            settingsRefused: null,
         };
     }
 
@@ -1872,6 +1860,8 @@ export class Setup {
         // A file the edit cannot keep is refused before anything is fetched.
         if (!granted) readForEdit();
         if (!placed) {
+            const held = this.#packagesHeld();
+            if (held !== null) throw refused(held.error.message);
             const install = await this.#deps.cli.run(['plugin', 'install', 'reply', ...feedArguments(this.#deps.settings())], { timeoutMs: installLimit });
             if (install.exit !== 0) throw refused(words(install, ''));
         }
@@ -2176,19 +2166,6 @@ export class Setup {
             this.#deps.log.warn('settings_refused', { Path: file });
             throw new Refused(`${(error as Error).message} ${editByHand}`);
         }
-    }
-
-    /**
-     * One plugin placed with `jason plugin install` and one edit of the settings file: the edit is tried before the
-     * install, so a file or a value it refuses is refused before anything is fetched, and made again on the file as it
-     * is just before the write, so an edit made while the package was fetched is not lost.
-     */
-    async #placeAndEdit(pluginId: string, edit: (settings: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
-        edit(this.#readForEdit().settings);
-        const placed = await this.#deps.cli.run(['plugin', 'install', pluginId, ...feedArguments(this.#deps.settings())], { timeoutMs: installLimit });
-        if (placed.exit !== 0) throw new Refused(words(placed, `jason plugin install ${pluginId} did not place the plugin.`));
-        const { file, settings } = this.#readForEdit();
-        writeAtomically(file, `${JSON.stringify(edit(settings), null, 2)}\n`);
     }
 
     /**
@@ -2564,64 +2541,67 @@ export class Setup {
     }
 
     /**
-     * Places one of the four bundled plugins with the CLI, writes its token, its target, ntfy's server and its grant into
-     * the installation's settings as a person would, asks the runtime to load its plugins again and reads them back. With
-     * no values it only asks for the reload and the read-back, which is what Reload is. A settings file the desktop
-     * cannot read is refused and left as it is. The token travels in that file only: never in an argument, an
-     * environment or a log.
+     * Places one plugin package the release publishes with `jason plugin install <id>`, from the feed the desktop's
+     * settings name, as Connect's install does; the CLI refuses an id the release does not publish. Answers what the CLI
+     * printed. Like every act on packages it waits for any other change of the setup, and tells the page a change after.
+     * While the runtime is still an earlier version it runs nothing and answers what to do first (`packagesHeld`).
      */
-    configurePlugin(pluginId: unknown, values: unknown): Promise<void> {
-        return this.#serial(async () => {
-            const plugin = bundledPlugin(pluginId);
-            if (plugin === undefined) throw new Refused('That is not a plugin the desktop configures.');
-            const asked = (typeof values === 'object' && values !== null ? values : {}) as Record<string, unknown>;
-            const wanted: PluginValues = {
-                token: typeof asked.token === 'string' ? asked.token : undefined,
-                target: typeof asked.target === 'string' ? asked.target : undefined,
-                server: typeof asked.server === 'string' ? asked.server : undefined,
-            };
-            if (wanted.token !== undefined || wanted.target !== undefined || wanted.server !== undefined) {
-                await this.#placeAndEdit(plugin.id, (settings) => withPluginConfigured(settings, plugin, wanted));
-            }
-            await this.#reload(plugin.id, wanted);
-        });
+    async installPlugin(pluginId: unknown): Promise<Record<string, unknown>> {
+        const id = pluginIdOf(pluginId);
+        const held = this.#packagesHeld();
+        if (held !== null) return held;
+        return this.#onPackages(['plugin', 'install', id, ...feedArguments(this.#deps.settings())], `jason plugin install ${id}`, installLimit);
     }
 
     /**
-     * Disconnects one of the three notification plugins: its configuration and its notification binding are taken out
-     * of the installation's settings, with the Http grant derived from a server of its own; the rest of its grant and
-     * its package stay, and the runtime is asked to load its plugins again and, when that reload exits 0, the plugins
-     * are read back. The id is checked against the desktop's own table before the settings file is read, and the
-     * journal forwarder is refused there too. A settings file the desktop cannot read or keep is refused and left as it
-     * is; one the edit would not change is not written.
+     * Brings the packages placed here to the release's version with `jason plugin update`: every one the release publishes
+     * where no id is named, else the one named. Answers what the CLI printed, and is held as `installPlugin` is.
      */
-    disconnectPlugin(pluginId: unknown): Promise<void> {
+    async updatePlugins(pluginId?: unknown): Promise<Record<string, unknown>> {
+        const id = pluginId === undefined ? [] : [pluginIdOf(pluginId)];
+        const held = this.#packagesHeld();
+        if (held !== null) return held;
+        return this.#onPackages(['plugin', 'update', ...id, ...feedArguments(this.#deps.settings())], ['jason plugin update', ...id].join(' '), installLimit);
+    }
+
+    /**
+     * Takes one placed package off with `jason plugin remove <id>`, which keeps its settings and puts the package back when
+     * the runtime refuses to load the plugins without it. Answers what the CLI printed.
+     */
+    async removePlugin(pluginId: unknown): Promise<Record<string, unknown>> {
+        const id = pluginIdOf(pluginId);
+        return this.#onPackages(['plugin', 'remove', id], `jason plugin remove ${id}`);
+    }
+
+    /** The plugin store's catalog, every entry as `jason plugin search` lists it with no words. Changes nothing. */
+    async pluginCatalog(): Promise<Record<string, unknown>> {
+        return cliAnswer(await this.#deps.cli.run(['plugin', 'search']), 'jason plugin search');
+    }
+
+    /** One entry of the catalog as `jason plugin info <id>` says it. Changes nothing. */
+    async pluginInfo(pluginId: unknown): Promise<Record<string, unknown>> {
+        const id = pluginIdOf(pluginId);
+        return cliAnswer(await this.#deps.cli.run(['plugin', 'info', id]), `jason plugin info ${id}`);
+    }
+
+    /** The answer of an act that would place a package while the runtime is still an earlier version; null where none waits. */
+    #packagesHeld(): ReturnType<typeof packagesHeldAnswer> | null {
+        const version = this.#deps.packagesHeld?.() ?? null;
+        return version === null ? null : packagesHeldAnswer(this.#deps.runtimeVersion(), version);
+    }
+
+    /** One verb that changes the plugins directory: one at a time with every other change, and said as a change however it ended. */
+    #onPackages(args: string[], verb: string, timeoutMs?: number): Promise<Record<string, unknown>> {
         return this.#serial(async () => {
-            const plugin = bundledPlugin(pluginId);
-            if (plugin === undefined || plugin.target.where !== 'binding') throw new Refused('That is not a plugin the desktop disconnects.');
-            const { file, settings } = this.#readForEdit();
-            let next: Record<string, unknown>;
             try {
-                next = withPluginDisconnected(settings, plugin);
-            } catch (error) {
-                throw error instanceof Refused ? new Refused(`${error.message} ${editByHand}`) : error;
+                return cliAnswer(await this.#deps.cli.run(args, timeoutMs === undefined ? undefined : { timeoutMs }), verb);
+            } finally {
+                this.#changed();
             }
-            const written = JSON.stringify(next) !== JSON.stringify(settings);
-            if (written) writeAtomically(file, `${JSON.stringify(next, null, 2)}\n`);
-            const reload = await this.#reloadPlugins();
-            const listed = reload.exit === 0 ? await this.#deps.cli.run(['plugin', 'list']) : null;
-            this.#deps.log.info('plugin_disconnected', {
-                PluginId: plugin.id,
-                Written: written,
-                Exit: reload.exit,
-                Valid: listed !== null && listed.exit === 0 && (pluginRuntimes(listed.stdout).get(plugin.id)?.valid ?? false),
-            });
-            this.#changed();
-            if (reload.exit !== 0) throw this.#reloadRefused(reload);
         });
     }
 
-    /** Asks the runtime to read its plugins again, and keeps what it said about the settings file for `status()`. */
+    /** Asks the runtime to read its plugins again, and keeps what it said about the settings file for the refusal that follows. */
     async #reloadPlugins(): Promise<CliResult> {
         const reload = await this.#deps.cli.run(['plugin', 'reload']);
         this.#reloadRefusal = reload.exit === 0 ? null : settingsUnreadable(reload.stdout);
@@ -2630,21 +2610,5 @@ export class Setup {
 
     #reloadRefused(reload: CliResult): Refused {
         return new Refused(this.#reloadRefusal ?? words(reload, 'The runtime did not load the plugins again.'));
-    }
-
-    /** The reload, then the plugin list read back, so what is logged says whether the plugin is now valid. */
-    async #reload(pluginId: string, wanted: PluginValues): Promise<void> {
-        const reload = await this.#reloadPlugins();
-        const listed = reload.exit === 0 ? await this.#deps.cli.run(['plugin', 'list']) : null;
-        this.#deps.log.info('plugin_configured', {
-            PluginId: pluginId,
-            TokenChanged: wanted.token !== undefined,
-            TargetChanged: wanted.target !== undefined,
-            ServerChanged: wanted.server !== undefined,
-            Exit: reload.exit,
-            Valid: listed !== null && listed.exit === 0 && (pluginRuntimes(listed.stdout).get(pluginId)?.valid ?? false),
-        });
-        this.#changed();
-        if (reload.exit !== 0) throw this.#reloadRefused(reload);
     }
 }

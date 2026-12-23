@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../../api/context';
 import { Toolbar } from '../../layout/toolbar';
 import { session } from '../../api/session';
 import type { UiToken } from '../../api/types';
 import { clock, relative } from '../../time/format';
 import { earlier, windowDesktop } from '../../platform/window-desktop';
+import * as shell from '../../shell/shell';
 import * as store from './store';
 import { routeCounts } from './route-counts';
 import { Notice } from '../../layout/notice';
@@ -86,8 +87,17 @@ export function SystemScreen() {
     useEffect(() => {
         void store.load(api);
     }, [api]);
+    // Another start of the runtime, whoever read it: what this page lists is read from that start.
+    const instance = shell.info.value?.instance_id;
+    const drawn = useRef(instance);
+    useEffect(() => {
+        const before = drawn.current;
+        drawn.current = instance;
+        if (before !== undefined && before !== instance) void store.load(api);
+    }, [api, instance]);
     const now = new Date();
-    const info = store.info.value;
+    const answering = shell.answering.value;
+    const info = store.loaded.value ? shell.info.value : null;
     const ui = info?.ui;
     const inWindow = windowDesktop() !== undefined;
     return (
@@ -129,13 +139,15 @@ export function SystemScreen() {
                 )}
                 {info && (
                     <div className="sys">
-                        <RuntimeCard info={info} now={now} />
+                        <RuntimeCard info={info} now={now} answering={answering} />
 
                         <section className="card">
                             <h2>
                                 Dispatcher{' '}
-                                <span className={`badge ${info.dispatcher.state === 'running' ? 'success' : ''}`}>
-                                    {info.dispatcher.state}
+                                <span
+                                    className={`badge ${answering && info.dispatcher.state === 'running' ? 'success' : ''}`}
+                                >
+                                    {answering ? info.dispatcher.state : 'not answering'}
                                 </span>
                             </h2>
                             <dl className="facts">

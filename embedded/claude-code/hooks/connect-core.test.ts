@@ -5,7 +5,7 @@ import {
   actsFrom, mayPressAfter, noActs, parseAuth, perform, readFacts, sentences, shownLine, words,
 } from './connect-core'
 import type { Facts, Tools } from './connect-core'
-import { npmScript, openerArgv } from './connect-launch'
+import { launchOf, npmImage, npmScript, openerArgv } from './connect-launch'
 
 // The core alone: no engine, every program a function the test holds.
 
@@ -58,6 +58,20 @@ test('a script outside the batch file\'s folder is no script npm wrote', () => {
   expect(npmScript('"%_prog%"  "%dp0%\\..\\evil.js" %*')).toBeNull()
   expect(npmScript('"%_prog%"  "%dp0%\\C:\\evil.js" %*')).toBeNull()
   expect(npmScript('"%NODE_EXE%" "%NPM_CLI_JS%" %*\r\nSET "NPM_CLI_JS=%~dp0\\node_modules\\npm\\bin\\npm-cli.js"')).toBe('node_modules\\npm\\bin\\npm-cli.js')
+})
+
+test('a batch file npm wrote for a package that ships an executable starts that executable itself, with no Node', async () => {
+  const head = '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n'
+  const image = 'node_modules\\reply-cli\\bin\\reply.exe'
+  const shim = `${head}"%dp0%\\${image}"   %*\r\n`
+  expect(npmImage(shim)).toBe(image)
+  expect(npmImage(`${head}"%dp0%\\node_modules\\..\\..\\evil.exe"   %*\r\n`)).toBeNull()
+  expect(npmImage(`${head}"%dp0%\\node_modules\\x\\run.cmd"   %*\r\n`)).toBeNull()
+  expect(npmImage(`del /q C:\\\r\n${shim}`)).toBeNull()
+  const npm = 'C:\\npm'
+  const lookup = (files: readonly string[]) => ({ isWindows: true, path: npm, pathext: undefined, isFile: async (file: string) => files.includes(file), readText: async () => shim })
+  expect(await launchOf('reply', lookup([`${npm}\\reply.cmd`, `${npm}\\${image}`]))).toEqual({ kind: 'found', file: `${npm}\\${image}`, prefix: [] })
+  expect((await launchOf('reply', lookup([`${npm}\\reply.cmd`]))).kind).toBe('refused')
 })
 
 test('an opener that throws is a link not opened: the list is read again and nothing is told', async () => {

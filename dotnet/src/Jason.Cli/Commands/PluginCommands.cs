@@ -12,8 +12,8 @@ using Jason.Contracts.Update;
 namespace Jason.Cli.Commands;
 
 /// <summary>
-/// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, an author's check of a
-/// package, and seven verbs that are no operation. <c>install</c> places a package the release publishes in the plugins
+/// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, what a person grants a
+/// plugin and the settings they give it, an author's check of a package, and seven verbs that are no operation. <c>install</c> places a package the release publishes in the plugins
 /// directory and then asks for the same reload <c>reload</c> asks for. <c>search</c> and <c>info</c> read the plugin
 /// store's catalog (<see cref="PluginCatalogCommands"/>) and ask the runtime nothing but <c>plugin.list</c> under
 /// <c>info --human</c>. <c>new</c> writes a skeleton as a
@@ -30,7 +30,7 @@ public static class PluginCommands
         ArgumentNullException.ThrowIfNull(env);
         ArgumentNullException.ThrowIfNull(actor);
 
-        var plugin = new Command("plugin", "Look a plugin up in the plugin store's catalog, place a plugin package the release publishes, bring the placed ones to the release's or take one off, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back; and, for an author, write a new package's skeleton, check a package as a reload would, and open the catalog's form to list it.");
+        var plugin = new Command("plugin", "Look a plugin up in the plugin store's catalog, place a plugin package the release publishes, bring the placed ones to the release's or take one off, show the plugins the runtime has loaded, load them again from disk, grant a plugin what its manifest asks for or take a grant back, and give a setting its manifest declares a value or take it out; and, for an author, write a new package's skeleton, check a package as a reload would, and open the catalog's form to list it.");
         plugin.Subcommands.Add(PluginCatalogCommands.Search(env));
         plugin.Subcommands.Add(PluginCatalogCommands.Info(env));
         plugin.Subcommands.Add(Install(env, actor));
@@ -40,6 +40,8 @@ public static class PluginCommands
         plugin.Subcommands.Add(Reload(env, actor));
         plugin.Subcommands.Add(Grant(env, actor, revoke: false));
         plugin.Subcommands.Add(Grant(env, actor, revoke: true));
+        plugin.Subcommands.Add(SetConfig(env, actor, unset: false));
+        plugin.Subcommands.Add(SetConfig(env, actor, unset: true));
         plugin.Subcommands.Add(Validate(env, actor));
         plugin.Subcommands.Add(New(env));
         plugin.Subcommands.Add(Submit(env, actor));
@@ -139,7 +141,7 @@ public static class PluginCommands
                 {
                     $"{Said(placed)} {Said(load)}",
                     loaded is null ? null : PluginRenderers.Problems(loaded),
-                    loaded is null ? null : PluginRenderers.Ungranted(loaded.Id, loaded.Capabilities),
+                    loaded is null ? null : PluginRenderers.Ungranted(loaded.Id, loaded.Capabilities, loaded.Config),
                 }.OfType<string>())
             : JsonSerializer.Serialize(
                 new PluginInstallResponse(placed.Id, placed.Version.ToString(), placed.Directory, placed.Digest, placed.FileCount, placed.Placement, load, refusal)
@@ -197,13 +199,17 @@ public static class PluginCommands
     /// <summary>What <c>--human</c> says under what <c>list</c> and <c>reload</c> always said: what each plugin still needs.</summary>
     private const string HumanNeeds =
         "With --human, each unavailable plugin's problems are named with the runtime's words, and each capability a plugin "
-        + "asks for and is granted nothing of is named with the jason plugin grant command that grants it, in force at once.";
+        + "asks for and is granted nothing of is named with the jason plugin grant command that grants it, in force at once. "
+        + "A variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the plugin reads "
+        + "the setting first.";
 
     private static Command List(CliEnvironment env, Option<string?> actor)
     {
         var command = new Command(
             "list",
-            "List the active snapshot: every plugin with its digest, capabilities and problems. " + HumanNeeds);
+            "List the active snapshot: every plugin with its digest, capabilities, settings and problems. " + HumanNeeds
+            + " With --human, each plugin that declares a setting or has one set also has a line naming the keys set, the "
+            + "variables that stand in for one and the keys it will miss, never a value.");
         var human = VerbOptions.Human();
         command.Options.Add(human);
 
@@ -604,5 +610,106 @@ public static class PluginCommands
         });
 
         return command;
+    }
+
+    /// <summary>
+    /// The prompt a terminal is shown before a value is read from it without echo. It repeats no word of the command line:
+    /// a value given by habit where the key belongs would be printed back beside it.
+    /// </summary>
+    internal const string ValuePrompt = "Value (not shown): ";
+
+    /// <summary>
+    /// What <c>set-config</c> and <c>unset-config</c> say of a command line that holds a word where none belongs, in place of
+    /// the parser's own message, which repeats the word: the word may be the value, given there by habit.
+    /// </summary>
+    internal const string ValueNeverOnTheCommandLine =
+        "takes a plugin's id and one key, and nothing more: a value is read from standard input, never from the command line. The words given are not repeated here, since one of them may be the value.";
+
+    /// <summary>Whether <paramref name="verb"/>, as <c>CliApp</c> names a parsed one, is <c>plugin set-config</c> or <c>plugin unset-config</c>.</summary>
+    internal static bool TakesItsValueOnStandardInput(string verb) => verb is "plugin set-config" or "plugin unset-config";
+
+    /// <summary>
+    /// <c>set-config</c> and <c>unset-config</c>: one setting the plugin's manifest declares, written to the settings file by
+    /// the runtime and in force when it answers. The value travels on standard input and never in the command line, where a
+    /// shell's history and the machine's list of processes would keep it; at a terminal it is asked for and read without
+    /// being shown. Nothing here prints it: the answer is the plugins' list, which names keys and never values.
+    /// </summary>
+    private static Command SetConfig(CliEnvironment env, Option<string?> actor, bool unset)
+    {
+        var command = new Command(
+            unset ? "unset-config" : "set-config",
+            (unset
+                ? "Take a setting a plugin's manifest declares out of the settings file. Written and in force at once; work already running keeps what it was started with. "
+                : "Give a setting a plugin's manifest declares its value. The value is read from standard input, the whole of it less one final line break, and never from the command line; at a terminal it is asked for and not shown as it is typed, and in a terminal whose input is not the console (mintty, ssh without -t), pipe the value in. Written to the settings file and in force at once; a key the manifest does not declare is refused, and the value is never printed, logged or journaled. ")
+            + ActorOption.NoDefaultForAnAct + " " + ActorOption.ChangesJasonInsideARun);
+        var id = new Argument<string>("id") { Description = "The plugin's id." };
+        var key = new Argument<string>("key")
+        {
+            Description = "The setting's key, as jason plugin list names it under the plugin's settings; for a notification channel named with a destination, the key its template makes for it, as <destination>_token.",
+        };
+        var reason = VerbOptions.Reason();
+        var human = VerbOptions.Human();
+        command.Arguments.Add(id);
+        command.Arguments.Add(key);
+        command.Options.Add(reason);
+        command.Options.Add(human);
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            var named = parseResult.GetValue(id)!;
+            if (!PluginIds.IsWellFormed(named))
+            {
+                throw new UsageException($"'{named}' is not a plugin's id: a lowercase letter, then lowercase letters, digits or dashes.");
+            }
+
+            var setting = parseResult.GetValue(key)!;
+            var body = RequestBody.Empty()
+                .Set("plugin_id", named)
+                .Set("key", setting)
+                .Set("reason", parseResult.GetValue(reason))
+                .SetActor(ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment()));
+            ActorOption.Named(
+                body,
+                unset ? "plugin unset-config" : "plugin set-config",
+                "the CLI will not put this account's name on a change of a plugin's settings by itself",
+                $"name who does it, e.g. {ActorOption.Name} human:<Name>");
+
+            // Asked for only once the command line is known good, so nobody types a secret into a verb that was refused.
+            if (!unset)
+            {
+                body.Set("value", await ValueAsync(env, cancellationToken).ConfigureAwait(false), onlyIfNotNull: false);
+            }
+
+            return await OperationRunner.RunAsync(
+                env,
+                unset ? Operations.PluginUnsetConfig : Operations.PluginSetConfig,
+                body,
+                new RunOptions(parseResult.GetValue(human), json => PluginRenderers.Configured(json, named, setting, unset)),
+                cancellationToken).ConfigureAwait(false);
+        });
+
+        return command;
+    }
+
+    /// <summary>
+    /// The value <c>set-config</c> sends: at a terminal, the line typed after the prompt, read without echo; otherwise the
+    /// whole of standard input, read as strict UTF-8, less one final line break, which every shell's echo and here-document
+    /// adds and no setting's text holds. Anything else is the value as it came: the runtime refuses an empty one, and one that
+    /// holds a line break or white space at an end, by the rule it breaks and never by the text.
+    /// </summary>
+    private static async Task<string> ValueAsync(CliEnvironment env, CancellationToken cancellationToken)
+    {
+        if (env.HiddenLine is { } hidden)
+        {
+            await env.Error.WriteAsync(ValuePrompt).ConfigureAwait(false);
+            await env.Error.FlushAsync(cancellationToken).ConfigureAwait(false);
+            var typed = hidden() ?? string.Empty;
+            await env.Error.WriteLineAsync().ConfigureAwait(false);
+            return typed;
+        }
+
+        var text = await (env.In ?? TextReader.Null).ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+        return text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2]
+            : text.EndsWith('\n') ? text[..^1]
+            : text;
     }
 }

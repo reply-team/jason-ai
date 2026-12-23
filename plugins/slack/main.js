@@ -23,10 +23,11 @@ export function invoke(operation, input, context) {
   if (typeof token !== "string" || token.length === 0) {
     throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "neither Plugins:Config:slack:token nor SLACK_BOT_TOKEN holds a bot token" });
   }
-  // mrkdwn is on by default at Slack, and an underscore in a campaign id must not italicise.
+  // mrkdwn is on by default at Slack, and an underscore in a campaign id must not italicise. A channel name of digits
+  // only arrives from the settings file as a number, and is sent as the text it was.
   const response = host.http({ method: "POST", url: API,
     headers: { "Content-Type": "application/json; charset=utf-8", Authorization: "Bearer " + token },
-    body: JSON.stringify({ channel: binding.channel, text: input.message, mrkdwn: false }) });
+    body: JSON.stringify({ channel: String(binding.channel), text: input.message, mrkdwn: false }) });
   if (response.status === 0) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "Slack did not answer: " + response.error });
   }

@@ -3,6 +3,7 @@ import type {
     DesktopAccount,
     DesktopAccounts,
     DesktopAgentMade,
+    DesktopCliRefusal,
     DesktopChatEvent,
     DesktopChatOptions,
     DesktopCommand,
@@ -13,6 +14,11 @@ import type {
     DesktopOpenInAnswer,
     DesktopOpenInContinue,
     DesktopOpenInPlace,
+    DesktopPluginCatalog,
+    DesktopPluginInfo,
+    DesktopPluginInstalled,
+    DesktopPluginRemoved,
+    DesktopPluginsUpdated,
     DesktopRefusal,
     DesktopReplyCopied,
     DesktopReplyDone,
@@ -25,6 +31,7 @@ import type {
 import { JournalStream, type StreamSocket } from '../platform/journal-stream';
 import { unseen } from '../console/chat-model';
 import { fixtures } from './fixtures';
+import pluginCatalogSource from '../../../dotnet/src/Jason.Cli/Plugins/PluginCatalog.cs?raw';
 
 // A stand-in for Jason Desktop's seam, and for the journal stream, as the console's screen tests want them: every call
 // recorded, every event the test's to send. Its conversations behave as the desktop's do: one per campaign, kept from
@@ -170,45 +177,8 @@ export const setupFound: DesktopSetup = {
     },
     runtimeVersion: '0.34.0',
     bundleVersion: '0.34.0',
-    plugins: [
-        {
-            id: 'telegram',
-            label: 'Telegram',
-            description: 'Tells you when something waits.',
-            target: { key: 'chat', label: 'Chat id' },
-            tokenLabel: 'Bot token',
-            serverLabel: null,
-            note: null,
-            configured: false,
-            runtime: { valid: true, grants: 0 },
-            binding: false,
-        },
-        {
-            id: 'ntfy',
-            label: 'ntfy',
-            description: 'Tells a topic you follow when something waits.',
-            target: { key: 'topic', label: 'Topic' },
-            tokenLabel: null,
-            serverLabel: 'Server (optional)',
-            note: 'A server that needs a token takes it as the plugin README says.',
-            configured: true,
-            runtime: { valid: true, grants: 1 },
-            binding: true,
-        },
-        {
-            id: 'journal-forwarder',
-            label: 'Journal forwarder',
-            description: 'Sends each journal line to an address of yours.',
-            target: { key: 'url', label: 'Receiver URL' },
-            tokenLabel: 'Bearer token',
-            serverLabel: null,
-            note: null,
-            configured: true,
-            runtime: { valid: false, grants: 1 },
-            binding: null,
-        },
-    ],
     versionsDiffer: null,
+    plugins: [],
     settingsRefused: null,
 };
 
@@ -351,11 +321,44 @@ export interface StubDesktop extends JasonDesktop {
      * own: a link opened, an act done, a limit of 500. A list is answered one by one, its last kept for the rest.
      */
     actAnswers: Map<string, ReplyAnswer | ReplyAnswer[]>;
+    /**
+     * What each of the Plugins page's members answers, by its name (`setup.installPlugin`, `setup.updatePlugins`,
+     * `setup.removePlugin`, `setup.pluginCatalog`, `setup.pluginInfo`), in place of the stand-in's own: the JSON the CLI
+     * printed, a body or the envelope of a refusal. A list is answered one by one, its last kept for the rest. A sentence
+     * set in `refuse` rejects instead, as the desktop does where the CLI printed no JSON.
+     */
+    pluginAnswers: Map<string, PluginAnswer | PluginAnswer[]>;
     /** The link the desktop holds for the page's first `links.take`, as a cold start leaves one; null for none. */
     held: DesktopLink | null;
     /** Sends a link to the page, as the desktop does once the page has taken its links. */
     link(target: DesktopLink): void;
 }
+
+/** What one of the Plugins page's members answers the page: what the CLI printed. */
+export type PluginAnswer =
+    | DesktopPluginInstalled
+    | DesktopPluginsUpdated
+    | DesktopPluginRemoved
+    | DesktopPluginCatalog
+    | DesktopPluginInfo
+    | DesktopCliRefusal;
+
+/**
+ * The catalog's address as the CLI says it read the catalog from: taken from the CLI's one constant, the one place the
+ * code writes it (ProductAddressTests), so no second copy could name another.
+ */
+const catalogAddress = /Uri Default \{ get; \} = new\("([^"]+)"\)/.exec(pluginCatalogSource)![1]!;
+
+/** The catalog the stand-in answers unless a test names another: one ready entry and one coming soon. */
+export const stubCatalog: DesktopPluginCatalog = {
+    catalog: catalogAddress,
+    generated_at: '2026-12-20T10:00:00Z',
+    plugins: [
+        { id: 'hubspot', name: 'HubSpot', state: 'ready', kind: 'crm', tags: ['crm'] },
+        { id: 'salesforce', name: 'Salesforce', state: 'coming_soon', kind: 'crm', tags: ['crm'] },
+    ],
+    skipped: 0,
+};
 
 /** What one of the Reply card's acts answers the page. */
 export type ReplyAnswer =
@@ -381,6 +384,18 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
     const paths = new Map<File, string>();
     const refuse = new Map<string, string>();
     const actAnswers = new Map<string, ReplyAnswer | ReplyAnswer[]>();
+    const pluginAnswers = new Map<string, PluginAnswer | PluginAnswer[]>();
+    /** A Plugins page member: recorded, refused as the test set, else answered as the test named or as the CLI would. */
+    const onPlugins =
+        <T extends PluginAnswer>(name: string, made: (...args: unknown[]) => T) =>
+        (...args: unknown[]): Promise<T | DesktopCliRefusal> => {
+            calls.push({ name, args });
+            const reason = refuse.get(name);
+            if (reason !== undefined) return Promise.reject(new Error(reason));
+            const named = pluginAnswers.get(name);
+            const answer = Array.isArray(named) ? (named.length > 1 ? named.shift() : named[0]) : named;
+            return Promise.resolve((answer ?? made(...args)) as T | DesktopCliRefusal);
+        };
     /** An act: recorded, and answered as the test named, else as the desktop answers it done. */
     const acting =
         <T extends ReplyAnswer>(name: string, made: (...args: unknown[]) => T) =>
@@ -452,6 +467,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
         mode,
         ownFolder,
         madeAtClick,
+        forPlugin,
     }: DesktopConversationRecord): DesktopConversation => ({
         id,
         campaignId,
@@ -462,6 +478,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
         mode,
         ...(ownFolder === true ? { ownFolder } : {}),
         ...(madeAtClick === true ? { madeAtClick } : {}),
+        ...(forPlugin === true ? { forPlugin } : {}),
     });
     /** By click id, the conversation that click's agent was made with. */
     const clicks = new Map<string, string>();
@@ -539,6 +556,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
         calls,
         refuse,
         actAnswers,
+        pluginAnswers,
         status,
         themeKept: null,
         dailyTrendsKept: null,
@@ -635,7 +653,9 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
                 const record = own(id);
                 return record ? structuredClone(record) : notKept;
             }),
-            create: answering('chat.create', (campaignId): DesktopConversation => {
+            // As the desktop takes them: Start's word, and the Plugins page's, which marks a chat begun to find a plugin.
+            begins: ['start', 'plugin'],
+            create: answering('chat.create', (campaignId, begun): DesktopConversation => {
                 const campaign = typeof campaignId === 'string' ? campaignId : null;
                 const existing = [...kept.values()].find((each) => campaign !== null && each.campaignId === campaign);
                 if (existing) return summaryOf(existing);
@@ -649,6 +669,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
                     updatedAt: now(),
                     mode: 'full_access',
                     ownFolder: true,
+                    ...(campaign === null && begun === 'plugin' ? { forPlugin: true as const } : {}),
                 });
                 // Made and never sent to: the window's that made it, not yet listed.
                 listed.delete(id);
@@ -779,8 +800,58 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
             setProviderKey: call('setup.setProviderKey'),
             installProgram: call('setup.installProgram'),
             useProgram: call('setup.useProgram'),
-            configurePlugin: call('setup.configurePlugin'),
-            disconnectPlugin: call('setup.disconnectPlugin'),
+            installPlugin: onPlugins('setup.installPlugin', (id): DesktopPluginInstalled => ({
+                id: String(id),
+                version: '1.0.0',
+                directory: `~/.jason/plugins/${String(id)}`,
+                digest: 'sha256:0000',
+                files: 3,
+                placed: 'new',
+                load: 'activated',
+                status: 'valid',
+                problems: [],
+            })),
+            updatePlugins: onPlugins('setup.updatePlugins', (): DesktopPluginsUpdated => ({
+                release: '0.52.5',
+                plugins: [],
+            })),
+            removePlugin: onPlugins('setup.removePlugin', (id): DesktopPluginRemoved => ({
+                id: String(id),
+                directory: `~/.jason/plugins/${String(id)}`,
+                removed: true,
+                load: 'activated',
+            })),
+            pluginCatalog: onPlugins('setup.pluginCatalog', () => stubCatalog),
+            pluginInfo: onPlugins('setup.pluginInfo', (id): DesktopPluginInfo | DesktopCliRefusal => {
+                const entry = stubCatalog.plugins.find((each) => each.id === id);
+                if (entry === undefined)
+                    return {
+                        error: {
+                            code: 'plugin_not_in_catalog',
+                            message: `The plugin catalog has no plugin ${String(id)}.`,
+                            retryable: false,
+                        },
+                    };
+                const ready = entry.state === 'ready';
+                return {
+                    catalog: stubCatalog.catalog,
+                    ...entry,
+                    description: `${entry.name}, as the catalog describes it.`,
+                    author: 'Reply',
+                    source_type: 'official',
+                    category: entry.kind,
+                    version: ready ? '1.0.0' : null,
+                    digest: ready ? 'sha256:0000' : null,
+                    license: ready ? 'MIT' : null,
+                    stars: null,
+                    repo: null,
+                    path: null,
+                    url: null,
+                    operations: [],
+                    capabilities: null,
+                    install_command: ready ? `jason plugin install ${entry.id}` : null,
+                };
+            }),
             replyConnect: acting('setup.replyConnect', (channel, options) => linked(channel, 'connect', options)),
             replyReconnect: acting('setup.replyReconnect', (channel, _id, options) =>
                 linked(channel, 'reconnect', options),

@@ -122,10 +122,15 @@ dimmed, since a private window that closed or a browser whose data was cleared n
 **Revoke all other browsers** revokes every one but the window's own.
 
 The desktop's window keeps its token in memory only and pairs afresh at each start; `jason ui revoke --all` unpairs it
-too, and the window then says it is not paired until the desktop pairs it again: at its next start, once the runtime has
-restarted, or at **Reload** in its View menu. A browser you paired keeps its token in its own profile, which a command of a Codex chat may
-read; revoke a browser you no longer use. The first start of a desktop that kept its window's token on disk before
-revokes every UI token once, so a browser you paired must be paired again once.
+too, and the window then says it is not paired until the desktop pairs it again: at **Reload** (Ctrl+R; on a Mac, Cmd+R
+or the View menu), once the runtime has restarted, or at its next start. On the same port the new pairing link differs
+from the page already open only after its `#`, so the page is not loaded again: it takes the new pairing where it stands.
+Paired again before it has said that it is not paired, the window keeps the page shown and everything typed. Once it has
+said so, it comes back to the page it showed, with the search and filters that page's address names, and keeps the words
+in Start's box and in each chat's; a form not saved and an open dialog are gone, and a chat that was shown is opened again
+from the sidebar. A browser you paired keeps its token in its own profile, which a command of a Codex chat may read;
+revoke a browser you no longer use. The first start of a desktop that kept its window's token on disk before revokes every
+UI token once, so a browser you paired must be paired again once.
 
 ## The port
 
@@ -610,6 +615,182 @@ account and no other act is being asked. Add Reply account's refusal, an empty n
 field, every other act's on its card. The page writes no setting and adds no provider. The notification channels are not
 here: they are the **Notifications** section of Settings.
 
+## Plugins
+
+**Plugins** is a place of its own in the console's sidebar, after Accounts, with the number of installed plugins that
+wait on you: one whose state word is **Needs setup**, **Cannot deliver** or **Unavailable**, and one the running release
+publishes newer, a plugin that is both counted once; where none waits no number shows. Its page says under its title
+what Jason is connected to, and that a plugin is set up, updated, installed or removed from there; beside its search,
+**Find a plugin in a new chat** begins the chat for picking a plugin, shown only where Jason Desktop takes such a chat
+(below). Its list is one list
+of every installed plugin, every package the running release publishes and this installation has not installed
+(`system.info`), the only packages `jason plugin install` places, and every entry the catalog says is coming soon. A row
+shows the plugin's name, by its manifest's name for one installed, which opens its own page, and by the catalog's name
+for the others, or the release's id where the catalog was not read; one line of description under it, the manifest's or
+the catalog's, cut with an ellipsis where it is longer, its whole text the line's title; its kind in a person's words (**Outreach** for a provider, **Notifications**, **CRM and data** for a
+subscriber); its state; and its acts. An installed plugin takes one state word, the first that applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
+**Cannot deliver** (its channel is on and its last notification or last test failed, the newer of the two, or its binding is refused; a run of a kind it is
+told about failed in it and is tried again; or the last run of such a kind that ended failed in it, until a later run of
+that kind wrote, or had already written, as the plugin's own part of the run's envelope says (a run it skipped ends
+nothing, and neither does one that failed in another plugin, since a failed run answers no envelope that would tell
+whether this one wrote or skipped), said with the failure's code), **Unavailable** (the runtime's own word, with its repair), **Off** (its
+channel is switched off, whatever its last delivery did, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
+not yet allowed makes it wait on you, with four exceptions, each of which it works without: an environment variable,
+which is only another place for a value; a folder to write in; a host its manifest names, where the manifest says
+`any_granted_host` (as ntfy, Microsoft Teams and journal-forwarder do), for which any one host allowed, the manifest's or
+one of your own, is enough, and none allowed is the one thing asked, but of a plugin that has a file to write instead
+(it may add to files, a folder is granted to it, a setting that is no secret and no option names the file) and no address
+set, which is a setting whose key is `url` or ends in `_url`: that one works with no host, as journal-forwarder does
+writing a file alone, and asks for one again once it is given an address; and the journal kinds it asks to be told about,
+once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
+tried again, that run says which plugin failed, and only that one is Cannot deliver, also where the plugin that failed was
+removed since; the others the kind is told to, and every one while that is not known, say on their row, in place of what
+they write, and on their own page that a plugin told the same facts failed, and which where it is known. Where the last
+run of a kind that ended was handled by this plugin and then failed for good in another of the chain, its row says so, by
+that plugin's name (handled here, then stopped at it), until a later run succeeded; its word stays Working and it counts
+nowhere. Otherwise a subscriber's row says how many kinds of facts it writes, counted from the kinds it was allowed and
+not from all its manifest asks for, and how many lines wait. One line under
+the description says what is left to do or what happened last, cut as the description is, its whole text the line's
+title, and a mark with the word, under it in a wide window, says **Update x.y.z** where the running release publishes
+a newer package. A package not installed says on that line that it is in this version of Jason, and an entry coming soon
+says **Coming soon** where the others have their word.
+
+Above the list, a search field narrows it as you type: the text is cut into words, and a row stays when every word is
+found, case ignored, anywhere inside its name, its id, its description, its kind's word or the catalog's keywords for
+it; inside a group a row whose name or id holds a word comes before one found by the rest alone, and a search that leaves
+no row says so, or, where only entries coming soon that Coming soon leaves out match it, says how many do and offers
+**Show them**. On the same line, at its right, **Find a plugin in a new chat**, with "Tell Jason what you need and it
+suggests a plugin." under it, opens a new chat about no campaign, begun to find a plugin: Jason Desktop starts it with
+the word `plugin`, its turns tell the agent to offer one as the skill `offering-a-plugin` says and to install one only
+on your yes, and while it is empty the page draws its opening line, with nothing sent as yours. The line at its top
+says "Chat · finding a plugin", where a plain chat's says "Chat · no agent". The button is drawn only where
+the desktop's seam names that word (`chat.begins`), so an earlier desktop draws none; where it is drawn,
+a search that leaves no row names it. Under it, six filters, each with its count over the whole list: **Needs setup**, **Cannot deliver**
+(Cannot deliver and Unavailable), **Update available** (an installed plugin the release publishes newer, whatever its
+state), **Working** (Working and Off, a row whose own word still says Off), **Not installed** and **Coming soon**. A row
+is shown when one ticked filter matches it and the search holds it. Coming to Plugins starts with every filter
+ticked but Coming soon and the search empty; what you tick and type is kept in the page's memory for as long as you stay
+inside Plugins, through any plugin's page and back to the list by the crumb, the sidebar's Plugins or the browser's Back,
+and goes when you go to another screen of the console and come back, at a reload and at a new start; the scroll position
+is not kept, and nothing is stored or asked of the runtime as you type. While Coming soon is not ticked and entries are coming, a
+quiet line under the list says how many (those the search finds, once words are typed) and **Show them** ticks it. Where
+nothing is installed, the release publishes nothing here and the catalog was not read, the list says that no plugin is
+installed. The list is in fixed groups, each under a thin
+caption and none drawn empty: **Needs you** (Cannot deliver and Unavailable, then Needs setup), **Update available**
+(the installed plugins with an update not in the first), **Installed**, **Not installed** and **Coming soon**; inside a
+group the installed plugins are in the order of their state words, then by name, and the others in the release's or the
+catalog's order. Each row has one main act: **Fix** (Cannot deliver, Unavailable) and **Set up** (Needs setup) open the
+plugin's own page, **Update** (an update and nothing to set up or fix) brings it to the release's version, **Open** (the
+rest of the installed) opens its page, and **Install** places a package not installed; an entry coming soon has none. A
+row of Needs you with an update has **Update** beside its act as a quiet one, and every installed row ends with
+**Remove**, quiet and always shown, behind the same confirmation and the same words as on the plugin's own page. The
+name, the description and the line take the room the row's other columns leave: its kind, its state word, and its acts.
+The main act stands in one column at one width in every row, and the quiet Update and Remove each in a column after it, left
+empty where a row has none, and with no room kept for the quiet Update where no row of the whole list, shown or not, has one; in a narrow window, where the text would have too little room, the acts go under it, still at their widths. While an
+act runs, its row says so on its one line and the other acts that change anything wait. The filters' line ends with **Update all (n)**
+and **Reload**, which asks `plugin.reload` as `jason plugin reload` does, and a line says how many plugins are loaded
+since when and whether the last reload was accepted. A refused reload, grant or take-back is said in the runtime's own
+sentence, and the page reads the plugins again, so that line is an alert with each reason the runtime gave, and it says
+whether the plugins loaded before it are still in force or, as after a start that was refused, nothing is loaded.
+
+A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide, opened outside the
+window: for a package the running release publishes, the README it carries in the repository's `plugins/` folder, in
+the tree of that release's own tag (`v<version>`, a candidate's included), and in `main` only for a build that is no
+release, such as one from a checkout; with the manifest's homepage beside it as **Website** where that is another place
+(Reply's is reply.io); for any other
+package, the `https` address its manifest gives. Then its sections, numbered as steps while it needs setup, in the order its
+kind draws them: a provider's are Settings, Options and Access; a notification plugin's are Settings, Options, Access,
+Notifications to and Check; a subscriber's are What it writes, Options, Settings and Access. **Settings** lists what the manifest declares under `config` ([plugins.md](plugins.md) §3), each with its
+label and help, whether it is required, and whether it is set: **Save** or **Replace** gives it the text typed in its
+field and **Clear** takes it out, as `jason plugin set-config` and `unset-config` do (`plugin.set_config`,
+`plugin.unset_config`), in the paired person's name. A secret's field hides what is typed, and no value is shown back,
+a secret's or any other's, since the runtime says which settings are set and never what they hold; a setting a granted
+variable gives says so and has no Clear. What you type in a field and have not saved, a secret's included, and a choice you pick
+and have not saved, stay there while the page is drawn again, held in the page's memory alone and never stored, put in
+the address or logged; each goes when its field is saved, and every one when the page shown changes or the screen is
+taken off, as when the console asks to be paired again, and **Save** with nothing typed says to type a value first. A declared setting that takes only the texts it lists is an option instead, under
+**Options**: a switch where the texts are `true` and `false`, a choice among them otherwise, which shows no value until one is in force or picked, never the first for you, and whose **Save** before a pick says to choose a value first. A plugin that declares no
+settings says so, with a link to the same guide, and one written by an author who left the section out says its guide names the keys to write in the
+settings file, which is still the way for a key no manifest declares. **Access** is
+everything its manifest asks for, one sentence an entry, Allowed or Not allowed, with **Allow** and **Take back**, which
+ask `plugin.grant` and `plugin.revoke` as `jason plugin grant` and `revoke` do, in the paired person's name. The journal
+kinds it asks to be told about are one row, **Allow all** and **Take back all**, which grant and take back `*` (and take
+back each kind allowed by itself). Where you granted `*` for another capability, that grant is a row of its own with
+Take back, and each entry it covers says **Allowed by Allow all** with none of its own, since `jason plugin revoke` takes
+one entry and never one a star grants. A host of your own allowed beyond the ones the manifest names is a row of its own
+too. Where the manifest says `any_granted_host`, Access ends with **Allow a host of your own**, a field and Allow, which
+asks `plugin.grant` for the host as typed, as `jason plugin grant <id> --http <host>` does; for a plugin that can write a
+file and has no address set, it says it is needed only where the plugin posts to an address; the page holds no rule of its
+own about what a host is, and a host the verb refuses is said in its words. The page never reads back a value it saved,
+so the field is empty when the page is shown, and its help says to type the host of the address you saved, or, for a
+plugin that takes no settings (ntfy, whose server its channel names), the host of your own server; after you save an
+address on that page, the field holds that address's host, and what you type in it stays there while the page is drawn
+again, until the page shown changes: another plugin's page, the list or another screen, or the screen is taken off, as
+when the console asks to be paired again. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
+schema that take a text, a target typed as a number or a text included, each labelled by the schema's `title` for it, else by its key in
+words ("Channel"), with the schema's own `description` of it under the field where it has one, and sent under the key itself, what is typed in them kept as a setting's is, and
+**Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
+channel's switch (`notification.enable` and `disable`) and, where its binding has such a field, **Change**: the same
+fields, empty, since the runtime never answers what a binding holds, under the sentence that what is typed replaces what
+the channel is set to now whole, so a field left empty is not kept, nor is a key of the binding written by hand. **Save**
+names it again, as `jason notification name` does, with the switch left as it stands, and the page says to send a test,
+since what **Check** says is of the channel as it was; **Send a test** waits while the fields are open; a refusal leaves the fields open
+with what was typed, and **Cancel** changes nothing. Its **Check** says what its last notification did, and **Send a
+test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with
+its outcome beside the last delivery: the newer of the two is the one said, and a test is said as a test. A subscriber has **What it writes**: each journal kind it is
+told about, in a person's words, the first six and then **See all**, with its state (up to date, how many lines wait,
+held back, tried again, or held by the plugin whose failure the run waits on, by its name, where that is another), when its last run was and how it ended (written, already written or skipped, with its reason,
+as the plugin's own part of the run's envelope says, or failed with the code of its handler's failure; a run another
+plugin of the chain failed is never said as failed here, but as stopped at that plugin, by its name, with the code, and
+whether this one had handled the line before; Not yet while it has none) and **History**, its runs (`subscription.runs`). The kinds and the channels' tests are read each time the
+list or a plugin's page is shown and each time the console reads the plugins again, whichever screen is shown, so the
+count beside Plugins in the sidebar holds the same facts: as it starts, after a grant, a take back, a reload, a reload
+the journal says was made elsewhere, or the stream opening again after a first read that went unanswered, so a fact
+allowed after the page was drawn, or a window opened afresh, shows without leaving it. Of each kind's runs only the
+newest is read (`subscription.runs` with `limit` 1), and the one before it while what was read decides nothing (a run
+still running, one the plugin skipped, one another plugin failed), up to five. Each time the list or a plugin's page is
+shown, those runs are read again for every kind, and `system.info` with them, never taken from what the page held before.
+While it stays shown they are kept fresh by the console's own half-minute tick: `system.info`, the channels' tests and
+the kinds are read again, three requests whatever the number of plugins, and runs only for a kind that moved since they
+were last read or whose facts the journal's stream says were sent again (`subscription_cursor_rewound`), by the command
+line or an agent say, since such a kind reads as it did before once its lines are taken; while the stream is not open,
+which would say so, the runs of every kind are read. Nothing is read on the tick while the window is hidden, after the page is
+left, while an act or another read is under way, while the reads that follow facts sent again (below) come sooner, or
+while the focus is in a choice or a date on the page, which a new drawing would lose. Such a read draws nothing again where nothing changed, says nothing where it is refused, and leaves
+what is open, typed and focused as it is; a History left open is read again where its kind's runs changed. A read of the
+runs that fails keeps what was known of them until the next. History alone reads a kind's runs whole, for the kind it
+opens. What the last act said, or refused, belongs to the page it was made on: it is gone when the page shown changes,
+and an act that answers after the person went to another page, or Back to the list, says nothing there; the list says
+what an act made on it said, and what a removal said, which takes you there;
+**Send earlier facts…** asks which one kind and
+since which day, choosing no kind for you, and only then sends those lines again (`subscription.rewind`, as `jason
+subscription rewind --since` does), saying which other plugins the chosen kind's chain holds, which get them too. After it the page reads the kinds again,
+a second later and then at longer waits, for about two minutes, and just after each moment a run is to be tried again at,
+from which the waits begin afresh, until the lines of every kind sent again are taken, no run of theirs is under way and
+their runs were read, thirty reads at most;
+so the state word, the result and a History left open follow without the page being loaded again. A read of these that is
+refused is made again and says nothing, and nothing is read once the page shown changes. The page
+ends with the package's digest and how it stands against the release.
+
+Every act on the page is a verb a person or an agent can type, and the page changes nothing the verb would not: the
+page draws what the runtime says and never keeps a setting, a grant or a channel of its own. Installing, updating and removing a package,
+and the catalog, are Jason Desktop's: it runs `jason plugin install`, `update`, `remove`, `search` and `info` for the
+page. A refusal is said in the command's own words, a package placed while Jason was not running is said to load at its
+next start, a package the update could not bring is said as a failure, and a removal that took the package off says so beside
+the runtime's refusal of the reload, where it refused. Removing a package this release does not publish, one of your
+own say, is asked and said as one that cannot be put back from the page; its settings and grants stay either way; a
+removal made from the list stays on the list. The catalog is read once each time the page is shown, and again after an
+install or an update; the description of each package not installed is asked of it one at a time (`jason plugin info`),
+and that of each entry coming soon once Coming soon is ticked, and a description read is kept while the console runs; one
+the desktop refused or answered empty is not asked again until the visit ends. The row of a plugin
+removed while the console runs keeps the description its manifest gave until the catalog's is read, at the next visit, or
+for as long as the catalog cannot be read or does not list it; any other package has no line of description until
+the catalog's is read.
+Where the catalog cannot be read, the installed plugins and the release's packages are still drawn, nothing is coming
+soon, and one quiet line under the list says the catalog could not be read. In a desktop of an earlier
+version, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`,
+and no row has Remove or Update.
+
 ## Notifications in Settings
 
 **Notifications** is a section of Settings, listed after Your name and tone and How messages go. It shows what
@@ -630,17 +811,16 @@ operating system itself holds off stays words: a toast Windows did not show keep
 it, which say what Windows answered at that notification, never the switch as it is now, since the runtime asks Windows
 only when it sends a toast and asks again at the next one. In the Demo every switch is inert. The section says what the channels are for, that Jason tells the person this way
 when an approval or a question is waiting, and how one channel is switched, there or with the command, in the person's
-name; a provider's channel is connected or disconnected on the desktop's Connect panel, which never changes the desktop
-toast.
+name; a notification plugin's channel is named and tested on its page under [Plugins](#plugins), which never changes the desktop toast.
 
 ## Inside Jason Desktop
 
 [Jason Desktop](desktop.md) mounts the build as the console, which starts as the page loads over the object the desktop
 puts on the page, `window.jasonDesktop`. In it a sidebar chooses what one area beside it shows: Start,
 a chat, **Needs you** (this page's Attention), **Agents** and **Activity**, which follow the journal as it is written, and
-**Connect**, where the agent hosts found on the machine, the model keys, the Reply connection and the notification
-channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
-screens, People, Performance, Work items, System, Accounts and Settings, open in the same area, and every
+**Connect**, where the agent hosts found on the machine, the model keys and the Reply connection are set up, with a
+pointer to the Plugins page, where the notification channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
+screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area, and every
 screen's facts are the Runtime API's, so anything the console shows is a verb you could type. The console reaches the
 desktop only through the object the desktop puts on the page and the runtime only through the API and the journal stream
 (`jason journal watch` is the same stream); what the desktop does besides, its chat, its tray, its update, is on

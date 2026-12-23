@@ -1,0 +1,20 @@
+# The digest of each version of the Discord plugin's package, plugins/discord: one line per version, the version, a space,
+# and the sha256 of the whole package as the runtime computes it — the number `jason plugin list` shows for an installed
+# copy. It is the digest of the package a release publishes, which that release's runtime reports in `system.info`'s
+# `released_plugins`; it is not the archive's checksum in `checksums.txt`. Each release's manifest carries the whole list as
+# plugins.discord.recorded, from which `jason update check` reads an installed copy's version by digest.
+# The list starts with 1.0.0, the package's first version. It holds every version the package has had, published or not,
+# because every bump appends a line.
+# A version is its content: any change to a file of the package is a new version, and a new version appends its line at
+# the end, after the last edit to the package, since every edit changes the digest; once the version is bumped, the
+# package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
+# in a diff is refused in review.
+1.0.0 sha256:d2f244002c831e8f92b03cbdb50fd36351670e080fb34b9e126ea72ba766f343
+1.0.1 sha256:fe23ce4b5e08059f60003e5887ad2eeed303837459ef00ccea44024b70ea4cff
+1.0.2 sha256:7ec4b67d2750313ae7ffe7a278fbccb7eaf79f67755f92d32649f52c2c5012ce
+1.0.3 sha256:3f39e815f11a5b6df3374e6d88c7f57a099fe528d476397ac71c2a5854c33672
+1.0.4 sha256:9c48f50124ccd8b19a5924093684a000edccce64ffdc837032cf9b274cc7b96d
+1.1.0 sha256:7ef1f4b0e78b868eb7dd60beb26edc6c8a8f7310f4b82c66c4eb8dba3523c9f6
+1.1.1 sha256:d972b671881fd6fda5ac69231231ef0a154e0ec172ef99f303d5be355e3ee381
+1.1.2 sha256:27f2d86572e96d46e5f759b8171904808b91912871d14cc7546d6f79469de065
+1.1.3 sha256:c4fbc70c918328a0a82b9f14037ea883cb7a539f1a0525580f931123022381bd

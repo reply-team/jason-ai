@@ -90,6 +90,34 @@ public class MembershipEndpointTests
     }
 
     /// <summary>
+    /// A list pasted out of a page carries marks nobody sees. A part of a name that holds nothing else is no name and is
+    /// left out, as a blank one is, so the row still lands; a name with one beside its letters stays as it was given.
+    /// </summary>
+    [Fact]
+    public async Task An_imported_row_whose_name_shows_nothing_lands_without_it()
+    {
+        await using var fixture = await RuntimeApiFixture.StartAsync(Ct);
+        var campaignId = SeedCampaign(fixture);
+
+        var result = await fixture.PostOkAsync<AddContactsResult>(
+            Operations.CampaignAddContacts,
+            new
+            {
+                campaign_id = campaignId,
+                contacts = new object[]
+                {
+                    new { first_name = "\u200B", last_name = "Hop\u200Bper", company = "\u2060", title = " \u200D ", channels = new[] { new { channel = "email", value = "grace@example.test" } } },
+                },
+            },
+            Ct);
+
+        var row = Assert.Single(result.Items);
+        Assert.Equal(AddContactsItemStatus.Added, row.Status);
+        var kept = await fixture.PostOkAsync<ContactDto>(Operations.ContactGet, new { contact_id = row.ContactId }, Ct);
+        Assert.Equal((null, "Hop\u200Bper", null, null), (kept.FirstName, kept.LastName, kept.Company, kept.Title));
+    }
+
+    /// <summary>
     /// Matching a row reads at most two contacts, and a query that takes some rows of a set in no order is one EF Core
     /// warns about every time it runs. An import is ordinary work and puts no warning in the log, by either kind of match
     /// key. Read from the file the real sink wrote.

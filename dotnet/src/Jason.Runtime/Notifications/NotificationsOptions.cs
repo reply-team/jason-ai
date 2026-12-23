@@ -56,6 +56,9 @@ public sealed class NotificationsOptions
     /// <summary>Whether any channel is on: when none is, nothing is read, nothing is sent and nothing is written.</summary>
     public bool AnyChannel => Enabled && (Toast || Plugins.Values.Any(plugin => plugin.Enabled));
 
+    /// <summary>The binding the plugin of this id is named with as a channel, on or off; null where it is not named.</summary>
+    public JsonNode? BindingOf(string pluginId) => Plugins.TryGetValue(pluginId, out var entry) ? entry.Binding : null;
+
     /// <summary>Each named plugin's binding, read from the section as JSON, the way a route's binding is read.</summary>
     internal static void FillBindings(IConfiguration section, NotificationsOptions options)
     {

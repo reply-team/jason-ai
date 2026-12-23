@@ -56,6 +56,8 @@ const chat = {
     list: true,
     open: true,
     create: true,
+    // The words of beginning `create` takes: the Plugins page offers its chat only where `plugin` is among them.
+    begins: true,
     // New GTM agent's click: the desktop makes the agent's campaign and its conversation, by the click's own id.
     createAgent: true,
     remove: true,
@@ -80,8 +82,14 @@ const setup = {
     setProviderKey: true,
     installProgram: true,
     useProgram: true,
-    configurePlugin: true,
-    disconnectPlugin: true,
+    // The Plugins page's acts on packages: one id the release publishes placed, every one or one brought to the release's
+    // version, or one taken off, each by the jason the desktop carries and answered with what it printed.
+    installPlugin: true,
+    updatePlugins: true,
+    removePlugin: true,
+    // And its reads of the plugin store's catalog: the whole of it, and one entry.
+    pluginCatalog: true,
+    pluginInfo: true,
     replyConnect: true,
     replyReconnect: true,
     replyLimits: true,
@@ -114,6 +122,7 @@ const status = {
     runtimeVersion: true,
     bundleVersion: true,
     versionsDiffer: true,
+    // Constants, an empty list and null, which a page of an earlier version drew its plugin cards from.
     plugins: true,
     settingsRefused: true,
 } as const satisfies Record<keyof DesktopSetup, true>;
@@ -271,6 +280,7 @@ describe('the desktop seam', () => {
             'chat.list',
             'chat.open',
             'chat.create',
+            'chat.begins',
             'chat.createAgent',
             'chat.remove',
             'chat.restart',
@@ -289,8 +299,11 @@ describe('the desktop seam', () => {
             'setup.setProviderKey',
             'setup.installProgram',
             'setup.useProgram',
-            'setup.configurePlugin',
-            'setup.disconnectPlugin',
+            'setup.installPlugin',
+            'setup.updatePlugins',
+            'setup.removePlugin',
+            'setup.pluginCatalog',
+            'setup.pluginInfo',
             'setup.replyConnect',
             'setup.replyReconnect',
             'setup.replyLimits',

@@ -10,7 +10,7 @@ import type { Cli, CliResult } from '../src/cli.ts';
 import { runtimeOrigin } from '../src/descriptor.ts';
 import { refusalOf } from '../src/ipc.ts';
 import { fileLogger } from '../src/log.ts';
-import { atFirstPairing, Repairer, repairCadenceMs, runIdentity } from '../src/repair.ts';
+import { atFirstPairing, Repairer, repairCadenceMs, retryAfterFailureMs, runIdentity } from '../src/repair.ts';
 import { memoryLog } from './harness.ts';
 
 const first = 'http://127.0.0.1:41234';
@@ -108,7 +108,7 @@ test('a call from the page at the old origin is refused once the run file names 
     assert.equal(refusalOf(oldPage, origin()), 'other_origin');
     assert.equal(refusalOf(newPage, origin()), null);
     s.gone();
-    assert.equal(refusalOf(newPage, origin()), 'other_origin');
+    assert.equal(refusalOf(newPage, origin()), 'no_runtime');
 });
 
 test('a pairing that fails is logged by its exit and tried again on a later look, not on every one', async (t) => {
@@ -167,6 +167,56 @@ test('Reload pairs again at the runtime’s current origin even when nothing cha
     repairer.pairedWith(s.read());
     assert.equal(await repairer.reload(), 'repaired');
     assert.deepEqual(loaded, [`${first}/ui/#pair=planted-pair-1`]);
+});
+
+test('a page replaced on disk under the window is loaded anew: paired first, then the page left, then the link, since a link that differs after its # alone loads nothing', async (t) => {
+    const s = scratch(t);
+    s.write(first, 100);
+    let exit = 0;
+    let fails = false;
+    const did: string[] = [];
+    const cli = pairingCli(s.read, () => exit);
+    let now = 0;
+    const repairer = new Repairer({
+        readRunFile: s.read,
+        cli,
+        clock: () => now,
+        leave: async () => void did.push('leave'),
+        load: async (link) => {
+            if (fails) throw new Error('ERR_FAILED');
+            did.push(link);
+        },
+        log: memoryLog(),
+    });
+    repairer.pairedWith(s.read());
+    assert.equal(await repairer.reload(), 'repaired');
+    assert.deepEqual(did, [`${first}/ui/#pair=planted-pair-1`], 'the menu’s Reload leaves nothing');
+    did.length = 0;
+    assert.equal(await repairer.loadAnew(), 'repaired');
+    assert.deepEqual(did, ['leave', `${first}/ui/#pair=planted-pair-2`]);
+    // No link: the page the window shows is not left.
+    did.length = 0;
+    exit = 3;
+    assert.equal(await repairer.loadAnew(), 'failed');
+    assert.deepEqual(did, []);
+    // Left, and the link did not load: the same runtime is paired with again on a later look, so the window never stays there.
+    exit = 0;
+    fails = true;
+    now += retryAfterFailureMs;
+    assert.equal(await repairer.loadAnew(), 'failed');
+    assert.deepEqual(did, ['leave']);
+    fails = false;
+    assert.equal(await repairer.check(), 'waiting');
+    now += retryAfterFailureMs;
+    assert.equal(await repairer.check(), 'repaired');
+    assert.equal(did.length, 2);
+    // Asked for while another pairing is under way, it waits for that one and then goes.
+    did.length = 0;
+    s.write(second, 101);
+    const [checked, anew] = await Promise.all([repairer.check(), repairer.loadAnew()]);
+    assert.deepEqual([checked, anew], ['repaired', 'repaired']);
+    assert.equal(did.length, 3);
+    assert.equal(did[1], 'leave');
 });
 
 test('after a start that failed, the count and the re-pair loop begin at the first pairing that succeeds, by Reload, and once', async (t) => {

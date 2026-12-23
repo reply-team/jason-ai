@@ -260,17 +260,20 @@ public sealed class TelegramPackageTests
         }
     }
 
-    /// <summary>The documented form is an Integer, so a chat that a number holds exactly travels as one; an @name and a number nothing could hold travel as text.</summary>
+    /// <summary>
+    /// The chat travels as text, exactly as the binding spells it. The Bot API's <c>sendMessage</c> takes <c>chat_id</c> as
+    /// "Integer or String" (https://core.telegram.org/bots/api#sendmessage), so the digits of an id are the id either way,
+    /// and text never rounds.
+    /// </summary>
     [Theory]
-    [InlineData("-1001234567890", "\"chat_id\":-1001234567890")]
-    [InlineData("123456789", "\"chat_id\":123456789")]
+    [InlineData("-1001234567890", "\"chat_id\":\"-1001234567890\"")]
+    [InlineData("123456789", "\"chat_id\":\"123456789\"")]
     [InlineData("@jason_alerts", "\"chat_id\":\"@jason_alerts\"")]
     [InlineData("12345678901234567890", "\"chat_id\":\"12345678901234567890\"")]
     [InlineData("-9007199254740993", "\"chat_id\":\"-9007199254740993\"")]
-    [InlineData("9007199254740991", "\"chat_id\":9007199254740991")]
     [InlineData("007", "\"chat_id\":\"007\"")]
     [InlineData("-0", "\"chat_id\":\"-0\"")]
-    public async Task The_chat_travels_as_a_number_when_a_number_holds_it_exactly(string chat, string expected)
+    public async Task The_chat_travels_as_the_text_the_binding_spells(string chat, string expected)
     {
         var (outcome, server, api) = await DeliverAsync(200, Answered, ConfigToken, null, chat);
         using (server)
@@ -279,6 +282,98 @@ public sealed class TelegramPackageTests
             Assert.Equal(ChannelResult.Delivered, outcome.Result);
             Assert.Contains(expected, Assert.Single(server.Requests).Body, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// The largest id Telegram gives. Its page says of <c>Chat.id</c> that it "has at most 52 significant bits, so a signed
+    /// 64-bit integer or double-precision float type is safe for storing this identifier"
+    /// (https://core.telegram.org/bots/api#chat): an id is at most 2^52 - 1 either way of zero, which every runtime holds
+    /// exactly as a number.
+    /// </summary>
+    private const long LargestChatId = 4503599627370495;
+
+    /// <summary>
+    /// A chat the binding holds as a number — which is what the settings file makes of every id, quoted or not — is taken
+    /// within Telegram's range and travels as its digits: a private chat, a group's negative id, a supergroup's or a
+    /// channel's <c>-100</c> id, and the range's two ends. Past the range, or not whole, it is refused before anything is sent.
+    /// </summary>
+    [Theory]
+    [InlineData("123456789", "123456789")]
+    [InlineData("-123456789", "-123456789")]
+    [InlineData("-1001234567890", "-1001234567890")]
+    [InlineData("4503599627370495", "4503599627370495")]
+    [InlineData("-4503599627370495", "-4503599627370495")]
+    [InlineData("4503599627370496", null)]
+    [InlineData("-4503599627370496", null)]
+    [InlineData("12345678901234567890", null)]
+    [InlineData("1.5", null)]
+    [InlineData("true", null)]
+    public async Task A_chat_held_as_a_number_is_taken_within_telegram_s_range_and_travels_as_its_digits(string number, string? sent)
+    {
+        Assert.Equal(LargestChatId, (1L << 52) - 1);
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, server.HostKey, ConfigToken));
+
+        var outcome = await Channel(api, new JsonObject { ["chat"] = JsonNode.Parse(number) }).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        if (sent is null)
+        {
+            Assert.Equal((ChannelResult.NotAttempted, "binding_invalid"), (outcome.Result, outcome.Reason));
+            Assert.Empty(server.Requests);
+            return;
+        }
+
+        Assert.Equal(ChannelResult.Delivered, outcome.Result);
+        Assert.Equal(sent, JsonNode.Parse(Assert.Single(server.Requests).Body)!["chat_id"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The binding as a person writes it in <c>settings.json</c>, read by the runtime: the id quoted, as the README shows
+    /// it, or not; a group's, a private chat's, and an @name. The file is read through a string store that turns an id
+    /// back into a number, so before 1.0.1 every id written here ended <c>binding_invalid</c> <c>/chat type</c> and
+    /// nothing was sent; only an @name went.
+    /// </summary>
+    [Theory]
+    [InlineData("\"-1001234567890\"", "-1001234567890")]
+    [InlineData("-1001234567890", "-1001234567890")]
+    [InlineData("\"-123456789\"", "-123456789")]
+    [InlineData("\"123456789\"", "123456789")]
+    [InlineData("\"@jason_alerts\"", "@jason_alerts")]
+    public async Task A_chat_written_in_the_settings_file_is_ready_and_reaches_that_chat(string written, string sent)
+    {
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, server.HostKey, ConfigToken);
+            SettingsBindings.Name(paths, Id, $$"""{"chat":{{written}}}""");
+        });
+
+        var reported = await SettingsBindings.ReportedAsync(api, Id, Ct);
+        Assert.Equal((ChannelReadiness.Ready, (string?)null), (reported.Readiness, reported.ReadinessDetail));
+
+        var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal(ChannelResult.Delivered, outcome.Result);
+        Assert.Equal(sent, JsonNode.Parse(Assert.Single(server.Requests).Body)!["chat_id"]!.GetValue<string>());
+    }
+
+    /// <summary>The README's own settings example, read from the README, is a channel that is ready: the form it shows works.</summary>
+    [Fact]
+    public async Task The_binding_the_readme_shows_is_ready()
+    {
+        var readme = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "README.md")).ReplaceLineEndings("\n");
+        var example = Regex.Match(readme, "```json\\n(?<settings>\\{.*?\\n\\})\\n```", RegexOptions.Singleline);
+        Assert.True(example.Success, "The README shows the settings in a json block.");
+        var binding = JsonNode.Parse(example.Groups["settings"].Value)!["Notifications"]!["Plugins"]![Id]!["Binding"]!.ToJsonString();
+
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, server.HostKey, ConfigToken);
+            SettingsBindings.Name(paths, Id, binding);
+        });
+
+        Assert.Equal(ChannelReadiness.Ready, (await SettingsBindings.ReportedAsync(api, Id, Ct)).Readiness);
     }
 
     [Fact]
@@ -339,6 +434,19 @@ public sealed class TelegramPackageTests
         Assert.Empty(server.Requests);
     }
 
+    /// <summary>
+    /// The README says how a number is read, because the settings file's store reads other spellings of a whole number as
+    /// numbers and the plugin sends a number as JavaScript writes it: <c>1e5</c> reaches the chat <c>100000</c>.
+    /// </summary>
+    [Fact]
+    public void The_README_says_that_a_number_is_sent_as_JavaScript_writes_it()
+    {
+        var readme = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "README.md")).ReplaceLineEndings(" ");
+
+        Assert.Contains("a number is sent as JavaScript writes it, so `1e5` reaches the chat `100000` and `-0` the chat `0`", readme, StringComparison.Ordinal);
+        Assert.Contains("a spelling that is not a whole number, such as `1e-5`, or is past the limit, such as `1e400`, is refused", readme, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_shipped_package_loads_as_a_notification_plugin_asking_for_the_one_host_and_the_one_variable()
     {
@@ -349,7 +457,7 @@ public sealed class TelegramPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.0", plugin.Manifest.Version);
+        Assert.Equal("1.1.2", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["api.telegram.org"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);

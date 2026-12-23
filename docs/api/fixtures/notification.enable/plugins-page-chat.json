@@ -1,0 +1,49 @@
+{
+  "operation": "notification.enable",
+  "case": "plugins-page-chat",
+  "request": {
+    "channel": "team-chat",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "enabled": true,
+    "channels": [
+      {
+        "channel": "toast",
+        "kind": "toast",
+        "on": true,
+        "outcome": null,
+        "reason": null,
+        "code": null,
+        "class": null,
+        "detail": null,
+        "at": null,
+        "presence": "available",
+        "presence_detail": null,
+        "readiness": null,
+        "readiness_detail": null
+      },
+      {
+        "channel": "team-chat",
+        "kind": "plugin",
+        "on": true,
+        "outcome": null,
+        "reason": null,
+        "code": null,
+        "class": null,
+        "detail": null,
+        "at": null,
+        "presence": null,
+        "presence_detail": null,
+        "readiness": "ready",
+        "readiness_detail": null
+      }
+    ],
+    "last_notification_id": null,
+    "last_at": null
+  }
+}

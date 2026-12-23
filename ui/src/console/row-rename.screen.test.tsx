@@ -7,6 +7,7 @@ import { browserPlugins } from '../plugins';
 import { route } from '../router';
 import * as classicCampaigns from '../screens/campaigns/store';
 import { setupFound, stubDesktop, stubStream, type StubDesktop } from '../test/desktop';
+import { ApiError } from '../api/client';
 import { FakeApi, watch } from '../test/fake-api';
 import type { FixtureName } from '../test/fixtures';
 import { agentFacts } from './agent-facts';
@@ -187,6 +188,54 @@ describe('An agent’s row renamed in place', () => {
             'A name needs at least one character that shows.',
         );
         expect(updates(fake)).toEqual([]);
+    });
+
+    // Characters nobody sees, by their numbers: a zero-width space, a word joiner, the zero-width joiner, a Hangul filler.
+    it.each([[0x200b], [0x2060, 0x2060], [0x20, 0x200d], [0x3164]])(
+        'refuses a name of characters nobody sees in the row, as an empty one: %s',
+        async (...points) => {
+            const { fake } = await renderAt();
+            await chooseFor(agentsList, 'New agent 1', 'Rename');
+            const box = await waitFor(() => field('Agent name'));
+            fireEvent.input(box, { target: { value: String.fromCodePoint(...points) } });
+            fireEvent.keyDown(box, { key: 'Enter' });
+            expect((await waitFor(() => side().getByRole('alert'))).textContent).toBe(
+                'A name needs at least one character that shows.',
+            );
+            expect(updates(fake)).toEqual([]);
+        },
+    );
+
+    it('says the same of a name only the runtime finds nothing in', async () => {
+        const fake = api();
+        const call = fake.call.bind(fake);
+        fake.call = (async (operation: string, body: object, kind: 'read' | 'write') => {
+            if (operation === 'campaign.update')
+                throw new ApiError('validation_failed', 'Validation failed: name: required.', false, 400, [
+                    { field: 'name', code: 'required', message: 'name is required.' },
+                ]);
+            return call(operation, body, kind);
+        }) as typeof fake.call;
+        await renderAt(fake);
+        await chooseFor(agentsList, 'New agent 1', 'Rename');
+        const box = await waitFor(() => field('Agent name'));
+        fireEvent.input(box, { target: { value: String.fromCodePoint(0x2800) } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect((await waitFor(() => side().getByRole('alert'))).textContent).toBe(
+            'A name needs at least one character that shows.',
+        );
+    });
+
+    it('drops a mark pasted along with a name, and keeps a joiner, which an emoji is written with', async () => {
+        const { fake } = await renderAt();
+        const coder = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
+        await chooseFor(agentsList, 'New agent 1', 'Rename');
+        const box = await waitFor(() => field('Agent name'));
+        const pasted = String.fromCodePoint(0x202a) + `Polish finance ${coder}` + String.fromCodePoint(0x200b, 0x20);
+        fireEvent.input(box, { target: { value: pasted } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        await rowIn(agentsList, 'Polish finance');
+        expect(updates(fake)).toEqual([[{ campaign_id: 'cmp_1', name: `Polish finance ${coder}` }, 'write']]);
     });
 
     it('keeps nothing when the field loses the focus: a stray click renames nothing', async () => {

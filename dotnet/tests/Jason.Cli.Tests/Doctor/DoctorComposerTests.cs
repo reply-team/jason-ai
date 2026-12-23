@@ -866,6 +866,35 @@ public sealed class DoctorComposerTests
     }
 
     /// <summary>
+    /// What <c>plugin.list</c> says of a plugin's settings never reaches a bundle, with the journal's entries asked for or
+    /// not: the keys its manifest declares and their words, the one of them in force, the keys set, a destination's name
+    /// among them, the variables that stand in and the keys missing are what a person's settings hold. The plugin line is
+    /// an allowlist with none of it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_plugin_list_says_of_a_plugin_s_settings_never_reaches_a_bundle(bool includeJournal)
+    {
+        using var dir = new TempPaths();
+        var runtime = Running(dir);
+        var configured = StubRuntime.Plugin("fake-provider", "sha256:3f2a", PluginStatus.Valid, []) with
+        {
+            Config = new PluginConfigDto(
+                [new PluginConfigEntryDto("sentinel_cfg_declared", "SENTINEL_CFG_LABEL", false, true, "SENTINEL_CFG_HELP", "SENTINEL_CFG_VARIABLE", "{destination}_sentinel_cfg_suffix", ["SENTINEL_CFG_ONE", "SENTINEL_CFG_TWO"]) { Value = "SENTINEL_CFG_TWO" }],
+                ["sentinelcfgplace_sentinel_cfg_suffix", "SENTINEL_CFG_BY_HAND"],
+                ["SENTINEL_CFG_VARIABLE"],
+                ["sentinelcfgother_sentinel_cfg_suffix"]),
+        };
+        runtime.Registry = new PluginRegistryDto(new SnapshotDto("snp_01JDOCTOR", Now, SnapshotSource.Startup, 1), "rts_01JDOCTOR", [configured], null, Activated: true);
+
+        var bundle = await ComposeAsync(dir, runtime, includeJournal: includeJournal);
+
+        Assert.Single(Section(bundle, "runtime")["plugins"]!.AsArray());
+        AssertAbsent(bundle, "sentinel_cfg", "sentinelcfg", "{destination}");
+    }
+
+    /// <summary>
     /// A temporary file the runtime's settings writer left beside the settings file — a crash between its write and its
     /// rename — holds the whole file, secrets and all, and never reaches a bundle: the settings file is read by its own
     /// name and projected, and the config folder is never listed. Neither the secret nor the temporary file's name is

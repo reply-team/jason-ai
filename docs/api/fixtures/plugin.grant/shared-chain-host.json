@@ -1,0 +1,341 @@
+{
+  "operation": "plugin.grant",
+  "case": "shared-chain-host",
+  "request": {
+    "plugin_id": "journal-forwarder",
+    "capability": "http",
+    "entry": "127.0.0.1:61002",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "snapshot": {
+      "id": "snp_3",
+      "loaded_at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "plugin_count": 2
+    },
+    "routing_snapshot_id": "rts_3",
+    "plugins": [
+      {
+        "id": "hubspot",
+        "version": "1.1.5",
+        "kind": "subscriber",
+        "name": "HubSpot",
+        "description": "Adds a note to the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a contact only for a message Jason sent, where you turn that on.",
+        "homepage": "https://github.com/reply-team/jason-ai/tree/main/plugins/hubspot",
+        "root": "<data>/plugins/hubspot",
+        "digest": "sha256:recorded-1",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "127.0.0.1:61001"
+            ],
+            "granted": [
+              "127.0.0.1:61001"
+            ]
+          },
+          "env": {
+            "requested": [
+              "HUBSPOT_TOKEN"
+            ],
+            "granted": []
+          },
+          "api": {
+            "requested": [
+              "read"
+            ],
+            "granted": [
+              "read"
+            ]
+          },
+          "subscriptions": {
+            "requested": [
+              "message_sent_observed",
+              "provider_send_observed",
+              "message_bounce_observed",
+              "inbound_reply_observed",
+              "reply_classified",
+              "suppression_added"
+            ],
+            "granted": [
+              "suppression_added"
+            ]
+          }
+        },
+        "limits": {
+          "timeout_ms": 120000,
+          "memory_mb": 512
+        },
+        "binding_schema": null,
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": [
+            {
+              "key": "token",
+              "label": "Token",
+              "secret": true,
+              "required": true,
+              "help": "A service key, or an app's static token, with the scopes crm.objects.contacts.read and crm.objects.contacts.write.",
+              "variable": "HUBSPOT_TOKEN",
+              "destination_key": null,
+              "values": null,
+              "value": null
+            },
+            {
+              "key": "create_contacts",
+              "label": "Create missing contacts",
+              "secret": false,
+              "required": false,
+              "help": "When true, a message Jason sent by any channel, to someone whose email address HubSpot holds no contact for, creates a contact at that address. A contact made this way carries no note of an earlier opt-out. Off when unset.",
+              "variable": null,
+              "destination_key": null,
+              "values": [
+                "true",
+                "false"
+              ],
+              "value": null
+            }
+          ],
+          "set": [
+            "token"
+          ],
+          "variables": [],
+          "missing": []
+        }
+      },
+      {
+        "id": "journal-forwarder",
+        "version": "1.12.2",
+        "kind": "subscriber",
+        "name": "Journal forwarder",
+        "description": "Pushes each journal line of a kind it was granted, as JSON, to one URL the person names, a file in a directory they grant, or both - the smallest complete subscriber.",
+        "homepage": "https://github.com/reply-team/jason-ai/tree/main/plugins/journal-forwarder",
+        "root": "<data>/plugins/journal-forwarder",
+        "digest": "sha256:recorded-2",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "localhost:8787"
+            ],
+            "granted": [
+              "127.0.0.1:61002"
+            ]
+          },
+          "env": {
+            "requested": [
+              "JOURNAL_FORWARDER_URL",
+              "JOURNAL_FORWARDER_TOKEN",
+              "JOURNAL_FORWARDER_FILE"
+            ],
+            "granted": []
+          },
+          "api": null,
+          "subscriptions": {
+            "requested": [
+              "approval_approved",
+              "approval_cancelled",
+              "approval_rejected",
+              "approval_requested",
+              "approval_standing_applied",
+              "approval_superseded",
+              "audience_people_landed",
+              "audience_reserve_low",
+              "audience_reserve_recovered",
+              "audience_search_ended",
+              "audience_search_held",
+              "campaign_archived",
+              "campaign_created",
+              "campaign_paused",
+              "campaign_started",
+              "campaign_updated",
+              "contact_archived",
+              "contact_created",
+              "contact_updated",
+              "contacts_added",
+              "contacts_continued",
+              "contacts_finished",
+              "contacts_paused",
+              "contacts_removed",
+              "contacts_reopened",
+              "context_updated",
+              "decision_answered",
+              "decision_cancelled",
+              "decision_raised",
+              "default_profile_updated",
+              "events_backfill_requested",
+              "events_gap_observed",
+              "events_read",
+              "external_effect_reported",
+              "external_id_diverged",
+              "external_id_origin",
+              "external_id_pinned",
+              "global_routes_updated",
+              "inbound_reply_observed",
+              "message_bounce_observed",
+              "message_sent_observed",
+              "message_unsent_observed",
+              "notification_channel_named",
+              "notification_channel_updated",
+              "notification_sent",
+              "notification_tested",
+              "plugin_config_updated",
+              "plugin_grants_updated",
+              "plugins_reloaded",
+              "preference_set",
+              "preference_unset",
+              "profile_created",
+              "profile_disabled",
+              "profile_enabled",
+              "profile_revised",
+              "project_created",
+              "project_linked",
+              "project_updated",
+              "provider_block_cleared",
+              "provider_blocked",
+              "provider_event_observed",
+              "provider_send_observed",
+              "reply_classified",
+              "role_added",
+              "role_note_set",
+              "role_updated",
+              "routes_updated",
+              "standing_approval_set",
+              "standing_approval_unset",
+              "suppression_added",
+              "suppression_removed",
+              "workitem_awaiting_approval",
+              "workitem_cancelled",
+              "workitem_context_updated",
+              "workitem_created",
+              "workitem_expired",
+              "workitem_failed",
+              "workitem_processing",
+              "workitem_released",
+              "workitem_reopened",
+              "workitem_resumed",
+              "workitem_scheduled",
+              "workitem_succeeded",
+              "workitem_updated",
+              "workitem_waiting"
+            ],
+            "granted": [
+              "suppression_added"
+            ]
+          },
+          "any_granted_host": true,
+          "files": {
+            "append": true,
+            "granted": [
+              "~/jason-lines"
+            ]
+          }
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": null,
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": [
+            {
+              "key": "url",
+              "label": "Receiver URL",
+              "secret": false,
+              "required": false,
+              "help": "The address each line is posted to as JSON. A host other than the loopback is granted under Http.",
+              "variable": "JOURNAL_FORWARDER_URL",
+              "destination_key": null,
+              "values": null,
+              "value": null
+            },
+            {
+              "key": "token",
+              "label": "Bearer token",
+              "secret": true,
+              "required": false,
+              "help": "Sent to the receiver as Authorization Bearer, where it asks for one.",
+              "variable": "JOURNAL_FORWARDER_TOKEN",
+              "destination_key": null,
+              "values": null,
+              "value": null
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "secret": false,
+              "required": false,
+              "help": "The full path of a file each line is appended to, directly in a directory granted under Files.",
+              "variable": "JOURNAL_FORWARDER_FILE",
+              "destination_key": null,
+              "values": null,
+              "value": null
+            }
+          ],
+          "set": [
+            "file",
+            "url"
+          ],
+          "variables": [],
+          "missing": []
+        }
+      }
+    ],
+    "last_reload": {
+      "at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "activated": true,
+      "candidates": [
+        {
+          "directory": "hubspot",
+          "id": "hubspot",
+          "status": "valid",
+          "problems": []
+        },
+        {
+          "directory": "journal-forwarder",
+          "id": "journal-forwarder",
+          "status": "valid",
+          "problems": []
+        }
+      ],
+      "routes": [],
+      "subscriptions": []
+    },
+    "activated": true
+  }
+}

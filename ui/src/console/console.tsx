@@ -11,7 +11,7 @@ import { pageStream, type JournalStream } from '../platform/journal-stream';
 import { consoleShell } from '../platform/console-shell';
 import { registry } from '../platform/slots';
 import { LiveSettingsSections } from './settings-sections';
-import { href, navigate, parseRoute, replace, route, type Route } from '../router';
+import { href, navigate, parseRoute, readAddress, replace, route, type Route } from '../router';
 import { AgentHeaded, CampaignChat } from '../screens/campaigns/campaign-chat';
 import { ProviderAccountsContext } from '../screens/accounts/provider-card';
 import { ModeStrip } from './mode-strip';
@@ -42,6 +42,7 @@ import { received } from './chat-model';
 import * as campaigns from './campaigns';
 import * as connect from './connect';
 import { readUnavailable, resetUnavailable, unavailableRead } from './unavailable';
+import { followPluginFacts, forgetRuns } from './plugins-page';
 import * as dashboard from './dashboard';
 import { linkPlace } from './links';
 import * as needs from './needs';
@@ -77,6 +78,7 @@ import {
     keepLine,
     sideAway,
     streamState,
+    tickEvery,
     type Dock,
     type PanelName,
 } from './state';
@@ -628,6 +630,8 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
         // The plugins a route names that the runtime holds back, said in the mode strip (`unavailable.ts`).
         resetUnavailable();
         void readUnavailable(api);
+        // What is drawn beside the plugins follows each answer of them, whichever screen is shown (`plugins-page.ts`).
+        const pluginsFollowed = followPluginFacts();
         // The Feed's id comes with the desktop's first answer, which a link to the Feed waits for.
         const feedAsked = askFeed();
         let pending: ReturnType<typeof setTimeout> | null = null;
@@ -707,15 +711,25 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                 // The stream open again after it closed may have missed a restart's load of the plugins, which a resume
                 // does not send; and a first open reads what the start could not.
                 if (state.status === 'open' && before.status !== 'open') {
+                    // One that resumes after no line sends nothing of what came before it: a rewind may be among it.
+                    if (state.last === null) forgetRuns();
                     if (wasOpen || !unavailableRead()) void readUnavailable(api);
+                    // The runtime that answers again may be another start of it, with an instance and a version of its own.
+                    if (wasOpen) void shell.load(api);
                     wasOpen = true;
                 }
+                // Open, the runtime answers; closed, it does not, but where it answered by refusing the resume.
+                if (state.status === 'open') shell.answering.value = true;
+                if (state.status === 'waiting')
+                    shell.answering.value = state.fresh && state.last === null && before.last !== null;
                 streamState.value = state;
             }),
             journal.onLine((line) => {
                 keepLine(line);
                 // A load of the plugins may have made one available again, or held one back.
                 if (line.kind === 'plugins_reloaded') void readUnavailable(api);
+                // A kind's facts sent again, here or elsewhere: its record may read as before, its runs do not.
+                if (line.kind === 'subscription_cursor_rewound') forgetRuns(line.key ?? undefined);
                 handLine(line);
                 // A person's act on an agent locks its chat's open choice at once, before any list is read again.
                 heardLine(line);
@@ -734,6 +748,10 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
                 }, reloadDelay);
             }),
         ];
+        // A read answered while the stream waits for its next try has it try at once, so the next stop is heard too.
+        const answered = effect(() => {
+            if (shell.answering.value) untracked(() => journal.tryNow());
+        });
         journal.start();
         void desktop.links
             .take()
@@ -743,8 +761,10 @@ function Shell({ api, desktop, stream }: { api: Api; desktop: JasonDesktop; stre
             .catch(() => undefined);
         const tick = setInterval(() => {
             clock.value = Date.now();
-        }, 30_000);
+        }, tickEvery);
         return () => {
+            pluginsFollowed();
+            answered();
             journal.stop();
             for (const stop of stops) stop();
             clearInterval(tick);
@@ -876,9 +896,18 @@ export function Console({ api, desktop, stream }: { api?: Api; desktop: JasonDes
     const [ready, setReady] = useState(false);
     useEffect(() => {
         void session.bootstrap().finally(() => setReady(true));
+        return session.follow(readAddress);
     }, []);
     if (!ready) return null;
-    if (!session.paired.value) return <PairAgain />;
+    if (!session.paired.value)
+        // Its styles are the browser shell's, which reach only what stands in `.harness` (`harness.css`).
+        return (
+            <div className="jc-console">
+                <div className="harness">
+                    <PairAgain />
+                </div>
+            </div>
+        );
     return (
         <ApiProvider api={client}>
             <Shell api={client} desktop={desktop} stream={stream} />

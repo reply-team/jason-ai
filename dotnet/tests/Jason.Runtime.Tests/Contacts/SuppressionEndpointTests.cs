@@ -36,6 +36,23 @@ public class SuppressionEndpointTests
     }
 
     [Fact]
+    public async Task Adding_a_whole_domain_is_a_validation_envelope_that_says_what_an_entry_stops()
+    {
+        await using var fixture = await RuntimeApiFixture.StartAsync(TestContext.Current.CancellationToken);
+
+        var error = await fixture.PostErrorAsync(
+            Operations.SuppressionAdd,
+            new { channel = "domain", value = "example.com" },
+            HttpStatusCode.BadRequest,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("validation_failed", error.Code);
+        var detail = Assert.Single(error.Details!);
+        Assert.Equal(("channel", "unknown"), (detail.Field, detail.Code));
+        Assert.Contains("An entry stops one value of one channel, never a whole domain.", detail.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Lifting_a_suppression_without_a_reason_is_a_validation_envelope()
     {
         await using var fixture = await RuntimeApiFixture.StartAsync(TestContext.Current.CancellationToken);

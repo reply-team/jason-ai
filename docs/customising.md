@@ -33,7 +33,9 @@ plugins, its custom UI and its settings file, and says whether the settings file
 | A plugin for a service you use | the package is written or copied in, then `jason plugin reload` | at the reload |
 | A plugin to be allowed something | `jason plugin grant` | at once |
 | An operation sent to another plugin | `jason route set --global` | at once |
-| A secret for a plugin | you type it yourself | at the next reload if written in the settings file; after a runtime restart if set as an environment variable |
+| A setting of a plugin's | `jason plugin set-config` | at once |
+| A notification plugin as a channel | `jason notification name`, then `jason notification test` | at once |
+| A secret for a plugin | you type it yourself, with `jason plugin set-config` | at once with the command; at the next reload if written in the settings file by hand; after a runtime restart if set as an environment variable |
 
 ### A role's instruction
 
@@ -81,12 +83,23 @@ journal subscriptions it needs, and you decide what it gets:
 `--subscription <kind>`, and `jason plugin revoke` to take one back. A grant is in force at once, and a grant the
 plugin's manifest does not ask for is refused. Work already running keeps what it was started with.
 
-### A secret
+### A setting, and a secret
 
-A secret is yours to type. The plugin's guide names the variable that holds it; set it yourself, and never paste it into
-a chat or have it written into a package. There is no command that takes a secret for you. A value written in the settings file reaches the plugin at the next
-`jason plugin reload`; a variable set in the runtime's own environment is read when the runtime starts, so one set
-after it started needs `jason runtime restart`.
+`jason plugin list --human` names the settings each plugin's manifest declares, which are set and which are missing,
+and never a value. `jason plugin set-config <id> <key> --actor human:<Name>` gives one its value, read from standard
+input and never from the command line, and `jason plugin unset-config` takes it out; Jason writes the settings file
+itself, loads the plugins again, and puts the file back if the load refuses. A key the manifest does not declare is
+refused with nothing written.
+
+A secret is yours to type. Run `jason plugin set-config` in a terminal of your own: it asks for the value and does not
+show it as you type. In a terminal whose input is not the console, Git Bash's own window (mintty) or `ssh` without `-t`,
+it asks for nothing and seems to hang: there pipe the value in or read it from a file of your own,
+`jason plugin set-config <id> <key> --actor human:<Your name> < value.txt`, as its `--help` says, and delete the file
+afterwards. A plugin's guide may name a variable that holds the secret instead; set it yourself. Never paste a
+secret into a chat or have it written into a package. A value you write in the settings file by hand reaches the plugin
+at the next `jason plugin reload`; a variable set in the runtime's own environment is read when the runtime starts, so
+one set after it started needs `jason runtime restart`, and a setting such a variable gives is one
+`jason plugin set-config` refuses to write.
 
 ### A route
 

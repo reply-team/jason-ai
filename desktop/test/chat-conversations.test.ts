@@ -294,6 +294,29 @@ test('a chat begun from Start keeps its mark, and a record without it, one a des
     assert.equal(parseConversation(JSON.stringify({ ...JSON.parse(serialize(feed)), from_start: true }), feed.id)?.from_start, undefined);
 });
 
+test('a chat begun to find a plugin keeps its mark, and a record without it, or with Start\'s beside it, is no such chat', () => {
+    const begun = record({ for_plugin: true });
+    const text = serialize(begun);
+    assert.deepEqual(Object.keys(JSON.parse(text) as object), ['id', 'campaign_id', 'title', 'for_plugin', 'created_at', 'updated_at', 'sessions', 'entries', 'dropped', 'shape']);
+    assert.deepEqual(parseConversation(text, begun.id), begun);
+    // A record with no mark, as every record written before it was, is the plain chat; anything but true is no mark.
+    const plain = record();
+    assert.equal('for_plugin' in (JSON.parse(serialize(plain)) as object), false);
+    for (const value of [false, 'yes', 1, null]) {
+        const planted = JSON.stringify({ ...JSON.parse(serialize(plain)), for_plugin: value });
+        assert.equal(parseConversation(planted, plain.id)?.for_plugin, undefined, JSON.stringify(value));
+    }
+    // A campaign's record, or the Feed's, takes none.
+    const handed = record({ campaign_id: 'cmp_01ABC' });
+    assert.equal(parseConversation(JSON.stringify({ ...JSON.parse(serialize(handed)), for_plugin: true }), handed.id)?.for_plugin, undefined);
+    assert.equal(serialize({ ...handed, for_plugin: true }), serialize(handed));
+    const feed = record({ main: true });
+    assert.equal(parseConversation(JSON.stringify({ ...JSON.parse(serialize(feed)), for_plugin: true }), feed.id)?.for_plugin, undefined);
+    // A chat is begun in one place: a record written by hand with both marks keeps Start's, as it was read before this one.
+    const both = parseConversation(JSON.stringify({ ...JSON.parse(serialize(plain)), from_start: true, for_plugin: true }), plain.id);
+    assert.deepEqual([both?.from_start, both?.for_plugin], [true, undefined]);
+});
+
 test('a plan\'s mark on the agent\'s words is kept, read back only as true, and dropped when the words are cut to fit', () => {
     const kept = record({ entries: [{ kind: 'user', text: 'Plan the follow-ups' }, { kind: 'text', text: 'First, read the replies.', plan: true }] });
     assert.deepEqual(parseConversation(serialize(kept), kept.id), kept);

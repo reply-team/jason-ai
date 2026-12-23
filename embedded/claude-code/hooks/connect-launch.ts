@@ -87,10 +87,26 @@ export function npmScript(text: string): string | null {
   return relative
 }
 
+/** Every line npm writes above the call where the package's command needs no interpreter; blank lines are not counted. */
+const imageShimHead: readonly string[] = ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0']
+
+/**
+ * program-path.ts `npmImage`, exactly: the executable, relative to the batch file's folder, that a batch file npm wrote
+ * starts with no interpreter; null for any other batch file, and for a target that is no `.exe` or `.com` under
+ * `node_modules`.
+ */
+export function npmImage(text: string): string | null {
+  const lines = text.split('\n').map(line => line.trimEnd()).filter(line => line !== '')
+  if (lines.length !== imageShimHead.length + 1 || imageShimHead.some((line, at) => lines[at] !== line)) return null
+  const relative = /^"%dp0%\\(node_modules\\[^"%!]+\.(?:exe|com))" +%\*$/i.exec(lines[imageShimHead.length] ?? '')?.[1]
+  if (relative === undefined || relative.split(/[\\/]/).some(part => part === '..' || part.includes(':'))) return null
+  return relative
+}
+
 /**
  * program-path.ts:49-64 and programs.ts:125-131, with one rule of its own. The PATH is walked for the name. On Windows
- * an executable image starts as it is, and npm's batch file is read for the script it hands to Node, which is then
- * started with Node directly: the node.exe beside the batch file, else the first `node` on the PATH, and only where
+ * an executable image starts as it is, and npm's batch file is read for what it starts: an executable the package ships,
+ * started directly where it is there, or the script it hands to Node, which is then started with Node directly: the node.exe beside the batch file, else the first `node` on the PATH, and only where
  * that is an executable image too. Any other batch file, and any other kind of file, is refused, never run.
  */
 export async function launchOf(name: string, lookup: PathLookup): Promise<Launch> {
@@ -104,6 +120,12 @@ export async function launchOf(name: string, lookup: PathLookup): Promise<Launch
   }
   const text = await lookup.readText(found)
   const here = dirname(found)
+  const image = text === null ? null : npmImage(text)
+  if (image !== null) {
+    const file = join(here, image)
+    if (await lookup.isFile(file)) return { kind: 'found', file, prefix: [] }
+    return { kind: 'refused', sentence: `${basename(found)} starts ${file}, which is not there: install the program again.` }
+  }
   const script = text === null ? null : npmScript(text)
   if (script === null) {
     return { kind: 'refused', sentence: `${basename(found)} is a batch file that is not one npm wrote, and Jason starts no batch file through a shell.` }

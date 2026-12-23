@@ -1,0 +1,13 @@
+{
+  "operation": "subscription.runs",
+  "case": "plugins-page-sent-latest",
+  "request": {
+    "kind": "message_sent_observed",
+    "limit": 1
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

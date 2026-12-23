@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jason.Contracts.Json;
 
 namespace Jason.Cli.Commands;
 
@@ -60,10 +61,30 @@ internal static class VerbOptions
         Description = "Continue a listing: the next_cursor of the previous page, verbatim.",
     };
 
-    /// <summary>A moment on the command line: ISO-8601 UTC as the runtime reads it, or <c>now</c>.</summary>
+    /// <summary>
+    /// How a moment is written, and what one with no offset means: said once, for the help of every option that takes one.
+    /// </summary>
+    public const string MomentForm = "ISO-8601, such as " + IsoMoment.Example + "; with no offset it is read as UTC.";
+
+    /// <summary>The same for the options that refuse a moment with no offset rather than read it as UTC.</summary>
+    public const string MomentWithOffsetForm = "ISO-8601 with Z or an offset, such as " + IsoMoment.Example + "; with no offset it is refused.";
+
+    /// <summary>A moment on the command line, sent as typed: the runtime is the one that reads it.</summary>
     public static Option<string?> Moment(string name, string description) => new(name)
     {
-        Description = description,
+        Description = description + " " + MomentForm,
+    };
+
+    /// <summary>A moment, or the word <c>now</c>, which <see cref="ResolveMoment"/> works out before the request is sent.</summary>
+    public static Option<string?> MomentOrNow(string name, string description) => new(name)
+    {
+        Description = description + " The word now, or " + MomentForm,
+    };
+
+    /// <summary>A moment that has to say its own offset.</summary>
+    public static Option<string?> MomentWithOffset(string name, string description) => new(name)
+    {
+        Description = description + " " + MomentWithOffsetForm,
     };
 
     /// <summary>

@@ -28,7 +28,7 @@ backup taken before that migration has another default id once it upgrades again
 | Field | What it is |
 |---|---|
 | `id` | `prj_` and a ULID, made when the project is. |
-| `name` | At most 200 characters, required. A rename changes it and nothing else. |
+| `name` | At most 200 characters, required, with something in it that shows, and with no control character and no format character but a joiner. A rename changes it and nothing else. |
 | `slug` | Made once, unique, never changed; a handle a person types (`jason project get --slug acme-corp`), and the name of the project's folder (§8). |
 | `default` | Whether this is the project a campaign that names none lands in. Exactly one is; the database holds it to one. |
 | `created_at`, `updated_at` | ISO-8601 UTC. |

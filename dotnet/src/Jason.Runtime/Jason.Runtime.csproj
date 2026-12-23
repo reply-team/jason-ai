@@ -33,6 +33,12 @@
     <EmbeddedResource Include="../../../plugins/ntfy/**/*" Exclude="../../../plugins/ntfy/**/.*;../../../plugins/ntfy/**/.*/**" LogicalName="ReleasedPlugins/ntfy/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/slack/**/*" Exclude="../../../plugins/slack/**/.*;../../../plugins/slack/**/.*/**" LogicalName="ReleasedPlugins/slack/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/telegram/**/*" Exclude="../../../plugins/telegram/**/.*;../../../plugins/telegram/**/.*/**" LogicalName="ReleasedPlugins/telegram/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/discord/**/*" Exclude="../../../plugins/discord/**/.*;../../../plugins/discord/**/.*/**" LogicalName="ReleasedPlugins/discord/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/hubspot/**/*" Exclude="../../../plugins/hubspot/**/.*;../../../plugins/hubspot/**/.*/**" LogicalName="ReleasedPlugins/hubspot/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/pushover/**/*" Exclude="../../../plugins/pushover/**/.*;../../../plugins/pushover/**/.*/**" LogicalName="ReleasedPlugins/pushover/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/teams/**/*" Exclude="../../../plugins/teams/**/.*;../../../plugins/teams/**/.*/**" LogicalName="ReleasedPlugins/teams/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/resend-email/**/*" Exclude="../../../plugins/resend-email/**/.*;../../../plugins/resend-email/**/.*/**" LogicalName="ReleasedPlugins/resend-email/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/pipedrive/**/*" Exclude="../../../plugins/pipedrive/**/.*;../../../plugins/pipedrive/**/.*/**" LogicalName="ReleasedPlugins/pipedrive/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <!-- A friend assembly, for the numbers its tests read from the code rather than copy, and for two internal test

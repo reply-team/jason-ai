@@ -47,7 +47,9 @@ while plugin secrets are kept in the settings file, whether or not any is set ye
 | a plugin for a service they use | write or copy the package into the plugins folder, then `jason plugin reload`, then grants | at the reload, and the grants when written |
 | an operation sent to another plugin | `jason route set --global` | at once |
 | a plugin to be given a host, a program, a variable, an API family, a folder or a subscription | `jason plugin grant` | at once |
-| a secret for a plugin | they type it themselves | at the next reload if written in the settings file; after a runtime restart if set as an environment variable |
+| a setting for a plugin, a region or a switch | `jason plugin set-config` | at once |
+| a notification plugin to be one of the places Jason tells them | `jason notification name`, then `jason notification test` | at once |
+| a secret for a plugin | they type it themselves, with `jason plugin set-config` in a terminal of their own | at once with the verb; at the next reload if written in the settings file by hand; after a runtime restart if set as an environment variable |
 
 ### A role's instruction
 
@@ -197,15 +199,38 @@ asking for it, and the fix is the plugin's manifest, then a reload. Grant what t
 the plugin reach, and never grant `*`-wide anything the person has not heard. A revoke does not stop work already
 running: it keeps what it was started with.
 
-**A secret is the person's own to type.** A plugin's guide names the variable that holds its secret. Tell the person
-the name and where to set it, and let them do it: never ask them to paste a secret into the chat, never write one into a
-package, a role file, a command you run or a file of Jason's. There is no `jason plugin configure`.
+**A setting is given with `jason plugin set-config`.** `jason plugin list --human` says each plugin's settings by name,
+which are set and which are missing, and never a value. A setting that is no secret, a region or a switch, you may give
+on the person's word, its value piped to the verb's standard input, since the verb takes none among its arguments:
 
-When a secret reaches the plugin depends on where the person sets it. A value they write in the settings file is read
-at the next `jason plugin reload`. A variable of the runtime's own environment, whether the plugin's configuration form
-`JASON_Plugins__Config__<id>__<field>` or a variable the plugin is granted, is read when the runtime starts and not
-again, so one set after the runtime started reaches the plugin only after `jason runtime restart`; ask the person
-before you run that, as `operating-the-installation` says of any stop.
+```
+printf '%s' '<value>' | jason plugin set-config my-crm <key> --actor human:<Name>
+jason plugin unset-config my-crm <key> --actor human:<Name>
+```
+
+Both are written to the settings file by the runtime and are in force at once. The verb refuses a key the plugin's
+manifest does not declare, a value with a line break or white space at an end, and a text a switch does not list; the
+refusal says which rule, and the fix is the value or the manifest, never an edit of the settings file. Where the
+manifest is not the person's to change, a package by an outside author that reads a key it does not declare, the person
+may write that key under `Plugins:Config:<id>` in the settings file themselves, which still reaches the plugin at the
+next `jason plugin reload`, as `docs/plugins.md` §4 says; it stays their edit, never yours.
+
+**A secret is the person's own to type.** Tell the person to run `jason plugin set-config <id> <key> --actor human:<Name>`
+in a terminal of their own: it asks for the value and does not show it as they type. In a terminal whose input is not
+the console, Git Bash's own window (mintty) or `ssh` without `-t`, the verb shows no prompt and reads standard input to
+its end while the terminal shows what is typed, so it seems to hang: there the value is piped in or read from a file of
+the person's own, `jason plugin set-config <id> <key> --actor human:<Name> < value.txt`, as the verb's `--help` says,
+and the file is deleted afterwards. A plugin's guide may name a
+variable that holds the secret instead; tell them its name and where to set it. Let them do it: never ask them to paste a
+secret into the chat, and never write one into a package, a role file, a command you run or a file of Jason's.
+
+When a secret reaches the plugin depends on where the person sets it. A value `jason plugin set-config` gives is in force
+when it answers. A value they write in the settings file by hand is read at the next `jason plugin reload`. A variable
+of the runtime's own environment, whether the plugin's configuration form `JASON_Plugins__Config__<id>__<field>` or a
+variable the plugin is granted, is read when the runtime starts and not again, so one set after the runtime started
+reaches the plugin only after `jason runtime restart`; ask the person before you run that, as
+`operating-the-installation` says of any stop. A setting the configuration form gives is one `jason plugin set-config`
+refuses to write, naming the variable that sets it.
 
 ### A route
 
@@ -263,4 +288,4 @@ changing a role or a plugin never needs to.
 
 - A reload that refuses leaves the previous plugins in force: read its message, correct the package, reload again.
 - A role refused at launch has a file that breaks the rules above: `jason status` says which and why.
-- A route or grant refused names the reason in its error; do not work around it by editing the settings file.
+- A route, a grant or a setting refused names the reason in its error; do not work around it by editing the settings file.

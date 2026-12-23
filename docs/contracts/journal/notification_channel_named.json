@@ -1,0 +1,60 @@
+{
+  "kind": "notification_channel_named",
+  "version": 1,
+  "since": "0.52.5",
+  "summary": "A notification plugin was named as a channel, or named again, by notification.name with the binding that says where it delivers: before and after, the names of the binding's properties its plugin's schema declares and a count of the others, never a value.",
+  "subscribable": true,
+  "entities": {},
+  "field_since": {},
+  "body": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "old", "new"],
+    "properties": {
+      "key": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^Notifications:Plugins:[a-z][a-z0-9-]*:Binding$",
+        "description": "The setting the line is about, as the settings file spells its path: `Notifications:Plugins:<plugin id>:Binding`."
+      },
+      "old": {
+        "type": ["null", "object"],
+        "description": "The binding in force before, by the names of its properties, or null where the settings named no such channel.",
+        "additionalProperties": false,
+        "required": ["properties", "undeclared"],
+        "properties": {
+          "properties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string" },
+            "description": "The names of the binding's properties that the plugin's binding schema declares under `properties`, in ordinal order; empty for a binding with none."
+          },
+          "undeclared": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many of the binding's properties the schema does not declare: a schema may leave its properties open, and such a name can be a person's own text, so it is counted and never named."
+          }
+        }
+      },
+      "new": {
+        "type": "object",
+        "description": "The binding in force now, by the names of its properties, as the settings file hands it to the plugin. A line is written only where the binding in force changed, so the two may name the same properties where only a value did.",
+        "additionalProperties": false,
+        "required": ["properties", "undeclared"],
+        "properties": {
+          "properties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string" },
+            "description": "The names of the binding's properties that the plugin's binding schema declares under `properties`, in ordinal order; empty for a binding with none."
+          },
+          "undeclared": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many of the binding's properties the schema does not declare: a schema may leave its properties open, and such a name can be a person's own text, so it is counted and never named."
+          }
+        }
+      }
+    }
+  }
+}

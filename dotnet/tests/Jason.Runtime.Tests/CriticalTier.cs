@@ -68,13 +68,13 @@ internal static partial class CriticalTier
         [Family.P1] =  [  0,   0,   0,   0,  12],
         [Family.P2] =  [  0,   5,   0,   0, 115],
         [Family.P3] =  [  0,   0,   0,   0,   3],
-        [Family.S1] =  [  0,   1,   9,   0,  25],
+        [Family.S1] =  [  0,   1,   9,   0,  29],
         [Family.S2] =  [  2,   1,  10,   0,  94],
         [Family.S3] =  [  0,   3,   3,   9,  28],
-        [Family.S4] =  [  0,  30,   0,   0,   3],
+        [Family.S4] =  [  0,  30,   0,   0,   4],
         [Family.S5] =  [  0,   0,   0,   0,  23],
         [Family.S6] =  [  0,   0,   0,   0, 144],
-        [Family.R1] =  [  0,   0,  12,   9,  32],
+        [Family.R1] =  [  0,   0,  12,   9,  38],
         [Family.R2] =  [  0,  30,  10,   0,  22],
         [Family.R3] =  [  0,   1,  30,   0,  15],
         [Family.R4] =  [  0,   0,   0,   8,   0],
@@ -98,7 +98,7 @@ internal static partial class CriticalTier
         [Family.N3] =  [  0,   0,   0,   0,  81],
         [Family.D1] =  [ 12,  13,   0,   0,   2],
         [Family.D2] =  [  4,   0,   0,   0,   0],
-        [Family.D3] =  [  2, 301,   0,   0, 379],
+        [Family.D3] =  [  2, 317,   0,   0, 387],
         [Family.D4] =  [409, 123,   0,   0,   5],
         [Family.X1] =  [  0,  10,   3,   1,  14],
         [Family.X2] =  [  0,  20,   4,   3,  24],
@@ -117,10 +117,10 @@ internal static partial class CriticalTier
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
         (370, 605, 930, 456),     // Jason.App.Tests
-        (418, 3866, 6898, 912),   // Jason.Cli.Tests
+        (419, 4047, 7741, 933),   // Jason.Cli.Tests
         (108, 910, 4589, 138),    // Jason.Contracts.Tests
         (49, 307, 479, 54),       // Jason.PluginHost.Tests
-        (883, 6806, 14163, 1466), // Jason.Runtime.Tests
+        (892, 7029, 14825, 1489), // Jason.Runtime.Tests
     ];
 
     /// <summary>The ceiling of the tier's share of the suite, in per cent, of its methods and of its executed rows.</summary>

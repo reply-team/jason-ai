@@ -1,0 +1,19 @@
+# The digest of each version of the Pushover plugin's package, plugins/pushover: one line per version, the version, a space,
+# and the sha256 of the whole package as the runtime computes it — the number `jason plugin list` shows for an installed
+# copy. It is the digest of the package a release publishes, which that release's runtime reports in `system.info`'s
+# `released_plugins`; it is not the archive's checksum in `checksums.txt`. Each release's manifest carries the whole list as
+# plugins.pushover.recorded, from which `jason update check` reads an installed copy's version by digest.
+# The list starts with 1.0.0, the package's first version. It holds every version the package has had, published or not,
+# because every bump appends a line.
+# A version is its content: any change to a file of the package is a new version, and a new version appends its line at
+# the end, after the last edit to the package, since every edit changes the digest; once the version is bumped, the
+# package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
+# in a diff is refused in review.
+1.0.0 sha256:b17111b556c88edc9905912bc5b2b71d4590bc97d0cdc0ca2851051d156b8aae
+1.0.1 sha256:19c79943dccec8d9cead55ac7ccba254acb832cfaf28265498577c5cd312baad
+1.0.2 sha256:827d6d622d376fc5ef751b02a3182de921bfa42b578c2193041c55ca2b5ccbda
+1.0.3 sha256:6d4f9806a2197d6f28ecf45216e25a799b8f93ad17ef504c99b9c1710c8c4c9f
+1.1.0 sha256:6ca72643a1f9cf68026bc4264d36f6ea5a79e5d565852689753699d886ca2ac9
+1.1.1 sha256:2015313ce8d09c0d473d49e3b9053f83972abca454876fa511a7a7f3110849e7
+1.1.2 sha256:b5effc09eba7ffc2a6e030ee6b0330a2cc1394f21e553131444b7deff68acec5
+1.1.3 sha256:379e67490a341f24d192ded3ff6fddbf3a168913f290659c53a100135184c7a0

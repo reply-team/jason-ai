@@ -50,6 +50,7 @@ const proof = {
         'from a data card’s link to an agent’s Chat has the caret in its box; a link to a page of no chat moves none',
     classic: 'from a page’s New chat, handed over by the classic pages, has the caret in the new chat’s box',
     startSend: 'from Start’s send has the caret in the box of the chat it made',
+    pluginChat: 'from the Plugins page’s Find a plugin in a new chat has the caret in the new chat’s box',
     settingsBackChat: 'from Settings’ Back to the chat it was opened from has the caret in that chat’s box',
     settingsBackStart: 'from Settings’ Back to Start has the caret in Start’s box',
 } as const;
@@ -391,6 +392,14 @@ const rows: readonly Row[] = [
         call: 'here().dock.showChat(id, opened)',
         box: 'yes',
         proof: [proof.startSend],
+    },
+    // The Plugins page's button, which makes a chat to find a plugin and shows it.
+    {
+        file: 'console/plugins-chat.ts',
+        at: 'openPluginChat',
+        call: 'here().dock.showChat(id, opened)',
+        box: 'yes',
+        proof: [proof.pluginChat],
     },
     // The classic pages hand a chat to `chatAbout`.
     {

@@ -2,9 +2,9 @@ using System.CommandLine;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Jason.Cli.Commands;
 using Jason.Contracts.Ids;
+using Jason.Contracts.Json;
 
 namespace Jason.Cli.Logs;
 
@@ -51,7 +51,7 @@ public sealed record LogsDocument(
 /// (exit 1, <c>logs_unreadable</c>) that shows nothing rather than less than was written.
 /// </para>
 /// </remarks>
-public static partial class LogsCommand
+public static class LogsCommand
 {
     /// <summary>What <c>--limit</c> is when it is not given.</summary>
     public const int DefaultLimit = 100;
@@ -116,14 +116,6 @@ public static partial class LogsCommand
     private static bool IsPublicId(string text, string prefix) =>
         text.StartsWith(prefix, StringComparison.Ordinal) && Ulid.IsWellFormed(text.AsSpan(prefix.Length));
 
-    /// <summary>
-    /// ISO-8601 with a zone: a date, a <c>T</c>, a time to the minute, second or fraction, and then <c>Z</c> or an
-    /// offset. The zone is what the shape insists on, because a parser given a time without one would read it as the
-    /// reader's own, and the log is stamped in UTC.
-    /// </summary>
-    [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})\z", RegexOptions.CultureInvariant)]
-    private static partial Regex TimeWithAZone();
-
     public static Command Build(CliEnvironment env)
     {
         ArgumentNullException.ThrowIfNull(env);
@@ -140,10 +132,7 @@ public static partial class LogsCommand
         };
         var campaign = new Option<string?>("--campaign") { Description = "Only events of this campaign, as cmp_...." };
         var workItem = new Option<string?>("--work-item") { Description = "Only events about this work item, as wi_...." };
-        var since = new Option<string?>("--since")
-        {
-            Description = "Only events stamped at or after this moment, as ISO-8601 with Z or an offset — for example 2026-09-18T09:00:00Z.",
-        };
+        var since = VerbOptions.MomentWithOffset("--since", "Only events stamped at or after this moment.");
         var source = new Option<string?>("--source")
         {
             Description = "Whose log to read: runtime (the default) or desktop, the desktop application's.",
@@ -266,8 +255,8 @@ public static partial class LogsCommand
             return null;
         }
 
-        if (TimeWithAZone().IsMatch(since)
-            && DateTimeOffset.TryParse(since, CultureInfo.InvariantCulture, DateTimeStyles.None, out var moment))
+        // The log is stamped in UTC, and a time that does not say its offset would be a guess at the person's own.
+        if (IsoMoment.TryReadWithOffset(since, out var moment))
         {
             return moment;
         }

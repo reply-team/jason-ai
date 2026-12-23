@@ -111,6 +111,40 @@ public sealed record AudienceDefinition(JsonObject Schema, IReadOnlyDictionary<s
     }
 }
 
+/// <summary>
+/// One setting a manifest declares under <c>config</c>: the key <c>host.config</c> reads it by; what a page and
+/// <c>jason plugin list</c> call it, and a line that helps a person find its value; whether it is a secret a page masks;
+/// whether the plugin cannot do its work without it; the variable of the environment the plugin reads in its place where
+/// the settings say nothing; the template of the key it reads instead when a notification channel's binding names a
+/// destination; and the texts it accepts. The label, the help and the texts are a stranger's words, shown as text and
+/// never as markup. None of it is a value: a value is the person's, under <c>Plugins:Config:&lt;id&gt;</c>.
+/// </summary>
+public sealed record ConfigEntry(
+    string Key,
+    string Label,
+    string? Help,
+    bool Secret,
+    bool Required,
+    string? Variable,
+    string? DestinationKey,
+    IReadOnlyList<string>? Values)
+{
+    /// <summary>
+    /// What follows a destination's name in the key read for it: empty for a bare <c>{destination}</c>, null where the
+    /// setting has no template.
+    /// </summary>
+    public string? DestinationSuffix => DestinationKey?[ConfigKeys.DestinationPlaceholder.Length..];
+
+    /// <summary>The key this setting is read by for a channel named with <paramref name="destination"/>: its template with the name in place.</summary>
+    public string KeyFor(string destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        return DestinationSuffix is { } suffix
+            ? destination + suffix
+            : throw new InvalidOperationException($"The setting '{Key}' declares no destination_key.");
+    }
+}
+
 /// <summary>What the plugin asks its invocations to run under; null means "whatever the installation decides".</summary>
 public sealed record ManifestLimits(int? TimeoutMs, int? MemoryMb);
 
@@ -162,6 +196,12 @@ public sealed record PluginManifest(
     /// unless the manifest declares one, which it does exactly when it performs an operation that carries a definition.
     /// </summary>
     public AudienceDefinition? AudienceDefinition { get; init; }
+
+    /// <summary>
+    /// The settings the plugin reads with <c>host.config</c>, as <c>config</c> declares them, in the manifest's order; empty
+    /// where the manifest declares that it reads none, and null where it has no section, which says nothing either way.
+    /// </summary>
+    public IReadOnlyList<ConfigEntry>? Config { get; init; }
 
     /// <summary>Whether this is a provider that reads its accounts' events, in a version of the events contract this build speaks.</summary>
     public bool ReadsEvents => Kind == PluginKind.Provider && Contracts.Events.Contains(EventsContract.CurrentVersion);

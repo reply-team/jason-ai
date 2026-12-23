@@ -40,6 +40,19 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
+    /// A person who says "never write to anybody at that company" is not answered with a domain on the register, which
+    /// would stop nobody: the skill says what one entry holds and what keeps a company out.
+    /// </summary>
+    [Fact]
+    public void The_managed_path_says_the_register_takes_one_address_at_a_time()
+    {
+        var skill = Flattened("managed-campaign-work");
+
+        Assert.Contains("`jason suppression add --channel email --value <the address>`", skill, StringComparison.Ordinal);
+        Assert.Contains(RoleSkillTests.RegisterReach, skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// What the set-up already said about a check, the roles or the notifications, is said once: the summary after the
     /// start does not say it again. A real host said "notifications are off" before the start and again in the summary.
     /// </summary>

@@ -1,0 +1,18 @@
+# The digest of each version of the Microsoft Teams plugin's package, plugins/teams: one line per version, the version, a space,
+# and the sha256 of the whole package as the runtime computes it — the number `jason plugin list` shows for an installed
+# copy. It is the digest of the package a release publishes, which that release's runtime reports in `system.info`'s
+# `released_plugins`; it is not the archive's checksum in `checksums.txt`. Each release's manifest carries the whole list as
+# plugins.teams.recorded, from which `jason update check` reads an installed copy's version by digest.
+# The list starts with 1.0.0, the package's first version. It holds every version the package has had, published or not,
+# because every bump appends a line.
+# A version is its content: any change to a file of the package is a new version, and a new version appends its line at
+# the end, after the last edit to the package, since every edit changes the digest; once the version is bumped, the
+# package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
+# in a diff is refused in review.
+1.0.0 sha256:786609800a162930b94d4ab943e238a0e48f6973c1255872463457283d4899a9
+1.0.1 sha256:24605e171a173599dd6304039eadbc7c3d28ec2a3e87eb68792311eb6ca9c6e9
+1.0.2 sha256:74132fba5de42b63405e4a35cf7c9413e10daecd24aeab599c196c9e297f0a9c
+1.0.3 sha256:429c4bbe00d2307be6716d0016f54791e549de642cf6973c073261e0395c634f
+1.1.0 sha256:f8068226b5576e83db7d65cd99964b606acb6e386f32b8763b7997bde72369f7
+1.1.1 sha256:6af7de27e3fd628ad2ced1eb229be9f337ad537790bb5fa707cfcb77eaa715ad
+1.1.2 sha256:cbe82c651d384d3bbe9aac10a58c6befe3b8cc3a7f406a68b0fb612af882defa

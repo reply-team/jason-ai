@@ -1,0 +1,188 @@
+{
+  "operation": "plugin.list",
+  "case": "plugins-page-refused",
+  "request": {},
+  "status": 200,
+  "response": {
+    "snapshot": {
+      "id": "snp_4",
+      "loaded_at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "plugin_count": 2
+    },
+    "routing_snapshot_id": "rts_4",
+    "plugins": [
+      {
+        "id": "crm-notes",
+        "version": "1.0.2",
+        "kind": "subscriber",
+        "name": "CRM notes",
+        "description": "Writes what Jason did and saw as notes on the matching contact of a CRM.",
+        "homepage": "https://example.org/crm-notes",
+        "root": "<data>/plugins/crm-notes",
+        "digest": "sha256:recorded-1",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "api.crm.example.org"
+            ],
+            "granted": [
+              "api.crm.example.org"
+            ]
+          },
+          "env": {
+            "requested": [
+              "CRM_TOKEN"
+            ],
+            "granted": []
+          },
+          "api": {
+            "requested": [
+              "read"
+            ],
+            "granted": [
+              "read"
+            ]
+          },
+          "subscriptions": {
+            "requested": [
+              "message_sent_observed",
+              "inbound_reply_observed",
+              "suppression_added"
+            ],
+            "granted": [
+              "message_sent_observed",
+              "inbound_reply_observed",
+              "suppression_added"
+            ]
+          }
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": null,
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
+      },
+      {
+        "id": "team-chat",
+        "version": "1.0.1",
+        "kind": "notification",
+        "name": "Team chat",
+        "description": "Posts Jason's notifications to one channel of a team chat through a webhook.",
+        "homepage": "https://example.org/team-chat",
+        "root": "<data>/plugins/team-chat",
+        "digest": "sha256:recorded-2",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [
+            1
+          ],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "chat.example.org"
+            ],
+            "granted": []
+          },
+          "env": {
+            "requested": [
+              "TEAM_CHAT_WEBHOOK_ID",
+              "TEAM_CHAT_WEBHOOK_TOKEN"
+            ],
+            "granted": []
+          },
+          "api": null,
+          "subscriptions": null
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": {
+          "type": "object",
+          "properties": {
+            "destination": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
+      }
+    ],
+    "last_reload": {
+      "at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "activated": false,
+      "candidates": [
+        {
+          "directory": "crm-notes",
+          "id": "crm-notes",
+          "status": "valid",
+          "problems": []
+        },
+        {
+          "directory": "half-written",
+          "id": null,
+          "status": "invalid",
+          "problems": [
+            {
+              "code": "unknown_field",
+              "path": "colour",
+              "message": "'colour' is not a field a manifest of this version declares."
+            }
+          ]
+        },
+        {
+          "directory": "team-chat",
+          "id": "team-chat",
+          "status": "valid",
+          "problems": []
+        }
+      ],
+      "routes": [],
+      "subscriptions": []
+    },
+    "activated": false
+  }
+}

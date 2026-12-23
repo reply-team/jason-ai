@@ -142,6 +142,160 @@ export type SystemInfo = {
     notifications?: NotificationsInfo | null;
     /** The installation's send mode for a cold and for a warm contact; absent from a runtime older than the send modes. */
     send_modes?: { cold: ModeInForce; warm: ModeInForce };
+    /** How each package the running release publishes stands against what is installed; absent from an older runtime. */
+    released_plugins?: ReleasedPlugin[] | null;
+};
+
+/** One package the running release publishes, against the one installed under its id. */
+export type ReleasedPlugin = {
+    id: string;
+    /** `current`, `behind`, `differs` or `not_installed`. */
+    state: string;
+    released: { version: string; digest: string };
+    installed: { version: string; digest: string } | null;
+};
+
+/** One capability as `plugin.list` says it: what the manifest asks for, and what the person granted. */
+export type CapabilityGrant = { requested: string[]; granted: string[] };
+
+/** A plugin as `plugin.list` lists it: its manifest's facts, what it asks for and is granted, and its state. */
+export type ListedPlugin = {
+    id: string;
+    version: string;
+    /** `provider`, `notification` or `subscriber`. */
+    kind: string;
+    name: string | null;
+    description: string | null;
+    homepage: string | null;
+    digest: string;
+    operations: string[];
+    capabilities: {
+        exec: { requested: { name: string }[]; granted: string[] } | null;
+        http: CapabilityGrant | null;
+        env: CapabilityGrant | null;
+        api: CapabilityGrant | null;
+        subscriptions: CapabilityGrant | null;
+        any_granted_host?: boolean;
+        files?: { append: boolean; granted: string[] } | null;
+    };
+    /** `valid` or `unavailable`. */
+    status: string;
+    problems: PluginProblem[];
+    /** The schema a binding to this plugin must satisfy, as its manifest declares it; null where it declares none. */
+    binding_schema?: Record<string, unknown> | null;
+    /** The settings the manifest declares and which keys are set, never a value; absent from a runtime before them. */
+    config?: PluginConfig;
+};
+
+/**
+ * A plugin's settings as `plugin.list` says them: the manifest's entries (null where it has no section), every key that
+ * holds a value in force, the declared variables granted and present, and each required key it will read that neither
+ * gives (null where nothing is declared). Names only: no member can hold a value.
+ */
+export type PluginConfig = {
+    declared: PluginConfigEntry[] | null;
+    set: string[];
+    variables: string[];
+    missing: string[] | null;
+};
+
+/** One setting a manifest declares. `label`, `help` and `values` are the package author's text, shown as text only. */
+export type PluginConfigEntry = {
+    key: string;
+    label: string;
+    secret: boolean;
+    required: boolean;
+    help: string | null;
+    variable: string | null;
+    /** The key read instead where the binding names a destination: `{destination}` and a suffix. */
+    destination_key: string | null;
+    /** The only texts it takes, 2 to 16; `["true","false"]` exactly is a switch. */
+    values?: string[] | null;
+    /**
+     * For an entry with `values`, the one of them the value in force equals; absent where none is set, or where the value
+     * in force is none of them ("set to something else": the key is in `set`).
+     */
+    value?: string | null;
+};
+
+/** `plugin.set_config`: one setting's value, which travels in this body and nowhere else. */
+export type PluginSetConfigRequest = { plugin_id: string; key: string; value: string };
+
+/** `plugin.unset_config`. */
+export type PluginUnsetConfigRequest = { plugin_id: string; key: string };
+
+/** `notification.name`: a plugin named as a channel with its binding, replaced whole. */
+export type NotificationNameRequest = { channel: string; binding: Record<string, string> };
+
+/** `notification.test`. */
+export type NotificationTestRequest = { channel: string };
+
+/** What one channel did with one notification, as a journal line records it. */
+export type ChannelOutcome = {
+    channel: string;
+    kind: string;
+    /** `delivered`, `silenced`, `failed` or `not_attempted`. */
+    outcome: string;
+    code?: string;
+    class?: string;
+    reason?: string;
+    detail?: string;
+    attempts?: number;
+};
+
+/** `notification.test`'s answer: the test's id, whether the channel is switched on, and what it did. */
+export type NotificationTestResponse = { notification_id: string; on: boolean; channel: ChannelOutcome };
+
+/** One problem a manifest or a load has, with the runtime's words. */
+export type PluginProblem = { code: string; path: string | null; message: string };
+
+/** What the last reload of the plugins did: whether it was activated, and what it refused. */
+export type ReloadReport = {
+    at: string;
+    source: string;
+    activated: boolean;
+    candidates: { directory: string; id: string | null; status: string; problems: PluginProblem[] }[];
+    routes: { route: string; code: string; message: string }[];
+    subscriptions: { setting: string; code: string; message: string }[];
+};
+
+/** `plugin.list`, and the answer of `plugin.grant`, `plugin.revoke` and `plugin.reload`. */
+export type PluginRegistry = {
+    snapshot: { id: string; loaded_at: string; source: string; plugin_count: number };
+    plugins: ListedPlugin[];
+    last_reload: ReloadReport | null;
+    activated: boolean;
+};
+
+/** `plugin.grant` and `plugin.revoke`: one entry of one capability of one plugin. */
+export type PluginGrantRequest = { plugin_id: string; capability: string; entry: string };
+
+/** Where one subscribed journal kind stands, as `subscription.list` and `subscription.rewind` answer it. */
+export type SubscriptionKind = {
+    kind: string;
+    chain: string[];
+    cursor: string | null;
+    head: string | null;
+    lag: number;
+    waiting_on: string[];
+    in_flight: { run: string; line: string; started_at: string; retry_at: string | null } | null;
+    rest_until: string | null;
+};
+
+/** One run of a kind's chain, as `subscription.runs` answers it. */
+export type SubscriptionRun = {
+    id: string;
+    kind: string;
+    line: string;
+    /** `running`, `succeeded`, `failed` or `superseded`. */
+    status: string;
+    started_at: string;
+    ended_at: string | null;
+    /** Each invocation of a handler; `outcome`, `code` and `duration_ms` once it ended. */
+    handlers: { plugin_id: string; started_at: string; outcome?: string; code?: string | null; duration_ms?: number }[];
+    failure: { plugin_id: string; class: string; code: string } | null;
+    /** What the chain's handlers said they did, by plugin id (a HubSpot handler's `outcome` and `reason`, say). */
+    envelope?: Readonly<Record<string, unknown>> | null;
 };
 
 /** What `system.info` says of the notification channels: whether they are on, and what each did with the last one. */

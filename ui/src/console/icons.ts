@@ -61,6 +61,8 @@ const icons = {
     journal: html`<path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h4" />`,
     plug: html`<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 01-12 0zM12 18v4" />`,
     ops: html`<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />`,
+    // A puzzle piece: the Plugins page, what Jason is fitted with.
+    piece: html`<path d="M5 7h3.5a2 2 0 114 0H16v3.5a2 2 0 110 4V18h-3.5a2 2 0 10-4 0H5v-3.5a2 2 0 100-4z" />`,
     gear: html`<path
             d="M9.6 4.4L10.4 1.5L13.6 1.5L14.4 4.4L15.7 4.9L18.3 3.5L20.5 5.7L19.1 8.3L19.6 9.6L22.5 10.4L22.5 13.6L19.6 14.4L19.1 15.7L20.5 18.3L18.3 20.5L15.7 19.1L14.4 19.6L13.6 22.5L10.4 22.5L9.6 19.6L8.3 19.1L5.7 20.5L3.5 18.3L4.9 15.7L4.4 14.4L1.5 13.6L1.5 10.4L4.4 9.6L4.9 8.3L3.5 5.7L5.7 3.5L8.3 4.9z"
         /><circle cx="12" cy="12" r="3.5" />`,

@@ -1,3 +1,4 @@
+using Jason.Contracts.Time;
 using Jason.Runtime.Domain;
 
 namespace Jason.Runtime.Contacts;
@@ -8,8 +9,11 @@ namespace Jason.Runtime.Contacts;
 /// </summary>
 public static class TimeZoneRules
 {
-    /// <summary>Trimmed id when it names an IANA zone, null when absent, null plus a recorded error when it does not.</summary>
-    public static string? Normalize(string? raw, string field, ValidationErrors errors)
+    /// <summary>
+    /// Trimmed id when it names an IANA zone, null when absent, null plus a recorded error when it does not. The id is kept
+    /// as given, also where the system knows the zone by its other id alone (<see cref="IanaZones"/>).
+    /// </summary>
+    public static string? Normalize(string? raw, string field, ValidationErrors errors, IanaZones? zones = null)
     {
         ArgumentNullException.ThrowIfNull(errors);
 
@@ -27,9 +31,9 @@ public static class TimeZoneRules
         // The IANA-to-Windows mapping table is deliberately not the test: it is incomplete on some platforms
         // and would reject a perfectly good id there. What settles it is whether the zone the id resolves to
         // reports an IANA id of its own, which a Windows id such as "Pacific Standard Time" never does.
-        if (!TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) || !zone.HasIanaId)
+        if ((zones ?? IanaZones.Machine).Find(id) is not { HasIanaId: true })
         {
-            errors.Add(field, "invalid", $"{field} must be an IANA time zone id such as Europe/Kyiv.");
+            errors.Add(field, "invalid", $"{field} must be an IANA time zone id such as Europe/London.");
             return null;
         }
 
@@ -43,5 +47,8 @@ public static class TimeZoneRules
     public static bool IsUtc(string? id) => id?.Trim() is "UTC" or "Etc/UTC";
 
     /// <summary>The zone an id <see cref="Normalize"/> accepted names, UTC when it names none.</summary>
-    public static TimeZoneInfo Find(string? id) => id is null || IsUtc(id) ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(id);
+    public static TimeZoneInfo Find(string? id, IanaZones? zones = null) =>
+        id is null || IsUtc(id)
+            ? TimeZoneInfo.Utc
+            : (zones ?? IanaZones.Machine).Find(id) ?? throw new TimeZoneNotFoundException($"This system knows no time zone '{id}'.");
 }

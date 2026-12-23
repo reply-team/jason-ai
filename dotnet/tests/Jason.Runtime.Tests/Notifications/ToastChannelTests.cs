@@ -668,6 +668,42 @@ public sealed class ToastChannelTests
     }
 
     /// <summary>
+    /// A person's test of the toast has nothing to open, so on Linux it is shown as the toast no click reaches and is not
+    /// held: however many tests a person sends, no toast still waiting for its click is ended to make room. Breaks if a
+    /// test takes one of the waiting places, and ends the click-through of a real toast.
+    /// </summary>
+    [Fact]
+    public async Task On_linux_a_test_toast_is_shown_without_being_held()
+    {
+        var closed = new List<int>();
+        var ends = new List<TaskCompletionSource<LaunchResult>>();
+        var (toast, launcher, _) = Channel(
+            Facts(DesktopPlatform.Linux, 2, "notify-send"),
+            new() { ["notify-send"] = _ => Exit(0) },
+            new()
+            {
+                ["notify-send"] = _ =>
+                {
+                    var end = new TaskCompletionSource<LaunchResult>();
+                    ends.Add(end);
+                    return Stays(end, closed, ends.Count);
+                },
+            });
+
+        for (var shown = 0; shown < ToastChannel.MaxWaiting; shown++)
+        {
+            Is(await toast.DeliverAsync(Message, "ntf_" + shown, Ct), ChannelResult.Delivered);
+        }
+
+        Is(await toast.DeliverAsync(NotificationTester.Message, "ntf_test", Ct), ChannelResult.Delivered);
+
+        Assert.Empty(closed);
+        Assert.Equal(ToastCommands.LinuxNotifySendPlain(NotifySend, NotificationTester.Message).Command, launcher.Launches[^1].Launch.Command);
+        Assert.Equal(ToastChannel.MaxWaiting, ends.Count);
+        toast.Dispose();
+    }
+
+    /// <summary>
     /// notify-send's help is asked once per run and decides the toast: one that waits and hands on the click's token
     /// where it takes both options, one that waits without the token on 0.8.3, and the plain toast, which no click reaches,
     /// where it takes neither. Breaks if an older notify-send is given options it refuses, and shows nothing at all.

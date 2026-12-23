@@ -1,0 +1,13 @@
+{
+  "operation": "subscription.runs",
+  "case": "subscriber-every-kind",
+  "request": {
+    "kind": "approval_approved",
+    "limit": 1
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

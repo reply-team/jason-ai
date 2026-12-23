@@ -1,0 +1,20 @@
+{
+  "operation": "notification.test",
+  "case": "plugin",
+  "request": {
+    "channel": "pager",
+    "reason": "a new phone"
+  },
+  "status": 200,
+  "response": {
+    "notification_id": "ntf_1",
+    "on": true,
+    "channel": {
+      "channel": "pager",
+      "kind": "plugin",
+      "outcome": "delivered",
+      "receipt": "seen",
+      "attempts": 1
+    }
+  }
+}

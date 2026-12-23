@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Json;
 using Jason.Runtime.Api;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Json;
@@ -196,23 +197,18 @@ internal sealed record ReportSubmission(
             return null;
         }
 
-        if (node is not JsonValue value || value.GetValueKind() != JsonValueKind.String)
-        {
-            errors.Add(field, "invalid", $"{field} must be an ISO-8601 timestamp.");
-            return null;
-        }
-
         // A time carrying no zone is read as UTC rather than as the zone of whatever machine this runtime runs
         // on: the reporter named an instant, and a host-local reading would store a different one per
         // installation with nothing in the row to say which had been assumed.
-        const DateTimeStyles AsUtc = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
-        if (!DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, AsUtc, out var parsed))
+        if (node is not JsonValue value
+            || value.GetValueKind() != JsonValueKind.String
+            || !IsoMoment.TryRead(value.GetValue<string>(), out var moment))
         {
-            errors.Add(field, "invalid", $"{field} must be an ISO-8601 timestamp.");
+            errors.Add(field, "invalid", $"{field} must be an {IsoMoment.Expected}.");
             return null;
         }
 
-        return parsed.UtcDateTime;
+        return moment.UtcDateTime;
     }
 
     private static void ExternalIds(JsonObject body, ValidationErrors errors)

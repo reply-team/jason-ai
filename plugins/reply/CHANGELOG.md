@@ -3,6 +3,17 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.21.1
+
+- Words only. The README gives the commands first for the program's grant and the global route (`jason plugin grant reply --exec reply` and `jason route set --global`), as the way that changes only its own entry of the settings file, and says that the blocks it shows hold keys to add inside the file's one `Plugins` and `Routes` entries, never pasted in place of the file nor as a second `Plugins` key. Nothing the package does changes.
+
+## 0.21.0
+
+- The manifest says the package reads no setting, `config: []`: the account is a reply-cli profile's own sign-in, which
+  a route's binding names. `jason plugin list` names none as missing. Jason 0.52.5 or newer: an earlier runtime rejects
+  the reload, as every package problem does, over the manifest's new section (`unknown_field`). Needs reply-cli 0.25.0
+  or newer, as 0.20.1 did. Nothing the package does changes.
+
 ## 0.20.1
 
 - Needs reply-cli 0.25.0 or newer, the release whose browser sign-in, `reply auth login`, asks who signs in every time,

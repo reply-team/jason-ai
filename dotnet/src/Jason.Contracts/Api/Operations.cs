@@ -121,6 +121,8 @@ public static class Operations
 
     public const string NotificationEnable = "notification.enable";
     public const string NotificationDisable = "notification.disable";
+    public const string NotificationName = "notification.name";
+    public const string NotificationTest = "notification.test";
 
     public const string JournalAppend = "journal.append";
     public const string JournalList = "journal.list";
@@ -130,6 +132,8 @@ public static class Operations
     public const string PluginReload = "plugin.reload";
     public const string PluginGrant = "plugin.grant";
     public const string PluginRevoke = "plugin.revoke";
+    public const string PluginSetConfig = "plugin.set_config";
+    public const string PluginUnsetConfig = "plugin.unset_config";
     public const string PluginValidate = "plugin.validate";
 
     public const string UiOpen = "ui.open";

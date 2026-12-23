@@ -84,6 +84,7 @@ import {
     turnOptions,
     typed,
     asksStart,
+    opensForPlugin,
     type Answer,
     type Chat,
     type Entry,
@@ -228,10 +229,14 @@ async function hold(id: string): Promise<string> {
 /**
  * The conversation to show: the campaign's one, made on first use and opened with what it kept, or with no campaign
  * a new chat about no campaign: marked begun from Start's box where `begun` says `start`, which the desktop's header for
- * it says is where a campaign is set up, else a plain chat about no agent, as the Chats plus makes. Resolves with its id,
- * or with null when the desktop refused, which the sidebar says.
+ * it says is where a campaign is set up, or from the Plugins page where it says `plugin`, which the header says was begun
+ * to find a plugin, else a plain chat about no agent, as the Chats plus makes. Resolves with its id, or with null when
+ * the desktop refused, which the sidebar says.
  */
-export async function startChat(campaign?: { id: string; name: string }, begun?: 'start'): Promise<string | null> {
+export async function startChat(
+    campaign?: { id: string; name: string },
+    begun?: 'start' | 'plugin',
+): Promise<string | null> {
     try {
         const { desktop } = here();
         let id: string;
@@ -240,12 +245,18 @@ export async function startChat(campaign?: { id: string; name: string }, begun?:
             id = await hold(made.id);
         } else {
             const made = unless(
-                await (begun === 'start' ? desktop.chat.create(undefined, 'start') : desktop.chat.create()),
+                await (begun === undefined ? desktop.chat.create() : desktop.chat.create(undefined, begun)),
             );
-            // The mode the desktop made it in: its line shows at once.
+            // The mode the desktop made it in: its line shows at once. A chat to find a plugin is one where the desktop
+            // says it marked it so.
             chats.value = {
                 ...chats.value,
-                [made.id]: { ...newChat(made.id, null), title: made.title, mode: made.mode },
+                [made.id]: {
+                    ...newChat(made.id, null),
+                    title: made.title,
+                    mode: made.mode,
+                    ...(made.forPlugin === true ? { forPlugin: true as const } : {}),
+                },
             };
             id = made.id;
         }
@@ -1172,6 +1183,14 @@ export function threadView(chat: Chat, host: DesktopHost | null): Html {
     const approval = approvalSentence(drawn, host !== null && codexHosts.has(host.id));
     // An agent made at the click asks Start's question above, in its panel, with its box: here are its chips alone.
     if (asksStart(chat)) return html`<div class="sugs">${chipButtons(chat, openingChips)}</div>`;
+    // A chat begun from the Plugins page asks what the person wants Jason to work with, in the page's own words: no turn,
+    // and none of a plain chat's suggestions, which are about agents.
+    if (opensForPlugin(chat))
+        return html`<div class="hero">
+            <div class="glyph">${svg('chat', 22)}</div>
+            <h2>${t('plugins.chat.opening')}</h2>
+            ${approval ? html`<p>${approval}</p>` : null}
+        </div>`;
     if (chat.entries.length === 0)
         return html`<div class="hero">
                 <div class="glyph">${svg('chat', 22)}</div>
@@ -1895,8 +1914,8 @@ export function ChatPanel({ chatId, headed = false }: { chatId: string; headed?:
                 )}
                 {setup.value && !host && held.length === 0 && !aiCard && (
                     <div className="note am">
-                        No AI host that drives the chat was found on this machine. Connect lists the hosts and installs
-                        one.{' '}
+                        No AI host that drives the chat was found on this machine. Connect lists the hosts and says how
+                        to get one.{' '}
                         <button className="btn sm" type="button" onClick={() => here().dock.show('connect')}>
                             Connect
                         </button>
@@ -1994,9 +2013,12 @@ export function ChatPanel({ chatId, headed = false }: { chatId: string; headed?:
     return (
         <div className="chat-panel" ref={panel} data-chat={chatId} role="region" {...named}>
             <div className="chat-bar">
-                {/* A chat of no agent says so on a standing line; an agent's is named by its header, the Feed by its own. */}
+                {/* A chat of no agent says so on a standing line, and one begun to find a plugin says that; an agent's is named
+                    by its header, the Feed by its own. */}
                 {chat.main || chat.campaignId !== null ? null : (
-                    <span className="chat-whose">{t('chat.whose.none')}</span>
+                    <span className="chat-whose">
+                        {t(chat.forPlugin === true ? 'chat.whose.plugin' : 'chat.whose.none')}
+                    </span>
                 )}
                 {chat.main ? null : chat.renaming === null ? (
                     !underHead && (

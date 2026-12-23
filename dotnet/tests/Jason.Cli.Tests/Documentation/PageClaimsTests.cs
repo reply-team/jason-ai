@@ -572,6 +572,25 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
+    /// What a bundle carries of a plugin's configuration, said on each page in the words of the item the doctor's help and
+    /// every bundle print among what is never carried: the settings section and a variable that sets it never travel, the
+    /// journal's line on a setting names the declared setting alone, and a channel's failure text is a journal value. Read
+    /// with the code marks taken off, which the pages put around a key, a variable and a flag.
+    /// </summary>
+    [Theory]
+    [Critical(Family.D3, "a page says what the tree has outgrown")]
+    [InlineData("CLAUDE.md")]
+    [InlineData("docs/plugins.md")]
+    public void The_pages_say_what_a_bundle_carries_of_a_plugin_s_configuration_in_the_composers_own_words(string page)
+    {
+        var text = Flat(Page(page.Split('/'))).Replace("`", string.Empty, StringComparison.Ordinal);
+
+        Assert.Contains(DoctorComposer.PluginConfiguration, DoctorComposer.NeverCarried);
+        Assert.Contains(DoctorComposer.PluginConfiguration, text, StringComparison.Ordinal);
+        Assert.DoesNotContain("withheld whole", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The first phrase of <paramref name="expected"/>, read as phrases between its commas, that <paramref name="text"/>
     /// does not say after the phrases before it — missing, or out of order — or null where it says every one in order.
     /// </summary>
@@ -873,6 +892,12 @@ public partial class PageClaimsTests
     [InlineData("docs/release-and-update.md", "| `jason-plugin-ntfy.zip` | the ntfy plugin's package: the files of `plugins/ntfy` at the tag, at the archive's root |")]
     [InlineData("docs/release-and-update.md", "| `jason-plugin-slack.zip` | the Slack plugin's package: the files of `plugins/slack` at the tag, at the archive's root |")]
     [InlineData("docs/release-and-update.md", "| `jason-plugin-telegram.zip` | the Telegram plugin's package: the files of `plugins/telegram` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-discord.zip` | the Discord plugin's package: the files of `plugins/discord` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-hubspot.zip` | the HubSpot plugin's package: the files of `plugins/hubspot` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-pushover.zip` | the Pushover plugin's package: the files of `plugins/pushover` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at the tag, at the archive's root |")]
     [InlineData("docs/release-and-update.md", "| `checksums.txt` | one `sha256sum` line per archive, and one for each package |")]
     [InlineData("docs/release-and-update.md", "Installing it is `jason plugin install reply`, which unpacks it into `~/.jason/plugins/reply` once it matches its line — `docs/golden-path.md` step 3 runs it — and what is unpacked has the content digest of the package at the tag (DEC-INSTALL-002).")]
     [InlineData("docs/release-and-update.md", "listed in `checksums.txt`, and named in the manifest's `plugins` (§3) rather than its artifacts, which are platforms.")]
@@ -882,6 +907,12 @@ public partial class PageClaimsTests
     [InlineData(".github/release-notes-template.md", "| `jason-plugin-ntfy.zip` | the ntfy plugin's package: the files of `plugins/ntfy` at `v{{version}}`, which `jason plugin install ntfy` places in `~/.jason/plugins/ntfy` |")]
     [InlineData(".github/release-notes-template.md", "| `jason-plugin-slack.zip` | the Slack plugin's package: the files of `plugins/slack` at `v{{version}}`, which `jason plugin install slack` places in `~/.jason/plugins/slack` |")]
     [InlineData(".github/release-notes-template.md", "| `jason-plugin-telegram.zip` | the Telegram plugin's package: the files of `plugins/telegram` at `v{{version}}`, which `jason plugin install telegram` places in `~/.jason/plugins/telegram` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-discord.zip` | the Discord plugin's package: the files of `plugins/discord` at `v{{version}}`, which `jason plugin install discord` places in `~/.jason/plugins/discord` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-hubspot.zip` | the HubSpot plugin's package: the files of `plugins/hubspot` at `v{{version}}`, which `jason plugin install hubspot` places in `~/.jason/plugins/hubspot` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-pushover.zip` | the Pushover plugin's package: the files of `plugins/pushover` at `v{{version}}`, which `jason plugin install pushover` places in `~/.jason/plugins/pushover` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at `v{{version}}`, which `jason plugin install teams` places in `~/.jason/plugins/teams` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at `v{{version}}`, which `jason plugin install resend-email` places in `~/.jason/plugins/resend-email` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at `v{{version}}`, which `jason plugin install pipedrive` places in `~/.jason/plugins/pipedrive` |")]
     [InlineData(".github/release-notes-template.md", "| `checksums.txt` | the SHA-256 of each archive and of each package, in `sha256sum` format |")]
     [InlineData(".github/release-notes-template.md", "| `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |")]
     [InlineData(".github/release-notes-template.md", "The Reply plugin's package is installed by `jason plugin install reply`, which places it in `~/.jason/plugins/reply` once it matches its line in `checksums.txt` and the manifest's content digest; step 3 of `docs/golden-path.md` runs it.")]
@@ -889,14 +920,16 @@ public partial class PageClaimsTests
     [InlineData("docs/release-and-update.md", "The Reply plugin is published beside the archives instead, from 0.11.0 on, as a package of its own:")]
     [InlineData("docs/handbook.md", "signs in with it, places the package from the release with `jason plugin install reply`, grants it that one program")]
     [InlineData("docs/release-and-update.md", "The journal forwarder is published the same way from 0.30.0 on, as `jason-plugin-journal-forwarder.zip`, the files of `plugins/journal-forwarder` at the tag, and `jason plugin install journal-forwarder` places it in `~/.jason/plugins/journal-forwarder`;")]
-    [InlineData("docs/release-and-update.md", "ntfy, Slack and Telegram are published the same way from 0.32.0 on, as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`.")]
+    [InlineData("docs/release-and-update.md", "ntfy, Slack and Telegram are published the same way from 0.32.0 on, as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on, as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, placed the same way.")]
     [InlineData(".github/release-notes-template.md", "The journal forwarder's package is installed the same way, by `jason plugin install journal-forwarder`, into `~/.jason/plugins/journal-forwarder`;")]
-    [InlineData(".github/release-notes-template.md", "The packages of ntfy, Slack and Telegram are installed the same way, each by `jason plugin install <id>`, into `~/.jason/plugins/<id>`;")]
-    [InlineData("docs/plugins.md", "the journal forwarder from 0.30.0 on as `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root,")]
-    [InlineData("docs/INSTALL.md", "today the Reply plugin's, the journal forwarder's, ntfy's, Slack's and Telegram's")]
-    [InlineData("plugins/README.md", "Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's, Slack's and Telegram's from 0.32.0, as `jason-plugin-<id>.zip`, and `jason plugin install <id>` places it.")]
-    [InlineData("README.md", "the Reply plugin, the journal forwarder, and ntfy, Slack and Telegram for notifications, each one `jason plugin install` away.")]
-    [InlineData("README.md", "desktop notifications, and phone pushes, Slack and Telegram each one `jason plugin install` away")]
+    [InlineData(".github/release-notes-template.md", "The packages of ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email are installed the same way, each by `jason plugin install <id>`, into `~/.jason/plugins/<id>`;")]
+    [InlineData(".github/release-notes-template.md", "The HubSpot plugin's package is installed the same way, by `jason plugin install hubspot`, into `~/.jason/plugins/hubspot`;")]
+    [InlineData(".github/release-notes-template.md", "The Pipedrive plugin's package is installed the same way, by `jason plugin install pipedrive`, into `~/.jason/plugins/pipedrive`;")]
+    [InlineData("docs/plugins.md", "the journal forwarder from 0.30.0 on as `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, laid out the same way,")]
+    [InlineData("docs/INSTALL.md", "today the Reply plugin's, the journal forwarder's, ntfy's, Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's")]
+    [InlineData("plugins/README.md", "Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's, Slack's and Telegram's from 0.32.0, and Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's from 0.52.5, as `jason-plugin-<id>.zip`, and `jason plugin install <id>` places it.")]
+    [InlineData("README.md", "the Reply plugin, the journal forwarder, HubSpot and Pipedrive for notes on your contacts, and ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email for notifications, each one `jason plugin install` away.")]
+    [InlineData("README.md", "desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email each one `jason plugin install` away")]
     public void The_pages_say_how_the_plugin_s_package_is_published_and_installed(string page, string said)
     {
         var text = Flat(Page(page.Split('/')));

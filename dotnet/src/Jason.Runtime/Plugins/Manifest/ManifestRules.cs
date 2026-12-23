@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Events;
 using Jason.Contracts.Operations;
@@ -28,8 +29,19 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
     [
         "manifest_version", "id", "version", "kind", "name", "description", "homepage",
         "contracts", "operations", "entry", "capabilities", "limits", "binding", "arguments",
-        "settles_by_key", "templates", "subscriptions", "audience_definition",
+        "settles_by_key", "templates", "subscriptions", "audience_definition", "config",
     ];
+
+    private const string ConfigField = "config";
+    private const int MaxConfigEntries = 64;
+    private const int MaxConfigLabelLength = 64;
+    private const int MaxConfigHelpLength = 400;
+    private const int MinConfigValues = 2;
+    private const int MaxConfigValues = 16;
+    private const int MaxConfigValueLength = 64;
+
+    private static readonly string[] ConfigEntryFields =
+        ["key", "label", "help", "secret", "required", "variable", "destination_key", "values"];
 
     /// <summary>Where a schema problem is, spelled as the document and a pointer into it.</summary>
     private const string BindingField = "binding";
@@ -61,6 +73,10 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
         var homepage = ReadHomepage();
         var contracts = ReadContracts(kind);
         var operations = ReadOperations(kind);
+        var entry = ReadEntry();
+        var capabilities = ReadCapabilities();
+        var limits = ReadLimits();
+        var binding = ReadBinding();
 
         return new PluginManifest(
             id ?? directoryName,
@@ -71,17 +87,317 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             homepage,
             contracts,
             operations,
-            ReadEntry(),
-            ReadCapabilities(),
-            ReadLimits(),
-            ReadBinding())
+            entry,
+            capabilities,
+            limits,
+            binding)
         {
             Arguments = ReadArguments(kind, operations),
             Templates = ReadTemplates(kind, operations),
             KeyedOperations = ReadSettlesByKey(kind, operations),
             Subscriptions = ReadSubscriptions(kind),
             AudienceDefinition = ReadAudienceDefinition(kind, operations),
+            Config = ReadConfig(kind, capabilities, binding),
         };
+    }
+
+    /// <summary>
+    /// The settings the plugin reads with <c>host.config</c>, one mapping each, in the order a page shows them. The section
+    /// is optional, and <c>config: []</c> is a declaration too: the plugin reads no setting. A key is what the settings and
+    /// the environment can both spell, so it holds no <c>__</c>, which a variable of the environment reads as a separator;
+    /// a key or a template that reads like a credential is a secret, so a page masks it; a variable that stands in for a
+    /// setting is one the manifest requests, since no grant could hand it over otherwise, and stands in for one setting
+    /// only. A template is read against the destination a notification channel's binding names, so it is allowed only where
+    /// the binding declares a destination as text held to a pattern and nothing beyond that property holds it, and only
+    /// where no key could be read for two settings: no template's suffix ends another's, and a bare <c>{destination}</c>
+    /// stands alone. A setting may list the texts it accepts, never where it is a secret, since a page would show every
+    /// text it may hold, and never beside a variable, since a text a variable gives is never said. A label, a help and a
+    /// text are a stranger's words a page shows beside its own, so none holds a control character or a format character,
+    /// which could turn or hide what stands beside it, the two joiners some scripts write a word with aside.
+    /// </summary>
+    private List<ConfigEntry>? ReadConfig(PluginKind? kind, CapabilityRequests capabilities, JsonObject? binding)
+    {
+        if (!Has(root, ConfigField))
+        {
+            return null;
+        }
+
+        if (root[ConfigField] is not JsonArray listed || listed.Count > MaxConfigEntries)
+        {
+            Add(
+                ProblemCodes.ConfigInvalid,
+                ConfigField,
+                string.Create(CultureInfo.InvariantCulture, $"{ConfigField} is a list of at most {MaxConfigEntries} settings, each a mapping with a key and a label."));
+            return null;
+        }
+
+        var requested = capabilities.Env?.Variables ?? [];
+        var destination = ConfigKeys.TextDestination(binding);
+        var heldElsewhere = destination is null ? null : ConfigKeys.HeldElsewhere(binding!, destination);
+        var declared = new List<ConfigEntry>();
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var variables = new HashSet<string>(StringComparer.Ordinal);
+        var suffixes = new List<string>();
+        for (var index = 0; index < listed.Count; index++)
+        {
+            var at = string.Create(CultureInfo.InvariantCulture, $"{ConfigField}[{index}]");
+            if (listed[index] is not JsonObject item)
+            {
+                Add(ProblemCodes.ConfigInvalid, at, "a setting is a mapping with a key and a label.");
+                continue;
+            }
+
+            UnknownKeys(item, at, ConfigEntryFields);
+            var key = ReadConfigKey(item, at, keys);
+            var label = ReadConfigText(item, at, "label", MaxConfigLabelLength, required: true);
+            var help = ReadConfigText(item, at, "help", MaxConfigHelpLength, required: false);
+            var secret = ReadConfigFlag(item, at, "secret");
+            var required = ReadConfigFlag(item, at, "required");
+            var variable = ReadConfigVariable(item, at, requested, variables);
+            var template = ReadDestinationKey(item, at, kind, destination, heldElsewhere, suffixes);
+            var values = ReadConfigValues(item, at, secret);
+
+            // A malformed key or flag has its own problem already; a second one about the same setting helps nobody.
+            if (key is not null && secret == false)
+            {
+                var credential = SecretLikeNames.Matches(key) ? key
+                    : template is not null && SecretLikeNames.Matches(template[ConfigKeys.DestinationPlaceholder.Length..]) ? template
+                    : null;
+                if (credential is not null)
+                {
+                    Add(
+                        ProblemCodes.ConfigSecretUndeclared,
+                        Join(at, "secret"),
+                        $"'{credential}' reads like a credential, so the setting is declared secret: true, and a page masks its value.");
+                }
+            }
+
+            if (key is not null && label is not null)
+            {
+                declared.Add(new ConfigEntry(key, label, help, secret == true, required == true, variable, template, values));
+            }
+        }
+
+        return declared;
+    }
+
+    /// <summary>A setting's key: required, in its grammar, and declared once without regard to case, as a configuration key is read.</summary>
+    private string? ReadConfigKey(JsonObject item, string at, HashSet<string> keys)
+    {
+        var path = Join(at, "key");
+        if (!Has(item, "key"))
+        {
+            Add(ProblemCodes.ConfigInvalid, path, "a setting names its key: the name host.config reads its value by.");
+            return null;
+        }
+
+        if (!TryText(item["key"], out var key) || !ConfigKeyName().IsMatch(key) || key.Contains("__", StringComparison.Ordinal))
+        {
+            Add(
+                ProblemCodes.ConfigInvalid,
+                path,
+                "a key is 1 to 64 lowercase letters, digits, '_' and '-', starting with a letter, and never holds '__', which a variable of the environment reads as a separator.");
+            return null;
+        }
+
+        if (!keys.Add(key))
+        {
+            Add(ProblemCodes.ConfigKeyDuplicate, path, $"'{key}' is declared twice: a configuration key is read without regard to case.");
+            return null;
+        }
+
+        return key;
+    }
+
+    /// <summary>A setting's label or help: text of a bounded length with no control or format character, since a page shows it as written.</summary>
+    private string? ReadConfigText(JsonObject item, string at, string name, int maxLength, bool required)
+    {
+        var path = Join(at, name);
+        if (!Has(item, name))
+        {
+            if (required)
+            {
+                Add(ProblemCodes.ConfigInvalid, path, $"a setting carries a {name}: what a page and jason plugin list call it.");
+            }
+
+            return null;
+        }
+
+        if (!TryText(item[name], out var text) || text.Length == 0 || text.Length > maxLength || HiddenText.IsIn(text))
+        {
+            Add(ProblemCodes.ConfigInvalid, path, string.Create(CultureInfo.InvariantCulture, $"{name} is text of 1 to {maxLength} characters with no control character and no format character but a joiner."));
+            return null;
+        }
+
+        return text;
+    }
+
+    /// <summary>A setting's <c>secret</c> or <c>required</c>: false where it is not written, and null where it is written as anything but true or false.</summary>
+    private bool? ReadConfigFlag(JsonObject item, string at, string name)
+    {
+        if (!Has(item, name))
+        {
+            return false;
+        }
+
+        if (item[name] is JsonValue value && value.TryGetValue<bool>(out var flag))
+        {
+            return flag;
+        }
+
+        Add(ProblemCodes.ConfigInvalid, Join(at, name), $"{name} is true or false.");
+        return null;
+    }
+
+    /// <summary>The variable of the environment that stands in for a setting: one the manifest requests, standing in for one setting only.</summary>
+    private string? ReadConfigVariable(JsonObject item, string at, IReadOnlyList<string> requested, HashSet<string> named)
+    {
+        var path = Join(at, "variable");
+        if (!Has(item, "variable"))
+        {
+            return null;
+        }
+
+        if (!TryText(item["variable"], out var variable))
+        {
+            Add(ProblemCodes.ConfigInvalid, path, "variable is the name of a variable the manifest requests under capabilities.env.variables.");
+            return null;
+        }
+
+        if (!requested.Contains(variable, StringComparer.Ordinal))
+        {
+            Add(ProblemCodes.ConfigVariableUndeclared, path, $"'{variable}' is not requested under capabilities.env.variables, so no grant could hand it to the plugin.");
+            return null;
+        }
+
+        if (!named.Add(variable))
+        {
+            Add(ProblemCodes.ConfigVariableUndeclared, path, $"'{variable}' already stands in for another setting: a variable stands in for one setting.");
+            return null;
+        }
+
+        return variable;
+    }
+
+    /// <summary>
+    /// The template of the key a setting is read by for a named destination. <paramref name="suffixes"/> holds the suffixes
+    /// of the templates read before this one, and gains this one's.
+    /// </summary>
+    private string? ReadDestinationKey(JsonObject item, string at, PluginKind? kind, JsonObject? destination, string? heldElsewhere, List<string> suffixes)
+    {
+        var path = Join(at, "destination_key");
+        if (!Has(item, "destination_key"))
+        {
+            return null;
+        }
+
+        if (!TryText(item["destination_key"], out var template))
+        {
+            Add(ProblemCodes.ConfigInvalid, path, "destination_key is text: {destination}, followed by nothing or by a suffix such as _token.");
+            return null;
+        }
+
+        if (kind != PluginKind.Notification)
+        {
+            Add(ProblemCodes.ConfigDestinationInvalid, path, $"a {Word(kind)} plugin is never named as a notification channel, so no binding names a destination to read a key for.");
+            return null;
+        }
+
+        if (destination is null)
+        {
+            Add(ProblemCodes.ConfigDestinationInvalid, path, "binding declares no destination of type string held to a pattern, so no key can be read for one.");
+            return null;
+        }
+
+        if (heldElsewhere is not null)
+        {
+            Add(
+                ProblemCodes.ConfigDestinationInvalid,
+                path,
+                $"{heldElsewhere}, so the destination is held beyond its own property, and a key read for a destination that property admits could be one no channel reads.");
+            return null;
+        }
+
+        if (!DestinationTemplate().IsMatch(template) || template.Contains("__", StringComparison.Ordinal))
+        {
+            Add(
+                ProblemCodes.ConfigDestinationInvalid,
+                path,
+                "destination_key is {destination}, followed by nothing or by '_' or '-' and up to 47 lowercase letters, digits, '_' and '-', and never holds '__', which a variable of the environment reads as a separator.");
+            return null;
+        }
+
+        var suffix = template[ConfigKeys.DestinationPlaceholder.Length..];
+        if (suffixes.FirstOrDefault(other => other.EndsWith(suffix, StringComparison.Ordinal) || suffix.EndsWith(other, StringComparison.Ordinal)) is { } clash)
+        {
+            Add(
+                ProblemCodes.ConfigDestinationInvalid,
+                path,
+                suffix.Length == 0 || clash.Length == 0
+                    ? "a bare {destination} stands beside another template, so a key could be read for two settings."
+                    : $"'{template}' and '{ConfigKeys.DestinationPlaceholder}{clash}' end alike, so a key could be read for two settings.");
+            return null;
+        }
+
+        suffixes.Add(suffix);
+        return template;
+    }
+
+    /// <summary>The texts a setting accepts: 2 to 16 distinct texts, never on a secret and never beside a variable.</summary>
+    private List<string>? ReadConfigValues(JsonObject item, string at, bool? secret)
+    {
+        var path = Join(at, "values");
+        if (!Has(item, "values"))
+        {
+            return null;
+        }
+
+        if (item["values"] is not JsonArray listed || listed.Count < MinConfigValues || listed.Count > MaxConfigValues)
+        {
+            Add(
+                ProblemCodes.ConfigInvalid,
+                path,
+                string.Create(CultureInfo.InvariantCulture, $"values lists the {MinConfigValues} to {MaxConfigValues} texts the setting accepts, each written as text: \"true\", never true."));
+            return null;
+        }
+
+        if (secret == true)
+        {
+            Add(ProblemCodes.ConfigInvalid, path, "a secret lists no values: a page would show every text it may hold.");
+            return null;
+        }
+
+        if (Has(item, "variable"))
+        {
+            Add(ProblemCodes.ConfigInvalid, path, "a setting that lists its values names no variable: a text a variable gives is never said, so a page could not tell which one the plugin reads.");
+            return null;
+        }
+
+        var values = new List<string>();
+        var wellFormed = true;
+        for (var index = 0; index < listed.Count; index++)
+        {
+            var itemPath = string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]");
+            if (!TryText(listed[index], out var text) || text.Length == 0 || text.Length > MaxConfigValueLength || HiddenText.IsIn(text))
+            {
+                Add(
+                    ProblemCodes.ConfigInvalid,
+                    itemPath,
+                    string.Create(CultureInfo.InvariantCulture, $"a value is text of 1 to {MaxConfigValueLength} characters with no control character and no format character but a joiner, written as text: \"true\", never true."));
+                wellFormed = false;
+            }
+            else if (values.Contains(text, StringComparer.Ordinal))
+            {
+                Add(ProblemCodes.ConfigInvalid, itemPath, $"'{text}' is listed twice.");
+                wellFormed = false;
+            }
+            else
+            {
+                values.Add(text);
+            }
+        }
+
+        return wellFormed ? values : null;
     }
 
     /// <summary>
@@ -1558,4 +1874,10 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
 
     [GeneratedRegex(@"^[a-z][a-z0-9_-]{0,63}\z")]
     private static partial Regex FilterName();
+
+    [GeneratedRegex(@"^[a-z][a-z0-9_-]{0,63}\z")]
+    private static partial Regex ConfigKeyName();
+
+    [GeneratedRegex(@"^\{destination\}([_-][a-z0-9_-]{0,47})?\z")]
+    private static partial Regex DestinationTemplate();
 }

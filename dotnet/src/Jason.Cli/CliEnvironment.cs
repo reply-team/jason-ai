@@ -141,7 +141,13 @@ namespace Jason.Cli;
 /// <c>jason status</c> says before there is any. Null asks nothing, so a test's answer is not the machine's it runs on;
 /// <see cref="Default()"/> names <see cref="Jason.Contracts.Hosts.HostSandbox"/>.
 /// </param>
-public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths Paths, HttpMessageHandler? HttpHandler = null, TextReader? In = null, IRuntimeProcessControl? Processes = null, string? InstallPath = null, IAutostartRegistrar? Autostart = null, IHarnessLocator? Harnesses = null, IProgramRunner? Programs = null, string? SearchPath = null, IInstallationRemover? Removes = null, IdentityFacts? Identity = null, IReadOnlyDictionary<string, string>? Variables = null, string? BuildVersion = null, IManagerRecords? Managers = null, IUrlOpener? Opener = null, string? WorkingDirectory = null, string? AccountName = null, IClipboard? Clipboard = null, Session.ITerminalStarter? Terminals = null, TimeProvider? Clock = null, Link.IDesktopRegistration? Desktop = null, SetupPlaces? Setup = null, Update.IMoveSystem? Moves = null, Status.IToastSetting? ToastSetting = null, CardsPlugin.IClaudeCodeProgram? ClaudeCode = null, Func<Jason.Contracts.Api.AgentHostKind, string?>? HostProblem = null)
+/// <param name="HiddenLine">
+/// One line typed at the terminal and never shown as it is typed, or null where standard input is no terminal: how
+/// <c>jason plugin set-config</c> asks a person for a value, a secret often, that a screen, a recording of it or a person
+/// behind them would otherwise read. Null reads <paramref name="In"/> as every other verb does, which is what a test and a
+/// pipe hand in; <see cref="Default()"/> names the console's own where standard input is not redirected.
+/// </param>
+public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths Paths, HttpMessageHandler? HttpHandler = null, TextReader? In = null, IRuntimeProcessControl? Processes = null, string? InstallPath = null, IAutostartRegistrar? Autostart = null, IHarnessLocator? Harnesses = null, IProgramRunner? Programs = null, string? SearchPath = null, IInstallationRemover? Removes = null, IdentityFacts? Identity = null, IReadOnlyDictionary<string, string>? Variables = null, string? BuildVersion = null, IManagerRecords? Managers = null, IUrlOpener? Opener = null, string? WorkingDirectory = null, string? AccountName = null, IClipboard? Clipboard = null, Session.ITerminalStarter? Terminals = null, TimeProvider? Clock = null, Link.IDesktopRegistration? Desktop = null, SetupPlaces? Setup = null, Update.IMoveSystem? Moves = null, Status.IToastSetting? ToastSetting = null, CardsPlugin.IClaudeCodeProgram? ClaudeCode = null, Func<Jason.Contracts.Api.AgentHostKind, string?>? HostProblem = null, Func<string?>? HiddenLine = null)
 {
     public static CliEnvironment Default() => Default(Console.Out, Console.Error, Console.OutputEncoding);
 
@@ -173,7 +179,8 @@ public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths
             Moves: Update.MoveSystem.Instance,
             ToastSetting: OperatingSystem.IsWindows() ? new Status.WindowsToastSetting() : null,
             ClaudeCode: CardsPlugin.ClaudeCodePrograms.ForThisMachine(),
-            HostProblem: Jason.Contracts.Hosts.HostSandbox.Problem);
+            HostProblem: Jason.Contracts.Hosts.HostSandbox.Problem,
+            HiddenLine: Console.IsInputRedirected ? null : ConsoleHiddenLine.Read);
 
     /// <summary>
     /// The attempt this CLI was launched inside, as the launcher named it in <c>JASON_ATTEMPT_ID</c> — read from

@@ -87,10 +87,7 @@ public static class SubscriptionCommands
         {
             Description = "The line of the kind to hand again first, by its journal id (jrn_...).",
         };
-        var since = new Option<string?>("--since")
-        {
-            Description = "The moment from which every line of the kind is handed again, as ISO-8601 with its offset — for example 2026-08-01T00:00:00Z.",
-        };
+        var since = VerbOptions.MomentWithOffset("--since", "The moment from which every line of the kind is handed again.");
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();
         command.Options.Add(kind);

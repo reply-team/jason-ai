@@ -4,6 +4,8 @@
  * already gone is refused before the handler runs.
  */
 
+import { loopbackOrigin } from './descriptor.ts';
+
 /** The calls the page makes, by the member of `window.jasonDesktop` that makes them. */
 export const invokeChannels = {
     'setup.status': 'jason:setup.status',
@@ -12,8 +14,11 @@ export const invokeChannels = {
     'setup.setProviderKey': 'jason:setup.setProviderKey',
     'setup.installProgram': 'jason:setup.installProgram',
     'setup.useProgram': 'jason:setup.useProgram',
-    'setup.configurePlugin': 'jason:setup.configurePlugin',
-    'setup.disconnectPlugin': 'jason:setup.disconnectPlugin',
+    'setup.installPlugin': 'jason:setup.installPlugin',
+    'setup.updatePlugins': 'jason:setup.updatePlugins',
+    'setup.removePlugin': 'jason:setup.removePlugin',
+    'setup.pluginCatalog': 'jason:setup.pluginCatalog',
+    'setup.pluginInfo': 'jason:setup.pluginInfo',
     'setup.replyConnect': 'jason:setup.replyConnect',
     'setup.replyReconnect': 'jason:setup.replyReconnect',
     'setup.replyLimits': 'jason:setup.replyLimits',
@@ -79,9 +84,13 @@ export interface SenderFrame {
     parent: unknown;
 }
 
-export type Refusal = 'no_frame' | 'subframe' | 'other_origin';
+export type Refusal = 'no_frame' | 'subframe' | 'other_origin' | 'no_runtime';
 
-/** Why a sender is refused, or null when it is the runtime's page in the top frame. */
+/**
+ * Why a sender is refused, or null when it is the runtime's page in the top frame. While no runtime runs there is no
+ * origin to hold a page to, so every sender is refused: a page of the loopback address as `no_runtime`, which the window's
+ * own page is, and any other as it always is.
+ */
 export function refusalOf(frame: SenderFrame | null | undefined, origin: string | null): Refusal | null {
     if (!frame) return 'no_frame';
     if (frame.parent !== null && frame.parent !== undefined) return 'subframe';
@@ -92,7 +101,8 @@ export function refusalOf(frame: SenderFrame | null | undefined, origin: string 
         return 'other_origin';
     }
     // A file: page's origin is the string "null", and an origin the runtime never had is null here: neither matches.
-    if (origin === null || url.protocol !== 'http:' || url.origin !== origin) return 'other_origin';
+    if (origin === null) return loopbackOrigin(frame.url) === null ? 'other_origin' : 'no_runtime';
+    if (url.protocol !== 'http:' || url.origin !== origin) return 'other_origin';
     return null;
 }
 
@@ -103,6 +113,9 @@ export interface IpcRegistrar {
 
 /** A member's handler, as it is registered: the arguments the page sent, and its answer. */
 type Handler = (...args: unknown[]) => unknown;
+
+/** What any act says while no runtime runs: that Jason is stopped, and how it is started again. */
+export const runtimeAway = 'Jason is not running. Start it with jason runtime start in a terminal, then try again.';
 
 export class RefusedSender extends Error {
     constructor() {
@@ -126,7 +139,7 @@ export function handle(
         const why = refusalOf(event.senderFrame, origin());
         if (why !== null) {
             refused(channel, why);
-            throw new RefusedSender();
+            throw why === 'no_runtime' ? new Error(runtimeAway) : new RefusedSender();
         }
         return handler(...args);
     });

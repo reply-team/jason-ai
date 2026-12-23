@@ -1,0 +1,47 @@
+{
+  "operation": "subscription.list",
+  "case": "plugins-page",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "kind": "inbound_reply_observed",
+        "chain": [
+          "crm-notes"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "message_sent_observed",
+        "chain": [
+          "crm-notes"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "suppression_added",
+        "chain": [
+          "crm-notes"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

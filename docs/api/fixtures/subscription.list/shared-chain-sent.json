@@ -1,0 +1,24 @@
+{
+  "operation": "subscription.list",
+  "case": "shared-chain-sent",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "kind": "suppression_added",
+        "chain": [
+          "hubspot",
+          "journal-forwarder"
+        ],
+        "cursor": "jrn_1",
+        "head": "jrn_1",
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "operation": "subscription.runs",
+  "case": "subscriber-bounce",
+  "request": {
+    "kind": "message_bounce_observed",
+    "limit": 1
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

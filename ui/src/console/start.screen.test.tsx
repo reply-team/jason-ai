@@ -497,6 +497,23 @@ describe('the start screen', () => {
         expect(calls(desktop, 'chat.create')).toHaveLength(0);
     });
 
+    it('says in the AI card how to get npm when nothing can be installed for want of it, and offers Install once it is there', async () => {
+        const without: DesktopSetup = { ...noHost, hosts: noHost.hosts.map((each) => ({ ...each, install: null })) };
+        const desktop = renderConsole(stubDesktop(without));
+        const card = () => screen.getByRole('region', { name: 'Connect an AI' });
+        await waitFor(() => card());
+        const said = (card().querySelector('.no-npm')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        expect(said).toMatch(
+            /^Claude Code and Codex are installed from here with npm, .+ Install Node\.js from nodejs\.org/,
+        );
+        expect(within(card()).queryByRole('button', { name: 'Install' })).toBeNull();
+
+        desktop.status = noHost;
+        flush(() => desktop.changed());
+        await waitFor(() => expect(within(card()).getByRole('button', { name: 'Install' })).toBeTruthy());
+        expect(card().querySelector('.no-npm')).toBeNull();
+    });
+
     it('does not show the AI card when an AI drives the chat', async () => {
         renderConsole(stubDesktop());
         await waitFor(() => startForm());
