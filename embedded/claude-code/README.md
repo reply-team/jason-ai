@@ -155,8 +155,8 @@ The program is found as Jason Desktop finds it, with two rules of the strip's ow
 on every system (with `PATHEXT` on Windows, both read in either spelling Windows writes them in), and an entry of the
 `PATH` that is not an absolute folder (`.`, `node_modules\.bin`, an empty one) is skipped, since a Claude Code session
 stands in a project folder whose files must never become the program. On Windows an executable image (`.exe`, `.com`)
-starts as it is, and npm's `.cmd` shim is read for the script it hands to Node, which is then started with Node
-directly: the `node.exe` beside the shim, else the first `node` on the `PATH`, and only where that is an executable
+starts as it is, and npm's `.cmd` shim is read for what it starts: an executable the package ships, started itself, or
+the script it hands to Node, which is then started with Node directly: the `node.exe` beside the shim, else the first `node` on the `PATH`, and only where that is an executable
 image too. No batch file is ever started: another batch file as the program, or a `node.cmd` as Node, is refused with a
 sentence of its own. Every program is started by argv, never through a shell, and in the plugin's own folder, never the
 project the session stands in; the decide strip's commands too.

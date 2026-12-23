@@ -877,7 +877,10 @@ export class Setup {
      * below the floor of Full access.
      */
     async #claude(): Promise<{ version: string | null; belowFloor: string | null; fullAccess: string | null }> {
-        const version = printedVersion(await this.#run('claude', '--version', ['--version'], { timeoutMs: versionLimitMs }));
+        // A Claude Code the system throws on starting has no version either, and takes nothing else off the listing: on
+        // Windows an `.exe` that is no program image, which its npm package leaves where npm ran no install script.
+        const said = await this.#run('claude', '--version', ['--version'], { timeoutMs: versionLimitMs }).catch(() => null);
+        const version = said === null ? null : printedVersion(said);
         return { version, belowFloor: floorSentence(version), fullAccess: fullAccessSentence(version) };
     }
 
