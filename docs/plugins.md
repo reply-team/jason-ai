@@ -2101,8 +2101,6 @@ are the operations' own examples; §7 says how to drive one through the host by 
   - for a shim that hands an entry script to node, `node.exe` is found beside the shim or on the same
     search path, and recorded as an absolute path.
 
-  A real npm install of Claude Code, the form with no interpreter, is not yet measured on a machine.
-
   What the name resolved to is visible in `plugin list` and in the envelope as `launch`, and every
   `host.exec` line records it.
 

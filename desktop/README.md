@@ -1052,8 +1052,8 @@ naming run, whose command line `src/chat-naming.ts` gives), `src/chat-process.ts
 model listing, `codex app-server`, which only `src/model-lists.ts` starts), `src/open-in-start.ts` (an editor or the file
 manager that Open in names, started on its own with the folder), `src/shell-path.ts` (on macOS and Linux
 only, the login shell's PATH, read before anything is started) and `scripts/prepare.mjs` (`dotnet publish`).
-On Windows, a program npm installed is a batch file; the desktop reads which script it hands to Node and starts that
-with Node. `test/process-guard.test.ts` holds this, and also refuses a `require` of `child_process`, an IPC handler
+On Windows, a program npm installed is a batch file; the desktop reads what it starts and starts that itself: the script
+it hands to Node, with Node, or the executable the package ships, as Claude Code's does. `test/process-guard.test.ts` holds this, and also refuses a `require` of `child_process`, an IPC handler
 registered anywhere but `src/ipc.ts` (on `ipcMain` or on a `webContents.ipc`), `shell.openPath`, and `shell.openExternal`
 outside the navigation lock in `src/main.ts`, but for the Demo's opener there, `openDemoRepository`, which hands it the
 repository's address alone, once, and is called once, by the Demo window; `src/main.ts` binds no name of its own to that

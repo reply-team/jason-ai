@@ -2937,6 +2937,18 @@ test('Claude Code’s version is read again at each listing, never remembered, s
     assert.equal(b.record().filter((entry) => entry.name === 'claude' && entry.args.join(' ') === '--version').length, 2);
 });
 
+test('a Claude Code the system throws on starting, as Windows does on the placeholder npm 12 leaves, takes nothing else off the listing', async (t) => {
+    const { b } = claudeSaying(t);
+    const throwing: typeof b.programs = { ...b.programs, run: (name, args, options) => (name === 'claude' ? Promise.reject(new Error('spawn UNKNOWN')) : b.programs.run(name, args, options)) };
+    const { hosts } = await new Setup({ ...setupDeps(b), programs: throwing }).status();
+    const claude = hosts.find((host) => host.id === 'claude');
+    assert.equal(claude?.found, true);
+    assert.equal(claude?.belowFloor, floorSentence(null));
+    const codex = hosts.find((host) => host.id === 'codex');
+    assert.equal(codex?.found, true);
+    assert.notEqual(codex?.version, null);
+});
+
 test('a Claude Code whose version cannot be read is held as below the floor: a non-zero exit, a timeout, or no number', async (t) => {
     const { b, say } = claudeSaying(t);
     const setup = setupOn(b);

@@ -91,7 +91,7 @@ const imageShimHead = ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 
 /**
  * The executable, relative to the batch file's folder, that a batch file npm wrote starts with no interpreter, as it does
  * for a package whose command is a program of its own (`"%dp0%\node_modules\@anthropic-ai\claude-code\bin\claude.exe" %*`).
- * Read by the runtime's own rule (`ProgramLookup`): line for line the shape npm writes, and only a target under
+ * The file is read as the runtime reads it (`ProgramLookup`): line for line the shape npm writes, and only a target under
  * `node_modules` that ends in `.exe` or `.com`. Null for anything else.
  */
 export function npmImage(text: string): string | null {
