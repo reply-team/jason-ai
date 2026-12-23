@@ -223,7 +223,7 @@ public class ReplyDirectSendTests
         var sent = await SendAsync(api, campaign, contact, Message());
 
         Assert.Equal("sent", (string?)sent.Result!["items"]![0]!["status"]);
-        Assert.Equal([(1001, Marked), (1002, Address)], account.Contacts.Select(held => (held!["id"]!.GetValue<int>(), (string)held["email"]!)));
+        Assert.Equal([$"1001 {Marked}", $"1002 {Address}"], account.Contacts.Select(held => $"{held!["id"]} {held["email"]}"));
         await using var after = Open(api);
         Assert.Equal("1002", (await after.ExternalIds.AsNoTracking().SingleAsync(pin => pin.Kind == "contact", Ct)).Value);
     }

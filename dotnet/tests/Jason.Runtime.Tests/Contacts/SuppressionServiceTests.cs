@@ -382,15 +382,16 @@ public class SuppressionServiceTests
         await service.RemoveAsync(new SuppressionRemoveRequest("email", "b@example.com", null, "asked again"), TestContext.Current.CancellationToken);
         await service.RemoveAsync(new SuppressionRemoveRequest("linkedin", "https://www.linkedin.com/in/marta-example", null, "asked again"), TestContext.Current.CancellationToken);
 
+        // As text, never as tuples: those are compared in the machine's language, which passes over a character nobody sees.
         var left = await db.Suppressions.AsNoTracking().OrderBy(entry => entry.PublicId).ToListAsync(TestContext.Current.CancellationToken);
         Assert.Equal(
             [
-                ("sup_01K52JR0000000000000000002", marked + StoredBefore.Mark, "later"),
-                ("sup_01K52JR0000000000000000003", "b@example.com", "earliest"),
-                ("sup_01K52JR0000000000000000004", "c" + StoredBefore.Mark + "@example.com", null),
-                ("sup_01K52JR0000000000000000006", "https://www.linkedin.com/in/marta-example?trk=feed", null),
+                $"sup_01K52JR0000000000000000002|{marked}{StoredBefore.Mark}|later",
+                "sup_01K52JR0000000000000000003|b@example.com|earliest",
+                $"sup_01K52JR0000000000000000004|c{StoredBefore.Mark}@example.com|",
+                "sup_01K52JR0000000000000000006|https://www.linkedin.com/in/marta-example?trk=feed|",
             ],
-            left.Select(entry => (entry.PublicId, entry.Value, entry.Reason)));
+            left.Select(entry => $"{entry.PublicId}|{entry.Value}|{entry.Reason}"));
         var lines = await db.Journal.Where(entry => entry.Kind == JournalKinds.SuppressionRemoved).ToListAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["b@example.com", "https://www.linkedin.com/in/marta-example"], lines.Select(line => (string?)line.New!["value"]));
     }

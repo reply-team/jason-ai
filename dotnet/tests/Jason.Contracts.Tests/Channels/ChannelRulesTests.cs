@@ -100,7 +100,9 @@ public class ChannelRulesTests
 
     /// <summary>
     /// What is no address once its marks are gone is refused, as it would be without them: nothing before the at sign, two
-    /// dots in a row, white space, two addresses, a letter apart from its accent.
+    /// dots in a row, white space, two addresses, a letter apart from its accent. So is an address that is one only as it
+    /// is given or only in lower case: a J with a caron, composed in lower case alone, and the Kelvin sign, which
+    /// lower-cases into the letter k.
     /// </summary>
     [Theory]
     [InlineData("\u200B")]
@@ -112,6 +114,8 @@ public class ChannelRulesTests
     [InlineData("b@example.com\u200B\nc@example.com")]
     [InlineData("b@example.com\u0085c@example.com")]
     [InlineData("e\u200B\u0301@example.com")]
+    [InlineData("J\u030C@example.com")]
+    [InlineData("\u212A@example.com")]
     public void An_email_that_is_none_once_its_marks_are_gone_is_refused(string raw)
     {
         Assert.Null(ChannelRules.NormalizeValue("email", raw, out var refusal));
