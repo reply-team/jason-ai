@@ -230,10 +230,10 @@ public partial class RoleSkillTests
         // A provider may cut the text at a `<` it takes for a tag's start, so an address goes without its angle brackets.
         Assert.Contains("Write an address or a link without angle brackets, and put no `<` right before a letter.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "Its key is built from your own work item's id, the thread and the number of this reply in it — `-reply-501-1`, then `-reply-501-2` — so that two replies in one thread are two keys.",
+            "**The key of a send has one form, so that the same letter has the same key in every run.** For a `message.send`, a `social_invitation.send` or a `conversation.reply` it is",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-reply-501-1", skill, StringComparison.Ordinal);
+        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-conversation.reply-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1", skill, StringComparison.Ordinal);
         Assert.Contains(
             "is its document's, `docs/contracts/operations/conversation.reply.md`, and a mismatch comes back as the item's error `thread_contact_mismatch`, with nothing sent.",
             skill,

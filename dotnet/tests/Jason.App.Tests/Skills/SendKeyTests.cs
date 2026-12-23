@@ -1,0 +1,154 @@
+using System.Text.RegularExpressions;
+using Jason.Contracts.Operations;
+using Jason.Runtime.Tests;
+
+namespace Jason.App.Tests.Skills;
+
+/// <summary>
+/// One letter to one person, however many runs it took to write it. A role that is cut short is run again, and the only two
+/// things between that second run and a second letter are what it is told the first one made and a key that comes out the
+/// same twice; both are words a role reads, so they are held here.
+/// </summary>
+public partial class SendKeyTests
+{
+    private const string Begin = "<!-- send-key:begin -->";
+
+    private const string End = "<!-- send-key:end -->";
+
+    /// <summary>The roles that create a send to a person; the other six create none.</summary>
+    private static readonly string[] Senders = ["manager", "planner", "responder"];
+
+    [Fact]
+    [Critical(Family.D4, "a send's key has one form in every role that creates one")]
+    public void Every_role_that_creates_a_send_is_taught_the_same_key_byte_for_byte_and_no_other_role_is()
+    {
+        var taught = SkillPack.All()
+            .Where(skill => skill.IsRole && MarkedBlock.Extract(skill.File, Begin, End) is not null)
+            .ToDictionary(skill => skill.Name, skill => MarkedBlock.Extract(skill.File, Begin, End)!, StringComparer.Ordinal);
+
+        Assert.Equal(Senders, taught.Keys.Order(StringComparer.Ordinal));
+        var block = taught["planner"];
+        Assert.All(taught, role => Assert.True(
+            string.Equals(block, role.Value, StringComparison.Ordinal),
+            $"'{role.Key}' teaches another key than the planner: {MarkedBlock.FirstDifference(block, role.Value)}"));
+
+        var words = Flat(block);
+        Assert.Contains("`<your work item's id>-<operation>-<the contact's id>-<channel>-<number>`", words, StringComparison.Ordinal);
+        Assert.Contains("1 for the first, and the 1 is always written", words, StringComparison.Ordinal);
+        Assert.Contains("What an earlier run of your work item made keeps its number.", words, StringComparison.Ordinal);
+        Assert.Contains("Nothing else goes into the key: no name, no word of your own, no date and no attempt.", words, StringComparison.Ordinal);
+
+        // Two steps and two channels are two keys each.
+        Assert.Contains("end in `-email-1` and `-email-2`", words, StringComparison.Ordinal);
+        Assert.Contains("end in `-email-1` and `-linkedin-1`", words, StringComparison.Ordinal);
+
+        // The refusal is where a role would otherwise make a second key for the letter it already has.
+        Assert.Contains("that is this letter, in the words an earlier run gave it. Keep it, make no other key for it, and go on.", words, StringComparison.Ordinal);
+    }
+
+    /// <summary>The operations the block names are the contracts a person decides each one of, so a new send cannot be left out of it unseen.</summary>
+    [Fact]
+    public void The_key_is_taught_for_every_operation_that_sends_to_a_person()
+    {
+        var words = Flat(MarkedBlock.Extract(SkillPack.Find("planner").File, Begin, End)!);
+
+        Assert.All(SendOperations(), operation => Assert.Contains($"`{operation}`", words, StringComparison.Ordinal));
+    }
+
+    /// <summary>An example is copied before a rule is read: each printed create of a send, in any role's files, has the form itself.</summary>
+    [Fact]
+    [Critical(Family.D4, "a printed send carries the key's form")]
+    public void Every_send_a_role_is_shown_carries_a_key_of_that_form()
+    {
+        var root = Path.GetDirectoryName(Path.GetDirectoryName(SkillPack.Find("planner").File)!)!;
+        var sends = SendOperations();
+        var printed = Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories)
+            .SelectMany(file => SkillPack.PrintedCommands(file).Select(line => (File: Path.GetRelativePath(root, file).Replace('\\', '/'), Line: line)))
+            .Where(shown => shown.Line.StartsWith("jason workitem create ", StringComparison.Ordinal) && sends.Any(send => shown.Line.Contains($"--operation {send} ", StringComparison.Ordinal)))
+            .ToList();
+
+        Assert.Equal(["manager/entries/deep_review.md", "planner/SKILL.md", "responder/SKILL.md"], printed.Select(shown => shown.File).Order(StringComparer.Ordinal));
+        Assert.All(printed, shown =>
+        {
+            var operation = OperationOption().Match(shown.Line).Groups[1].Value;
+            var contact = ContactOption().Match(shown.Line).Groups[1].Value;
+            var channel = ChannelMember().Match(shown.Line).Groups[1].Value;
+            var key = KeyOption().Match(shown.Line).Groups[1].Value;
+            Assert.Matches($"^wi_[0-9A-Z]{{26}}-{Regex.Escape(operation)}-{contact}-{channel}-1$", key);
+        });
+    }
+
+    /// <summary>
+    /// The two halves of what a later run reads in <c>earlier_work</c>. Told only the first, a run after three letters of ten
+    /// would stop at three; told only the second, it would write all ten again.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a later run does not make again what is made")]
+    public void A_later_run_is_told_not_to_make_again_what_is_listed()
+    {
+        var section = LaterRun();
+
+        Assert.Contains("Where it is not null, read it before you create anything", section, StringComparison.Ordinal);
+        Assert.Contains("**What it lists is made.** Do not create it again, whatever its key and however you would word it now", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Critical(Family.D4, "a later run finishes what is missing")]
+    public void A_later_run_is_told_that_what_is_not_listed_is_still_its_to_do()
+    {
+        var section = LaterRun();
+
+        Assert.Contains("**What the brief asks for and it does not list is yours to do.**", section, StringComparison.Ordinal);
+        Assert.Contains("make what is missing, and go on", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_later_run_does_not_make_again_on_its_own_account_what_ended_without_being_done()
+    {
+        var section = LaterRun();
+
+        Assert.Contains("An item that is `failed`, `expired` or `cancelled` has ended, the last perhaps by a person's no: do not make it again on your own account.", section, StringComparison.Ordinal);
+        Assert.Contains("Where this skill says what follows such an end, do that", section, StringComparison.Ordinal);
+        Assert.Contains("Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.", section, StringComparison.Ordinal);
+    }
+
+    /// <summary>A check-in cut short is followed by another work item, whose keys are its own: the manager's file promises no more than that.</summary>
+    [Fact]
+    public void The_manager_is_told_that_its_keys_hold_within_one_check_in()
+    {
+        var skill = Flat(File.ReadAllText(SkillPack.Find("manager").File));
+
+        Assert.Contains("the review after one that was cut short is another work item, with keys of its own", skill, StringComparison.Ordinal);
+        Assert.Contains("so look before you create", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>The section every role is held to by the launch contract's own guard, read from one of them.</summary>
+    private static string LaterRun()
+    {
+        var contract = LaunchContract.Extract(SkillPack.Find("planner").File)!;
+        var from = contract.IndexOf("### When this run is not the item's first", StringComparison.Ordinal);
+        Assert.True(from >= 0, "The launch contract has no section for a run that is not the item's first.");
+        var to = contract.IndexOf("\n### ", from + 1, StringComparison.Ordinal);
+        return Flat(contract[from..to]);
+    }
+
+    private static List<string> SendOperations() =>
+        [.. OperationCatalog.All.Where(contract => string.Equals(contract.Approval.Value, "confirm_each", StringComparison.Ordinal)).Select(contract => contract.Id)];
+
+    private static string Flat(string text) => Whitespace().Replace(text, " ");
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
+    [GeneratedRegex(@"--operation (\S+)")]
+    private static partial Regex OperationOption();
+
+    [GeneratedRegex(@"--contact (\S+)")]
+    private static partial Regex ContactOption();
+
+    [GeneratedRegex("\"channel\":\"([a-z]+)\"")]
+    private static partial Regex ChannelMember();
+
+    [GeneratedRegex(@"--idempotency-key (\S+)")]
+    private static partial Regex KeyOption();
+}

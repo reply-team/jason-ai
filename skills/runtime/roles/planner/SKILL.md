@@ -182,10 +182,29 @@ for the new number — a different population is a different decision, never an 
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation campaign.activate --input '{"expected":{"enrolled":240}}' --reason "the list is enrolled and the copy is approved" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-activate-240
 ```
 
-Every item you create carries `--idempotency-key`, built from your own work item's id and what the item is for: if
-your run is cut short and runs again, the same create answers with the item the first run made instead of making a
-second. Two different items in one run need two different keys, so name what makes each one different — the account,
-the person — or the second is refused with `idempotency_key_reused`.
+Every item you create carries `--idempotency-key`, built from your own work item's id and what the item is for. Where
+your run is cut short and your work item runs again, a create with the same key and the same content answers with the item
+the first run made instead of making a second; under another key it makes a second, so `earlier_work`, below, is read
+first. Two different items in one run need two different keys, so name what makes each one different — the account, the
+person's id — or the second is refused with `idempotency_key_reused`.
+
+<!-- send-key:begin -->
+**The key of a send has one form, so that the same letter has the same key in every run.** For a `message.send`, a
+`social_invitation.send` or a `conversation.reply` it is
+`<your work item's id>-<operation>-<the contact's id>-<channel>-<number>`. The number is this item's place among the
+items of that operation your work item makes for that person on that channel, in the order they are to go: 1 for the
+first, and the 1 is always written. What an earlier run of your work item made keeps its number. Nothing else goes into
+the key: no name, no word of your own, no date and no attempt. A letter by email and the one after it end in `-email-1`
+and `-email-2`; one by email and one on LinkedIn end in `-email-1` and `-linkedin-1`.
+
+**`idempotency_key_reused` on a send says the letter is already made.** The refusal names the item the key made: that is
+this letter, in the words an earlier run gave it. Keep it, make no other key for it, and go on. Only a letter that is
+truly another one to the same person, or one this skill has you make in place of a send that ended, takes the next number.
+<!-- send-key:end -->
+
+```
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation message.send --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","sender":{"external_id":"12","address":"ann@example.com"},"message":{"format":"email","subject":"Two sites, one price list","body":"Hello Marta, your two sites could share one price list. Is that worth ten minutes on Thursday?"}}' --reason "the first letter to Marta Alvarez" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-message.send-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1
+```
 
 **Whether you create the work or only describe it comes from the brief**, and from nothing else. When the brief
 asks for work to be created, create it: work items are the only form a plan takes here, and a dispatcher claims
@@ -377,6 +396,22 @@ chain; naming somebody yourself breaks it.
 
 Send a heartbeat while you work, so the runtime knows you are alive rather than stopped. Recording progress
 does it too, and leaves something behind if the run is cut short.
+
+### When this run is not the item's first
+
+`earlier_work` is what the earlier runs of this same work item created, the newest first, and it is null on a first
+run. Where it is not null, read it before you create anything:
+
+- **What it lists is made.** Do not create it again, whatever its key and however you would word it now: a letter to a
+  person that is listed is that letter, and a second one would reach them twice.
+- **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
+  items of ten, or have ended by waiting for its first step: make what is missing, and go on.
+- **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,
+  the last perhaps by a person's no: do not make it again on your own account. Where this skill says what follows such
+  an end, do that; where it says nothing, say in your answer that it ended.
+
+`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create
+what may be among them. Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.
 
 ### Read what the person has said, in one order
 

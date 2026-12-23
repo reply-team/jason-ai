@@ -26,7 +26,7 @@ public static class DomainErrors
     /// requests the same.
     /// </summary>
     public static ConflictException IdempotencyKeyReused(string id) =>
-        new("idempotency_key_reused", $"This idempotency key already names '{id}', which a different request created; give a different request a key of its own.");
+        new("idempotency_key_reused", $"This idempotency key already made '{id}', from a request that differs from this one: what the key stands for exists, so use it and do not create it again. Only something truly different takes a key of its own.");
 
     public static InvalidRequestException ContextTooLarge(int limitBytes) =>
         new("context_too_large", string.Create(CultureInfo.InvariantCulture, $"The campaign context must serialize to at most {limitBytes} bytes."));

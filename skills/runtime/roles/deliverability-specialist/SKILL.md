@@ -97,6 +97,22 @@ chain; naming somebody yourself breaks it.
 Send a heartbeat while you work, so the runtime knows you are alive rather than stopped. Recording progress
 does it too, and leaves something behind if the run is cut short.
 
+### When this run is not the item's first
+
+`earlier_work` is what the earlier runs of this same work item created, the newest first, and it is null on a first
+run. Where it is not null, read it before you create anything:
+
+- **What it lists is made.** Do not create it again, whatever its key and however you would word it now: a letter to a
+  person that is listed is that letter, and a second one would reach them twice.
+- **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
+  items of ten, or have ended by waiting for its first step: make what is missing, and go on.
+- **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,
+  the last perhaps by a person's no: do not make it again on your own account. Where this skill says what follows such
+  an end, do that; where it says nothing, say in your answer that it ended.
+
+`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create
+what may be among them. Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.
+
 ### Read what the person has said, in one order
 
 What the person has said about the work comes in layers. Read them before you decide anything, in this order,

@@ -214,7 +214,11 @@ public class WorkItemIdempotencyTests
 
         Assert.Equal("idempotency_key_reused", refused.Code);
         Assert.False(refused.Retryable);
-        Assert.Contains(made.Id, refused.Message, StringComparison.Ordinal);
+
+        // The item the key made comes first, and a key of its own only for something else: read the other way round, the
+        // refusal invites the caller to make the same thing again under another key.
+        Assert.StartsWith($"This idempotency key already made '{made.Id}'", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("use it and do not create it again. Only something truly different takes a key of its own.", refused.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("SENTINEL", refused.Message, StringComparison.Ordinal);
         Assert.Equal(1, await db.WorkItems.CountAsync(Ct));
         Assert.Equal(1, await db.Journal.CountAsync(Ct));
