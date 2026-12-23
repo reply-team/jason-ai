@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5
+# Jason 0.52.5-rc.12
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -230,6 +230,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   was given the short search path of an application opened from the Finder or the menu. A plugin whose program is
   elsewhere, Reply's `reply` in a folder your shell's profile names say, was unavailable (`executable_missing`) until
   `jason runtime restart` in a terminal. It now has the search path of your login shell.
+- **On Windows, Jason Desktop's chat runs on a Claude Code installed with npm, its own Install button's included.** Claude
+  Code's npm package now starts its program directly, and Jason Desktop knew only the older form: Connect said that the
+  version could not be read, and Start that there was no AI host. Jason's roles were not affected. A Claude Code installed
+  that way is found at the next start, with nothing to install again.
 - **Jason no longer guesses at a date.** `01/02/2027 10:00` was read as January 2, a bare `10:00` as today and `2 Jan` as a
   day of 2002, with no warning. Every date and time you or an agent gives, on the command line and through the Runtime
   API, is now read as ISO-8601 alone, and anything else is refused with an example of what to write.
