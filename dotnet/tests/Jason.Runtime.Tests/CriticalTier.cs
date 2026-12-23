@@ -66,9 +66,9 @@ internal static partial class CriticalTier
         [Family.W10] = [  0,   0,   0,   0,  15,   0],
         [Family.W11] = [  0,   0,   0,   0,  17,   0],
         [Family.P1] =  [  0,   0,   0,   0,  12,   0],
-        [Family.P2] =  [  0,   5,   0,   0, 115,   0],
+        [Family.P2] =  [  0,   6,   0,   0, 117,   0],
         [Family.P3] =  [  0,   0,   0,   0,   3,   0],
-        [Family.S1] =  [  0,   1,   9,   0,  29,   0],
+        [Family.S1] =  [  0,   1,  11,   0,  57,   0],
         [Family.S2] =  [  2,   1,  10,   0,  96,   0],
         [Family.S3] =  [  0,   3,   3,   9,  29,   0],
         [Family.S4] =  [  0,  30,   0,   0,   4,   0],
@@ -86,7 +86,7 @@ internal static partial class CriticalTier
         [Family.E1] =  [  0,   0,   0,   0,   1,   0],
         [Family.E2] =  [  1,   0,   0,   0,   0,   0],
         [Family.F1] =  [  0,   0,   9,   1,  14,   0],
-        [Family.F2] =  [  0,   0,   0,   0,   4,   0],
+        [Family.F2] =  [  0,   0,   0,   0,   5,   0],
         [Family.F3] =  [  1,   4,   2,   1,   6,   1],
         [Family.F4] =  [  2,   2,   4,   4,  11,   0],
         [Family.F5] =  [  0,   4,   2,   0,   1,   0],
@@ -117,10 +117,10 @@ internal static partial class CriticalTier
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
         (372, 616, 964, 463),     // Jason.App.Tests
-        (419, 4103, 7925, 939),   // Jason.Cli.Tests
-        (108, 934, 4922, 139),    // Jason.Contracts.Tests
+        (420, 4104, 7933, 940),   // Jason.Cli.Tests
+        (110, 940, 4972, 141),    // Jason.Contracts.Tests
         (49, 310, 493, 55),       // Jason.PluginHost.Tests
-        (873, 7261, 15635, 1357), // Jason.Runtime.Tests
+        (890, 7293, 15696, 1388), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 

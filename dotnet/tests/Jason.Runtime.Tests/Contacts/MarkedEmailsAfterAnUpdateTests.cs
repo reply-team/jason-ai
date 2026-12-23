@@ -135,7 +135,6 @@ public class MarkedEmailsAfterAnUpdateTests
     /// that say why and that nothing was changed. The log says the same by the kind of failure, and neither names an address.
     /// </summary>
     [Fact]
-    [Critical(Family.S1, "a start that cannot key the addresses runs nothing")]
     public async Task A_start_that_cannot_key_the_addresses_is_refused_in_its_own_words_and_names_none()
     {
         using var dir = new TempDataDir();

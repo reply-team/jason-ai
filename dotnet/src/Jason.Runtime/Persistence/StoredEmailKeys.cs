@@ -204,7 +204,7 @@ internal sealed class StoredEmailKeys
         foreach (var shared in contact.Where(address => address.Key is not null).GroupBy(address => address.Key!, StringComparer.Ordinal))
         {
             var holder = shared.FirstOrDefault(address => address.Stored == shared.Key) ?? shared.First();
-            _leftBeside += shared.Count(address => address != holder && address.Stored != shared.Key);
+            _leftBeside += shared.Count() - 1;
             if (holder.Stored != shared.Key)
             {
                 _addresses.Add(new Change(holder.Id, holder.Stored, shared.Key));

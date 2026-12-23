@@ -79,7 +79,6 @@ public partial class ClaimerTests
     [Theory]
     [InlineData(MarkedAddress)]
     [InlineData(CleanAddress)]
-    [Critical(Family.S1, "the runtime's own stop is written under the address's key")]
     public async Task An_opt_out_after_an_update_stops_every_contact_of_the_address_in_whatever_text_it_is_given(string given)
     {
         using var database = new TestDatabase();
@@ -110,7 +109,6 @@ public partial class ClaimerTests
     [Theory]
     [InlineData(MarkedAddress, CleanAddress)]
     [InlineData(CleanAddress, CleanAddress)]
-    [Critical(Family.F2, "one of two entries for an address is lifted and the other still stops it")]
     public async Task Of_two_entries_for_one_address_the_one_left_still_refuses_the_work(string first, string second)
     {
         using var database = new TestDatabase();

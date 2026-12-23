@@ -2069,7 +2069,7 @@ public partial class ClaimerTests
     [InlineData("marta@example.test", "marta\u200B@example.test", true)]
     [InlineData("marta\u200B@example.test", "marta@example.test", true)]
     [InlineData("marta@example.test", "marta\u200B@example.test", false)]
-    [Critical(Family.F1, "the register at the claim, an invisible mark on either side")]
+    [Critical(Family.S1, "the register at the claim, an invisible mark on either side")]
     public async Task A_stop_of_an_address_refuses_work_about_a_person_whose_address_carries_a_mark_nobody_sees(string entry, string given, bool today)
     {
         using var database = new TestDatabase();

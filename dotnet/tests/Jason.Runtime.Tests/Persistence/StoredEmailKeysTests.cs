@@ -138,7 +138,6 @@ public partial class StoredEmailKeysTests
     /// primary, then the lowest id, and the others are left as they stood, labels and data with them.
     /// </summary>
     [Fact]
-    [Critical(Family.S1, "a contact's rows that share a key keep one holding it")]
     public void A_contact_s_rows_that_share_a_key_leave_one_holding_it_and_the_others_as_they_stood()
     {
         using var dir = Stored(
@@ -227,7 +226,6 @@ public partial class StoredEmailKeysTests
     /// covers both, and a listing by the address shows both, so a person can find the pair.
     /// </summary>
     [Fact]
-    [Critical(Family.S1, "two contacts of one address are both stopped")]
     public async Task Two_contacts_holding_one_address_both_take_its_key_and_are_found_and_stopped_by_it()
     {
         using var dir = Stored(
@@ -300,7 +298,6 @@ public partial class StoredEmailKeysTests
     /// spares the rule the addresses it changes nothing in passes over none that it does.
     /// </summary>
     [Fact]
-    [Critical(Family.S1, "the start keys by the rule itself")]
     public void Whatever_character_a_stored_address_holds_it_stands_after_the_start_as_the_rule_keys_it()
     {
         // One of each kind of character, and every one the rule takes out: the rest of a kind is read no differently.
@@ -511,7 +508,6 @@ public partial class StoredEmailKeysTests
     /// scans a table, and each write finds its row by identifier.
     /// </summary>
     [Fact]
-    [Critical(Family.S1, "the start's query plan")]
     public void Every_statement_reads_through_an_index()
     {
         using var dir = Stored(string.Empty);
