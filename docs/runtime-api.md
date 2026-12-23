@@ -362,9 +362,12 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   two addresses. An address a version up to 0.53.0 stored with such characters is brought to this form when the runtime
   starts, on the do-not-contact list and at the contacts together, before anything is answered or claimed. Nothing is
   merged or deleted: a contact stored with them and one stored without them hold one address from then on, and
-  `contact.list` with `channel` and `value` answers both. A contact that held an address in both forms keeps both, the
-  one without them the primary where either was, and its channels sent back as read are refused as `duplicate` until one
-  is taken off. A text that is no address once they are gone stands as it stood.
+  `contact.list` with `channel` and `value` answers both. Archive one of the two before either is written to again, and
+  keep the one already linked to a provider's record (its `external_ids`), if either is: once both are linked to one
+  record, archived or not, a reply from that person names neither and holds neither
+  ([docs/inbound-sync.md](inbound-sync.md)). A contact that held an address in both forms keeps both, the one without
+  them the primary where either was, and its channels sent back as read are refused as `duplicate` until one is taken
+  off. A text that is no address once they are gone stands as it stood.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
