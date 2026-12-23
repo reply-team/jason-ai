@@ -101,7 +101,7 @@ test('already on the PATH is the login shell’s own PATH: on it, nothing; only 
 
     // And the start hands the account the shell's own reading, with no stand-in where it gave none.
     const main = readFileSync(join(import.meta.dirname, '..', 'src', 'main.ts'), 'utf8');
-    assert.ok(main.includes('const terminalPath = await shellRead;'));
+    assert.ok(main.includes('const terminalPath = await thisStart.terminal();'));
     assert.ok(main.includes('terminalPath: () => terminalPath }'));
 });
 

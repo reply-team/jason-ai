@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { inAppImageMount, withoutMount } from './linux-package.ts';
+import { inAppImageMount, mountOf, withoutMount, type LinuxPackage } from './linux-package.ts';
+import { pathOf, withPath } from './programs.ts';
 import { withoutSessionMarkers } from './session-markers.ts';
 
 const marker = '__JASON_PATH__';
@@ -112,6 +113,37 @@ export async function shellPath(): Promise<string | null> {
         });
     });
 }
+
+/** What one start of the desktop asks its login shell, and what it makes of the answer. */
+export interface StartPath {
+    /** The login shell's own PATH, or null where it printed none (`shellPath`). */
+    terminal(): Promise<string | null>;
+    /** The PATH every program this start runs is given (`loginPath`). */
+    path(): Promise<string>;
+    /**
+     * The environment every jason this start runs is given, and so the runtime that jason starts, which outlasts the
+     * start and finds the plugins' programs and the agent hosts by its PATH: this process's, with `path()` for its PATH
+     * and nothing of an AppImage's mount. Never the PATH this start was handed, which on macOS is launchd's bare one.
+     */
+    environment(form: LinuxPackage | null): Promise<Record<string, string>>;
+}
+
+/** Asks the login shell once, at the first need, and hands every later one the same answer. */
+export function startPath(ask: () => Promise<string | null> = shellPath, home: string = homedir()): StartPath {
+    let printed: Promise<string | null> | null = null;
+    let path: Promise<string> | null = null;
+    const asked: StartPath = {
+        terminal: () => (printed ??= ask()),
+        path: () => (path ??= loginPath(handedPath(pathOf(process.env), process.env['APPDIR'], home, process.platform), home, asked.terminal())),
+        async environment(form) {
+            return withoutMount(withPath(process.env, await asked.path()), mountOf(form, process.env));
+        },
+    };
+    return asked;
+}
+
+/** This start's own: the window's run, the machine set-up and an update's start all read the one answer. */
+export const thisStart: StartPath = startPath();
 
 /** The account's shell as `SHELL` names it, or null where it names none: the PATH lines are chosen by it, as the installer chooses them. */
 export function accountShell(env: Readonly<Record<string, string | undefined>>): string | null {

@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5
+# Jason 0.52.5-rc.11
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -225,6 +225,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   here has**, such as `domain`, since such an entry stopped nobody; a channel a contact here has is still taken, so a
   script that puts its own channel on the register before the contacts must bring the contacts first. An earlier `domain`
   entry stays listed and stops nobody: lift it with `jason suppression remove`.
+- **A runtime that Jason Desktop's set-up starts finds your programs again.** On a Mac and on Linux, a runtime the set-up
+  started, after an update made while Jason was running, was given the short search path of an application opened from the
+  Finder or the menu and not your terminal's, so a plugin whose program is elsewhere, Reply's `reply` in Homebrew's folder
+  say, was unavailable (`executable_missing`) until `jason runtime restart` in a terminal. It now has your terminal's.
 - **Jason no longer guesses at a date.** `01/02/2027 10:00` was read as January 2, a bare `10:00` as today and `2 Jan` as a
   day of 2002, with no warning. Every date and time you or an agent gives, on the command line and through the Runtime
   API, is now read as ISO-8601 alone, and anything else is refused with an example of what to write.

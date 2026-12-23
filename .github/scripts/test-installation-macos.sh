@@ -282,6 +282,83 @@ product_profiles() {
 fresh_in() { env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL="$1" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin "$1" -l -i -c "$2" 2>/dev/null; }
 # The SHELL in the environment of the process $1, as ps reads it; empty where it names none.
 app_shell_of() { ps -E -ww -o command= -p "$1" 2>/dev/null | grep -oE '(^| )SHELL=[^ ]*' | head -n 1 | sed 's/^ *SHELL=//' || true; }
+# The PATH in the environment of the process $1, as ps reads it, up to the next variable; empty where it names none.
+path_of_process() { ps -E -ww -o command= -p "$1" 2>/dev/null | python3 -c 'import re,sys
+found = re.search(r"(?:^| )PATH=(.*?)(?= [A-Za-z_][A-Za-z0-9_]*=|$)", sys.stdin.read().rstrip("\n"))
+print(found.group(1) if found else "")' || true; }
+# A program that only the account's login shell finds, and a plugin that needs it, laid before this build's application is
+# opened as the Finder opens it: the program in the first folder of the PATH a new login shell answered
+# (read_terminal_before) that this account may write to, and that is neither on the PATH launchd gives an application nor
+# one of the places the desktop adds by itself. The folder is kept in $OUT/path-proof-folder.txt.
+PATH_PROOF=jason-path-proof
+lay_path_proof() {
+    local entry folder=""
+    while IFS= read -r entry; do
+        case "$entry" in ''|/usr/bin|/bin|/usr/sbin|/sbin|"$HOME/.local/bin"|"$HOME/.claude/local"|"$HOME/.npm-global/bin"|/opt/homebrew/bin|/usr/local/bin) continue ;; esac
+        if [ -d "$entry" ] && [ -w "$entry" ]; then folder="$entry"; break; fi
+    done < <(tr ':' '\n' < "$OUT/terminal-before-path.txt")
+    [ -n "$folder" ] || fail "no folder of the login shell's PATH is one this account may write to and an application opened from the Finder does not have: $(cat "$OUT/terminal-before-path.txt")"
+    [ ! -e "$folder/$PATH_PROOF" ] && [ ! -e "$DATA/plugins/path-proof" ] || fail "$folder/$PATH_PROOF or $DATA/plugins/path-proof is there before the leg lays it"
+    printf '%s\n' "$folder" > "$OUT/path-proof-folder.txt"
+    if [ -d "$DATA/plugins" ]; then echo there; else echo made; fi > "$OUT/path-proof-plugins.txt"
+    printf '#!/bin/sh\necho 1.0.0\n' > "$folder/$PATH_PROOF"
+    chmod 755 "$folder/$PATH_PROOF"
+    mkdir -p "$DATA/plugins/path-proof"
+    cat > "$DATA/plugins/path-proof/plugin.yaml" <<YAML
+manifest_version: 1
+id: path-proof
+version: 1.0.0
+kind: notification
+name: Path proof
+description: Needs one program that only the login shell's PATH names.
+contracts:
+  protocol: [1]
+  operations: [1]
+capabilities:
+  exec:
+    executables:
+      - name: $PATH_PROOF
+binding:
+  type: object
+  additionalProperties: false
+config: []
+YAML
+    printf 'export function invoke() { return { kind: "not_attempted" }; }\n' > "$DATA/plugins/path-proof/main.js"
+    say "laid a program only the login shell's PATH finds, $folder/$PATH_PROOF, and a plugin that needs it"
+}
+# Takes off what lay_path_proof laid, wherever the leg ended.
+lift_path_proof() {
+    [ -f "$OUT/path-proof-folder.txt" ] || return 0
+    rm -f "$(cat "$OUT/path-proof-folder.txt")/$PATH_PROOF"
+    rm -rf "$DATA/plugins/path-proof"
+    [ "$(cat "$OUT/path-proof-plugins.txt" 2>/dev/null)" != made ] || rmdir "$DATA/plugins" 2>/dev/null || true
+    rm -f "$OUT/path-proof-folder.txt" "$OUT/path-proof-plugins.txt"
+}
+# The runtime of process $1, started by the machine set-up of the application of process $2, whose log is $OUT/$3 and
+# whose carried jason is $4: the application itself has the PATH launchd gives, without the program's folder, so the row
+# proves something; the runtime has every folder of the login shell's PATH; and the plugin that needs the program is
+# valid, as that runtime loaded it at its start, with no reload.
+hold_runtime_path() {
+    local folder application runtime entry until
+    folder="$(cat "$OUT/path-proof-folder.txt")"
+    # The desktop says it started one only once jason runtime start has returned, a moment after the runtime answers.
+    until=$(( $(date +%s) + 30 ))
+    while ! grep -q '"EventName":"machine_setup_runtime"' "$OUT/$3" && [ "$(date +%s)" -lt "$until" ]; do sleep 1; keep_desktop_log "$3"; done
+    grep -q '"Started":true.*"EventName":"machine_setup_runtime"' "$OUT/$3" || fail "the set-up is not what started the runtime, so its PATH proves nothing of the set-up's: $(grep -E 'machine_setup_runtime|runtime_starting' "$OUT/$3" || echo 'no line of either start')"
+    application="$(path_of_process "$2")"
+    case ":$application:" in *":$folder:"*) fail "the application's own PATH names $folder, so nothing is proved: $application" ;; esac
+    runtime="$(path_of_process "$1")"
+    [ -n "$runtime" ] || fail "the runtime's PATH could not be read from its process $1"
+    while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        case ":$runtime:" in *":$entry:"*) ;; *) fail "the runtime the set-up started lacks $entry, a folder of the login shell's PATH; its PATH: $runtime; the application's: ${application:-none}" ;; esac
+    done < <(tr ':' '\n' < "$OUT/terminal-before-path.txt")
+    within 60 'jason plugin list' "$4" plugin list > "$OUT/path-proof-plugins.json" || fail "jason plugin list failed: $(cat "$OUT/path-proof-plugins.json")"
+    python3 -c 'import json,sys
+found = [p for p in json.load(open(sys.argv[1]))["plugins"] if p["id"] == "path-proof"]
+sys.exit(0 if found and found[0]["status"] == "valid" else str(found or "path-proof is not listed"))' "$OUT/path-proof-plugins.json" || fail "the plugin that needs $folder/$PATH_PROOF is not valid in the runtime the set-up started"
+    say "the application was handed the PATH '${application:-none}', and the runtime its set-up started has the login shell's: '$runtime'; the plugin that needs $folder/$PATH_PROOF is valid"
+}
 # The profiles the set-up's report says it wrote the lines into (its command's profiles), from the set-up record $1, one
 # per line in the file $2.
 report_profiles() {
@@ -2127,7 +2204,8 @@ bundle-swap)
     # jason status; where the previous release had its start at login, the registration naming the carried jason; and
     # jason status printed whole. With running-cli, the same over a command-line install of the previous release at
     # ~/.local/bin/jason whose runtime runs before the swap, and also held: a runtime answering from the carried jason
-    # (looked for 120 s, since it starts only once the set-up's finishing step returns), the note that a start is owed
+    # (looked for 120 s, since it starts only once the set-up's finishing step returns), started by the set-up with the
+    # login shell's PATH and not the one launchd gave the application (hold_runtime_path), the note that a start is owed
     # gone, the old executable now the wrapper, its notice files gone, and the campaigns the same by id. In both, the
     # set-up's routine ended 0 and completed. Without it, the set-up record the first start writes once the set-up
     # completes; with it, no record is held, since the finishing step reads the public feed, where a test build has no
@@ -2191,7 +2269,7 @@ print("\n".join(sorted(item["id"] for item in doc["items"])))' "$OUT/bundle-swap
     { [ -n "$old" ] && [ "$old" != "$version" ]; } || fail "the previous release's application says '$old', where it must be a version before $version"
     # The application is opened in this leg, by LaunchServices, with the environment it gives; the desktop's log kept on the
     # way out once this build's start has begun.
-    trap '[ -z "${desktop_log:-}" ] || keep_desktop_log "$desktop_log"' EXIT
+    trap '[ -z "${desktop_log:-}" ] || keep_desktop_log "$desktop_log"; lift_path_proof' EXIT
     say_open_environment
     window="$(open_app "$placed" "$OUT/bundle-swap-previous-window.log")" || fail "the previous release's Jason Desktop could not be opened from $placed: $(cat "$OUT/open-app-failure.txt" 2>/dev/null)"
     say "the previous release's Jason Desktop opened by open from $placed, its process $window running from that bundle, with SHELL '$(app_shell_of "$window")'"
@@ -2255,6 +2333,7 @@ print("\n".join(sorted(item["id"] for item in doc["items"])))' "$OUT/bundle-swap
     desktop_log="bundle-swap${mode:+-$mode}-desktop-log.jsonl"
     say_open_environment
     read_terminal_before
+    [ -z "$cli" ] || lay_path_proof
     window="$(open_app "$placed" "$OUT/bundle-swap-window.log")" || fail "this build's application could not be opened from $placed after the swap: $(cat "$OUT/open-app-failure.txt" 2>/dev/null)"
     say "this build's application opened by open from $placed, its process $window running from that bundle, with SHELL '$(app_shell_of "$window")'"
     until=$(( $(date +%s) + 180 ))
@@ -2296,6 +2375,10 @@ print("\n".join(sorted(item["id"] for item in doc["items"])))' "$OUT/bundle-swap
     if [ -n "$cli" ]; then
         [ -n "$answered" ] || fail "no runtime answered from $carried within 120 s of the set-up: $(cat "$OUT/bundle-swap-runtime.txt"); the jason processes: $(ps -axo pid=,command= | grep -F jason | grep -v grep || true)"
         say "a runtime answers from $carried (pid $(runtimes_of "$carried" | awk '{print $1}' | tr '\n' ' '))"
+        keep_desktop_log "$desktop_log"
+        hold_runtime_path "$(runtimes_of "$carried" | awk 'NR == 1 {print $1}')" "$window" "$desktop_log" "$carried"
+        lift_path_proof
+        within 60 'jason plugin reload' "$carried" plugin reload > /dev/null || fail "jason plugin reload failed once the leg's plugin was taken off"
     else
         say "a runtime from $carried after the first start: $(if [ -n "$answered" ]; then echo "answering (pid $(runtimes_of "$carried" | awk '{print $1}' | tr '\n' ' '))"; else echo 'none within 120 s'; fi)"
     fi

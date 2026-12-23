@@ -29,7 +29,7 @@ import { linkIn, LinkPost, linkRegistration, linksTaken, parseLink } from './dee
 import { Desk } from './desk.ts';
 import { actShown, pressAsks, updateAnswerOf } from './update-item.ts';
 import { bringForward, LoginItem, openedAtLogin, RuntimeAutostart, showsOnSecondStart, windowConduct } from './login-item.ts';
-import { childEnvironment, keptAsideOf, launcherOf, linuxPackage, mountOf, recordAppImage, updaterOf, withoutMount, type LinuxPackage } from './linux-package.ts';
+import { keptAsideOf, launcherOf, linuxPackage, mountOf, recordAppImage, updaterOf, withoutMount, type LinuxPackage } from './linux-package.ts';
 import { commandFolder, isProgramFile, PathCommand, type PathCommandDeps } from './path-command.ts';
 import { wrapperTarget } from './command-line.ts';
 import { earlierRuntimeDoor, earlierRuntimeQuestion, newPageSentence, type RestartAnswer } from './update-earlier-runtime.ts';
@@ -53,7 +53,7 @@ import { stopDemoRuntime, stopWithDemo } from './demo-runtime.ts';
 import { demoBeforeReady, demoRepository } from './demo-page.ts';
 import { openDemo, type DemoViews } from './demo-window.ts';
 import { permissionAllowed } from './permissions.ts';
-import { pathOf, programsOn, withPath } from './programs.ts';
+import { programsOn } from './programs.ts';
 import { ProviderKeys } from './providers.ts';
 import { applyDailyTrends, keptDailyTrends, readSettings, saveSettings, settingsAtStart, writeSettings, type DesktopSettings } from './settings.ts';
 import { applyTheme, darkBackground, isNewInstallation, lightBackground, startingTheme } from './theme.ts';
@@ -64,7 +64,7 @@ import { rolesMoments } from './roles-moments.ts';
 import { SkillsGate } from './skills-gate.ts';
 import { askBox, boxEnds } from './reply-senders.ts';
 import { codexAsker, ModelLists } from './model-lists.ts';
-import { accountShell, handedPath, loginPath, shellPath } from './shell-path.ts';
+import { accountShell, thisStart } from './shell-path.ts';
 import { placedRemoval, removalOffered } from './remove-placed.ts';
 import { harnessRoot, processesRunFrom, stopRuntimeStart, uninstallStart, updaterCache } from './uninstall.ts';
 import { uninstallOffered, uninstallOutput } from './uninstall-door.ts';
@@ -307,16 +307,14 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
     const home = homedir();
     // The login shell's PATH is read before anything is started or registered, so every program is found as a terminal
     // finds it; where it answers nothing, the PATH this start was handed less what an earlier start added to it.
-    const handed = handedPath(pathOf(process.env), process.env['APPDIR'], home, process.platform);
-    const shellRead = askedShell();
-    const pathRead = loginPath(handed, home, shellRead);
+    const pathRead = thisStart.path();
     process.env.PATH = await pathRead;
     // What a new terminal has: the login shell's own PATH, before the usual places, never the PATH above. Placing the
     // PATH command writes the PATH lines only where its folder is not on it, and where the shell said none, always.
-    const terminalPath = await shellRead;
+    const terminalPath = await thisStart.terminal();
     const form = linuxForm();
     // Every child gets the person's PATH and libraries: nothing of an AppImage's mount, which the AppRun put on them.
-    const env = withoutMount(withPath(process.env, process.env.PATH), mountOf(form, process.env));
+    const env = await thisStart.environment(form);
 
     const paths: DesktopPaths = desktopPaths(dataDirectory(process.env, home));
     const log = fileLogger(paths.logs, limitsFrom(readText(dataLayout(paths.data).userSettingsFile)));
@@ -1151,16 +1149,9 @@ function askOver<Box extends Omit<MessageBoxOptions, 'buttons'> & { buttons: rea
     return askBox(over, (window, options, signal) => dialog.showMessageBox(window, { ...options, buttons: [...options.buttons], signal }), box, boxEnds(process.platform));
 }
 
-// The login shell's own PATH, asked once a start: the window's run and the machine set-up read the same answer.
-let shellAsked: Promise<string | null> | null = null;
-function askedShell(): Promise<string | null> {
-    shellAsked ??= shellPath();
-    return shellAsked;
-}
-
 /**
  * A Linux Demo start's payment of the note that a start is owed (`payOwedStart`), from the jason that outlasts the run, with
- * the person's environment and nothing of an AppImage's mount.
+ * the environment every jason of this start is given (`StartPath.environment`).
  */
 async function linuxOwedStart(log: Logger): Promise<void> {
     const form = linuxForm();
@@ -1168,12 +1159,13 @@ async function linuxOwedStart(log: Logger): Promise<void> {
     const bundle = bundleDirectory();
     const jason = linuxOwedJason(form, bundle, desktopPaths(runOn.person).bundle, bundleVersion(bundle), existsSync);
     if (jason === null) return;
-    const cli = cliAt(jason, childEnvironment(form, process.env));
+    const cli = cliAt(jason, () => thisStart.environment(form));
     await payOwedStart({ note: desktopPaths(runOn.person).startOwed, exists: existsSync, runtime: runtimeDoor(cli, desktopPaths(runOn.person).runFile), log });
 }
 
 /**
- * The machine set-up a windowed start runs: the carried `jason install`, with the person's own environment, its record in
+ * The machine set-up a windowed start runs: the carried `jason install`, with the environment every jason of this start is
+ * given, since the runtime it starts keeps it, though it is made before the login shell has answered; its record in
  * the person's directory. An AppImage runs it from its copy under the person's data directory (`bundle-copy.ts`), made
  * here if this start has not made it yet, and runs none where there is no copy: its mount's jason ends with the run.
  */
@@ -1184,7 +1176,7 @@ function makeMachineSetup(log: Logger): MachineSetup | null {
     if (carried !== null && !carried.outlives) return null;
     const bundle = carried?.bundle ?? packaged;
     const executable = join(bundle, process.platform === 'win32' ? 'jason.exe' : 'jason');
-    const cli = cliAt(executable, childEnvironment(linuxForm(), process.env));
+    const cli = cliAt(executable, () => thisStart.environment(linuxForm()));
     return new MachineSetup({
         cli,
         executable,
@@ -1192,7 +1184,7 @@ function makeMachineSetup(log: Logger): MachineSetup | null {
         platform: process.platform,
         offered: setupOffered(process.platform, app.isPackaged),
         record: desktopPaths(runOn.person).machineSetup,
-        terminalPath: () => askedShell(),
+        terminalPath: () => thisStart.terminal(),
         // The runtime on the person's data directory, read before and after each run and started again from the carried
         // jason where the run left none that had answered, or the note says a start is owed: in Demo as in Live, the
         // person's installation's, not the Demo's.

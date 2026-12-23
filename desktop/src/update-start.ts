@@ -27,6 +27,7 @@ import { fileLogger, limitsFrom, type Logger } from './log.ts';
 import { ownRuntimeDeps, stopOwnRuntime } from './own-runtime.ts';
 import { dataDirectory, dataLayout, desktopPaths } from './paths.ts';
 import { settleByRequest } from './rollback.ts';
+import { thisStart } from './shell-path.ts';
 import { applyExit, applyExits, busyRecord, createRequestFile, headlessLimitOf, requestFile, requestSupport, systemShell, takeRequest, usageRecord, windowOpenUpdate, type UpdateRequest, type UpdateRequests } from './update-request.ts';
 import { Updater, type UpdateState } from './updates.ts';
 
@@ -57,7 +58,7 @@ export interface RequestUpdaterDeps {
 export function carriedRuntimeStart(data: string, log: Logger): () => Promise<'started' | 'answering' | 'not_started'> {
     return async () => {
         const executable = carriedJason(data);
-        const cli = loggedCli(cliAt(executable, childEnvironment(thisForm(), process.env)), log);
+        const cli = loggedCli(cliAt(executable, () => thisStart.environment(thisForm())), log);
         return (await startAgain(runtimeDoor(cli, desktopPaths(data).runFile))).act;
     };
 }
