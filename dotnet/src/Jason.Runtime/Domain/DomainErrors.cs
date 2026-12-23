@@ -21,12 +21,16 @@ public static class DomainErrors
     public static ConflictException ContactArchived(string id) => new("contact_archived", $"Contact '{id}' is archived.");
 
     /// <summary>
-    /// A create under a key that already names an entity made by a different request. It names the entity and never
-    /// quotes the key, which is the caller's text; and it is final, because sending it again cannot make the two
-    /// requests the same.
+    /// A create under a key that already names a work item made by a different request. It names the item and how it stands,
+    /// since one that ended is no work to use, and never quotes the key, which is the caller's text; and it is final,
+    /// because sending it again cannot make the two requests the same.
     /// </summary>
-    public static ConflictException IdempotencyKeyReused(string id) =>
-        new("idempotency_key_reused", $"This idempotency key already made '{id}', from a request that differs from this one: what the key stands for exists, so use it and do not create it again. Only something truly different takes a key of its own.");
+    public static ConflictException IdempotencyKeyReused(string id, WorkItemStatus status) =>
+        new("idempotency_key_reused", $"This idempotency key already made '{id}', which is {SnakeCaseEnumConverter<WorkItemStatus>.Format(status)}, from a request that differs from this one. Read that item, and do not create the same thing again under another key. An item that has ended is not reopened; only truly different work, or work a person still wants after that end, takes a key of its own.");
+
+    /// <summary>The same refusal for a campaign, which may be another's altogether where the key was copied: read, then used.</summary>
+    public static ConflictException CampaignKeyReused(string id) =>
+        new("idempotency_key_reused", $"This idempotency key already made '{id}', from a request that differs from this one. Read it first: where it is the campaign you mean, use it. Only a truly different campaign takes a key of its own.");
 
     public static InvalidRequestException ContextTooLarge(int limitBytes) =>
         new("context_too_large", string.Create(CultureInfo.InvariantCulture, $"The campaign context must serialize to at most {limitBytes} bytes."));

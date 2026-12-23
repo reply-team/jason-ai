@@ -118,7 +118,9 @@ public class CampaignIdempotencyTests
         Assert.Equal("idempotency_key_reused", refused.Code);
         Assert.Equal(409, refused.StatusCode);
         Assert.False(refused.Retryable);
-        Assert.Contains(made.Id, refused.Message, StringComparison.Ordinal);
+
+        // The key may have been copied from an example, and then the campaign it names is somebody else's: read, then used.
+        Assert.StartsWith($"This idempotency key already made '{made.Id}', from a request that differs from this one. Read it first", refused.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("SENTINEL", refused.Message, StringComparison.Ordinal);
         Assert.Equal(1, await db.Campaigns.CountAsync(Ct));
         Assert.Equal(1, await db.Journal.CountAsync(Ct));

@@ -114,6 +114,10 @@ public sealed record EarlierWork(IReadOnlyList<EarlierWorkItem> Items, int Omitt
 /// <param name="Role">The role, for agent work; null for a provider operation.</param>
 /// <param name="Operation">The canonical operation, for provider work; null for agent work.</param>
 /// <param name="ContactId">The person it is about; null where it is about nobody.</param>
+/// <param name="LastErrorCode">
+/// The code of its last error, where it has one, by the name <see cref="ResumedItem"/> has it: what tells a person's no,
+/// <c>approval_rejected</c>, from a failure. The code alone, never the message, which may be a person's words.
+/// </param>
 /// <param name="IdempotencyKey">The key it was created with; null where it was given none.</param>
 public sealed record EarlierWorkItem(
     string WorkItemId,
@@ -122,6 +126,7 @@ public sealed record EarlierWorkItem(
     string? Operation,
     string? ContactId,
     WorkItemStatus Status,
+    string? LastErrorCode,
     string? IdempotencyKey,
     DateTimeOffset CreatedAt);
 

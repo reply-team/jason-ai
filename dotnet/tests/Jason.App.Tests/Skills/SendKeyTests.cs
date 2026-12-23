@@ -35,6 +35,9 @@ public partial class SendKeyTests
         var words = Flat(block);
         Assert.Contains("`<your work item's id>-<operation>-<the contact's id>-<channel>-<number>`", words, StringComparison.Ordinal);
         Assert.Contains("1 for the first, and the 1 is always written", words, StringComparison.Ordinal);
+
+        // Counted within the work item: a number counted over all the person was ever sent moves between two runs.
+        Assert.Contains("The number is this item's place among the items of that operation your work item makes for that person on that channel", words, StringComparison.Ordinal);
         Assert.Contains("What an earlier run of your work item made keeps its number.", words, StringComparison.Ordinal);
         Assert.Contains("Nothing else goes into the key: no name, no word of your own, no date and no attempt.", words, StringComparison.Ordinal);
 
@@ -43,7 +46,19 @@ public partial class SendKeyTests
         Assert.Contains("end in `-email-1` and `-linkedin-1`", words, StringComparison.Ordinal);
 
         // The refusal is where a role would otherwise make a second key for the letter it already has.
-        Assert.Contains("that is this letter, in the words an earlier run gave it. Keep it, make no other key for it, and go on.", words, StringComparison.Ordinal);
+        Assert.Contains("that is this letter, in the words an earlier run gave it. Keep it, whatever its status, make no other key for it, and go on.", words, StringComparison.Ordinal);
+
+        // And what takes the next number is no way round a person's no: only an end the skill names by its code.
+        Assert.Contains("one this skill has you make in place of a send that ended with a code it names, takes the next number.", words, StringComparison.Ordinal);
+    }
+
+    /// <summary>A deep review writes a later touch of a line, which is still the first send of its own work item.</summary>
+    [Fact]
+    public void The_deep_review_numbers_a_later_touch_by_its_own_work_item()
+    {
+        var entry = Flat(File.ReadAllText(Path.Combine(Path.GetDirectoryName(SkillPack.Find("manager").File)!, "entries", "deep_review.md")));
+
+        Assert.Contains("Its number counts what this review makes for the person, not the touches of their line, so it is 1 here", entry, StringComparison.Ordinal);
     }
 
     /// <summary>The operations the block names are the contracts a person decides each one of, so a new send cannot be left out of it unseen.</summary>
@@ -110,6 +125,26 @@ public partial class SendKeyTests
 
         Assert.Contains("Where it is not null, read it before you create anything", section, StringComparison.Ordinal);
         Assert.Contains("**What it lists is made.** Do not create it again, whatever its key and however you would word it now", section, StringComparison.Ordinal);
+
+        // A read changes nothing and goes stale, and some skills ask for a second one.
+        Assert.Contains("A read may be made again.", section, StringComparison.Ordinal);
+        Assert.Contains("`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create what may be among them.", section, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// What counts as a person's letter. After a wait the list holds the work about each person that prepared their letter, and
+    /// a run that took that for the letter would write to nobody; and one letter of two is not both.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a later run tells a letter from the work about a person")]
+    public void A_later_run_is_told_which_listed_item_is_a_person_s_letter()
+    {
+        var section = LaterRun();
+
+        Assert.All(SendOperations(), operation => Assert.Contains($"`{operation}`", section, StringComparison.Ordinal));
+        Assert.Contains("listed for a person is that letter: do not write it again in other words", section, StringComparison.Ordinal);
+        Assert.Contains("An `ai_role` item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still to be made.", section, StringComparison.Ordinal);
+        Assert.Contains("Where more than one letter to a person is asked for, the key's channel and number say which is made; where they do not, read the item with `jason workitem get`.", section, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -127,9 +162,31 @@ public partial class SendKeyTests
     {
         var section = LaterRun();
 
-        Assert.Contains("An item that is `failed`, `expired` or `cancelled` has ended, the last perhaps by a person's no: do not make it again on your own account.", section, StringComparison.Ordinal);
-        Assert.Contains("Where this skill says what follows such an end, do that", section, StringComparison.Ordinal);
+        Assert.Contains("An item that is `failed`, `expired` or `cancelled` has ended, and `last_error_code` says why one failed.", section, StringComparison.Ordinal);
+        Assert.Contains("A `failed` letter may be a person's no (`approval_rejected`) or may have gone out all the same: do not make it again, unless this skill names its code and says to.", section, StringComparison.Ordinal);
+        Assert.Contains("For anything else that ended, where this skill says what follows, do that; where it says nothing, do not make it again, and say in your answer that it ended.", section, StringComparison.Ordinal);
         Assert.Contains("Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.", section, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The sentences outside the section that say what to do about ended work, held to it: each was once a road, within one
+    /// work item, to a second letter after a person's no or after a send that may have gone out.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "no road to a second letter after a no")]
+    public void No_role_that_sends_is_told_to_make_an_ended_letter_again_within_its_work_item()
+    {
+        var planner = Flat(File.ReadAllText(SkillPack.Find("planner").File));
+        Assert.Contains("raise the missing research or writing once more, never a send", planner, StringComparison.Ordinal);
+        Assert.DoesNotContain("raise the missing work once more", planner, StringComparison.Ordinal);
+
+        var responder = Flat(File.ReadAllText(SkillPack.Find("responder").File));
+        Assert.Contains("One that `earlier_work` lists, made by an earlier run of your own work item, is that draft however it ended", responder, StringComparison.Ordinal);
+
+        Assert.All(Senders, role => Assert.Contains(
+            "what that means for the work is yours to decide, but a letter that ended is not made again, as \"When this run is not the item's first\" says.",
+            Flat(File.ReadAllText(SkillPack.Find(role).File)),
+            StringComparison.Ordinal));
     }
 
     /// <summary>A check-in cut short is followed by another work item, whose keys are its own: the manager's file promises no more than that.</summary>

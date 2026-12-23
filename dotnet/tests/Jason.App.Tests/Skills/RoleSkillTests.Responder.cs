@@ -617,7 +617,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "- `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its draft: draft nothing, and say so in your summary, with the outcome `nothing`. Where none is, write the draft under that line, naming it in `reply_verdict`.",
+            "- `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an earlier run of your own work item, is that draft however it ended, a person's no and a send that may have gone out included: draft no other. Where there is none, write the draft under that line, naming it in `reply_verdict`.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains("- `act`: do the act.", skill, StringComparison.Ordinal);

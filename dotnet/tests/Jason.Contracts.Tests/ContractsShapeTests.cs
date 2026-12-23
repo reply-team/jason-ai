@@ -513,7 +513,7 @@ public class ContractsShapeTests
                 ]),
             new LaunchEntry("start", StartText),
             new EarlierWork(
-                [new EarlierWorkItem("wi_T", WorkItemKind.ProviderOp, null, "message.send", "cnt_T", WorkItemStatus.AwaitingApproval, "wi_A-message.send-cnt_T-email-1", DateTimeOffset.UnixEpoch)],
+                [new EarlierWorkItem("wi_T", WorkItemKind.ProviderOp, null, "message.send", "cnt_T", WorkItemStatus.Failed, "approval_rejected", "wi_A-message.send-cnt_T-email-1", DateTimeOffset.UnixEpoch)],
                 2));
 
         var json = JsonSerializer.Serialize(envelope, JasonJson.Options);
@@ -555,7 +555,7 @@ public class ContractsShapeTests
         // What the item's earlier runs created: identifiers and the state each stands in, never a word of what it says.
         Assert.Contains(
             "\"earlier_work\":{\"items\":[{\"work_item_id\":\"wi_T\",\"kind\":\"provider_op\",\"role\":null,\"operation\":\"message.send\","
-            + "\"contact_id\":\"cnt_T\",\"status\":\"awaiting_approval\",\"idempotency_key\":\"wi_A-message.send-cnt_T-email-1\","
+            + "\"contact_id\":\"cnt_T\",\"status\":\"failed\",\"last_error_code\":\"approval_rejected\",\"idempotency_key\":\"wi_A-message.send-cnt_T-email-1\","
             + "\"created_at\":\"1970-01-01T00:00:00.000Z\"}],\"omitted\":2}",
             json,
             StringComparison.Ordinal);

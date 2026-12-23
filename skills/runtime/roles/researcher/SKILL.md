@@ -151,13 +151,20 @@ does it too, and leaves something behind if the run is cut short.
 `earlier_work` is what the earlier runs of this same work item created, the newest first, and it is null on a first
 run. Where it is not null, read it before you create anything:
 
-- **What it lists is made.** Do not create it again, whatever its key and however you would word it now: a letter to a
-  person that is listed is that letter, and a second one would reach them twice.
+- **What it lists is made.** Do not create it again, whatever its key and however you would word it now. A read may be
+  made again.
+- **Which listed item is a person's letter.** A `message.send`, a `social_invitation.send` or a `conversation.reply`
+  listed for a person is that letter: do not write it again in other words, for it would reach them twice. An `ai_role`
+  item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still
+  to be made. Where more than one letter to a person is asked for, the key's channel and number say which is made; where
+  they do not, read the item with `jason workitem get`.
 - **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
   items of ten, or have ended by waiting for its first step: make what is missing, and go on.
 - **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,
-  the last perhaps by a person's no: do not make it again on your own account. Where this skill says what follows such
-  an end, do that; where it says nothing, say in your answer that it ended.
+  and `last_error_code` says why one failed. A `failed` letter may be a person's no (`approval_rejected`) or may have gone
+  out all the same: do not make it again, unless this skill names its code and says to. For anything else that ended,
+  where this skill says what follows, do that; where it says nothing, do not make it again, and say in your answer that
+  it ended.
 
 `omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create
 what may be among them. Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.
@@ -265,7 +272,8 @@ When the wait is over, the runtime launches you again, as a new attempt, and the
 runtime allows ran out, or `resumed_by_actor` when a person ended the wait early. Its `items` are the items you
 waited for, in the order you named them, each with its status, the code it failed with if it failed, and its result.
 A result marked `result_omitted` did not fit: read it with `jason workitem get`. An item that failed or was
-cancelled has ended like any other; what that means for the work is yours to decide.
+cancelled has ended like any other; what that means for the work is yours to decide, but a letter that ended is not
+made again, as "When this run is not the item's first" says.
 
 ### The file beside this one
 

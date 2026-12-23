@@ -1,6 +1,8 @@
 using Jason.Contracts.Api;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Ids;
+using Jason.Contracts.Plugins;
+using Jason.Runtime.Execution;
 using Jason.Runtime.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,14 +32,16 @@ public class EarlierWorkTests
     public async Task A_run_after_one_cut_short_is_told_each_item_the_earlier_runs_created_and_nothing_else()
     {
         using var harness = new DispatchHarness(Noon);
-        string letterId, researchId, contactId;
+        string goneId, refusedId, letterId, researchId, contactId;
         await using (var db = harness.Open())
         {
             var campaign = WorkItemFactory.NewCampaign(now: Noon);
             var contact = new Contact { PublicId = PublicId.New("cnt"), FirstName = "Marta", CreatedAt = Noon, UpdatedAt = Noon };
             var planner = WorkItemFactory.NewAiRole(campaign, "planner", Noon, w => (w.AttemptCount, w.Priority) = (2, 100));
             var first = WorkItemFactory.NewAttempt(planner, 1, AttemptStatus.Failed, Noon);
-            var second = WorkItemFactory.NewAttempt(planner, 2, AttemptStatus.Failed, Noon);
+
+            // The second run ended by waiting: what it raised before the wait is made as surely as what a run cut short made.
+            var second = WorkItemFactory.NewAttempt(planner, 2, AttemptStatus.Yielded, Noon);
             db.WorkItems.Add(planner);
             await db.SaveChangesAsync(Ct);
 
@@ -45,6 +49,13 @@ public class EarlierWorkTests
             research.Status = WorkItemStatus.Cancelled;
             var letter = By(WorkItemFactory.NewProviderOp(campaign, "message.send", Noon.AddMinutes(1)), ActorType.Attempt, second.PublicId);
             (letter.Contact, letter.IdempotencyKey, letter.Status) = (contact, "a-key-of-the-role", WorkItemStatus.AwaitingApproval);
+
+            // A letter that already went is the worst one to write again, and one a person said no to is told by its code.
+            var gone = By(WorkItemFactory.NewProviderOp(campaign, "message.send", Noon.AddMinutes(2)), ActorType.Attempt, second.PublicId);
+            (gone.Contact, gone.IdempotencyKey, gone.Status) = (contact, "another-key-of-the-role", WorkItemStatus.Succeeded);
+            var refused = By(WorkItemFactory.NewProviderOp(campaign, "message.send", Noon.AddMinutes(3)), ActorType.Attempt, second.PublicId);
+            (refused.Contact, refused.Status) = (contact, WorkItemStatus.Failed);
+            refused.LastError = new AttemptErrorDto("approval_rejected", "SENTINEL: what the person said.", Retriable: false, Class: FailureClass.Permanent);
 
             // Not this item's runs' work: a person's, another run's, and one whose creator only shares the attempt's text.
             var persons = By(WorkItemFactory.NewProviderOp(campaign, "message.send", Noon), ActorType.Human, "marta");
@@ -63,20 +74,85 @@ public class EarlierWorkTests
 
             db.WorkItems.AddRange(research);
             await db.SaveChangesAsync(Ct);
-            db.WorkItems.AddRange(letter, persons, other, anothers, claimed, grandchild);
-            await db.SaveChangesAsync(Ct);
-            (letterId, researchId, contactId) = (letter.PublicId, research.PublicId, contact.PublicId);
+            foreach (var item in (WorkItem[])[letter, gone, refused, persons, other, anothers, claimed, grandchild])
+            {
+                db.WorkItems.Add(item);
+                await db.SaveChangesAsync(Ct);
+            }
+
+            (goneId, refusedId, letterId, researchId, contactId) = (gone.PublicId, refused.PublicId, letter.PublicId, research.PublicId, contact.PublicId);
         }
 
         var told = Assert.Single(await harness.ClaimAsync(Ct)).EarlierWork!;
 
         Assert.Equal(
             [
-                new EarlierWorkItem(letterId, WorkItemKind.ProviderOp, null, "message.send", contactId, WorkItemStatus.AwaitingApproval, "a-key-of-the-role", new DateTimeOffset(Noon.AddMinutes(1))),
-                new EarlierWorkItem(researchId, WorkItemKind.AiRole, "researcher", null, null, WorkItemStatus.Cancelled, null, new DateTimeOffset(Noon)),
+                new EarlierWorkItem(refusedId, WorkItemKind.ProviderOp, null, "message.send", contactId, WorkItemStatus.Failed, "approval_rejected", null, new DateTimeOffset(Noon.AddMinutes(3))),
+                new EarlierWorkItem(goneId, WorkItemKind.ProviderOp, null, "message.send", contactId, WorkItemStatus.Succeeded, null, "another-key-of-the-role", new DateTimeOffset(Noon.AddMinutes(2))),
+                new EarlierWorkItem(letterId, WorkItemKind.ProviderOp, null, "message.send", contactId, WorkItemStatus.AwaitingApproval, null, "a-key-of-the-role", new DateTimeOffset(Noon.AddMinutes(1))),
+                new EarlierWorkItem(researchId, WorkItemKind.AiRole, "researcher", null, null, WorkItemStatus.Cancelled, null, null, new DateTimeOffset(Noon)),
             ],
             told.Items);
         Assert.Equal(0, told.Omitted);
+    }
+
+    /// <summary>
+    /// From the rows through the scan and the handler to the command that launches the role, with nothing handed over by the
+    /// test: a list composed at the claim and lost on the way would reach the role as null, which it reads as a first run.
+    /// </summary>
+    [Fact]
+    [Critical(Family.W2, "the earlier work the claim read reaches the run")]
+    public async Task The_command_that_launches_a_later_run_is_handed_what_the_claim_read()
+    {
+        var command = FakeCommand.Returning(new CommandOutcome.Completed(null));
+        using var harness = new DispatchHarness(Noon, commands: command);
+        string plannerId, letterId;
+        await using (var db = harness.Open())
+        {
+            var campaign = WorkItemFactory.NewCampaign(now: Noon);
+            var planner = WorkItemFactory.NewAiRole(campaign, "planner", Noon, w => w.AttemptCount = 1);
+            var cutShort = WorkItemFactory.NewAttempt(planner, 1, AttemptStatus.Failed, Noon);
+            db.WorkItems.Add(planner);
+            await db.SaveChangesAsync(Ct);
+            var letter = By(WorkItemFactory.NewProviderOp(campaign, "message.send", Noon), ActorType.Attempt, cutShort.PublicId);
+            letter.Status = WorkItemStatus.AwaitingApproval;
+            db.WorkItems.Add(letter);
+            await db.SaveChangesAsync(Ct);
+            (plannerId, letterId) = (planner.PublicId, letter.PublicId);
+        }
+
+        await harness.Runner.ScanOnceAsync(Ct);
+        Assert.True(await harness.Pool.DrainAsync(TimeSpan.FromSeconds(5)));
+
+        var context = Assert.Single(command.Contexts);
+        Assert.Equal(plannerId, context.WorkItemId);
+        Assert.Equal(letterId, Assert.Single(context.EarlierWork!.Items).WorkItemId);
+    }
+
+    /// <summary>A run that made work in another campaign is told of it like the rest: the creator decides, not the campaign.</summary>
+    [Fact]
+    public async Task An_item_an_earlier_run_created_in_another_campaign_is_listed_too()
+    {
+        using var harness = new DispatchHarness(Noon);
+        string elsewhereId;
+        await using (var db = harness.Open())
+        {
+            var planner = WorkItemFactory.NewAiRole(WorkItemFactory.NewCampaign(now: Noon), "planner", Noon, w => (w.AttemptCount, w.Priority) = (1, 100));
+            var attempt = WorkItemFactory.NewAttempt(planner, 1, AttemptStatus.Failed, Noon);
+            db.WorkItems.Add(planner);
+            await db.SaveChangesAsync(Ct);
+            var elsewhere = By(
+                WorkItemFactory.NewAiRole(WorkItemFactory.NewCampaign("Another", now: Noon), "researcher", Noon, w => w.NotBefore = Noon.AddDays(30)),
+                ActorType.Attempt,
+                attempt.PublicId);
+            db.WorkItems.Add(elsewhere);
+            await db.SaveChangesAsync(Ct);
+            elsewhereId = elsewhere.PublicId;
+        }
+
+        var told = Assert.Single(await harness.ClaimAsync(Ct)).EarlierWork!;
+
+        Assert.Equal(elsewhereId, Assert.Single(told.Items).WorkItemId);
     }
 
     [Fact]

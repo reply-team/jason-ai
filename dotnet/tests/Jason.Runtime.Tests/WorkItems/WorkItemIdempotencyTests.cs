@@ -217,11 +217,36 @@ public class WorkItemIdempotencyTests
 
         // The item the key made comes first, and a key of its own only for something else: read the other way round, the
         // refusal invites the caller to make the same thing again under another key.
-        Assert.StartsWith($"This idempotency key already made '{made.Id}'", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("use it and do not create it again. Only something truly different takes a key of its own.", refused.Message, StringComparison.Ordinal);
+        Assert.StartsWith($"This idempotency key already made '{made.Id}', which is created, from a request that differs from this one.", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("Read that item, and do not create the same thing again under another key.", refused.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("SENTINEL", refused.Message, StringComparison.Ordinal);
         Assert.Equal(1, await db.WorkItems.CountAsync(Ct));
         Assert.Equal(1, await db.Journal.CountAsync(Ct));
+    }
+
+    /// <summary>
+    /// An item that ended for good is no work to use: the refusal says how it stands and that it is not reopened, so a caller
+    /// whose letter a person rejected is not sent back to it as if it were on its way.
+    /// </summary>
+    [Theory]
+    [InlineData(WorkItemStatus.Failed, "failed")]
+    [InlineData(WorkItemStatus.Cancelled, "cancelled")]
+    [InlineData(WorkItemStatus.Succeeded, "succeeded")]
+    public async Task The_refusal_says_how_the_item_stands_and_that_an_ended_one_is_not_reopened(WorkItemStatus status, string word)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var campaign = Seed(db, WorkItemFactory.NewCampaign());
+        var service = NewService(db, new FixedClock(Noon));
+        var made = await service.CreateAsync(Request(campaign.PublicId) with { IdempotencyKey = Sentinel }, Ct);
+        await db.WorkItems.Where(w => w.PublicId == made.Id).ExecuteUpdateAsync(s => s.SetProperty(w => w.Status, status), Ct);
+
+        var refused = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.CreateAsync(Request(campaign.PublicId) with { Priority = 5, IdempotencyKey = Sentinel }, Ct));
+
+        Assert.StartsWith($"This idempotency key already made '{made.Id}', which is {word}, ", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("An item that has ended is not reopened", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

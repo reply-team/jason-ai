@@ -82,9 +82,10 @@ never came back, and sending it again would create the work twice. So `workitem.
 - **The same request again** answers 200 with the item the first one made, as it is now, and writes
   nothing: no second item and no second `workitem_created` line.
 - **A different request under the same key** is refused with `idempotency_key_reused`, a 409 with
-  `retryable: false`, whose message names the item the key already made. Sending it again cannot
+  `retryable: false`, whose message names the item the key already made and the status it is in. Sending it again cannot
   make the two requests one. What the key stands for exists: a letter written again in other words under its own key is
-  still that letter, so use the item named, and give a key of its own only to work that is truly different.
+  still that letter, so read the item named first. An item that has ended is not reopened; a key of its own is for work
+  that is truly different, or that a person still wants after that end. For a campaign the message names the campaign alone.
 - **No key, no change.** A create without one behaves exactly as it always has.
 
 **"The same request" is what it asks for, not how it was spelled.** The actor, the reason and the key are
@@ -1299,6 +1300,7 @@ One JSON object is written to the child's standard input, which is then closed:
         "operation": "message.send",
         "contact_id": "cnt_…",
         "status": "awaiting_approval",
+        "last_error_code": null,
         "idempotency_key": "wi_…-message.send-cnt_…-email-1",
         "created_at": "2026-09-14T11:58:00.000Z"
       }
@@ -1389,14 +1391,19 @@ create it again. It is null on an item's first run. On every later one, after a 
 there: `items` names the work items created, the newest first and at most 100, and `omitted` counts the older ones left
 out; both say nothing was created by an empty list and 0. Each item is told by its identifiers, the key it was created
 with, and the status it stood in **at the claim**, never by its input, its context or its result: `workitem.get` reads
-those. It is composed at the claim from the items' own creators: an item is listed where its `created_by` is an attempt of
-this work item, which is what the `jason` command writes inside a run by itself. So it lists what this item's own runs
-created **and nothing deeper**: what those items' runs created in their turn is theirs. And it does not see everything:
+those. `last_error_code` is the code of the item's last error, `approval_rejected` where a person rejected it, and null
+where it has none; the error's message, which may be a person's words, is left out. The list is composed at the claim
+from the items' own creators: an item is listed where its `created_by` is an attempt of this work item, which is what
+the `jason` command writes inside a run by itself. So it lists what this item's own runs created **and nothing deeper**:
+what those items' runs created in their turn is theirs. An item a run created in another campaign is listed like the
+rest, and the list does not say which campaign: `workitem.get` does. And it does not see everything:
 
 - an item created under another actor than the attempt, one named with `--actor` say, is not listed. A send to a person is
   refused inside a run under any other actor; other work is not;
 - an item created by a process that lost `JASON_ATTEMPT_ID` is a person's as far as its row says, and is not listed;
-- a question an earlier run raised is no work item, and is not listed: `decision.list` reads those.
+- a question an earlier run raised is no work item, and is not listed: `decision.list` reads those;
+- a new item somebody creates in place of one that failed for good is another item, and its first run is told of nothing
+  the failed one's runs created: whoever plans it reads that work first.
 
 A create of the ended run that reaches the runtime after the next claim is not listed either: its key is what holds it.
 The runtime reads no meaning into the list and refuses nothing for it: what is still to be done is the brief's to say, and
@@ -1532,7 +1539,7 @@ settings at all and are never refused for this reason.
 | `stale_attempt` | 409 | the attempt id is not the item's current running attempt |
 | `contact_not_member` | 409 | the contact is not an active member of the campaign |
 | `campaign_archived` | 409 | an archived campaign takes no new work, but a search's stop |
-| `idempotency_key_reused` | 409 | a different request already created something under this key; it is final, and the message names what the key made, which is what to use |
+| `idempotency_key_reused` | 409 | a different request already created something under this key; it is final, and the message names what the key made, which is to be read first |
 | `result_too_large` | 400 | the result exceeds 1 MiB |
 | `result_invalid` | 400 | the result does not satisfy the `result_format` the item declared |
 | `role_exists` | 409 | a role of that name already exists |

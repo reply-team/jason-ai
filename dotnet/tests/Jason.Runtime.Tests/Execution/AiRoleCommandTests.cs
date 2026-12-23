@@ -330,7 +330,7 @@ public class AiRoleCommandTests
         using var directory = new TempDataDir();
         var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
         var letter = new EarlierWorkItem(
-            "wi_01J0000000000000000000000S", WorkItemKind.ProviderOp, null, "message.send", "cnt_one", WorkItemStatus.AwaitingApproval,
+            "wi_01J0000000000000000000000S", WorkItemKind.ProviderOp, null, "message.send", "cnt_one", WorkItemStatus.Failed, "approval_rejected",
             $"{WorkItemId}-message.send-cnt_one-email-1", new DateTimeOffset(2026, 9, 14, 9, 0, 0, TimeSpan.Zero));
 
         await RunAsync(directory.Paths, workDir, FakeAgentHost.EntryCommand("echo-envelope"), earlierWork: new EarlierWork([letter], 4));

@@ -53,6 +53,9 @@ public sealed partial class LaunchEnvelopeDocTests
         Assert.Contains("an item created under another actor than the attempt", page, StringComparison.Ordinal);
         Assert.Contains("an item created by a process that lost `JASON_ATTEMPT_ID`", page, StringComparison.Ordinal);
         Assert.Contains("a question an earlier run raised is no work item, and is not listed", page, StringComparison.Ordinal);
+        Assert.Contains("a new item somebody creates in place of one that failed for good is another item, and its first run is told of nothing", page, StringComparison.Ordinal);
+        Assert.Contains("An item a run created in another campaign is listed like the rest", page, StringComparison.Ordinal);
+        Assert.Contains("`last_error_code` is the code of the item's last error, `approval_rejected` where a person rejected it, and null where it has none", page, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,7 +99,7 @@ public sealed partial class LaunchEnvelopeDocTests
             WaitReleaseReason.ChildrenEnded,
             [new ResumedItem("wi_R", WorkItemKind.AiRole, "researcher", null, WorkItemStatus.Succeeded, null, null, new JsonObject(), false)]),
         new LaunchEntry("start", "text"),
-        new EarlierWork([new EarlierWorkItem("wi_E", WorkItemKind.ProviderOp, null, "message.send", "cnt_A", WorkItemStatus.Created, "key", DateTimeOffset.UnixEpoch)], 0));
+        new EarlierWork([new EarlierWorkItem("wi_E", WorkItemKind.ProviderOp, null, "message.send", "cnt_A", WorkItemStatus.Created, null, "key", DateTimeOffset.UnixEpoch)], 0));
 
     private static List<string> Members(JsonObject node) => [.. node.Select(pair => pair.Key).Order(StringComparer.Ordinal)];
 
