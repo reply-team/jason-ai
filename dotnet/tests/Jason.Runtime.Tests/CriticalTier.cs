@@ -116,7 +116,7 @@ internal static partial class CriticalTier
     /// </summary>
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
-        (372, 616, 964, 463),     // Jason.App.Tests
+        (377, 624, 972, 468),     // Jason.App.Tests
         (419, 4103, 7925, 939),   // Jason.Cli.Tests
         (108, 934, 4922, 139),    // Jason.Contracts.Tests
         (49, 310, 493, 55),       // Jason.PluginHost.Tests
