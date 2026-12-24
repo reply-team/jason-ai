@@ -45,6 +45,9 @@ public class ContactsOfOnePersonTests
         public bool NoPrimary { get; init; }
 
         public string? LinkedIn { get; init; }
+
+        /// <summary>What the provider calls by the identifier: a person, unless said otherwise.</summary>
+        public string Kind { get; init; } = "contact";
     }
 
     /// <summary>The contacts in the order they were made, and which of them the identifier names: null for nobody.</summary>
@@ -61,6 +64,7 @@ public class ContactsOfOnePersonTests
     {
         ["one contact, with no email"] = new(0, new Holder()),
         ["one contact, archived"] = new(0, Archived),
+        ["one contact, for which it names no person"] = new(null, new Holder(Address) { Kind = "account" }),
         ["two of one address"] = new(0, Live, Live),
         ["two of one address, the later one pinned first"] = new(0, Live, Live) { LastPinnedFirst = true },
         ["two of one address, the first stored with a character nobody sees"] = new(0, new Holder(Marked), Live) { LastPinnedFirst = true },
@@ -399,9 +403,10 @@ public class ContactsOfOnePersonTests
             await db.SaveChangesAsync(Ct);
         }
 
-        foreach (var contact in @case.LastPinnedFirst ? contacts.AsEnumerable().Reverse() : contacts)
+        var held = contacts.Zip(@case.Holders);
+        foreach (var (contact, holder) in @case.LastPinnedFirst ? held.Reverse() : held)
         {
-            Pin(db, contact);
+            Pin(db, contact, holder.Kind);
             await db.SaveChangesAsync(Ct);
         }
 
@@ -420,11 +425,11 @@ public class ContactsOfOnePersonTests
         return contact;
     }
 
-    private static void Pin(JasonDbContext db, Contact contact) => db.ExternalIds.Add(new ExternalId
+    private static void Pin(JasonDbContext db, Contact contact, string kind = "contact") => db.ExternalIds.Add(new ExternalId
     {
         ContactId = contact.Id,
         PluginId = Reader,
-        Kind = "contact",
+        Kind = kind,
         Value = Identifier,
         RecordedAt = Noon.AddDays(-2),
         RecordedByAttemptId = "att_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
