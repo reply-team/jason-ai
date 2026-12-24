@@ -75,9 +75,10 @@ public class DocumentedCommandsTests
             using var dir = new TempPaths();
 
             // A page names the system's temporary directory by a placeholder, since it is a different path on every
-            // machine; here it is this test's own directory, which is where the files below are made. It is put in
-            // before the line is split, as a person types the path in its place, and quoted, as a path may hold a space.
-            var arguments = Arguments(command.Replace(TemporaryDirectory, "'" + dir.Paths.Root + "'", StringComparison.Ordinal));
+            // machine; here it is this test's own directory, which is where the files below are made. It is put into the
+            // line's words, never through the splitter, so it reaches the CLI as it is, whatever this machine's path holds:
+            // a backslash, a space, an apostrophe.
+            var arguments = Arguments(command, dir.Paths.Root);
             using var named = new NamedFiles(arguments, dir.Paths.Root);
             var error = new StringWriter();
 
@@ -174,8 +175,12 @@ public class DocumentedCommandsTests
         return commands;
     }
 
-    /// <summary>The line as a shell would hand it over, by the one splitter every such guard here uses.</summary>
-    private static IReadOnlyList<string> Arguments(string command) => ShellWords.Split(command);
+    /// <summary>
+    /// The line as a shell would hand it over, by the one splitter every such guard here uses, with this test's own
+    /// directory in place of the temporary directory the page names.
+    /// </summary>
+    private static IReadOnlyList<string> Arguments(string command, string temporaryDirectory) =>
+        ShellWords.Split(command, (TemporaryDirectory, temporaryDirectory));
 }
 
 /// <summary>

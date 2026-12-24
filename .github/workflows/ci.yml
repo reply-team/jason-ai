@@ -3,11 +3,14 @@ name: CI
 # Which checks a run needs is decided once, by the version job, which every other job needs, from the event and the
 # branch a change lands on:
 # - a draft pull request's push runs the Linux set: the version, linux-x64, install.sh on ubuntu, the update on
-#   linux-x64, the UI and the desktop; linux-x64 tests the critical tier alone, the tests that carry the Critical
+#   linux-x64, the UI and the desktop; linux-x64 tests the critical tier, the tests that carry the Critical
 #   trait, and a draft's run keeps no record of the tree it tested;
 # - a pull request into a release branch runs the Linux set when it is ready as well, which is all a release branch's
 #   ruleset requires, and reports nothing as skipped; its linux-x64 tests the critical tier there too, under its own
-#   name once the pull request is ready. The whole suite runs once per release, on the release's pull request into main,
+#   name once the pull request is ready. A pull request whose test is the critical tier - a draft's, one into a release
+#   branch, the version pull request and a hotfix's - and that changes a path under docs/ runs the tests that carry the
+#   Pages trait beside the tier, in the tier's own part on linux-x64, each test once, so a page guard its change breaks
+#   is red on its own run. The whole suite runs once per release, on the release's pull request into main,
 #   and a change under dotnet/ ran it locally before it was marked ready. A pull request into any other branch but main
 #   runs the Linux set as well, and tests the whole suite;
 # - the release's pull request, from a release branch into main, runs every check, macOS included, when it is marked
@@ -371,7 +374,7 @@ jobs:
           PARTS: >-
             [{"part":"the critical tier","tier":"true","pages":"false","projects":"","namespaces":"","classes":"","rest":"false"},
             {"part":"the pages","tier":"false","pages":"true","projects":"","namespaces":"","classes":"","rest":"false"},
-            {"part":"App","tier":"false","pages":"false","projects":"Jason.App.Tests","namespaces":"","classes":"","rest":"false"},
+            {"part":"App","tier":"false","pages":"false","projects":"Jason.App.Tests Jason.Prompt.Tests","namespaces":"","classes":"","rest":"false"},
             {"part":"Cli, Contracts and PluginHost","tier":"false","pages":"false","projects":"Jason.Cli.Tests Jason.Contracts.Tests Jason.PluginHost.Tests","namespaces":"","classes":"","rest":"false"},
             {"part":"Runtime 1 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Plugins","classes":"","rest":"false"},
             {"part":"Runtime 2 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"","classes":"Jason.Runtime.Tests.Plugins.Reply.ReplyMessage* Jason.Runtime.Tests.Plugins.Reply.ReplySocial* Jason.Runtime.Tests.Plugins.Reply.ReplyStub*","rest":"false"},
@@ -383,13 +386,19 @@ jobs:
           # Documentation is Markdown a build compiles nothing of: outside the C# tree, the workflows and the plugins, a
           # plain file before and after. Read is documentation, run is code: a page a test merely reads (the publication,
           # page-claims and documented-commands tests read every published page) is documentation. The critical tier is
-          # all a documentation change on a pull request into a release branch, draft or ready, runs (a ready pull request
+          # what a documentation change on a pull request into a release branch, draft or ready, runs, with the pages
+          # beside it on linux-x64 where the change names a path under docs/, and no more (a ready pull request
           # into main that is not the release's runs the pages where it changes pages alone and the whole suite on
           # linux-x64 where it does not; an unrecorded push to a release branch and a pull request into another
           # branch run the whole suite on linux-x64). The documented-commands tests are in the tier, so every page edit's
           # pull request types the commands its pages print; most of the publication and page-claims tests are not, and
-          # for a pull request into a release branch the release's pull request, where the whole suite runs, is the first
-          # place CI reads the pages with them; a pull request into main that changes pages alone runs them all. One page
+          # the claim-order, block-clear and canonical-reads guards among them that also read code other than the
+          # operation catalog, or a file outside docs/, are in the tier too, since a change to that side alone names
+          # nothing under docs/; other page guards that read code are read first at the release's pull request. All of
+          # them carry the Pages trait, and a pull request whose test is the tier and that changes a path under docs/
+          # runs them beside the tier on linux-x64; for one that changes no path under docs/ the release's pull request,
+          # where the whole suite runs, is the first place CI reads the pages with the rest of them; a pull request
+          # into main that changes pages alone runs them all. One page
           # differs in kind and stays code: the wiring check's page, docs/golden-path.md, whose step 3 line, `jason plugin
           # install reply`, a test runs through the program, and whose other commands the wiring check's tests read their
           # arguments from, so a change to it runs the three legs. LICENSE, which every archive the legs package carries, is not Markdown, so it is code already.
@@ -668,13 +677,17 @@ jobs:
               @($updates | Where-Object { -not (Updates $_.rid) } | ForEach-Object { @{ check = "an update on $($_.rid)"; why = $why } })
           }
 
-          # A draft's push tests the critical tier alone, the tests that go red first when a rule the product rests on
+          # A draft's push tests the critical tier, the tests that go red first when a rule the product rests on
           # breaks and the tests a change can turn red without touching them (the migrations' own, the pages' printed
           # commands), and so do a pull request into a release branch and the version pull request when they are ready:
-          # for them the tier is the ready run, by rule. A change is cleared by the tests it touched, the tests that check
-          # a list or a table it edits, a review by whoever leads the release and one by a reviewer who reads only the
-          # change, and its pull request's own Linux set; the whole suite runs once per release, at the release's pull
-          # request into main. The pages set tests the pages alone. Every other run tests the whole suite.
+          # for them the tier is the ready run, by rule. The tier also holds the claim-order, block-clear and
+          # canonical-reads page guards that read code other than the operation catalog, or a file outside docs/; other
+          # page guards that read code are read first at the release's pull request. A change is cleared by the tests it
+          # touched, the tests that check a list or a table it edits, a review by whoever leads the release and one by a
+          # reviewer who reads only the change, and its pull request's own Linux set; the whole suite runs once per
+          # release, at the release's pull request into main. Where the change names a path under docs/ the tier's part
+          # on linux-x64 runs the pages beside it (the comment below says which). The pages set tests the pages alone.
+          # Every other run tests the whole suite.
           $draft = $env:EVENT -eq 'pull_request' -and $env:DRAFT -eq 'true'
           $tier = $draft -or $set -in 'version-only', 'hotfix' -or ($env:EVENT -eq 'pull_request' -and $toRelease)
 
@@ -682,6 +695,27 @@ jobs:
           # among them holds to every test class whose name or namespace says it reads pages. A page is documentation,
           # so the push its squash makes runs no test, and they run once, on the pull request.
           $pages = $set -eq 'pages'
+
+          # The pages beside the tier: a pull request whose test is the critical tier, draft or ready, into a release branch
+          # or into main, and whose change against its base names a path under docs/, in any capitals, runs the tests that
+          # carry the Pages trait as well, in the tier's own part on linux-x64, so a page guard its change breaks is red on
+          # its own run. The part's one run of the tests is handed both traits' filters, which the test platform takes as
+          # either, so a test that carries both runs once; no part is added, so no check is. Any other platform's tier runs
+          # the tier alone, and a change that names nothing under docs/ pays nothing. A change that cannot be read runs them
+          # too, since what cannot be read skips nothing; a name git prints quoted is read without its quote.
+          $withPages = $false
+          if ($tier -and $env:EVENT -eq 'pull_request') {
+            try {
+              if ($null -eq $seen) {
+                if (-not $env:BASE) { throw "the tree step did not list this pull request's base" }
+                $seen = Differing (Entries @(Get-Content -LiteralPath $env:BASE)) (Entries @(Get-Content -LiteralPath $env:LISTING))
+              }
+              $withPages = @($seen | Where-Object { $_.TrimStart('"').StartsWith('docs/', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+            } catch {
+              $withPages = $true
+              Write-Host "the pages run beside the tier: what this pull request changes against its base could not be read ($($_.Exception.Message))"
+            }
+          }
 
           # A draft's leg is not named as the leg a ruleset requires: a required check is judged by the latest check of its
           # name on the commit, and a draft's tier must not stand in for the ready run in the moments before that run
@@ -712,7 +746,8 @@ jobs:
                 $space = $pattern.Substring(0, $pattern.LastIndexOf('.'))
                 if ($rest -or @($holds | Where-Object { Within $space $_ }).Count -gt 0) { $pattern }
               })
-              [ordered] @{ rid = $platform.rid; os = $platform.os; part = $part.part; projects = $part.projects; namespaces = $part.namespaces; classes = $part.classes; not_namespaces = ($notNamespaces -join ' '); not_classes = ($notClasses -join ' ') }
+              $beside = $withPages -and $part.tier -ceq 'true' -and $platform.rid -ceq 'linux-x64'
+              [ordered] @{ rid = $platform.rid; os = $platform.os; part = $part.part; projects = $part.projects; namespaces = $part.namespaces; classes = $part.classes; not_namespaces = ($notNamespaces -join ' '); not_classes = ($notClasses -join ' '); with_pages = $(if ($beside) { 'true' } else { 'false' }) }
             }
           })
 
@@ -761,7 +796,7 @@ jobs:
 
           # Which case this run took, and why, in its log and on its summary page, with the paths a pull request into main
           # that is not the release's, or a push to main whose tree no run recorded, changes against its base.
-          $legs = "platforms -> $(@($kept | ForEach-Object { $_.rid }) -join ', '); tests -> $(if ($tier) { 'the critical tier' } elseif ($pages) { 'the pages' } elseif ($set -in 'tested', 'none') { 'none' } else { 'the whole suite' }); parts -> $(if ($kept.Count -gt 0) { @($parts | ForEach-Object { $_.part }) -join ', ' }); updates -> $(@($keptUpdates | ForEach-Object { $_.rid }) -join ', '); skipped by rule -> $(@($skipped | ForEach-Object { $_.check }) -join ', ')"
+          $legs = "platforms -> $(@($kept | ForEach-Object { $_.rid }) -join ', '); tests -> $(if ($tier -and $withPages) { 'the critical tier and, on linux-x64, the pages' } elseif ($tier) { 'the critical tier' } elseif ($pages) { 'the pages' } elseif ($set -in 'tested', 'none') { 'none' } else { 'the whole suite' }); parts -> $(if ($kept.Count -gt 0) { @($parts | ForEach-Object { $_.part }) -join ', ' }); updates -> $(@($keptUpdates | ForEach-Object { $_.rid }) -join ', '); skipped by rule -> $(@($skipped | ForEach-Object { $_.check }) -join ', ')"
           $saw = @(if ($null -ne $seen) { "changed against the base -> $(Some $seen)" })
           Write-Host "set -> ${set}; $why"
           Write-Host $legs
@@ -1240,8 +1275,9 @@ jobs:
   # whole suite, each test in one part. Runtime's tests are six parts by namespace and by the start of a class's name, the
   # plugins' tests three of them, and the sixth everything the first five do not name, so a new namespace lands there
   # unless a part names one around it; App's are a part alone; Cli's, Contracts' and PluginHost's are one part together. A draft's
-  # push, a pull request into a release branch and the version pull request test the critical tier alone, as one part,
-  # and the pages set the pages alone, the tests that carry the Pages trait, as one part on linux-x64.
+  # push, a pull request into a release branch, the version pull request and a hotfix's test the critical tier, as one part,
+  # and on linux-x64 that part runs the pages beside the tier, in the same run of the tests, where the pull request changes
+  # a path under docs/; the pages set tests the pages alone, the tests that carry the Pages trait, as one part on linux-x64.
   # A test that fails is run again, alone, at most twice: one that passes on a repeat keeps its part green and is named on
   # the run's summary, and one that fails every attempt fails its part (.github/scripts/Invoke-Tests.ps1).
   tests:
@@ -1303,6 +1339,8 @@ jobs:
           NOT_CLASSES: ${{ matrix.not_classes }}
         run: ./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Projects ($env:PROJECTS -split ' ') -Namespaces ($env:NAMESPACES -split ' ') -NotNamespaces ($env:NOT_NAMESPACES -split ' ') -Classes ($env:CLASSES -split ' ') -NotClasses ($env:NOT_CLASSES -split ' ') -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Ran (Join-Path $env:RUNNER_TEMP 'tests-ran' 'ran.json') -Title $env:TITLE
 
+      # And the pages beside the tier, in the same run of the tests, where the version job told this part so: on linux-x64,
+      # for a pull request whose change names a path under docs/. A test that carries both traits runs once.
       - name: Test the critical tier (offline)
         if: needs.version.outputs.tier == 'true'
         shell: pwsh
@@ -1314,7 +1352,8 @@ jobs:
           NOT_NAMESPACES: ${{ matrix.not_namespaces }}
           CLASSES: ${{ matrix.classes }}
           NOT_CLASSES: ${{ matrix.not_classes }}
-        run: ./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Projects ($env:PROJECTS -split ' ') -Namespaces ($env:NAMESPACES -split ' ') -NotNamespaces ($env:NOT_NAMESPACES -split ' ') -Classes ($env:CLASSES -split ' ') -NotClasses ($env:NOT_CLASSES -split ' ') -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Title $env:TITLE -Critical
+          WITH_PAGES: ${{ matrix.with_pages }}
+        run: ./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Projects ($env:PROJECTS -split ' ') -Namespaces ($env:NAMESPACES -split ' ') -NotNamespaces ($env:NOT_NAMESPACES -split ' ') -Classes ($env:CLASSES -split ' ') -NotClasses ($env:NOT_CLASSES -split ' ') -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Title $env:TITLE -Critical -Pages:($env:WITH_PAGES -ceq 'true')
 
       - name: Test the pages (offline)
         if: needs.version.outputs.pages == 'true'
@@ -2843,9 +2882,9 @@ jobs:
 
   # The UI's checks, tests, build and smoke, on the one runner with Node: typecheck, lint, the unit and screen tests
   # against the exchanges the runtime's tests recorded, the build, the asset zip uploaded for a person to try, and the
-  # browser smoke against a runtime built here; and, with the same Node, every plugin package's JavaScript parsed. Linux
-  # only, and on every run of the Linux set, a draft's pushes included: the browser engine is the same everywhere, and
-  # what differs by OS is runtime code the platform jobs run.
+  # browser smoke against a runtime built here; with the same Node, every plugin package's JavaScript parsed; and Claude
+  # Code's plugin of Jason tested by Claude Code itself. Linux only, and on every run of the Linux set, a draft's pushes
+  # included: the browser engine is the same everywhere, and what differs by OS is runtime code the platform jobs run.
   ui:
     name: The UI on ubuntu
     needs: version
@@ -2875,6 +2914,51 @@ jobs:
         working-directory: .
         shell: bash
         run: find plugins/*/ -name '*.js' -print0 | xargs -0 -r -n1 node --check
+
+      # Claude Code's plugin of Jason, embedded/claude-code/, tested by Claude Code's own runner, which loads its hooks
+      # module and sends it events with no session, no sign-in and no network, and exits 1 when a test fails. Claude Code
+      # is the version the install step names, the one place it is pinned: that version's own manifest and its linux-x64
+      # binary are downloaded from the vendor's release host, the binary's sha256 is checked against the manifest, and
+      # the binary is put on the PATH as it is. Nothing downloaded is run to install it: not the vendor's install script,
+      # which downloads the vendor's latest release and runs that, and not the binary's own install subcommand, which the
+      # plugin's tests do not need. So a release the vendor makes after the pinned one changes nothing here. The vendor
+      # documents the manifest, <host>/<version>/manifest.json, and its platforms.<platform>.checksum (its setup page,
+      # "Binary integrity and code signing"); the binary's path, <host>/<version>/<platform>/claude, is the one the
+      # vendor's install script downloads for the release it runs, checked the same way. If the vendor moves either, or
+      # withdraws the pinned version, the download fails and so does this step; a binary that does not match its manifest
+      # fails it too. The manifest's own GPG signature is not verified: the step holds the binary to what the vendor's
+      # release host serves for that version over HTTPS, as the vendor's install script does. Both downloads are retried
+      # as the SDK's install retries its own, a dropped or refused connection included. The background updater and every
+      # nonessential request stay off, so the run keeps that version. Before the runtime's build, so a red plugin test is
+      # reported in seconds.
+      - name: Install Claude Code for its plugin's tests
+        working-directory: .
+        shell: bash
+        env:
+          CLAUDE_CODE_VERSION: '2.1.337'
+          DISABLE_AUTOUPDATER: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: |
+          set -euo pipefail
+          release="https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION"
+          install="$RUNNER_TEMP/claude-code"
+          mkdir -p "$install"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5 --output "$install/manifest.json" "$release/manifest.json"
+          [[ "$(jq --raw-output '.version' "$install/manifest.json")" == "$CLAUDE_CODE_VERSION" ]] || { echo "The manifest at $release/manifest.json is not Claude Code $CLAUDE_CODE_VERSION's." >&2; exit 1; }
+          checksum=$(jq --raw-output '.platforms["linux-x64"].checksum // empty' "$install/manifest.json")
+          [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] || { echo "The manifest of Claude Code $CLAUDE_CODE_VERSION names no sha256 for linux-x64." >&2; exit 1; }
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5 --output "$install/claude" "$release/linux-x64/claude"
+          echo "$checksum  $install/claude" | sha256sum --check --strict || { echo "Claude Code $CLAUDE_CODE_VERSION's linux-x64 binary does not match the sha256 its manifest names." >&2; exit 1; }
+          chmod +x "$install/claude"
+          echo "$install" >> "$GITHUB_PATH"
+
+      - name: Claude Code's plugin tests
+        working-directory: .
+        shell: bash
+        env:
+          DISABLE_AUTOUPDATER: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: claude plugin test embedded/claude-code
 
       - uses: ./.github/actions/setup-dotnet
         with:

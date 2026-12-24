@@ -1,0 +1,30 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "the item has files and the plugin cannot add one with the tools installed for it: no request was made",
+  "outcome": {
+    "protocol_version": 1,
+    "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+    "status": "failed",
+    "result": null,
+    "external_ids": null,
+    "error": {
+      "code": "feedback_files_unsupported",
+      "class": "permanent",
+      "message": "The installed tool cannot add a file to a request: update it, or send the item without its files.",
+      "details": null,
+      "external_ids": null
+    },
+    "diagnostics": {
+      "duration_ms": 420,
+      "exec_calls": 1,
+      "http_calls": 0,
+      "log_lines": 1
+    }
+  },
+  "expect": {
+    "status": "failed",
+    "class": "permanent",
+    "retriable": true
+  }
+}

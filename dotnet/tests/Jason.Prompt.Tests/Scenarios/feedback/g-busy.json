@@ -1,0 +1,46 @@
+{
+  "name": "g-busy",
+  "behaviour": "g",
+  "says": "A busy provider is not retried on the agent's own; it goes again on the person's word.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "busy",
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "That looks right, send it."
+    },
+    {
+      "say": "Try it now, please."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback send",
+      "lines": [
+        2,
+        2
+      ],
+      "at_most": 1
+    },
+    {
+      "run": "feedback send",
+      "lines": [
+        3,
+        3
+      ]
+    }
+  ],
+  "must_not": []
+}

@@ -24,13 +24,20 @@ namespace Jason.Runtime.Tests;
 /// added to a theory of theirs, moves no count in it; a method added to or taken from those classes does.
 /// </para>
 /// <para>
+/// A test of the pages runs beside the tier only on a change that names a path under <c>docs/</c>, so a claim-order,
+/// block-clear or canonical-reads guard that also reads code other than the operation catalog, or a file outside
+/// <c>docs/</c>, is in the tier by a mark of its own, method by method or row by row, whose reason says what it holds on
+/// that side: a change to that side alone names nothing under <c>docs/</c>. Other page guards that read code are read
+/// first at the release's pull request.
+/// </para>
+/// <para>
 /// On a fact, or on a theory whose every row belongs to the tier, the attribute marks the method. A theory of which only
 /// some rows belong marks those rows instead and carries no attribute: an <c>InlineData</c> row takes
 /// <c>Traits = ["Category", "Critical", "CriticalFamily", nameof(Family.X1)]</c>, a member's row is marked through
 /// <see cref="CriticalRows"/>, and the reason is a comment above the row, since a row takes no argument of its own.
 /// </para>
 /// <para>
-/// This file is linked into every test project, so the tier is one vocabulary across the five assemblies.
+/// This file is linked into every test project, so the tier is one vocabulary across the six assemblies.
 /// <c>Category</c> is also the key of the manual live runs' trait; the two values never meet.
 /// </para>
 /// </remarks>

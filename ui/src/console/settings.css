@@ -329,7 +329,8 @@
 .jc-console .harness .settings .notif-channels td.failed {
     color: var(--red);
 }
-.jc-console .harness .settings [data-section='notifications'] .badge {
+.jc-console .harness .settings [data-section='notifications'] .badge,
+.jc-console .harness .settings [data-section='feedback'] .badge {
     display: inline-block;
     height: auto;
     padding: 2px 8px;
@@ -343,14 +344,17 @@
     background: var(--red-2);
     color: var(--red);
 }
-/* A channel's switch is its pill, pressed to turn that one channel on or off; inert where the page says why. */
-.jc-console .harness .settings [data-section='notifications'] button.badge.switch {
+/* A channel's switch is its pill, pressed to turn that one channel on or off; inert where the page says why. Feedback's
+   one switch is the same pill. */
+.jc-console .harness .settings [data-section='notifications'] button.badge.switch,
+.jc-console .harness .settings [data-section='feedback'] button.badge.switch {
     border: 0;
     font-family: inherit;
     line-height: inherit;
     cursor: pointer;
 }
-.jc-console .harness .settings [data-section='notifications'] button.badge.switch:disabled {
+.jc-console .harness .settings [data-section='notifications'] button.badge.switch:disabled,
+.jc-console .harness .settings [data-section='feedback'] button.badge.switch:disabled {
     cursor: default;
     opacity: 0.6;
 }
@@ -481,6 +485,7 @@
 .jc-console .harness .settings[data-chosen='voice'] > [data-section]:not([data-section='voice']),
 .jc-console .harness .settings[data-chosen='modes'] > [data-section]:not([data-section='modes']),
 .jc-console .harness .settings[data-chosen='notifications'] > [data-section]:not([data-section='notifications']),
+.jc-console .harness .settings[data-chosen='feedback'] > [data-section]:not([data-section='feedback']),
 .jc-console .harness .settings[data-chosen='models'] > [data-section]:not([data-section='models']),
 .jc-console .harness .settings[data-chosen='runtime'] > [data-section]:not([data-section='runtime']),
 .jc-console .harness .settings[data-chosen='update'] > [data-section]:not([data-section='update']) {

@@ -247,6 +247,11 @@ ends non-zero, saying which act failed, when `jason` was not put in the terminal
 `jason`. The command-line archive, `jason-linux-x64.tar.gz`, is still published, for the update of a command-line install
 made before; the script does not install it.
 
+On macOS and Linux alike `install.sh` reads every file over https, with `curl` or `wget`, and follows a redirect only
+to https: an address or a redirect that is not https is refused, and nothing is installed. Once `manifest.json` has
+named the release, `checksums.txt` and the package are read from that release's own download path, so a release
+published while the line runs cannot hand it another release's files.
+
 **On a Linux machine with no desktop** — a server reached over ssh, a container, an account that is root — this is what
 the line and `jason update apply` do today. The line refuses before anything is read when run as root, which a
 container's shell often is, and where `NoNewPrivs` is set, as an agent's confinement sets it. Where there is apt it
@@ -310,7 +315,8 @@ before 0.49.1 still takes them on Linux, where it installs the command line:
 
 - `--version X.Y.Z` installs a particular release instead of the latest. The script checks that the manifest
   it gets back is the release you asked for, rather than trusting the feed to have answered the question you
-  put to it.
+  put to it. `install.sh` puts the version into an address, so a value that is not a release's version — three
+  numbers, and a pre-release part such as `-rc.1` after them — is refused before anything is read.
 - `--install-dir <path>` installs somewhere else — into a directory of its own, for the reason below. A directory
   whose name holds `:`, the character that separates the entries of PATH, is refused before anything is written, with
   `--no-modify-path` too: no PATH entry can name it, so neither you nor the agents Jason starts could reach that
@@ -769,9 +775,10 @@ propose with `JASON_CONFINED` too, so the program is named by name and found on 
 it is neither looked up nor started. Run a
 path from a terminal.
 
-**When something does not work**, run `jason doctor --dry-run`, then `jason doctor`, and open an
-[issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file it wrote attached: the
-address it prints fills in the version and the platform. Help with your own data, or a file made with
+**When something does not work**, ask your agent to send it to the team that makes Jason as feedback, which you read
+before it goes and which is sent only on your word. To ask in public, run `jason doctor --dry-run`, then
+`jason doctor`, and open an [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the
+file it wrote attached: the address it prints fills in the version and the platform. Help with your own data, or a file made with
 `--include-journal`, goes to the support address the README gives under Getting help, never to an issue; a
 vulnerability goes the way [SECURITY.md](../SECURITY.md) says.
 

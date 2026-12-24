@@ -39,7 +39,7 @@ public class ReplyPackageTests
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Empty(plugin.Problems);
         Assert.Equal(PluginKind.Provider, plugin.Kind);
-        Assert.Equal("0.21.1", plugin.Version);
+        Assert.Equal("0.22.0", plugin.Version);
         Assert.StartsWith("sha256:", plugin.Digest, StringComparison.Ordinal);
         Assert.Equal(
             ["audience.availability", "audience.filter_values", "audience.preview", "audience.search", "audience.search_cancel", "audience.search_status", "campaign.activate", "campaign.create", "campaign.enroll", "campaign.get", "campaign.pause", "contact.delete", "contact.update", "conversation.classify", "conversation.close", "conversation.get", "conversation.list", "conversation.reopen", "conversation.reply", "engagement.summarize", "enrollment.list", "enrollment.stop", "list_membership.add", "message.cancel", "message.send", "message.status", "optout.record", "schedule.list", "sender.list", "social_invitation.send"],
@@ -259,7 +259,10 @@ public class ReplyPackageTests
             words => Assert.Contains(words, Flat(readme), StringComparison.Ordinal));
         var yaml = File.ReadAllText(Path.Combine(ReplyPlugins.PackageSource, "plugin.yaml"));
         var manifest = Flat(yaml.Replace("#", " ", StringComparison.Ordinal));
-        Assert.Contains($", from {ReplyCliRelease.Version}. This package makes no raw call.", manifest, StringComparison.Ordinal);
+        Assert.Contains(
+            $", from {ReplyCliRelease.Version}. The one raw call this package makes, `reply api`, which sends a person's feedback on Jason, is in every one of these releases.",
+            manifest,
+            StringComparison.Ordinal);
 
         Assert.NotNull(executable.Version);
         Assert.NotNull(executable.MinVersion);
@@ -271,18 +274,19 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// Reply's endpoints are reply-cli's to know, and every request this package makes has a command made for it, so the
-    /// package names no endpoint at all. One named anywhere in it would be a raw call that none of the CLI's own guards —
-    /// the read before a write, the retries, the one answer for an outcome it could not see — ever reach.
+    /// Reply's endpoints are reply-cli's to know, and every request this package makes has a command made for it but one,
+    /// a person's feedback on Jason, which no command sends. So the package names one endpoint, that one, once, where the
+    /// command line is built. Another named anywhere in it would be a raw call that none of the CLI's own guards — the read
+    /// before a write, the one answer for an outcome it could not see — ever reach.
     /// </summary>
     [Fact]
-    public void The_package_names_no_reply_endpoint()
+    public void The_package_names_one_reply_endpoint_where_its_command_line_is_built()
     {
         var named = Directory.GetFiles(ReplyPlugins.PackageSource, "*.js", SearchOption.AllDirectories)
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"/v3/[A-Za-z0-9_\-/{}.]*").Select(match => Path.GetFileName(file) + ": " + match.Value))
             .ToList();
 
-        Assert.True(named.Count == 0, $"The package names a Reply endpoint: {string.Join(", ", named)}.");
+        Assert.Equal(["cli.js: /v3/support/jason-feedback"], named);
     }
 
     [Fact]
@@ -343,7 +347,7 @@ public class ReplyPackageTests
         Assert.Equal(FailureClass.Permanent, failed.Error.Class);
         Assert.Equal("campaign_not_found", failed.Error.Code);
         Assert.Equal(ReplyPlugins.PluginId, result.Provenance.PluginId);
-        Assert.Equal("0.21.1", result.Provenance.Version);
+        Assert.Equal("0.22.0", result.Provenance.Version);
     }
 
     /// <summary>
@@ -1714,19 +1718,76 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.21.1, a version of words only: the README gives the commands for the grant and the global
+    /// The changelog opens with 0.22.0: a request that may have been made does not say the item is not sent again, since
+    /// the runtime keeps only the mark from going again and a new preview may make a second request; three refusals do not
+    /// say what the runtime says beside them, and the sign-in remedy does not explain PowerShell to every reader; the
+    /// README brings the limit's class to the retryable answer; and a file is added by the CLI's form option, and a CLI
+    /// sends files where its help lists it.
+    /// </summary>
+    [Fact]
+    public void The_changelog_opens_with_0_22_0_a_request_that_may_have_been_made_and_what_the_runtime_keeps_from_going_again()
+    {
+        var section = Flat(ChangelogSectionFromTop(0));
+
+        Assert.StartsWith(" ## 0.22.0 ", section, StringComparison.Ordinal);
+        Assert.All(
+            new[]
+            {
+                "`feedback_outcome_unknown`", "does not say the item is not sent again", "only the mark from going again",
+                "a new preview of the same item may make a second request", "Three feedback refusals read as one message each",
+                "`feedback_limit_reached`", "the runtime says when", "`feedback_unauthorized`", "`reply.cmd auth login`",
+                "without the execution policy's explanation", "is answered as retryable",
+                "`reply api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`",
+                "where `reply api --help` lists `--form`",
+            },
+            word => Assert.Contains(word, section, StringComparison.Ordinal));
+        Assert.StartsWith(" ## 0.21.1 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The changelog's 0.22.0 also holds the feedback itself: the package sends a person's feedback under the feedback
+    /// contract, by the raw call made for it alone, the item on stdin and out of every command line and log; it asks the CLI
+    /// what that call carries, sends the item's key where it carries a header and each file after the request where it
+    /// carries a file, says what became of each, and refuses an item with files to a CLI that sends none, saying how to
+    /// update it; the request's call is given a minute's share of the budget; each answer of Reply's route ends in the
+    /// contract's code, the two the runtime hands over among them, and the waits Reply names; and it needs the Jason that
+    /// reads the contract, an older one refusing the package at the reload, while the reply-cli it takes stays the same.
+    /// </summary>
+    [Fact]
+    public void The_changelog_keeps_0_22_0_feedback_sent_by_the_raw_call_with_its_files_and_key_and_the_jason_it_needs()
+    {
+        var section = Flat(ChangelogSectionFromTop(0));
+
+        Assert.StartsWith(" ## 0.22.0 ", section, StringComparison.Ordinal);
+        Assert.All(
+            new[]
+            {
+                "`contracts.feedback: [1]`", "`feedback.send`", "`reply api /v3/support/jason-feedback --method POST --body -`",
+                "made for feedback alone", "on stdin", "nothing of it reaches the command line or a log",
+                "`reply api --help`", "`Idempotency-Key`", "a digest of the item",
+                "attached, not attached, or unknown", "a request made is answered whatever became of its files",
+                "`feedback_files_unsupported`", "`npm install -g reply-cli`", "at most 55 seconds of the send's five minutes",
+                "`feedback_invalid`", "`feedback_refused`", "`feedback_requester_unresolved`", "hands to the person to post themselves",
+                "`feedback_limit_reached`", "`feedback_busy`", "the wait Reply named", "`feedback_outcome_unknown`",
+                "Needs Jason 0.53.0 or newer", "`unknown_field`", $"reply-cli {ReplyCliRelease.Version} is still the oldest it takes",
+            },
+            word => Assert.Contains(word, section, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The changelog keeps 0.21.1, a version of words only: the README gives the commands for the grant and the global
     /// route first, and says that its blocks hold keys to add to the settings file and are never pasted in place of it.
     /// </summary>
     [Fact]
-    public void The_changelog_opens_with_0_21_1_the_words_only_version()
+    public void The_changelog_keeps_0_21_1_the_words_only_version()
     {
-        var section = Flat(ChangelogSectionFromTop(0));
+        var section = Flat(ChangelogSectionFromTop(1));
 
         Assert.StartsWith(" ## 0.21.1 ", section, StringComparison.Ordinal);
         Assert.All(
             new[] { "Words only", "`jason plugin grant reply --exec reply`", "`jason route set --global`", "never pasted in place of the file", "Nothing the package does changes" },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
-        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(2)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1860,7 +1921,7 @@ public class ReplyPackageTests
     /// The sections newer than 0.21.0, the one the positions of <see cref="ChangelogSection"/> count from: the changelog's
     /// older sections are held by their place after it, and a version that only words changed is held by name where it is.
     /// </summary>
-    private const int SectionsNewerThan0210 = 1;
+    private const int SectionsNewerThan0210 = 2;
 
     /// <summary>The changelog's section at this position, counted from 0.21.0 and going back, from its heading up to the next one.</summary>
     private static string ChangelogSection(int position) => ChangelogSectionFromTop(position + SectionsNewerThan0210);

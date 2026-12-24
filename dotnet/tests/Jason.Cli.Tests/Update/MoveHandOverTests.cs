@@ -5,6 +5,7 @@ using Jason.Cli.Installation;
 using Jason.Cli.Status;
 using Jason.Cli.Tests.Commands;
 using Jason.Cli.Update;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Json;
 using Jason.Contracts.Update;

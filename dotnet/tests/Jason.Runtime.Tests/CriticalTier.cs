@@ -36,7 +36,7 @@ internal static partial class CriticalTier
 {
     /// <summary>The test assemblies, in the order of the table's columns.</summary>
     public static readonly string[] Assemblies =
-        ["Jason.App.Tests", "Jason.Cli.Tests", "Jason.Contracts.Tests", "Jason.PluginHost.Tests", "Jason.Runtime.Tests"];
+        ["Jason.App.Tests", "Jason.Cli.Tests", "Jason.Contracts.Tests", "Jason.PluginHost.Tests", "Jason.Runtime.Tests", "Jason.Prompt.Tests"];
 
     /// <summary>
     /// The critical cases of each family, in each test assembly, as discovery finds them and <see cref="Counted"/> counts
@@ -44,65 +44,65 @@ internal static partial class CriticalTier
     /// </summary>
     public static readonly IReadOnlyDictionary<Family, int[]> Cases = new Dictionary<Family, int[]>
     {
-        //              App  Cli  Contracts  PluginHost  Runtime
-        [Family.B1] =  [  9,   2,   4,   2,   9],
-        [Family.B2] =  [  4,   2,   0,   0,   6],
-        [Family.B3] =  [  0,   0,   4,   1,  30],
-        [Family.B4] =  [  0,   0,   0,   0,   7],
-        [Family.B5] =  [  0,   0,   0,   0,   2],
-        [Family.B6] =  [  0,   1,   2,   0,   3],
-        [Family.B7] =  [  5,   5,   5,   5,  25],
-        [Family.B8] =  [  0,   0,   0,   0,   1],
-        [Family.B9] =  [  5,   1,   0,   0,   6],
-        [Family.W1] =  [  0,   0,   0,   0,   7],
-        [Family.W2] =  [  0,   2,   0,   0,  19],
-        [Family.W3] =  [  0,   0,   0,   0,  61],
-        [Family.W4] =  [  0,   0,   0,   0,  17],
-        [Family.W5] =  [  0,   0,   6,   2,  28],
-        [Family.W6] =  [  0,   0,   0,   0,  10],
-        [Family.W7] =  [  0,   0,   2,   0,  23],
-        [Family.W8] =  [  0,   1,   1,   0,  12],
-        [Family.W9] =  [  0,   0,   0,   0,   7],
-        [Family.W10] = [  0,   0,   0,   0,  15],
-        [Family.W11] = [  0,   0,   0,   0,  17],
-        [Family.P1] =  [  0,   0,   0,   0,  12],
-        [Family.P2] =  [  0,   5,   0,   0, 115],
-        [Family.P3] =  [  0,   0,   0,   0,   3],
-        [Family.S1] =  [  0,   1,   9,   0,  29],
-        [Family.S2] =  [  2,   1,  10,   0,  94],
-        [Family.S3] =  [  0,   3,   3,   9,  28],
-        [Family.S4] =  [  0,  30,   0,   0,   4],
-        [Family.S5] =  [  0,   0,   0,   0,  23],
-        [Family.S6] =  [  0,   0,   0,   0, 144],
-        [Family.R1] =  [  0,   0,  12,   9,  38],
-        [Family.R2] =  [  0,  30,  10,   0,  22],
-        [Family.R3] =  [  0,   1,  30,   0,  15],
-        [Family.R4] =  [  0,   0,   0,   8,   0],
-        [Family.R5] =  [  0,   0,   0,   9,   7],
-        [Family.I1] =  [  0,  30,   5,   0,  12],
-        [Family.I2] =  [  0,  54,  12,   0,   2],
-        [Family.I3] =  [  1,  55,   0,   0,   0],
-        [Family.I4] =  [  0,  22,   0,   0,   0],
-        [Family.E1] =  [  0,   0,   0,   0,   1],
-        [Family.E2] =  [  1,   0,   0,   0,   0],
-        [Family.F1] =  [  0,   0,   9,   1,  14],
-        [Family.F2] =  [  0,   0,   0,   0,   4],
-        [Family.F3] =  [  1,   4,   2,   1,   6],
-        [Family.F4] =  [  2,   2,   4,   4,  11],
-        [Family.F5] =  [  0,   4,   2,   0,   1],
-        [Family.F6] =  [  0,   0,   0,   0,   3],
-        [Family.C1] =  [  0,   0,   0,   0,  15],
-        [Family.M1] =  [  0,   0,   0,   0,  16],
-        [Family.N1] =  [  0,   0,   0,   0,  11],
-        [Family.N2] =  [  0,   0,   0,   0,  25],
-        [Family.N3] =  [  0,   0,   0,   0,  81],
-        [Family.D1] =  [ 12,  13,   0,   0,   2],
-        [Family.D2] =  [  4,   0,   0,   0,   0],
-        [Family.D3] =  [  2, 317,   0,   0, 387],
-        [Family.D4] =  [409, 123,   0,   0,   5],
-        [Family.X1] =  [  0,  10,   3,   1,  14],
-        [Family.X2] =  [  0,  20,   4,   3,  24],
-        [Family.X3] =  [  0,   1,   0,   0,   6],
+        //              App  Cli  Contracts  PluginHost  Runtime  Prompt
+        [Family.B1] =  [  9,   2,   4,   2,   9,   0],
+        [Family.B2] =  [  4,   2,   0,   0,   6,   0],
+        [Family.B3] =  [  0,   0,   4,   1,  31,   0],
+        [Family.B4] =  [  0,   0,   0,   0,   7,   0],
+        [Family.B5] =  [  0,   0,   0,   0,   2,   0],
+        [Family.B6] =  [  0,   1,   2,   0,   3,   0],
+        [Family.B7] =  [  5,   5,   5,   5,  26,   5],
+        [Family.B8] =  [  0,   0,   0,   0,   1,   0],
+        [Family.B9] =  [  5,   1,   0,   0,   6,   2],
+        [Family.W1] =  [  0,   0,   0,   0,   7,   0],
+        [Family.W2] =  [  0,   2,   0,   0,  19,   0],
+        [Family.W3] =  [  0,   0,   0,   0,  63,   0],
+        [Family.W4] =  [  0,   0,   0,   0,  17,   0],
+        [Family.W5] =  [  0,   0,   6,   2,  28,   0],
+        [Family.W6] =  [  0,   0,   0,   0,  10,   0],
+        [Family.W7] =  [  0,   0,   2,   0,  23,   0],
+        [Family.W8] =  [  0,   1,   1,   0,  12,   0],
+        [Family.W9] =  [  0,   0,   0,   0,   7,   0],
+        [Family.W10] = [  0,   0,   0,   0,  15,   0],
+        [Family.W11] = [  0,   0,   0,   0,  17,   0],
+        [Family.P1] =  [  0,   0,   0,   0,  12,   0],
+        [Family.P2] =  [  0,   5,   0,   0, 115,   0],
+        [Family.P3] =  [  0,   0,   0,   0,   3,   0],
+        [Family.S1] =  [  0,   1,   9,   0,  29,   0],
+        [Family.S2] =  [  2,   1,  10,   0,  96,   0],
+        [Family.S3] =  [  0,   3,   3,   9,  29,   0],
+        [Family.S4] =  [  0,  30,   0,   0,   4,   0],
+        [Family.S5] =  [  0,   0,   0,   0,  23,   0],
+        [Family.S6] =  [  0,   0,   0,   0, 144,   0],
+        [Family.R1] =  [  0,   0,  12,   9,  38,   0],
+        [Family.R2] =  [  0,  30,  10,   0,  22,   0],
+        [Family.R3] =  [  0,   1,  30,   0,  15,   0],
+        [Family.R4] =  [  0,   0,   0,   8,   0,   0],
+        [Family.R5] =  [  0,   0,   0,   9,   7,   0],
+        [Family.I1] =  [  0,  30,   5,   0,  12,   0],
+        [Family.I2] =  [  0,  54,  12,   0,   2,   0],
+        [Family.I3] =  [  1,  55,   0,   0,   0,   0],
+        [Family.I4] =  [  0,  22,   0,   0,   0,   0],
+        [Family.E1] =  [  0,   0,   0,   0,   1,   0],
+        [Family.E2] =  [  1,   0,   0,   0,   0,   0],
+        [Family.F1] =  [  0,   0,   9,   1,  14,   0],
+        [Family.F2] =  [  0,   0,   0,   0,   4,   0],
+        [Family.F3] =  [  1,   4,   2,   1,   6,   1],
+        [Family.F4] =  [  2,   2,   4,   4,  11,   0],
+        [Family.F5] =  [  0,   4,   2,   0,   1,   0],
+        [Family.F6] =  [  0,   0,   0,   0,   3,   0],
+        [Family.C1] =  [  0,   0,   0,   0,  15,   0],
+        [Family.M1] =  [  0,   0,   0,   0,  16,   0],
+        [Family.N1] =  [  0,   0,   0,   0,  11,   0],
+        [Family.N2] =  [  0,   0,   0,   0,  25,   0],
+        [Family.N3] =  [  0,   0,   0,   0,  81,   0],
+        [Family.D1] =  [ 13,  13,   0,   0,   2,   0],
+        [Family.D2] =  [  4,   0,   0,   0,   0,   0],
+        [Family.D3] =  [  2, 317,   0,   0, 245,   0],
+        [Family.D4] =  [414, 126,   0,   0,   5,   0],
+        [Family.X1] =  [  0,  10,   3,   1,  14,   0],
+        [Family.X2] =  [  0,  20,   4,   3,  24,   0],
+        [Family.X3] =  [  0,   1,   0,   0,   6,   0],
     };
 
     /// <summary>
@@ -116,11 +116,12 @@ internal static partial class CriticalTier
     /// </summary>
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
-        (370, 605, 930, 456),     // Jason.App.Tests
-        (419, 4047, 7741, 933),   // Jason.Cli.Tests
-        (108, 910, 4589, 138),    // Jason.Contracts.Tests
-        (49, 307, 479, 54),       // Jason.PluginHost.Tests
-        (892, 7029, 14825, 1489), // Jason.Runtime.Tests
+        (372, 616, 964, 463),     // Jason.App.Tests
+        (419, 4103, 7925, 939),   // Jason.Cli.Tests
+        (108, 934, 4922, 139),    // Jason.Contracts.Tests
+        (49, 310, 493, 55),       // Jason.PluginHost.Tests
+        (873, 7261, 15635, 1357), // Jason.Runtime.Tests
+        (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 
     /// <summary>The ceiling of the tier's share of the suite, in per cent, of its methods and of its executed rows.</summary>

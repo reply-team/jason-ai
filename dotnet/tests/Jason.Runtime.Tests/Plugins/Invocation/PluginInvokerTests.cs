@@ -592,6 +592,50 @@ public class PluginInvokerTests
         "evr_01K0test",
         Purpose: InvocationPurpose.Events);
 
+    /// <summary>
+    /// A person's feedback reaches a provider that declares the feedback contract, with the binding of the account and
+    /// no campaign, under the feedback contract's version; a provider that does not declare it is never started for it.
+    /// Breaks if the purpose falls through to the canonical-operation check, which would refuse the first and could start
+    /// the second.
+    /// </summary>
+    [Fact]
+    public async Task A_feedback_send_reaches_only_a_provider_that_declares_the_feedback_contract()
+    {
+        await using var api = await StartAsync(paths =>
+        {
+            TestPlugins.Write(
+                paths,
+                "sender",
+                TestPlugins.Manifest("sender", operations: "[campaign.get]").Replace("  operations: [1]\n", "  operations: [1]\n  feedback: [1]\n", StringComparison.Ordinal),
+                "export function invoke(operation, input, context) { return { result: { id: operation + ':' + input.kind + ':' + context.binding.workspace + ':' + (context.campaign_id == null), status: 'new', created_at: '2026-12-02T10:15:00Z' } }; }");
+            TestPlugins.Write(
+                paths,
+                "writer",
+                TestPlugins.Manifest("writer", operations: "[campaign.get]"),
+                "export function invoke() { return { result: {} }; }");
+        });
+
+        var sent = await InvokeAsync(api, FeedbackSend("sender", new JsonObject { ["workspace"] = "eu" }), Ct);
+        var refused = await InvokeAsync(api, FeedbackSend("writer"), Ct);
+
+        var succeeded = Assert.IsType<InvocationOutcome.Succeeded>(sent.Outcome);
+        Assert.Equal("feedback.send:idea:eu:true", succeeded.Result!["id"]!.GetValue<string>());
+        Assert.Equal(Jason.Contracts.Feedback.FeedbackContract.CurrentVersion, sent.Provenance.OperationContractVersion);
+        var unsupported = Assert.IsType<InvocationOutcome.ProtocolFailure>(refused.Outcome);
+        Assert.Equal(ProtocolCodes.PluginOperationUnsupported, unsupported.Code);
+        Assert.Contains("declares no version of the feedback contract", unsupported.Message, StringComparison.Ordinal);
+        Assert.Null(refused.Launch);
+    }
+
+    /// <summary>What the runtime hands a provider, for the feedback contract.</summary>
+    private static PluginInvocationRequest FeedbackSend(string plugin, JsonObject? binding = null) => new(
+        plugin,
+        "feedback.send",
+        new JsonObject { ["kind"] = "idea", ["title"] = "a title", ["description"] = "a description", ["idempotency_key"] = "fbk_01K0test" },
+        binding,
+        "fbk_01K0test",
+        Purpose: InvocationPurpose.Feedback);
+
     [Fact]
     public async Task An_operation_the_plugin_does_not_implement_is_refused()
     {

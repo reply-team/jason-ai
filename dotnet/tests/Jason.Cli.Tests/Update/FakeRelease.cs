@@ -4,6 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Jason.Cli.Tests.Ui;
+using Jason.Contracts;
 using Jason.Contracts.Ui;
 using Jason.Contracts.Update;
 

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using Jason.Contracts;
 
 namespace Jason.Cli.Tests.Skills;
 

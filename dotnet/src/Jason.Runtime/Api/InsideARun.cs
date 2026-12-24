@@ -31,8 +31,10 @@ public static class InsideARun
     /// day on no person's word. A review asked of a campaign's manager is one: a run that asked for one would launch a check-in
     /// on no person's word, and a check-in that asked for its own successor would review for ever. A provider's block cleared
     /// is one: a clear is the person's word that the block's cause is gone, and the work it holds then runs again. A
-    /// subscription's cursor moved back is one: a plugin is handed again what it was already handed. A test notification
-    /// is one: it is the person's own check of a channel, and a run that sent one would reach the person on no person's word.
+    /// subscription's cursor moved back is one: a plugin is handed again what it was already handed. A send of feedback is
+    /// one: an item goes to the team that makes Jason under the person's own account, only once they have read it. A test
+    /// notification is one: it is the person's own check of a channel, and a run that sent one would reach the person on no
+    /// person's word.
     /// </summary>
     public static IReadOnlySet<string> PersonsWord { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -49,6 +51,7 @@ public static class InsideARun
         Operations.CampaignReview,
         Operations.BlockClear,
         Operations.SubscriptionRewind,
+        Operations.FeedbackSend,
         Operations.NotificationTest,
     };
 
@@ -100,6 +103,7 @@ public static class InsideARun
         Operations.CampaignReview => Domain.DomainErrors.ReviewInsideARun(attempt),
         Operations.BlockClear => Domain.DomainErrors.BlockClearInsideARun(attempt),
         Operations.SubscriptionRewind => Domain.DomainErrors.RewindInsideARun(attempt),
+        Operations.FeedbackSend => Domain.DomainErrors.FeedbackInsideARun(attempt),
         _ when ChangesJason.Contains(operation) => Domain.DomainErrors.ChangesJasonInsideARun(attempt),
         _ => Domain.DomainErrors.DecidedInsideARun(attempt),
     };

@@ -32,7 +32,10 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
 
 Tests: `claude plugin test embedded/claude-code` (every child process stands in; nothing reaches a real Jason, a real
-Reply or a real Claude Code), and `claude plugin validate embedded/claude-code`.
+Reply or a real Claude Code), and `claude plugin validate embedded/claude-code`. CI runs the tests in the UI's job on
+every run of the Linux set and of every check, under the Claude Code version `.github/workflows/ci.yml` pins, its
+linux-x64 binary downloaded from the vendor's release host and checked against that version's manifest, with no install
+script run, and a failing test fails the run; it does not run the validation.
 
 ## The decide strip
 

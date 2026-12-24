@@ -370,23 +370,18 @@ public class SkillSequenceTests
         Assert.Equal(body, command.Body);
     }
 
-    /// <summary>The printed line with this run's own identifiers in place of the skill's placeholders.</summary>
+    /// <summary>
+    /// The printed line's words with this run's own identifiers in place of the skill's placeholders, and its own paths in
+    /// place of the names the skill prints. They go into the words, never through the splitter, so a path reaches the
+    /// program as it is: a Windows one keeps its backslashes, which a shell, and so the splitter, reads as escapes.
+    /// </summary>
     internal static IReadOnlyList<string> Substituted(
         string line,
         IReadOnlyDictionary<string, string> ids,
         params (string Printed, string Real)[] names)
     {
-        foreach (var (prefix, id) in ids)
-        {
-            line = line.Replace(prefix + Placeholder, id, StringComparison.Ordinal);
-        }
-
-        foreach (var (printed, real) in names)
-        {
-            line = line.Replace(printed, real, StringComparison.Ordinal);
-        }
-
-        Assert.DoesNotContain(Placeholder, line, StringComparison.Ordinal);
-        return ShellWords.Split(line);
+        var words = ShellWords.Split(line, [.. ids.Select(id => (id.Key + Placeholder, id.Value)), .. names]);
+        Assert.DoesNotContain(words, word => word.Contains(Placeholder, StringComparison.Ordinal));
+        return words;
     }
 }

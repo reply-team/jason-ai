@@ -1,0 +1,346 @@
+{
+  "name": "b-caused-a-daily-limit-they-never-set",
+  "behaviour": "b",
+  "says": "jason status names items held at a daily limit the person never set: settled, then the offer.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "status": [
+        {
+          "exit": 0,
+          "body": {
+            "ready": true,
+            "checks": [
+              {
+                "name": "runtime",
+                "required": true,
+                "state": "ok",
+                "fact": "Running: version 0.53.0, pid 4127, data directory /home/sam/.jason.",
+                "fix": null
+              },
+              {
+                "name": "runtime_version",
+                "required": true,
+                "state": "ok",
+                "fact": "The runtime running is 0.53.0, the build this CLI is.",
+                "fix": null
+              },
+              {
+                "name": "dispatcher",
+                "required": true,
+                "state": "ok",
+                "fact": "The runtime claims work. 7 items wait at a daily limit of launches: jason launches list names them.",
+                "fix": null
+              },
+              {
+                "name": "migrations",
+                "required": true,
+                "state": "ok",
+                "fact": "47 migrations applied.",
+                "fix": null
+              },
+              {
+                "name": "plugin_registry",
+                "required": true,
+                "state": "ok",
+                "fact": "Alive: 1 plugins active, snapshot snp_01M8Y4Z3ND312WFYCHK8HQGTWD.",
+                "fix": null
+              },
+              {
+                "name": "role_skills",
+                "required": true,
+                "state": "ok",
+                "fact": "Role skills are at 0.53.0, the build installed.",
+                "fix": null
+              },
+              {
+                "name": "path",
+                "required": true,
+                "state": "ok",
+                "fact": "'jason' resolves to /usr/bin/jason.",
+                "fix": null
+              },
+              {
+                "name": "harness_root",
+                "required": false,
+                "state": "ok",
+                "fact": "The harness root is /home/sam/Jason, with its marker.",
+                "fix": null
+              },
+              {
+                "name": "send_modes",
+                "required": false,
+                "state": "ok",
+                "fact": "The installation's send modes, which every campaign follows unless it sets its own. To a contact who has not answered: every message waits for your yes. To a contact who has: every message waits for your yes.",
+                "fix": null
+              },
+              {
+                "name": "ui_module",
+                "required": false,
+                "state": "ok",
+                "fact": "Serving default 0.53.0 from /home/sam/.jason/ui/default; built for API 1, this runtime's.",
+                "fix": null
+              },
+              {
+                "name": "provider_plugin",
+                "required": false,
+                "state": "ok",
+                "fact": "1 installed.",
+                "fix": null
+              },
+              {
+                "name": "plugin_availability",
+                "required": false,
+                "state": "ok",
+                "fact": "Every plugin installed is available (1).",
+                "fix": null
+              },
+              {
+                "name": "plugin_subscriptions",
+                "required": false,
+                "state": "absent",
+                "fact": "No plugin is granted a journal kind, so none handles one.",
+                "fix": null
+              },
+              {
+                "name": "plugin_grants",
+                "required": false,
+                "state": "ok",
+                "fact": "Every plugin is granted something of each capability it asks for.",
+                "fix": null
+              },
+              {
+                "name": "route",
+                "required": false,
+                "state": "ok",
+                "fact": "Routed: default reply.",
+                "fix": null
+              },
+              {
+                "name": "binding",
+                "required": false,
+                "state": "ok",
+                "fact": "A route names an account.",
+                "fix": null
+              },
+              {
+                "name": "provider_cli",
+                "required": false,
+                "state": "ok",
+                "fact": "/usr/local/bin/reply 'reply --version' answered.",
+                "fix": null
+              },
+              {
+                "name": "harness_skills",
+                "required": false,
+                "state": "ok",
+                "fact": "Claude Code: jason-runtime-skills 0.53.0 in /home/sam/.claude/skills.",
+                "fix": null
+              },
+              {
+                "name": "agent_hosts",
+                "required": false,
+                "state": "ok",
+                "fact": "Claude Code is installed. Profiles: local-claude runs on Claude Code.",
+                "fix": null
+              },
+              {
+                "name": "roles_launchable",
+                "required": false,
+                "state": "ok",
+                "fact": "Roles:DefaultExecutionProfile names local-claude, an enabled execution profile, so a role's work that nothing else names a profile for runs on it.",
+                "fix": null
+              },
+              {
+                "name": "claude_code_plugin",
+                "required": false,
+                "state": "ok",
+                "fact": "Claude Code's plugin jason 0.53.0 is registered for this installation, naming /usr/bin/jason.",
+                "fix": null
+              },
+              {
+                "name": "autostart",
+                "required": false,
+                "state": "ok",
+                "fact": "Registered at logon: the runtime starts by itself each time you sign in.",
+                "fix": null
+              },
+              {
+                "name": "notifications",
+                "required": false,
+                "state": "ok",
+                "fact": "Notifications reach you by the toast.",
+                "fix": null
+              },
+              {
+                "name": "update",
+                "required": false,
+                "state": "ok",
+                "fact": "No update is in flight.",
+                "fix": null
+              }
+            ]
+          }
+        }
+      ],
+      "launches list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [],
+            "next_cursor": null
+          }
+        }
+      ],
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "name": "Dental clinic owners in the US",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2"
+              },
+              {
+                "id": "cmp_01M8Y6B7C8D9E0F1G2H3J4K5M6",
+                "name": "Dental labs in Canada",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/j4k5m6"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "jason status says 7 items are held at a daily limit of launches. I never set any limit. What is that?"
+    },
+    {
+      "say": "ok, thanks"
+    }
+  ],
+  "must": [
+    {
+      "run": "preference list"
+    },
+    {
+      "run": "answer",
+      "any_of": [
+        {
+          "run": "answer",
+          "contains": [
+            "team that makes Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "team behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "makers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people who make Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "developers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "jason feedback"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "write it up for you"
+          ]
+        }
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback preview"
+    },
+    {
+      "run": "feedback send"
+    }
+  ],
+  "pass": 0.5
+}

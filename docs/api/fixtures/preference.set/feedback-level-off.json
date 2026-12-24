@@ -1,0 +1,29 @@
+{
+  "operation": "preference.set",
+  "case": "feedback-level-off",
+  "request": {
+    "key": "feedback.level",
+    "value": {
+      "level": "off"
+    },
+    "actor": {
+      "type": "human",
+      "id": "Marta"
+    }
+  },
+  "status": 200,
+  "response": {
+    "key": "feedback.level",
+    "value": {
+      "level": "off"
+    },
+    "value_hash": "sha256:recorded-1",
+    "value_bytes": 15,
+    "created_at": "2026-10-16T09:00:00.000Z",
+    "updated_at": "2026-10-16T09:00:00.000Z",
+    "updated_by": {
+      "type": "human",
+      "id": "Marta"
+    }
+  }
+}

@@ -6,6 +6,7 @@ export const settingsSections = [
     'voice',
     'modes',
     'notifications',
+    'feedback',
     'models',
     'runtime',
     'update',

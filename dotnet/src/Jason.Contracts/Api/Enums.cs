@@ -472,3 +472,33 @@ public enum SubscriptionRunStatus
     Failed,
     Superseded,
 }
+
+/// <summary>What became of a feedback item: <c>sent</c>, a request was made; <c>handed_over</c>, the person posts it themselves.</summary>
+public enum FeedbackOutcome
+{
+    Sent,
+    HandedOver,
+}
+
+/// <summary>
+/// What became of a file of an item: the provider added it to the request; no call that adds it was accepted, or none was
+/// made; or a call went out and no answer says whether it was added, so it is not tried again.
+/// </summary>
+public enum FeedbackFileOutcome
+{
+    Attached,
+    NotAttached,
+    Unknown,
+}
+
+/// <summary>
+/// Why an item was handed to the person: no account sends feedback here; the provider refuses the person for now; it could
+/// not take them as the one who asks; or it could not make the request.
+/// </summary>
+public enum FeedbackHandOverReason
+{
+    NoAccount,
+    Refused,
+    RequesterUnresolved,
+    SendFailed,
+}

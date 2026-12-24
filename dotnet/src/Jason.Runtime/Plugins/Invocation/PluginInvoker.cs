@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Events;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Ids;
 using Jason.Contracts.Json;
 using Jason.Contracts.Notifications;
@@ -191,7 +192,8 @@ public sealed partial class PluginInvoker(
 
     /// <summary>
     /// Why this plugin may not answer this request, or null where it may. A provider performs canonical operations it
-    /// implements and, where it declares the events contract, reads its accounts' events; a notification plugin performs
+    /// implements, where it declares the events contract reads its accounts' events, and where it declares the feedback
+    /// contract sends a person's feedback; a notification plugin performs
     /// the delivery contract, in a version it declares; and a plugin of any kind takes a line of a journal kind it was
     /// granted a subscription to, the kind being the operation word.
     /// </summary>
@@ -224,6 +226,23 @@ public sealed partial class PluginInvoker(
                 : (ProtocolCodes.PluginOperationUnsupported, $"The plugin '{request.PluginId}' declares no version of the events contract this build speaks.");
         }
 
+        if (request.Purpose == InvocationPurpose.Feedback)
+        {
+            if (!FeedbackCatalog.Knows(request.Operation))
+            {
+                return (ProtocolCodes.PluginOperationUnsupported, $"'{request.Operation}' is not a feedback contract this build publishes.");
+            }
+
+            if (plugin.Manifest.Kind != PluginKind.Provider)
+            {
+                return (ProtocolCodes.PluginKindNotInvocable, $"A plugin of kind '{kind}' is not invoked for a person's feedback.");
+            }
+
+            return plugin.Manifest.SendsFeedback
+                ? null
+                : (ProtocolCodes.PluginOperationUnsupported, $"The plugin '{request.PluginId}' declares no version of the feedback contract this build speaks.");
+        }
+
         if (request.Purpose == InvocationPurpose.Delivery)
         {
             if (!DeliveryCatalog.Knows(request.Operation))
@@ -253,13 +272,14 @@ public sealed partial class PluginInvoker(
 
     /// <summary>
     /// The contract version an envelope and its provenance carry: the operation contract's, the delivery contract's, the
-    /// events contract's or the subscription contract's.
+    /// events contract's, the subscription contract's or the feedback contract's.
     /// </summary>
     private static int ContractVersion(InvocationPurpose purpose) => purpose switch
     {
         InvocationPurpose.Delivery => DeliveryContract.CurrentVersion,
         InvocationPurpose.Events => EventsContract.CurrentVersion,
         InvocationPurpose.Subscription => SubscriptionContract.CurrentVersion,
+        InvocationPurpose.Feedback => FeedbackContract.CurrentVersion,
         _ => PluginProtocol.OperationContractVersion,
     };
 

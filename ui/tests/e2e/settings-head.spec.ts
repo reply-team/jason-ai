@@ -24,7 +24,8 @@ for (const width of [2000, 800]) {
         );
         const settings = page.locator('.harness .settings');
         await expect(settings.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-        await expect(settings.getByRole('button', { name: 'Back' })).toBeVisible();
+        // Exact: a name is otherwise matched as part of a longer one, and Settings' list holds "Feedback".
+        await expect(settings.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         const lines = await settings.evaluate((root) => {
             const words = (element: Element) => {

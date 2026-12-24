@@ -77,6 +77,31 @@ public sealed record RouteSnapshot(
             RouteSet.Empty,
             new Dictionary<string, RouteSet>(StringComparer.Ordinal));
     }
+
+    /// <summary>
+    /// Every route of the snapshot: the global default, operation overrides and channel routes, then each campaign's, in a
+    /// fixed order. A channel route binds an account like any other, so it is walked too.
+    /// </summary>
+    public IEnumerable<Route> EveryRoute()
+    {
+        foreach (var set in new[] { Global }.Concat(Campaigns.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Value)))
+        {
+            if (set.Default is { } fallback)
+            {
+                yield return fallback;
+            }
+
+            foreach (var (_, route) in set.Operations.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+            {
+                yield return route;
+            }
+
+            foreach (var (_, _, route) in set.ChannelRoutes)
+            {
+                yield return route;
+            }
+        }
+    }
 }
 
 /// <summary>The route that won, and the level it won at.</summary>

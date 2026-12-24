@@ -49,7 +49,7 @@ public static class EventAccounts
         ArgumentNullException.ThrowIfNull(plugins);
         var bound = new List<BoundAccount>();
         var seen = new HashSet<(string, string)>();
-        foreach (var route in Named(routes))
+        foreach (var route in routes.EveryRoute())
         {
             if (plugins.Find(route.PluginId) is not { Status: PluginStatus.Valid } plugin || !plugin.Manifest.ReadsEvents)
             {
@@ -64,32 +64,6 @@ public static class EventAccounts
         }
 
         return bound;
-    }
-
-    /// <summary>
-    /// Every route of the snapshot: the global default, operation overrides and channel routes, then each campaign's, in a
-    /// fixed order. A channel route binds an account like any other, and a reply to a send that went out on it reaches a
-    /// campaign only through the events of that account, so it is walked too.
-    /// </summary>
-    private static IEnumerable<Route> Named(RouteSnapshot routes)
-    {
-        foreach (var set in new[] { routes.Global }.Concat(routes.Campaigns.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Value)))
-        {
-            if (set.Default is { } fallback)
-            {
-                yield return fallback;
-            }
-
-            foreach (var (_, route) in set.Operations.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-            {
-                yield return route;
-            }
-
-            foreach (var (_, _, route) in set.ChannelRoutes)
-            {
-                yield return route;
-            }
-        }
     }
 }
 

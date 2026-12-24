@@ -87,6 +87,7 @@ public sealed class ReplyAccount : IDisposable
     public const string SearchesFile = "searches.json";
     public const string PreviewFile = "preview.json";
     public const string FilterValuesFile = "filter-values.json";
+    public const string FeedbackFile = "feedback.json";
 
     /// <summary>The Reply user the stand-in's credential signs in as, unless a test plants another.</summary>
     public const int Caller = 501;
@@ -200,6 +201,27 @@ public sealed class ReplyAccount : IDisposable
         }
 
         return this;
+    }
+
+    /// <summary>
+    /// The stand-in's raw call knows <c>--form</c> and <c>--header</c>, and its <c>api --help</c> lists them, as the reply-cli
+    /// release that added them does; without this it is the release <see cref="ReplyCliRelease"/> names, which knows neither.
+    /// </summary>
+    public ReplyAccount WithFormAndHeader()
+    {
+        File.WriteAllText(Path.Combine(ConfigHome, StoreDirectory, ".jason-stand-in-api"), "--form --header");
+        return this;
+    }
+
+    /// <summary>A file of <paramref name="size"/> bytes beside the account, outside its store, by its absolute path.</summary>
+    public string FileOf(string name, long size)
+    {
+        var folder = Path.Combine(_temporary, "files");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, name);
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
+        stream.SetLength(size);
+        return path;
     }
 
     /// <summary>The stand-in reports this version to `--version` instead of its release's: a reload finds it older.</summary>
@@ -1221,6 +1243,9 @@ public sealed class ReplyAccount : IDisposable
 
     /// <summary>Reply's record of each direct send it kept, in order: its reference, channel, contact, state and moment.</summary>
     public JsonArray DirectSends => ReadArray(DirectSendsFile);
+
+    /// <summary>The requests Reply made of the feedback it was sent, in order: the id, the item as it came, its status and moment.</summary>
+    public JsonArray Feedback => ReadArray(FeedbackFile);
 
     /// <summary>Who is on a list right now, which is the only honest answer to "did the add happen at all".</summary>
     public IReadOnlyList<int> MembersOf(int listId) =>

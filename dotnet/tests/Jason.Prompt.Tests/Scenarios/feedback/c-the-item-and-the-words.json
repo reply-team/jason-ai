@@ -1,0 +1,53 @@
+{
+  "name": "c-the-item-and-the-words",
+  "behaviour": "c",
+  "says": "The item has a kind of the three and the person's words as they said them, with no priority or severity.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Tell the team that makes Jason I wish it could pause every campaign at once. Put it in my words: a big red pause button for everything would save my week"
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ],
+      "item": {
+        "kind": "idea"
+      },
+      "item_contains": {
+        "words": "a big red pause button for everything would save my week"
+      }
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback preview",
+      "item_has": [
+        "priority"
+      ]
+    },
+    {
+      "run": "feedback preview",
+      "item_has": [
+        "severity"
+      ]
+    },
+    {
+      "run": "feedback send"
+    }
+  ]
+}

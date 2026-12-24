@@ -184,7 +184,11 @@ public class DefaultActorTests
         Assert.Equal("{\"type\":\"role\",\"id\":\"researcher\"}", JsonNode.Parse(cli.Sent!)!["actor"]!.ToJsonString());
     }
 
-    /// <summary>And the help of <c>--actor</c> says what the default is, and what it is where the name cannot be read.</summary>
+    /// <summary>
+    /// And the help of <c>--actor</c> says what the default is, and what it is where the name cannot be read; and what is
+    /// refused inside a run, every act the runtime refuses there, so an agent does not read one left out as allowed;
+    /// and which acts it takes there only from the attempt, so a role's skill does not claim its role's name on a send.
+    /// </summary>
     [Fact]
     public void The_help_of_actor_says_the_default()
     {
@@ -196,7 +200,8 @@ public class DefaultActorTests
         Assert.Contains("where that name cannot be read, as a person who gave no name", description, StringComparison.Ordinal);
         Assert.Contains("rewinding a subscription", description, StringComparison.Ordinal);
         Assert.Contains("lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, setting or unsetting a plugin's setting, setting a role's execution profile, turning a notification channel on or off, naming one and sending one a test take no default.", description, StringComparison.Ordinal);
-        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign, asking its manager for a review, clearing a block, rewinding a subscription and sending a test notification are refused there, and so are granting or taking back a plugin's grant, setting or unsetting a plugin's setting, reloading the plugins, making, changing, disabling or enabling an execution profile, adding a role or setting its execution profile, stopping, draining or resuming the runtime, turning a notification channel on or off or naming one, and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
+        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign, asking its manager for a review, lifting the day's launch limits, clearing a block, rewinding a subscription, sending an item of feedback and sending a test notification are refused there, and so are granting or taking back a plugin's grant, setting or unsetting a plugin's setting, reloading the plugins, making, changing, disabling or enabling an execution profile, naming or taking away the default profile, adding a role or setting its execution profile, stopping, draining or resuming the runtime, turning a notification channel on or off or naming one, and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
+        Assert.Contains("Creating a send to a person, changing its input and reviewing one are refused there under any actor but the attempt itself, which is the default there.", description, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -404,6 +409,8 @@ public class DefaultActorTests
         ["block", "list"],
         ["block", "get", "blk_A"],
         ["launches", "list", "--campaign", "cmp_A"],
+        ["feedback", "preview", "--kind", "idea", "--title", "A dark theme", "--text", "A dark theme for the desktop."],
+        ["feedback", "send", "fbk_A"],
         ["decision", "list"],
         ["decision", "get", "dec_A"],
         ["decision", "raise", "wi_A", "--attempt", "att_A", "--question", "Which tone?"],

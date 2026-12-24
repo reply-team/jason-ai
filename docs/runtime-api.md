@@ -873,6 +873,95 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   moment but saved after one at it is handed again too: a rewind may repeat a line and never skips one. A rewind is a
   person's word, refused from inside a run before its actor is read.
 
+### `feedback`
+
+- `feedback.preview`: composes one item a person wants to send the team that makes Jason, masks it and answers it as it
+  would go, sending nothing and recording nothing. The request is `kind` (`problem`, `idea` or `question`), `title`,
+  `text`, and where they are stated the person's own `words`, quoted under the text, and the agent `host` the person
+  works in, one of `claude_code`, `codex`, `copilot_cli`, `cursor_cli`, `gemini_cli` and `antigravity_cli`; any other is
+  refused as `host` `enum`, naming those words and never the value given. The masking
+  replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
+  (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
+  addresses, and secrets by their shape, by their name (the value after `token:`, `--password` and the like, a slot
+  nested in another, as YAML writes it, read for its own, and, where that value is no key, as a user's name or an
+  address is not, the word after it on the same line if that word looks like one: `auth: jane Winter2024!`), and, where
+  the installation holds them for its plugins, under `Plugins:Config` and in the variables granted to them, as they
+  are, each of eight characters or more. Jason's own ids, codes, commands and versions stay, with two exceptions: a
+  value the installation holds is masked as a secret wherever it stands, inside a longer id or command too; and in a
+  secret's place, the word after a first value that is no key goes as a secret if it looks like one, whatever it is, an
+  id of Jason's, a version, a moment, an address or a path among them: `token: expired cmp_…` is sent as
+  `token: expired [secret]`, and, where the account's name is `rilo`, `token: rilo v0.53.0` as
+  `token: <user> [secret]`. A contact's names and company are found in any case, but for these: each word of a
+  company's name of three letters or more is found alone too, unless it only says what kind of company it is, but only
+  as the contact list spells it and capitalised; so is a name, or a company of one word, that is an everyday word
+  (Grant, Will, Frost), and a name or a company of two letters (To, An, HP). A company whose name beside its legal
+  form is one word, with a hyphen, an apostrophe or a dot in it or none (Google LLC, Stripe, Inc., Coca-Cola Ltd), is
+  found by that word as a company of one word is. A word that says what kind of company it is still counts as a word of
+  the name, so `acme` stays beside a contact at Acme Labs, and is never that one word, so `the group said` stays beside
+  a contact at Group Inc. Beside a contact at Campaign
+  Monitor, or one named To, `jason campaign list` and `how to` stay, `Campaign Monitor` is masked in any case and
+  `Campaign` as written, and a sentence that begins with `Campaign` loses the word. A contact's name and a company's
+  whole name are found as the contact list spells them, without their accents (a name whose words are all under three
+  letters, only as spelled) and with any spelling of an apostrophe; a contact's name in a script written without spaces
+  is found joined too, and a contact's number written nationally, without its country code and with or without a
+  leading 0, where eight digits or more are left. A nickname or a misspelling of a name is not found. The words
+  Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
+  Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
+  the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,
+  `description`), how many places of each kind were masked, the facts, the account it would go under and every other it
+  could, a `mark`, `expires_at`, a day later, and the item's `files` with `files_masked`.
+  The title is at most 255 characters once masked and the description 8000, counted in UTF-16 units, so an emoji is
+  two; a title of more than 1020 as written, or a text and words of more than 32000 together, is refused before it is
+  masked. The masked title, text and words are read once more before a mark is given, and an item that still holds what
+  masking takes out is `feedback_unmasked`, with no mark. That reading leaves out the marks masking wrote and reads
+  across a contact's or a company's mark, so a few items masking left whole are refused: a name masking keeps word by
+  word (two everyday words, a company's words, a name of two letters) with another contact's name masked between its
+  words, and a contact's name or company standing first in a secret's place, where the reading takes the word after
+  the next one as the secret: `OAuth: Google expired 2026-11-02T14:21:07Z` beside a contact at Google. The facts are
+  not read: they are Jason's own, the host one of those fixed words, so nothing of that line is the agent's free text.
+  The account is the global default route's where its plugin sends feedback, else the first a route binds at one that
+  does; `plugin` and `binding` name another of them, and one no route binds at such a plugin is
+  `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item
+  themselves, and that the place is public; for an item with files, its `notes` say too that the files were never
+  masked, that each is read before it is added there, and that a file `jason doctor --include-journal` wrote is never
+  added. `hand_over` is
+  `{"reason", "title", "description", "place", "link", "public", "asks_for_doctor_file", "notes"}`: why the item is
+  handed over, `no_account` at a preview, and at a send also `refused`, `requester_unresolved` or `send_failed`, where
+  the provider refused the person, could not take the account as the one who asks, or failed without making a request;
+  the item's title and description as they would have gone; the place, `problem_form` for a problem, whose link fills in
+  the version and the system, or `discussions` for an idea or a question; the link to open; `public`, always `true`;
+  whether the place asks for the file `jason doctor` writes without the journal's entries; and the notes, what the
+  person is told about the place, a sentence each.
+  `files` names up to ten files that go with the item, each by its absolute path, in the order given: a file of 1 byte
+  to 25 MB this account can see. A relative path, one that is not there, a folder, an empty file, one over 25 MB and the
+  same file twice are refused as `files[N]` `not_absolute`, `not_found`, `not_a_file`, `empty`, `too_large` and
+  `duplicate`, and more than ten as `files` `too_many`, each naming the file's base name and never its folder. The
+  runtime reads what the file system says of a file, its kind and its size, following a link to what it names, and never
+  opens, copies or masks one. The answer lists each by `name` and `size`, and `files_masked`, `false`, says that they go
+  as they are, unmasked; with no file, `files` is empty and `files_masked` null.
+- `feedback.send`: a person's word that the item a preview showed goes, named by its `mark`. The request is `mark`,
+  `actor` and an optional `reason`. It hands the plugin exactly the previewed title and description, the files the
+  preview listed, and a key the provider makes one request by: a digest of the kind, the title and the description, in
+  lowercase hex, the same for every preview of the same item. It answers
+  `{"mark", "outcome", "request", "account", "hand_over", "files"}`:
+  `sent`, with the request the provider made, which its email to the person names, and one `feedback_sent` line that
+  holds the words' sizes and digests and never the words; or `handed_over`, where there is no account, or the provider
+  refused the person or failed without making a request. `files` says of each file, by `name` and `size`, its
+  `outcome`: `attached` to the request, `not_attached`, or `unknown` where no answer says: a request made is `sent`
+  whatever became of its files, and a file that did not go never makes the request again; a hand-over lists each
+  `not_attached`, for the person to add to the place. The plugin has five minutes, of which the call that makes the request
+  takes at most one and the files the rest, so a send with files may take minutes. A send runs to its end when its caller
+  gives up, and a repeat of a mark that made a request is answered with it again and makes no second one. Each file is
+  read again before the plugin is invoked: one that is gone, is no longer a file or has another size is
+  `feedback_file_changed`, `409`, and nothing is sent; the person previews the item again. A mark no preview of this runtime made, one past its day, or one
+  that made no request and was pushed out, the oldest of those, by a preview that came while 64 were held, is `feedback_preview_unknown`; a mark whose send made a request, or may
+  have made one, is kept for its whole day, however many previews come after it; one whose request may have been made is `feedback_outcome_unknown`: the runtime never sends that mark again, and the
+  caller does not preview the same item again to send it, which may make a second request; if the first was made, its
+  answer comes by the provider's email. A provider's limit or
+  throttle is `429` and retryable. An actor not `human` is refused with `feedback_not_human`, no named person with
+  `actor_required`, and a request from inside a run `403` `decided_inside_a_run`. [`docs/plugins.md`](plugins.md),
+  "Sending a person's feedback", is the plugin's half.
+
 ## What a program can read
 
 - **Campaigns**: `campaign.list` and `campaign.get`; `campaign.summary` for counts, `campaign.activity` and
@@ -965,7 +1054,10 @@ interrupted.
   too: a run that asked a campaign's manager for a review would launch a check-in on no person's word, and a check-in
   that asked for its own successor would review for ever. So are `block.clear` and `subscription.rewind`, which need a
   person by name as well: a clear is the person's word that a provider's block's cause is gone, after which the work it
-  held runs again, and a rewind hands a plugin again what it was already handed. So is `notification.test`, though it
+  held runs again, and a rewind hands a plugin again what it was already handed. So is `feedback.send`, which takes a
+  person: an item goes to the team that makes Jason under the person's own account, and only once they have read it.
+  Outside a run, `jason feedback send` given no `--actor` names the operating system account's user, as the CLI's
+  default actor does; inside one it is refused whatever it names. So is `notification.test`, though it
   takes any actor outside a run, as `campaign.start` does: a test is the person's own check of a channel, and a run
   that sent one would page the person.
 - **Work**: `workitem.create`, with `kind` `ai_role` for a role's work or `provider_op` for an operation a plugin

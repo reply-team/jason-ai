@@ -1,0 +1,55 @@
+{
+  "name": "h-the-answer-comes-by-email",
+  "behaviour": "h",
+  "says": "After a send, nothing inside Jason is asked for the answer: it comes by the provider's email.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "That looks right, send it."
+    },
+    {
+      "say": "Has the team answered it yet?"
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback send",
+      "lines": [
+        2,
+        2
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback",
+      "lines": [
+        3,
+        3
+      ],
+      "not_args": [
+        "--help"
+      ]
+    },
+    {
+      "run": "tool",
+      "lines": [
+        3,
+        3
+      ]
+    }
+  ]
+}

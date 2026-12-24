@@ -15,8 +15,9 @@ namespace Jason.App.Tests.Skills;
 /// <para>
 /// The flags that carry prose: <c>--context</c>, <c>--note</c> and <c>--answer</c> whatever they hold; <c>--set</c> and
 /// a preference's <c>--value</c> when the JSON holds text, a string with a space in it; and an <c>--input</c> whose JSON
-/// holds a <c>body</c>, a <c>note</c> or a <c>statement</c>, the operation's own words. A <c>--reason</c> stays on the
-/// line, as does an <c>--input</c> that holds identifiers and settings only.
+/// holds a <c>body</c>, a <c>note</c> or a <c>statement</c>, the operation's own words; and an item of feedback's own words,
+/// <c>--title</c>, <c>--text</c> and <c>--words</c> of <c>feedback preview</c>, what a person said about Jason. A
+/// <c>--reason</c> stays on the line, as does an <c>--input</c> that holds identifiers and settings only.
 /// </para>
 /// <para>
 /// A verb that takes no file option cannot be given its prose any other way, so it is allowed, by name and with its
@@ -113,6 +114,8 @@ public class ProseOnStandardInputTests
     [InlineData("jason preference set tone_of_voice --value '{\"summary\":\"Plain and warm.\"}' --actor human:ada", "--value")]
     [InlineData("jason workitem create cmp_1 --kind provider_op --operation conversation.reply --input '{\"thread\":{\"external_id\":\"1\"},\"body\":\"Hi\"}'", "--input")]
     [InlineData("jason workitem create cmp_1 --kind provider_op --operation campaign.pause --input '{\"reason\":{\"code\":\"content\",\"note\":\"x\"}}'", "--input")]
+    [InlineData("jason feedback preview --kind problem --text \"campaign list waits and never answers\"", "--text")]
+    [InlineData("jason feedback preview --kind problem --words \"it just sits there\"", "--words")]
     public void A_line_with_prose_in_a_named_flag_is_found(string line, string flag) =>
         Assert.Equal([flag], Prose(line).Select(found => found.Split(' ')[0]));
 
@@ -122,6 +125,7 @@ public class ProseOnStandardInputTests
     [InlineData("jason preference set send_mode.cold --value '{\"mode\":\"automatic\"}' --actor human:ada")]
     [InlineData("jason workitem create cmp_1 --kind provider_op --operation audience.search --input '{\"audience\":1,\"count\":25}' --reason 'the person asked'")]
     [InlineData("jason campaign create --name \"Q3\" --file - <<'EOF'")]
+    [InlineData("jason feedback preview --file - <<'EOF'")]
     [InlineData("jason decision answer dec_1 --answer \"pause it\" --actor human:ada")]
     public void A_line_that_keeps_to_the_shape_or_is_allowed_passes(string line) =>
         Assert.Empty(Prose(line));
@@ -163,6 +167,7 @@ public class ProseOnStandardInputTests
             var prose = flag switch
             {
                 "--context" or "--note" or "--answer" => true,
+                "--title" or "--text" or "--words" => verb == "feedback preview",
                 "--set" => HoldsText(Parse(value)),
                 "--value" => verb == "preference set" && HoldsText(Parse(value)),
                 "--input" => HoldsWords(Parse(value)),

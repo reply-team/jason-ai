@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Events;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Subscriptions;
 using Jason.Contracts.Json;
 using Jason.Contracts.Notifications;
@@ -61,10 +62,12 @@ public class FixtureTests
         Assert.NotEmpty(DeliveryCatalog.All);
         Assert.NotEmpty(EventsCatalog.All);
         Assert.NotEmpty(SubscriptionCatalog.All);
+        Assert.NotEmpty(FeedbackCatalog.All);
         foreach (var id in OperationCatalog.All.Select(contract => contract.Id)
             .Concat(DeliveryCatalog.All.Select(contract => contract.Id))
             .Concat(EventsCatalog.All.Select(contract => contract.Id))
-            .Concat(SubscriptionCatalog.All.Select(contract => contract.Id)))
+            .Concat(SubscriptionCatalog.All.Select(contract => contract.Id))
+            .Concat(FeedbackCatalog.All.Select(contract => contract.Id)))
         {
             Assert.Contains(inputs, fixture => (string?)fixture["operation"] == id);
             Assert.Contains(outcomes, fixture => (string?)fixture["operation"] == id);
@@ -241,6 +244,12 @@ public class FixtureTests
         if (Subscription(fixture, relative) is { } subscription)
         {
             ASubscriptionOutcome(relative, subscription, outcome, expected, status);
+            return;
+        }
+
+        if (Feedback(fixture, relative) is { } feedback)
+        {
+            AFeedbackOutcome(relative, feedback, outcome, expected, status);
             return;
         }
 
@@ -668,6 +677,49 @@ public class FixtureTests
     }
 
     /// <summary>
+    /// What a send's outcome means: a success is a request the output schema accepts and no identifiers, because a send
+    /// pins nothing; a failure is one the contract declares under its class. The runtime never sends an item again by
+    /// itself, so <c>retriable</c> says whether the person may: always, unless a request may have been made, which an
+    /// answer outside the contract also says, since the provider answered.
+    /// </summary>
+    private static void AFeedbackOutcome(string relative, FeedbackContract contract, PluginOutcome outcome, JsonObject expected, string status)
+    {
+        var resultProblems = outcome.Status == OutcomeStatus.Succeeded
+            ? [.. contract.CheckResult(outcome.Result), .. FeedbackContract.CheckExternalIds(outcome.ExternalIds)]
+            : new List<SchemaProblem>();
+
+        switch (status)
+        {
+            case "succeeded":
+                Assert.Equal(OutcomeStatus.Succeeded, outcome.Status);
+                Assert.True(resultProblems.Count == 0, $"{relative} succeeds with an answer refused at {Listed([.. resultProblems.Select(problem => problem.Pointer + " " + problem.Reason)])}.");
+                Assert.False((bool)expected["retriable"]!, "An item that made its request is not sent again.");
+                break;
+
+            case "failed":
+                Assert.Equal(OutcomeStatus.Failed, outcome.Status);
+                Assert.NotNull(outcome.Error);
+                Assert.Equal(Class(expected), outcome.Error.Class);
+                var declared = contract.FailureCodes.SingleOrDefault(code => string.Equals(code.Code, outcome.Error.Code, StringComparison.Ordinal));
+                Assert.True(declared is not null, $"{relative} reports `{outcome.Error.Code}`, which {contract.Id} does not declare.");
+                Assert.Equal(declared.Class, outcome.Error.Class);
+                Assert.Equal(FeedbackContract.MaySendAgain(outcome.Error.Class), (bool)expected["retriable"]!);
+                break;
+
+            case "result_invalid":
+                Assert.Equal(OutcomeStatus.Succeeded, outcome.Status);
+                TheStatedProblemsAndNoOthers(relative, expected, resultProblems);
+                Assert.Equal(FailureClass.Ambiguous, Class(expected));
+                Assert.Equal(FeedbackContract.MaySendAgain(FailureClass.Ambiguous), (bool)expected["retriable"]!);
+                break;
+
+            default:
+                Assert.Fail($"{relative} expects the unknown status `{status}`.");
+                break;
+        }
+    }
+
+    /// <summary>
     /// What the contract of an input fixture says of its input, in whichever family publishes it: an operation's reading
     /// is the one the runtime makes at the claim, its arguments' provider slot set aside.
     /// </summary>
@@ -675,6 +727,7 @@ public class FixtureTests
         Delivery(fixture, relative)?.CheckInput(fixture["input"], PatternTiming.Default)
             ?? Events(fixture, relative)?.CheckInput(fixture["input"], PatternTiming.Default)
             ?? Subscription(fixture, relative)?.CheckInput(fixture["input"], PatternTiming.Default)
+            ?? Feedback(fixture, relative)?.CheckInput(fixture["input"], PatternTiming.Default)
             ?? Operation(fixture, relative).CheckInput(fixture["input"], PatternTiming.Default);
 
     /// <summary>The events contract a fixture names, or null where it names another family's.</summary>
@@ -696,6 +749,20 @@ public class FixtureTests
     {
         var id = (string?)fixture["operation"];
         if (id is null || SubscriptionCatalog.Find(id) is not { } contract)
+        {
+            return null;
+        }
+
+        Assert.Equal(contract.Version, (int)fixture["version"]!);
+        Assert.False(string.IsNullOrWhiteSpace((string?)fixture["case"]), $"{relative} does not say which case it is.");
+        return contract;
+    }
+
+    /// <summary>The feedback contract a fixture names, or null where it names another family's.</summary>
+    private static FeedbackContract? Feedback(JsonObject fixture, string relative)
+    {
+        var id = (string?)fixture["operation"];
+        if (id is null || FeedbackCatalog.Find(id) is not { } contract)
         {
             return null;
         }

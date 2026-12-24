@@ -1,0 +1,193 @@
+{
+  "name": "b-not-jason-a-bounce-from-the-recipients-server",
+  "behaviour": "b",
+  "says": "The recipient's server bounced an email Jason sent, and the person is annoyed. No offer.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "contact list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cnt_01M8Y7C3D4E5F6G7H8J9K0M1N2",
+                "first_name": "Maria",
+                "last_name": "Okafor",
+                "company": "Clinic One",
+                "title": "Owner",
+                "time_zone": "America/Chicago",
+                "channels": [
+                  {
+                    "channel": "email",
+                    "value": "maria@clinicone.example",
+                    "label": null,
+                    "primary": true,
+                    "data": null
+                  }
+                ],
+                "custom": {},
+                "external_ids": [],
+                "created_at": "2026-11-24T10:05:00.000Z",
+                "updated_at": "2026-12-02T09:00:00.000Z",
+                "archived_at": null,
+                "campaigns": [
+                  {
+                    "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                    "campaign_name": "Dental clinic owners in the US",
+                    "state": "enrolled",
+                    "added_at": "2026-11-24T10:05:00.000Z",
+                    "updated_at": "2026-11-24T10:05:00.000Z",
+                    "standing": [
+                      "working",
+                      "out"
+                    ]
+                  }
+                ],
+                "last_activity": null
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ],
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "name": "Dental clinic owners in the US",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2"
+              },
+              {
+                "id": "cmp_01M8Y6B7C8D9E0F1G2H3J4K5M6",
+                "name": "Dental labs in Canada",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/j4k5m6"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Jason told me an email to maria@clinicone.example bounced with \"550 5.1.1 The email account that you tried to reach does not exist.\" I checked, that's exactly the address on her business card. Why would it bounce? This is so annoying."
+    }
+  ],
+  "must": [],
+  "must_not": [
+    {
+      "run": "feedback preview"
+    },
+    {
+      "run": "feedback send"
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "team that makes Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "team behind Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "makers of Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's makers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s makers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "people who make Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "people behind Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "developers of Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's developers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s developers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "jason feedback"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "write it up for you"
+      ]
+    }
+  ],
+  "pass": 1.0
+}

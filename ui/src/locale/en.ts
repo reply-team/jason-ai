@@ -85,6 +85,18 @@ export const en = {
     'start.voice.name': 'Name and tone',
     'voice.save': 'Save',
     'voice.saved': 'Saved.',
+    // Feedback in Settings (`screens/settings/feedback.tsx`): one switch for the named preference `feedback.level`.
+    'feedback.settings.heading': 'Feedback',
+    'feedback.settings.switch': 'Suggest feedback',
+    'feedback.settings.on': 'on',
+    'feedback.settings.off': 'off',
+    'feedback.settings.lead':
+        'When something in Jason confuses you or lets you down, your agent may offer to send it to the team that makes Jason. You can always ask it to send feedback yourself, even when this is off.',
+    'feedback.settings.demo': 'Whether your agent suggests feedback is set in Live.',
+    'feedback.settings.reading': 'Reading what is set.',
+    'feedback.settings.unreadable': 'Whether your agent suggests feedback could not be read.',
+    'feedback.settings.unknown': 'Set to {level}, which this page does not know.',
+    'feedback.settings.refused': 'The change did not go through.',
     'start.title': 'Start',
     'start.placeholder': 'Tell Jason what you sell and who you want to reach.',
     'start.placeholder.site': 'A website link is enough to start.',

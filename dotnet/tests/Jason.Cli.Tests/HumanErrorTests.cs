@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -201,10 +202,17 @@ public sealed class HumanErrorTests : IDisposable
         await BothAsync(human => Cli(Respond(HttpStatusCode.Unauthorized, Token), human, "campaign", "list"), ExitCodes.RuntimeUnavailable, Unauthorized, UnauthorizedSaid);
     }
 
-    [Fact]
-    public async Task A_request_the_runtime_took_and_did_not_answer()
+    [Theory]
+    [InlineData("campaign list", "campaign.list", 30, "Asking again starts the work over.")]
+    [InlineData(
+        "feedback send fbk_A", "feedback.send", 330, "The send runs to its end: send the same mark again to read what it made, and never preview the item again to send it.")]
+    public async Task A_request_the_runtime_took_and_did_not_answer(string command, string operation, int seconds, string again)
     {
         _dir.WriteDescriptor(Descriptor);
+        string[] words = command.Split(' ');
+        var said = string.Create(
+            CultureInfo.InvariantCulture,
+            $"The runtime at http://127.0.0.1:5000 took '{operation}' and did not answer within {seconds} seconds, its budget and a margin; it may still be working. {again}");
 
         await BothAsync(
             async human =>
@@ -212,15 +220,15 @@ public sealed class HumanErrorTests : IDisposable
                 var clock = new FixedClock(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
                 var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var output = new StringWriter();
-                var env = new CliEnvironment(output, new StringWriter(), _dir.Paths, new Waiting(asked), Clock: clock);
-                var run = CliApp.RunAsync(human ? ["campaign", "list", "--human"] : ["campaign", "list"], env, Ct);
+                var env = new CliEnvironment(output, new StringWriter(), _dir.Paths, new Waiting(asked), Clock: clock, AccountName: "quillon");
+                var run = CliApp.RunAsync(human ? [.. words, "--human"] : words, env, Ct);
                 await asked.Task.WaitAsync(Ct);
-                clock.Advance(RuntimeClient.Budget("campaign.list") + TimeSpan.FromMinutes(1));
+                clock.Advance(RuntimeClient.Budget(operation) + TimeSpan.FromMinutes(1));
                 return (await run.WaitAsync(Ct), output.ToString());
             },
             ExitCodes.ApiError,
-            "{\"error\":{\"code\":\"request_timed_out\",\"message\":\"The runtime at http://127.0.0.1:5000 took \\u0027campaign.list\\u0027 and did not answer within 30 seconds, its budget and a margin; it may still be working. Asking again starts the work over.\",\"retryable\":false}}",
-            "Refused (request_timed_out): The runtime at http://127.0.0.1:5000 took 'campaign.list' and did not answer within 30 seconds, its budget and a margin; it may still be working. Asking again starts the work over.");
+            "{\"error\":{\"code\":\"request_timed_out\",\"message\":" + System.Text.Json.JsonSerializer.Serialize(said) + ",\"retryable\":false}}",
+            "Refused (request_timed_out): " + said);
     }
 
     // ---- runtime status ----

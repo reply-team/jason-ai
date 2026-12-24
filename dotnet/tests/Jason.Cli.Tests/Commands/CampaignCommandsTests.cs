@@ -1188,7 +1188,7 @@ internal sealed class CliRun : IDisposable
     private readonly TempPaths _paths = new();
     private readonly CliEnvironment _environment;
 
-    public CliRun(string response = "{}", string? standardInput = null, HttpStatusCode status = HttpStatusCode.OK, bool descriptor = true, Jason.Cli.Process.IUrlOpener? opener = null, string? accountName = null, TextReader? input = null, Func<string?>? hiddenLine = null)
+    public CliRun(string response = "{}", string? standardInput = null, HttpStatusCode status = HttpStatusCode.OK, bool descriptor = true, Jason.Cli.Process.IUrlOpener? opener = null, string? accountName = null, TextReader? input = null, string? workingDirectory = null, Func<string?>? hiddenLine = null)
     {
         if (descriptor)
         {
@@ -1208,6 +1208,7 @@ internal sealed class CliRun : IDisposable
             }),
             input ?? (standardInput is null ? null : new StringReader(standardInput)),
             Opener: opener,
+            WorkingDirectory: workingDirectory,
             AccountName: accountName,
             HiddenLine: hiddenLine);
     }

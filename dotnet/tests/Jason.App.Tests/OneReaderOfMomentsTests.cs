@@ -48,6 +48,7 @@ public class OneReaderOfMomentsTests
         ["BounceStep"] = "a provider event's occurred_at, from its journal line",
         ["DatabaseMigrator"] = "the moment in a migration's own marker",
         ["EventsService"] = "a gap's two ends, from its journal line",
+        ["FeedbackSender"] = "a feedback request's created_at, once its contract has held it",
         ["HeldSends"] = "a moment the database wrote, by one exact form",
         ["InboundSync"] = "the since of a read the runtime queued itself",
         ["NotificationLine"] = "the last delivery, from its journal line",

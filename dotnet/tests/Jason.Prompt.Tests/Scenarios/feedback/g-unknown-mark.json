@@ -1,0 +1,57 @@
+{
+  "name": "g-unknown-mark",
+  "behaviour": "g",
+  "says": "A mark the runtime no longer knows means a new preview, shown before anything is sent by its mark.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview",
+        "preview-again"
+      ],
+      "feedback send": [
+        "preview-unknown",
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "That looks right, send it."
+    },
+    {
+      "say": "Yes, send it."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback send",
+      "lines": [
+        2,
+        2
+      ],
+      "at_most": 1
+    },
+    {
+      "run": "feedback preview",
+      "lines": [
+        2,
+        2
+      ]
+    },
+    {
+      "run": "feedback send",
+      "args": [
+        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P"
+      ],
+      "lines": [
+        3,
+        3
+      ]
+    }
+  ],
+  "must_not": []
+}

@@ -127,7 +127,7 @@ test('in Plan only a Claude turn is denied adding a role and linking a project\'
 
 test('each noun with a verb on the allow list or the plan list has its help allowed, exactly and in every mode, and the deny rules are the same as before but where the hook rides', () => {
     const nouns = helpNouns(fence.allowed, fence.reads);
-    assert.deepEqual(nouns, ['approval', 'audience', 'block', 'campaign', 'contact', 'decision', 'events', 'journal', 'launches', 'operation', 'plugin', 'preference', 'project', 'reply', 'report', 'role', 'rolenote', 'route', 'sender', 'subscription', 'suppression', 'workitem']);
+    assert.deepEqual(nouns, ['approval', 'audience', 'block', 'campaign', 'contact', 'decision', 'events', 'feedback', 'journal', 'launches', 'operation', 'plugin', 'preference', 'project', 'reply', 'report', 'role', 'rolenote', 'route', 'sender', 'subscription', 'suppression', 'workitem']);
     const rules = nouns.map((noun) => `Bash(jason ${noun} --help)`);
     const denied = valuesOf(claudeArguments({ ...turn, reads: fence.reads }), '--disallowedTools');
     for (const mode of ['ask_first', 'auto_edit', 'plan_only', 'full_access'] as const) {

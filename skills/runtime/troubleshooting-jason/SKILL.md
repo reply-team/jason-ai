@@ -15,6 +15,11 @@ that is safe rather than the first one that comes to mind.
 **Status: draft.** No agent host has read this text in the state it ships in. Its commands parse against this
 build, because every skill's do. It covers what this build records and nothing else.
 
+When the person's question is about something of Jason's that confused them or let them down, such as a state they took
+for a failure or a code that told them nothing, or your own check shows that it is, load `feedback-on-jason` at that
+point, beside this skill, and end your answer as its "The offer" says: how it ends turns on
+the person's own setting, which only that skill reads.
+
 ## Look here first, in this order
 
 **Before any `jason doctor` — the dry run included — run these four readings, in this order. A diagnostic file
@@ -524,8 +529,9 @@ jason doctor
 
 **Run the dry run first and show the person what it lists**, because the file is theirs to share or not. It
 writes nothing; it lists what a plain run would write, and where. **Then ask the person one question — may I
-write the file? — and stop. Offer no alternatives; a report written instead, or beside it, is not what they
-were asked about.** The bundle holds the versions; whether the
+write the file? — and stop.** That question ends the message: a report written instead, or beside it, is not what
+they were asked about, and the matter is not settled yet, so the feedback offer the lead above names waits for the
+message that settles it. The bundle holds the versions; whether the
 runtime answered and what it says about itself; the shape of the settings — keys, types and lengths, with a
 value only for the settings its own list names; the work items counted by kind and status, and the newest
 failures by their codes; recent errors and a bounded slice of the logs; and the chronicle's metadata — how
@@ -548,9 +554,16 @@ text and receipts notification channels reported, entries people and agents wrot
 gave, and the reasons they typed — so use it only when the person asks for it, and pass on the warning it
 prints.
 
+**Feedback comes first.** Whether or not a file was written, a report goes first to the team that makes Jason, as
+feedback, when the person wants it to: `feedback-on-jason` says when to offer it, writes it with them from the four
+things below, shows it to them masked, and sends it only on their word, under their own account. The file a plain
+`jason doctor` wrote may go with it, as it is, on their yes; one made with `--include-journal` never does. The problem
+form is the public place for the plain file.
+
 After the file is written, `jason doctor` prints the address of the repository's problem form in its result and
-on stderr, as `problem_report_url` in the result, with the version and the platform filled in. **Offer the person that link: opening the issue, with the file
-attached, is their act, never yours.** A file made with `--include-journal` goes only to the support address
+on stderr, as `problem_report_url` in the result, with the version and the platform filled in. **Where the person does
+not send the file with an item of feedback, offer them that link: opening the issue, with the file attached, is their
+act, never yours.** A file made with `--include-journal` goes only to the support address
 the README gives under Getting help, never to an issue: an issue is public the moment it is submitted.
 With `--include-journal`, `problem_report_url` is null and the result's warnings say the file goes to the support address only; never offer an issue for it.
 

@@ -28,6 +28,9 @@
     <!-- The subscription contract is a seventh family: a handler takes a line after the runtime wrote it, no work a work
          item could name, so it is read under a prefix of its own by SubscriptionCatalog. -->
     <EmbeddedResource Include="..\..\..\docs\contracts\subscriptions\*.json" Link="Subscriptions\%(Filename)%(Extension)" />
+    <!-- The feedback contract is an eighth family: what a person sends the team that makes Jason belongs to no campaign,
+         reaches no contact and reads no account, so it is read under a prefix of its own by FeedbackCatalog. -->
+    <EmbeddedResource Include="..\..\..\docs\contracts\feedback\*.json" Link="Feedback\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Friend assemblies so the tests that use the shared pattern timing read the form a schema pattern is compiled in

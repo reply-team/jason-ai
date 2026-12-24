@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Contracts.Events;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
 
@@ -308,19 +309,26 @@ public partial class ReplyErrorTableTests
     }
 
     /// <summary>
-    /// The package runs the command made for each request and never the CLI's raw call, which none of the CLI's own
-    /// guards — the read before a write, the retries, the one answer for an outcome it could not see — would reach. So
-    /// the table that marks every command it runs holds no raw call at all.
+    /// The package runs the command made for each request, and the CLI's raw call, which none of the CLI's own guards — the
+    /// read before a write, the one answer for an outcome it could not see — reach, for the one request no command makes: a
+    /// person's feedback on Jason. So the table marks one raw call, a write, whose lost answer is never made again; and the
+    /// rows read by an answer's status, which only the raw call prints, are that request's alone.
     /// </summary>
     [Fact]
-    public void No_command_the_package_runs_is_the_raw_call()
+    public void The_raw_call_is_one_write_made_for_feedback_alone()
     {
         var raw = ReplyErrorTable.Commands
-            .Select(command => command.Key)
-            .Where(command => command == "api" || command.StartsWith("api ", StringComparison.Ordinal))
+            .Where(command => command.Key == "api" || command.Key.StartsWith("api ", StringComparison.Ordinal))
             .ToList();
 
-        Assert.True(raw.Count == 0, $"The package runs the raw call: {string.Join(", ", raw)}.");
+        var only = Assert.Single(raw);
+        Assert.Equal("api", only.Key);
+        Assert.Equal("write", Text(only.Value!.AsObject(), "kind"));
+
+        var byStatus = ReplyErrorTable.Codes["per_operation"]!.AsObject()
+            .Where(operation => operation.Value!.AsObject().Any(code => code.Key.StartsWith("status:", StringComparison.Ordinal)))
+            .Select(operation => operation.Key);
+        Assert.Equal(["feedback.send"], byStatus);
     }
 
     /// <summary>
@@ -358,7 +366,7 @@ public partial class ReplyErrorTableTests
     [Fact]
     public void Every_row_an_events_read_can_end_in_names_a_code_the_events_contract_declares()
     {
-        Assert.Equal(["events.read"], ReplyErrorTable.Answered());
+        Assert.Contains("events.read", ReplyErrorTable.Answered());
         var contract = EventsCatalog.Find("events.read")!;
         var own = ReplyErrorTable.Own("events.read");
 
@@ -373,6 +381,33 @@ public partial class ReplyErrorTableTests
         Assert.Equal(["account_or_sender_blocked", "answer_lost_on_a_write", "reply_busy"], unreached);
         Assert.All(contract.FailureCodes, failure => Assert.Contains(failure.Code, own.Select(row => Text(row.Value!.AsObject(), "code"))));
         Assert.Equal("read", Text(ReplyErrorTable.Commands["inbox changes"]!.AsObject(), "kind"));
+    }
+
+    /// <summary>
+    /// The runtime sends a person's feedback through the package under the feedback contract, which publishes codes of its
+    /// own and none of the operations'. So every row a send can end in is the send's own, naming a code that contract
+    /// declares under its class, and every code it declares has a row; a shared row a send reached would end in a code the
+    /// runtime reads only by its class. The shared rows a send never reaches are a read's lost answer, a sequence still
+    /// activating and a block.
+    /// </summary>
+    [Fact]
+    public void Every_row_a_feedback_send_can_end_in_names_a_code_the_feedback_contract_declares()
+    {
+        Assert.Contains("feedback.send", ReplyErrorTable.Answered());
+        var contract = FeedbackCatalog.Find("feedback.send")!;
+        var own = ReplyErrorTable.Own("feedback.send");
+
+        foreach (var (key, row) in own)
+        {
+            var declared = Assert.Single(contract.FailureCodes, failure => failure.Code == Text(row!.AsObject(), "code"));
+            Assert.True(
+                string.Equals(declared.Class.ToString(), Text(row!.AsObject(), "class"), StringComparison.OrdinalIgnoreCase),
+                $"feedback.send row '{key}' reports {declared.Code} as {Text(row!.AsObject(), "class")}, and the contract declares it {declared.Class}.");
+        }
+
+        var unreached = ReplyErrorTable.Shared.Select(row => row.Key).Where(key => !own.ContainsKey(key)).Order(StringComparer.Ordinal);
+        Assert.Equal(["account_or_sender_blocked", "answer_lost_on_a_read", "reply_busy"], unreached);
+        Assert.All(contract.FailureCodes, failure => Assert.Contains(failure.Code, own.Select(row => Text(row.Value!.AsObject(), "code"))));
     }
 
     /// <summary>
@@ -499,9 +534,10 @@ public partial class ReplyErrorTableTests
         Assert.Equal("next_utc_day", (string?)rows["mailbox_daily_limit"]!["clears"]);
         Assert.Null(rows["mailbox_active_contacts_limit"]!["clears"]);
 
-        // Read by Reply's code on the one operation the ruling names, and nowhere else.
+        // Read by Reply's code on the one operation the ruling names, and nowhere else among the work commands' endings:
+        // feedback.send reads its raw call's answers by Reply's code too, by a reader of its own.
         var elsewhere = ReplyErrorTable.Codes["per_operation"]!.AsObject()
-            .Where(operation => operation.Key != "message.send")
+            .Where(operation => operation.Key is not ("message.send" or "feedback.send"))
             .SelectMany(operation => operation.Value!.AsObject().Select(entry => entry.Key))
             .Concat(ReplyErrorTable.Codes["shared"]!.AsObject().Select(entry => entry.Key));
         Assert.DoesNotContain(elsewhere, key => key.StartsWith(ReplyCodeKey, StringComparison.Ordinal));
@@ -908,13 +944,17 @@ internal static class ReplyErrorTable
     }
 
     /// <summary>
-    /// The events contracts the package answers, from the manifest's <c>contracts</c>: <c>events.read</c> where it declares
-    /// <c>events: [1]</c>, and none where it does not.
+    /// The contracts beside the operations the package answers, from the manifest's <c>contracts</c>: <c>events.read</c>
+    /// where it declares <c>events: [1]</c>, and <c>feedback.send</c> where it declares <c>feedback: [1]</c>.
     /// </summary>
     public static IReadOnlyList<string> Answered()
     {
         var manifest = File.ReadAllLines(Path.Combine(ReplyPlugins.PackageSource, "plugin.yaml"));
-        return manifest.Any(entry => entry == "  events: [1]") ? ["events.read"] : [];
+        return
+        [
+            .. manifest.Any(entry => entry == "  events: [1]") ? ["events.read"] : Array.Empty<string>(),
+            .. manifest.Any(entry => entry == "  feedback: [1]") ? ["feedback.send"] : Array.Empty<string>(),
+        ];
     }
 
     /// <summary>The rows every operation the package performs shares.</summary>

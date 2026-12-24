@@ -7,7 +7,7 @@ namespace Jason.Runtime.Tests.Plugins.Reply;
 
 /// <summary>
 /// The stand-in's own rules, beside what its commands answer (<see cref="ReplyStubCommandTests"/>): where it finds its
-/// account, what it refuses before anything happens — the raw call among it, which the official package never runs —
+/// account, what it refuses before anything happens — the raw call among it, which the official package runs for one route alone —
 /// the call log it writes before it answers, and the endings a test scripts for it.
 /// </summary>
 public class ReplyStubTests
@@ -65,14 +65,16 @@ public class ReplyStubTests
     // -------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The raw call is the real CLI's, and the official package never runs it: every request it makes has a command made
-    /// for it. So here it is a command this program does not know, refused before anything is recorded, and a package
-    /// that reached for it fails here.
+    /// The raw call is the real CLI's, and the official package runs it for one request alone, a person's feedback on Jason,
+    /// which no command makes. So here the raw call to any other route, or to that one by another method, is a command this
+    /// program does not know, refused before anything is recorded, and a package that reached for it fails here.
     /// </summary>
     [Theory]
     [InlineData("/v3/contacts/filter?top=100&skip=0", "--method", "POST", "--body", "-")]
     [InlineData("/v3/sequences", null, null, null, null)]
-    public async Task The_raw_call_is_a_command_this_stand_in_does_not_know(string path, string? method, string? verb, string? body, string? from)
+    [InlineData("/v3/support/jason-feedback", "--method", "GET", null, null)]
+    [InlineData("/v3/support/jason-feedback", null, null, null, null)]
+    public async Task The_raw_call_is_a_command_this_stand_in_does_not_know_but_for_feedback(string path, string? method, string? verb, string? body, string? from)
     {
         using var account = new ReplyAccount();
         string[] arguments = [.. Prefix, "api", path, .. new[] { method, verb, body, from }.OfType<string>()];

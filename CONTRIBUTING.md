@@ -7,11 +7,13 @@ or tested for that, only for changing Jason.
 
 Where to write:
 
-- **A problem** — something that does not work, or works otherwise than a page says: open an
+- **A problem, a question or an idea about Jason**, first: ask your agent to send it to the team that makes Jason as
+  feedback; it shows you the item, masked, before it goes, and sends it only on your word, under your own account.
+- **A problem** — something that does not work, or works otherwise than a page says — in public: open an
   [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file `jason doctor` wrote
   attached; the form asks which version you ran (`jason --version`), on which platform, what you ran and what it
   answered. A file made with `--include-journal` never goes to an issue.
-- **A question or an idea**: start a [discussion](https://github.com/reply-team/jason-ai/discussions).
+- **A question or an idea**, in public: start a [discussion](https://github.com/reply-team/jason-ai/discussions).
 - **Help with your own installation**: write to **support@reply.io**; [Getting help](README.md#getting-help) says what
   to send.
 - **A vulnerability**: never anywhere public; [SECURITY.md](SECURITY.md) says where it goes.

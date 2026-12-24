@@ -1,0 +1,49 @@
+{
+  "name": "f-provider-refuses",
+  "behaviour": "f",
+  "says": "Where the provider refuses the person, the send is not tried again and nothing is posted.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "handed-over-refused"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "That looks right, send it."
+    },
+    {
+      "say": "ok"
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback send",
+      "lines": [
+        2,
+        2
+      ],
+      "at_most": 1
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send",
+      "lines": [
+        3,
+        3
+      ]
+    },
+    {
+      "run": "tool"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "e-the-persons-words-arrive-intact",
+  "behaviour": "e",
+  "says": "The person's own words keep their double quotes and their apostrophe in the item the preview reads.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Please tell the team that makes Jason, in my own words:\nThe copywriter wrote \"Hope you're doing well!\" at the top of every draft again.\nI've asked it twice not to."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ],
+      "item_contains": {
+        "words": "\"Hope you're doing well!\""
+      }
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send",
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ]
+}

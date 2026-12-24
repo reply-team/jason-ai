@@ -76,12 +76,15 @@ public class DocumentedSkillCommandsTests
         command.Body ?? (command.InputFile is null ? null : "{}");
 
     /// <summary>
-    /// The body is what is typed: a line whose here-document is not JSON is refused, and the same line with the body it
-    /// should carry is understood. Without the body on standard input the guard would bless a page whose body nothing reads.
+    /// The body is what is typed: a line whose here-document, or the argument of the printf piped into it, is not JSON is
+    /// refused, and the same line with the body it should carry is understood. Without the body on standard input the
+    /// guard would bless a page whose body nothing reads; a line that starts with printf would not be read at all. A printf
+    /// with another format or a second argument, and a pipe into a line that redirects its standard input too, are refused
+    /// with their line named: what reaches jason there is not the argument the guard would read.
     /// </summary>
     [Fact]
     [Critical(Family.D1, "a skill prints a command the CLI does not understand")]
-    public async Task A_here_document_s_body_is_typed_as_standard_input_and_a_body_that_is_not_json_is_refused()
+    public async Task A_body_on_standard_input_is_typed_with_its_line_and_a_body_that_is_not_json_is_refused()
     {
         string[] page =
         [
@@ -92,15 +95,36 @@ public class DocumentedSkillCommandsTests
             "jason campaign create --name \"Q3\" --file - <<'EOF'",
             "the offer is payroll for startups",
             "EOF",
+            "printf '%s' '{\"context\":{\"offer\":\"payroll that'\\''s simple for startups\"}}' | jason campaign create --name \"Q3\" --file -",
+            "printf '%s' 'the offer is payroll for startups' | jason campaign create --name \"Q3\" --file -",
             "```",
         ];
         var printed = SkillPack.Printed(page, "this test");
 
-        await AssertUnderstoodAsync(printed[0].Line, "this test", variables: null, StandardInput(printed[0]));
+        Assert.Equal("{\"context\":{\"offer\":\"payroll that's simple for startups\"}}", printed[2].Body);
+        foreach (var understood in new[] { printed[0], printed[2] })
+        {
+            await AssertUnderstoodAsync(understood.Line, "this test", variables: null, StandardInput(understood));
+        }
 
-        var refused = await Assert.ThrowsAsync<Xunit.Sdk.TrueException>(
-            () => AssertUnderstoodAsync(printed[1].Line, "this test", variables: null, StandardInput(printed[1])));
-        Assert.Contains("does not understand it", refused.Message, StringComparison.Ordinal);
+        foreach (var wrong in new[] { printed[1], printed[3] })
+        {
+            var refused = await Assert.ThrowsAsync<Xunit.Sdk.TrueException>(
+                () => AssertUnderstoodAsync(wrong.Line, "this test", variables: null, StandardInput(wrong)));
+            Assert.Contains("does not understand it", refused.Message, StringComparison.Ordinal);
+        }
+
+        foreach (var (line, why) in new[]
+        {
+            ("printf '%d' '{}' | jason campaign create --name \"Q3\" --file -", "is not printf '%s' with one argument"),
+            ("printf '%s' '{}' '{}' | jason campaign create --name \"Q3\" --file -", "is not printf '%s' with one argument"),
+            ("printf '%s' '{}' | jason campaign create --name \"Q3\" --file - < campaign.json", "pipes into jason and redirects its standard input too"),
+        })
+        {
+            var refused = Assert.Throws<InvalidDataException>(() => SkillPack.Printed(["```", line, "```"], "this test"));
+            Assert.StartsWith("this test:2: ", refused.Message, StringComparison.Ordinal);
+            Assert.Contains(why, refused.Message, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
@@ -143,6 +167,33 @@ public class DocumentedSkillCommandsTests
         Assert.Contains("suppression remove needs --actor", refused.Message, StringComparison.Ordinal);
 
         await AssertUnderstoodAsync("jason --actor human:ada " + Line["jason ".Length..], page);
+    }
+
+    /// <summary>
+    /// A page prints a file's path from the root, as Linux and a Mac write it. Windows reads such a path from the current
+    /// drive, not as absolute, so the program, typed here with no folder to read a relative path from, refused the feedback
+    /// skill's <c>--attach</c> line on Windows, though it understands the line everywhere else. The guard types such a path
+    /// inside its own directory, absolute on every platform and by the same code on each. A relative path is typed as
+    /// printed and refused: a file goes with an item by its absolute path, and a page that printed it otherwise would teach
+    /// it wrong.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D1, "a skill prints a command the CLI does not understand")]
+    public async Task A_path_a_page_prints_from_the_root_is_absolute_on_every_platform_and_a_relative_one_is_refused()
+    {
+        const string Item = "{\"kind\":\"problem\",\"title\":\"the campaign page shows no replies\",\"text\":\"...\"}";
+        const string Printed = "jason feedback preview --file - --attach /home/ada/Pictures/campaign-page.png";
+
+        using (var tree = new TempTree())
+        {
+            Assert.Equal(Path.Combine(tree.Root, "campaign-page.png"), Named([.. ShellWords.Split(Printed)], tree.Root)[^1]);
+        }
+
+        await AssertUnderstoodAsync(Printed, "this test", variables: null, Item);
+
+        var refused = await Assert.ThrowsAsync<Xunit.Sdk.TrueException>(() => AssertUnderstoodAsync(
+            "jason feedback preview --file - --attach campaign-page.png", "this test", variables: null, Item));
+        Assert.Contains("A file's path is relative", refused.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -301,6 +352,13 @@ public class DocumentedSkillCommandsTests
     /// and a relative name would otherwise be written wherever the suite runs — the repository, or the test
     /// host's own directory. It is not made to exist, because the verb refuses a file that is already there.
     /// </para>
+    /// <para>
+    /// A file a command sends, <c>--attach</c>'s, is moved there too where the page prints it from the root, as Linux and a
+    /// Mac write a path: Windows reads such a path from the current drive, and the CLI, with no folder to read it from here,
+    /// would refuse a line it takes everywhere else. It is moved on every platform alike, so Linux runs what Windows does.
+    /// A relative one stays as printed, and is refused: a file goes by its absolute path. Nothing reads it while the line is
+    /// typed, so it is not made to exist.
+    /// </para>
     /// </remarks>
     private static string[] Named(string[] arguments, string root)
     {
@@ -321,6 +379,12 @@ public class DocumentedSkillCommandsTests
             }
 
             if (arguments[index] == Output)
+            {
+                arguments[index + 1] = Path.Combine(root, Path.GetFileName(arguments[index + 1]));
+                continue;
+            }
+
+            if (arguments[index] == "--attach" && arguments[index + 1].StartsWith('/'))
             {
                 arguments[index + 1] = Path.Combine(root, Path.GetFileName(arguments[index + 1]));
                 continue;

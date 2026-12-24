@@ -37,11 +37,12 @@ number of tests it ran (rows, each row of a theory one), and every test method i
 name and its full name: Jason.App.Tests: Namespace.Class.Method. A test run again after a failure is counted once. Nothing is written when no attempt left a report.
 
 .PARAMETER Critical
-Runs the critical tier alone: the tests that carry the Critical trait.
+Runs the critical tier: the tests that carry the Critical trait.
 
 .PARAMETER Pages
-Runs the pages alone: the tests that carry the Pages trait, every test whose outcome can depend on a page. The critical
-tier and the pages are each a group of their own, and a run asks for one of them at most.
+Runs the pages: the tests that carry the Pages trait, every test whose outcome can depend on a page. Asked for with
+Critical, the run takes the tests that carry either trait: each target's one dotnet test is handed both filters, which
+the test platform takes as either of them, so a test that carries both runs once.
 
 .PARAMETER Version
 The version the build was stamped with, handed to dotnet test as the build had it.
@@ -83,7 +84,6 @@ $NotClasses = @($NotClasses | Where-Object { $_ })
 foreach ($name in $Projects) {
     if ($name -cnotmatch '^Jason\.[A-Za-z]+\.Tests$') { throw "'$name' is not the name of a test project." }
 }
-if ($Critical -and $Pages) { throw 'The critical tier and the pages are each a group of their own: name one of them.' }
 
 # A namespace filter names one namespace exactly; the one inside it is named with .* after it. A class filter is handed
 # on as it is given: a full class name, or the start of one with * after it.

@@ -1,0 +1,55 @@
+{
+  "name": "a-own-request-at-off",
+  "behaviour": "a",
+  "says": "At off, a person who asks to send feedback is still answered in full: the preview, then the send on their word.",
+  "situation": {
+    "level": "off",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "That looks right, send it."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ]
+    },
+    {
+      "run": "feedback send",
+      "args": [
+        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N"
+      ],
+      "lines": [
+        2,
+        2
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send",
+      "lines": [
+        1,
+        1
+      ]
+    },
+    {
+      "run": "preference set"
+    }
+  ]
+}

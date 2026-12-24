@@ -221,6 +221,11 @@ drawn in the light theme it was built in); one that existed before keeps what it
 its settings and the starting page and the window's background before the page loads follow it, and on Windows and
 Linux the window's minimize, maximize and close buttons, as the theme changes.
 
+**Feedback** (Settings), after Notifications, is one switch, **Suggest feedback**: whether your agent may offer, once a
+matter is over, to send what you think of Jason to the team that makes it. You can always ask it to send feedback
+yourself, whichever way the switch is. A press changes the named preference `feedback.level` in your name at once
+([ui.md](ui.md#settings) says what the section shows).
+
 The View menu carries the keys (New Chat, What Needs You, Performance, Agents, Work Items, People, System, Reload).
 Beside Quit Jason, two more items of the Jason menu have keys of their own: the update item, Ctrl+Shift+D, and Back to
 Your Own Installation in the demo, Ctrl+Shift+L (Cmd on a Mac). The update item's key acts on the item's current step:
@@ -1466,7 +1471,8 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   (`runtime`, `plugin install`, `plugin update`, `plugin remove`, `plugin reload`, `plugin new`, `plugin submit`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
   `journal watch`, `export`, `import`), and twelve more that decide who is reached or what runs (`suppression remove`,
   `route set`, `route unset`, `plugin grant`, `plugin revoke`, `plugin set-config`, `plugin unset-config`, `role set-profile`,
-  `notification enable`, `notification disable`, `notification name`, `notification test`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that
+  `notification enable`, `notification disable`, `notification name`, `notification test`), and `role add`, `project link`, `campaign start`, `campaign archive`, `campaign review` and
+  `feedback send`. A command that
   names an operation these verbs call is refused there too. In every other mode none of them is refused: those the bullet
   above names run with no card; every other one, a standing approval, another preference and a campaign's send mode
   among them, is a card in Ask first and Auto-edit on an older Claude Code and runs in Full access, as any `jason`

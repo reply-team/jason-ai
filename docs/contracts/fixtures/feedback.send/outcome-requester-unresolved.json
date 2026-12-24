@@ -1,0 +1,30 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "the provider could not take the person as the one who asks and made no request: the item is handed to the person",
+  "outcome": {
+    "protocol_version": 1,
+    "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+    "status": "failed",
+    "result": null,
+    "external_ids": null,
+    "error": {
+      "code": "feedback_requester_unresolved",
+      "class": "permanent",
+      "message": "The account could not be matched to a requester.",
+      "details": null,
+      "external_ids": null
+    },
+    "diagnostics": {
+      "duration_ms": 420,
+      "exec_calls": 1,
+      "http_calls": 0,
+      "log_lines": 1
+    }
+  },
+  "expect": {
+    "status": "failed",
+    "class": "permanent",
+    "retriable": true
+  }
+}

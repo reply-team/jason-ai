@@ -154,6 +154,7 @@ config:                          # optional; the settings host.config reads, in 
 | `contracts.protocol` | required non-empty list of whole numbers; must include `1` | `field_required`, `field_invalid`, `contract_unsupported` |
 | `contracts.operations` | required for a provider, optional for a notification, absent on a subscriber; must include `1` | `field_required`, `field_invalid`, `contract_unsupported` |
 | `contracts.events` | optional, and only on a provider; when present, must include `1` | `field_invalid`, `contract_unsupported`, `events_not_allowed` |
+| `contracts.feedback` | optional, and only on a provider; when present, must include `1` (§18) | `field_invalid`, `contract_unsupported` |
 | `operations` | required non-empty for a provider; each `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$` — at least one dot — and unique | `field_required`, `field_invalid`, `operation_invalid`, `operation_duplicate` |
 | `operations` on a `notification` or a `subscriber` | must be absent or empty | `operations_not_allowed` |
 | `operations` listing `audience.search` | lists `audience.search_status` and `audience.search_cancel` too: a search the provider keeps running is read by its status, and spends until its stop ends it | `audience_family_incomplete` |
@@ -1822,7 +1823,7 @@ reads a folder of the machine, `route.set`, `route.unset`, `project.create`, `pr
 `preference.unset`, `role.add`, `role.set_profile`, `rolenote.set`, the profiles' writes, `notification.enable`,
 `notification.disable`, `notification.name`, `notification.test`, `events.backfill`, `events.signal`, `subscription.rewind`), a person's decisions (`approval.approve`, `approval.reject`, `approval.set_standing`,
 `approval.unset_standing`, `decision.raise`, `decision.answer`, `block.clear`, `reply.record`, `workitem.resume`,
-`launches.lift`, `campaign.review`, `suppression.remove`, `campaign.set_send_mode`, `campaign.reopen_contacts`), a send's review (`workitem.review`), which a run or a person makes, an
+`launches.lift`, `campaign.review`, `suppression.remove`, `campaign.set_send_mode`, `campaign.reopen_contacts`), a send's review (`workitem.review`), which a run or a person makes, a person's feedback on Jason (`feedback.preview`, `feedback.send`), which is theirs to the team that makes it, an
 executor's fenced verbs (`workitem.heartbeat`, `workitem.set_result`, `workitem.complete`, `workitem.wait`), and the
 conversation reads `contact.threads` and `contact.thread`, a campaign's audience reads `audience.preview`,
 `audience.filter_values` and `audience.availability`, and the provider's accounts, `sender.list`, which are no read here
@@ -2424,3 +2425,48 @@ directory the person grants, under `host.appendLine`, or does both, and answers 
 grant, and it takes no Runtime API family and so no `host.call`. Its README is the operator's page, and its failure
 codes (`forwarder_unreachable`, `forwarder_unauthorized`, `forwarder_refused`, `forwarder_receiver_missing`,
 `forwarder_url_invalid`) show how a handler's own codes sit under the five classes.
+
+## 18. Sending a person's feedback
+
+A provider may carry a person's feedback on Jason — a problem, an idea or a question they read and agreed to send — to
+the team that makes it, as a request under that person's own account at the provider. It is invoked for the feedback
+contract [`feedback.send`](contracts/feedback/feedback.send.md) by the runtime itself, once for each item a person
+sends, with the binding of the account it goes under; no work item names it and no route carries it.
+
+**The manifest.** `kind: provider`, its `operations` as ever, and the feedback contract version it speaks:
+
+```yaml
+contracts:
+  protocol: [1]
+  operations: [1]
+  feedback: [1]            # the feedback contract feedback.send, version 1
+```
+
+**What it is handed.** `operation` is `feedback.send`; `input` is `{ kind, title, description, idempotency_key }`, every
+field present and already masked and composed by the runtime: send `title` and `description` as they are. `context.binding`
+is the binding of the account the runtime chose — the global default route's, else the first account a route binds at a
+provider that declares this contract, or the one the person named — and the context names no campaign, work item or
+attempt. `idempotency_key` is a digest of the kind, the title and the description, the same for every send of the same
+item; hand it to the provider where it takes one. Where the person added files, `input.files` lists each by `path`,
+`name` and `size`, up to ten: the runtime has read none of them, and none is masked. Make the request first, then add each
+file to it, in order, one call a file, reading it from its path as given; give the call that makes the request at most
+60 seconds of the budget and the files the rest.
+
+**What it answers.** `{ result: { id, status, created_at } }`: the provider's identifier of the request, where it stands
+in the contract's words, and when it was made; with files, `files` too, one `{ path, outcome }` for each in the input's
+order, `attached`, `not_attached` or `unknown`. A request made is answered as one whatever became of its files, and a file
+is never tried twice. Where the item has files and the plugin cannot add a file with the tools installed for it, answer
+`feedback_files_unsupported` before making any request. Return no `external_ids`: a send pins nothing.
+
+**Failures,** thrown with `host.fail` under the codes and classes the contract declares. Only `feedback_outcome_unknown`,
+`ambiguous`, says a request may have been made; the runtime then keeps the preview from being sent again. After
+`feedback_refused`, `feedback_requester_unresolved` and `feedback_failed` the runtime hands the item to the person to post
+themselves. A failure under a code the contract does not declare, or under a class it does not declare the code with,
+the host's own codes of §8 included, is read by its class: `ambiguous` as `feedback_outcome_unknown`, `transient` as
+`feedback_unavailable`, and any other as `feedback_failed`. A success the contract refuses is taken as
+`feedback_outcome_unknown`: the provider answered, so the request may stand.
+
+**How the runtime sends.** Never by itself and never twice: a person sends a preview they read, by its mark, and the
+runtime invokes the plugin once for it, keeps the answer, and answers a second send of the same mark from what the first
+returned. The fixtures under [`contracts/fixtures/feedback.send/`](contracts/fixtures/feedback.send/) are what to check a
+plugin against.

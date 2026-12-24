@@ -39,6 +39,7 @@ decision raise
 events backfill
 events signal
 events sources
+feedback preview
 journal append
 journal kinds
 journal list

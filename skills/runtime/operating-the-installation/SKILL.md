@@ -19,6 +19,11 @@ starts because you started it, or because somebody registered it to start at log
 configured**: a fresh installation performs no provider work at all until an operator has installed a plugin and
 written a route.
 
+When the person's question is about something of Jason's that confused them or let them down, such as a line of
+`jason status` they could not read or a version that looked wrong, or your own check shows that it is, load
+`feedback-on-jason` at that point, beside this skill, and end your answer as its "The offer" says: how it ends
+turns on the person's own setting, which only that skill reads.
+
 ## Is it running
 
 ```
@@ -781,4 +786,5 @@ out to remove is still there, or it stopped part-way — and every step that did
 
 Campaign work, the roles that perform background AI work, reading the code a failed work item carries, and
 anything only a person may decide. Those are `managed-campaign-work`, the role skills, `troubleshooting-jason`
-and `approvals-and-questions`.
+and `approvals-and-questions`. What a person thinks of Jason itself, sent to the team that makes it, is
+`feedback-on-jason`'s.

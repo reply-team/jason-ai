@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Cli.Installation;
 using Jason.Cli.Process;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Update;
 

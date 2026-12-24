@@ -1,0 +1,7 @@
+{
+  "key": "feedback.level",
+  "version": 1,
+  "case": "the agent may offer to send feedback once a matter is over",
+  "value": { "level": "suggest" },
+  "expect": "valid"
+}

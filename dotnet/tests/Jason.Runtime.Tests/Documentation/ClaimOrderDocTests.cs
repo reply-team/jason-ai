@@ -12,7 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 public sealed partial class ClaimOrderDocTests
 {
     [Fact]
-    [Critical(Family.D3, "a page says what the tree has outgrown")]
+    [Critical(Family.D3, "a check of the claim moved, renumbered or renamed in ProviderOpPreflight alone, a change under no docs/ path, turns this red")]
     public void Routing_s_table_numbers_the_claim_s_checks_in_the_order_the_code_asks_them()
     {
         var page = Source("docs/routing.md").ReplaceLineEndings("\n");
@@ -33,7 +33,7 @@ public sealed partial class ClaimOrderDocTests
     /// are the next ones free, each taken once.
     /// </summary>
     [Fact]
-    [Critical(Family.D3, "a page says what the tree has outgrown")]
+    [Critical(Family.W3, "it reads no page: a published number of the claim's checks moved in ProviderOpPreflight turns this red")]
     public void No_check_s_number_moves()
     {
         string[] numbered =
@@ -59,7 +59,7 @@ public sealed partial class ClaimOrderDocTests
     /// is whatever the published order gives it, after every number published before it.
     /// </summary>
     [Fact]
-    [Critical(Family.D3, "a page says what the tree has outgrown")]
+    [Critical(Family.W3, "it reads no page: the opt-out lock moved from beside the register, or numbered among the published checks, in ProviderOpPreflight turns this red")]
     public void The_opt_out_lock_is_asked_right_after_the_register_and_numbered_after_the_published_checks()
     {
         var codes = ProviderOpPreflight.Codes.ToList();
@@ -69,7 +69,7 @@ public sealed partial class ClaimOrderDocTests
     }
 
     [Fact]
-    [Critical(Family.D3, "a page says what the tree has outgrown")]
+    [Critical(Family.D3, "a check of the claim added, moved or renamed in ProviderOpPreflight alone, a change under no docs/ path, turns this red")]
     public void Work_execution_s_chain_is_the_order_the_code_asks_the_checks_in()
     {
         var page = Source("docs/work-execution.md").ReplaceLineEndings("\n");
@@ -79,7 +79,6 @@ public sealed partial class ClaimOrderDocTests
     }
 
     [Fact]
-    [Critical(Family.D3, "a page says what the tree has outgrown")]
     public void Routing_names_the_bound_a_read_on_request_does_not_have()
     {
         Assert.Contains(
@@ -94,7 +93,6 @@ public sealed partial class ClaimOrderDocTests
     /// read as a number, so a check added or removed fails here until every count in prose follows the table.
     /// </summary>
     [Theory]
-    [Critical(Family.D3, "a page says what the tree has outgrown")]
     [InlineData("docs/routing.md", "Of the (?<n>[\\w-]+) answers a claim can give", "all")]
     [InlineData("docs/routing.md", "The last (?<n>[\\w-]+) are questions about a work item", "after binding_invalid")]
     [InlineData("docs/routing.md", "### At the claim — the (?<n>[\\w-]+), in the order they are checked", "all")]
@@ -120,6 +118,7 @@ public sealed partial class ClaimOrderDocTests
     [InlineData("docs/work-execution.md", "The (?<n>[\\w-]+), `thread_route_mismatch`, is the last of those refusals", "row of thread_route_mismatch")]
     [InlineData("docs/work-execution.md", "the claim's (?<n>[\\w-]+) check parks held work an open block already holds", "row of provider_blocked")]
     [InlineData("CLAUDE.md", "The claim is fail-closed: (?<n>[\\w-]+) checks in one published order", "all")]
+    [Critical(Family.D3, "a check of the claim added, removed or moved in ProviderOpPreflight alone, or a count in CLAUDE.md, outside docs/, turns this red")]
     public void Each_count_of_the_claim_s_checks_is_the_number_the_code_asks(string relative, string sentence, string counted)
     {
         var codes = ProviderOpPreflight.Codes;

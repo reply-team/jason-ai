@@ -23,9 +23,9 @@ internal sealed record ShellCommand(IReadOnlyList<string> Words, ShellRedirectio
 
 /// <summary>
 /// A printed command line, split the way a shell would hand it to the program: quoted runs stay together
-/// whichever quote was used, an escape inside double quotes is understood, and the program's own name is
-/// dropped. A JSON argument is the reason this exists — <c>--note '{"a":"two words"}'</c> is one argument
-/// however many spaces it contains.
+/// whichever quote was used, a backslash escape inside double quotes or outside any quote is understood (so
+/// <c>'it'\''s'</c> is the one word <c>it's</c>), and the program's own name is dropped. A JSON argument is the
+/// reason this exists — <c>--note '{"a":"two words"}'</c> is one argument however many spaces it contains.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -45,6 +45,38 @@ internal sealed record ShellCommand(IReadOnlyList<string> Words, ShellRedirectio
 internal static class ShellWords
 {
     public static IReadOnlyList<string> Split(string command) => Parse(command).Words;
+
+    /// <summary>
+    /// The words of a printed line with this run's own values in place of what the page printed for them: a path of this
+    /// machine, an id the runtime answered. The values go into the words after the split and never through it, so each
+    /// reaches the program as it is, a Windows path with its backslashes and a path with a space or an apostrophe; read as
+    /// a shell reads it, the first loses its backslashes and the others split.
+    /// </summary>
+    /// <remarks>
+    /// What the page printed may hold a space of its own (<c>&lt;temporary directory&gt;</c>), so it is marked in the line
+    /// first by a stand-in the splitter reads as it is, in a quote or out of one, and the stand-in is replaced in the words.
+    /// </remarks>
+    public static IReadOnlyList<string> Split(string command, params (string Printed, string Real)[] values)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        for (var index = 0; index < values.Length; index++)
+        {
+            command = command.Replace(values[index].Printed, StandIn(index), StringComparison.Ordinal);
+        }
+
+        return [.. Split(command).Select(word =>
+        {
+            for (var index = 0; index < values.Length; index++)
+            {
+                word = word.Replace(StandIn(index), values[index].Real, StringComparison.Ordinal);
+            }
+
+            return word;
+        })];
+    }
+
+    private static string StandIn(int index) => $"\u0001{index}\u0001";
 
     public static ShellCommand Parse(string command)
     {
@@ -84,6 +116,14 @@ internal static class ShellWords
                 continue;
             }
 
+            if (escaped)
+            {
+                current.Append(character);
+                started = true;
+                escaped = false;
+                continue;
+            }
+
             if (!started && character == '<' && Redirection(command, index) is { } redirection)
             {
                 return new ShellCommand([.. arguments.Skip(1)], redirection);
@@ -93,6 +133,11 @@ internal static class ShellWords
             {
                 case '\'' or '"':
                     quote = character;
+                    started = true;
+                    break;
+
+                case '\\':
+                    escaped = true;
                     started = true;
                     break;
 

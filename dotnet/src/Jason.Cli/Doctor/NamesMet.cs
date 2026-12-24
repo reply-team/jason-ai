@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Cli.Skills;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Skills;
 
