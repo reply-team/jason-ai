@@ -156,8 +156,10 @@ public static class CampaignPinRule
 /// one of them, and only if every one of them, an archived one included, would be written to at one email address: the
 /// address the claim reads (<see cref="CanonicalInput.Reachable"/>), compared by its key
 /// (<see cref="ChannelRules.KeyOfStored"/>), as the do-not-contact register compares it, so a stop of that address, recorded
-/// for the one named, refuses every later email to the others too. It names the same one at every read: one that is not
-/// archived before one that is, and of those the first made.
+/// for the one named, refuses every later email to the others too. It names one that is not archived before one that is;
+/// then a local member of a campaign that is not archived before one who is a member of none, since a reply outside a
+/// sequence is heard only where the one named is a member; and of those the first made. So it is the same one at every read
+/// until one of them is archived, or joins a campaign or leaves one.
 /// </para>
 /// <para>
 /// Otherwise it names nobody. Two addresses may be two people, and a contact with no email, or with a text the rule refuses,
@@ -212,7 +214,10 @@ public static class ContactPinRule
                 .AsNoTracking()
                 .Include(contact => contact.Channels)
                 .Where(contact => sharing.Contains(contact.Id))
-                .ToDictionaryAsync(contact => contact.Id, ct)
+                .Select(contact => new Holder(
+                    contact,
+                    contact.Memberships.Any(member => member.State != MembershipState.Excluded && member.Campaign!.Status != CampaignStatus.Archived)))
+                .ToDictionaryAsync(holder => holder.Contact.Id, ct)
                 .ConfigureAwait(false);
 
         foreach (var person in asked)
@@ -237,10 +242,16 @@ public static class ContactPinRule
     private static bool OnEmail(ProviderPerson person) => string.Equals(person.Channel, ChannelRules.Email, StringComparison.Ordinal);
 
     /// <summary>Which of several contacts pinned with one identifier it names, by internal key; null where they are not one person.</summary>
-    private static int? OneOf(IReadOnlyList<Contact> holders) =>
-        holders.Select(AddressKey).Distinct(StringComparer.Ordinal).ToList() is [not null]
-            ? holders.OrderBy(contact => contact.ArchivedAt is not null).ThenBy(contact => contact.Id).First().Id
+    private static int? OneOf(IReadOnlyList<Holder> holders) =>
+        holders.Select(holder => AddressKey(holder.Contact)).Distinct(StringComparer.Ordinal).ToList() is [not null]
+            ? holders.OrderBy(holder => holder.Contact.ArchivedAt is not null).ThenBy(holder => !holder.IsMember).ThenBy(holder => holder.Contact.Id).First().Contact.Id
             : null;
+
+    /// <summary>
+    /// One of several contacts pinned with one identifier, and whether they are a local member, in any state but
+    /// <c>excluded</c>, of a campaign that is not archived: what the contact rule reaches a campaign by.
+    /// </summary>
+    private sealed record Holder(Contact Contact, bool IsMember);
 
     /// <summary>The key of the email address the claim would write to the contact at, or null where it has none.</summary>
     private static string? AddressKey(Contact contact) =>

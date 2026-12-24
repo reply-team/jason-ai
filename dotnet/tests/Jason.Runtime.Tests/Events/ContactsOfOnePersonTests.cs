@@ -46,6 +46,12 @@ public class ContactsOfOnePersonTests
 
         public string? LinkedIn { get; init; }
 
+        /// <summary>The state of the campaign they are a member of, each of a campaign of its own; null for a member of none.</summary>
+        public CampaignStatus? In { get; init; }
+
+        /// <summary>Where their line in that campaign stands.</summary>
+        public MembershipState State { get; init; } = MembershipState.Enrolled;
+
         /// <summary>What the provider calls by the identifier: a person, unless said otherwise.</summary>
         public string Kind { get; init; } = "contact";
     }
@@ -59,6 +65,9 @@ public class ContactsOfOnePersonTests
     private static readonly Holder Live = new(Address);
 
     private static readonly Holder Archived = new(Address) { Archived = true };
+
+    /// <summary>The same contact, a member of a campaign that is live.</summary>
+    private static readonly Holder Member = new(Address) { In = CampaignStatus.Active };
 
     private static readonly Dictionary<string, Case> Table = new(StringComparer.Ordinal)
     {
@@ -81,6 +90,14 @@ public class ContactsOfOnePersonTests
         ["two of one text that is no address"] = new(null, new Holder("marta..e@example.test"), new Holder("marta..e@example.test")),
         ["two, the one's primary beside the other's"] = new(null, Live, new Holder("ines@example.test", Address)),
         ["two of one address, the primary of neither"] = new(0, new Holder(Address, "ines@example.test") { NoPrimary = true }, Live) { LastPinnedFirst = true },
+        ["two of one address, the second alone in a campaign"] = new(1, Live, Member),
+        ["two of one address, each in a campaign"] = new(0, Member, Member) { LastPinnedFirst = true },
+        ["two of one address, the first taken out of its campaign"] = new(1, Member with { State = MembershipState.Excluded }, Member),
+        ["two of one address, the first in a campaign that is archived"] = new(1, Member with { In = CampaignStatus.Archived }, Member),
+        ["two of one address, the first in a campaign that is paused, its line there ended"] = new(0, Member with { In = CampaignStatus.Paused, State = MembershipState.Finished }, Member),
+        ["two of one address, neither in a campaign any more"] = new(0, Member with { In = CampaignStatus.Archived }, Member with { State = MembershipState.Excluded }),
+        ["two of one address, the first archived and in a campaign"] = new(1, Member with { Archived = true }, Live),
+        ["three of one address, the last alone in a campaign"] = new(2, Live, Live, Member),
     };
 
     /// <summary>One address, and a LinkedIn profile on the second contact alone: by the address, the identifier names the first.</summary>
@@ -227,15 +244,63 @@ public class ContactsOfOnePersonTests
     }
 
     /// <summary>
-    /// A reply outside a sequence is heard where the one named is a member, and nowhere else: a campaign that holds the other
-    /// alone says nothing, though the letter answered was its own, and goes on with that contact. Whose own the thread is, is
-    /// read of the letters to the one named too, so it wakes a responder only where they were written to.
+    /// A campaign wrote to the second alone, outside a sequence, and the person answers. Where the first is a member of no
+    /// campaign that is not archived, whatever they were a member of before, the reply is the second's: the campaign that
+    /// wrote hears it, their line is paused, and its responder is woken for them.
     /// </summary>
     [Theory]
-    [InlineData("a member of no campaign", false, false)]
-    [InlineData("a member of another campaign, which wrote them nothing", true, false)]
-    [InlineData("a member of another campaign, which wrote to them", true, true)]
-    public async Task A_reply_outside_a_sequence_is_heard_only_where_the_one_named_is_a_member(string named, bool heard, bool answered)
+    [InlineData("a member of no campaign")]
+    [InlineData("a member of a campaign archived since")]
+    [InlineData("taken out of the campaign that wrote")]
+    [InlineData("archived, a member of the campaign that wrote")]
+    public async Task A_reply_to_a_letter_the_other_was_sent_is_theirs_where_the_first_is_nobody_s_member(string first)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, duplicate, second) = await PairAsync(harness);
+        var wrote = await store.CampaignAsync();
+        await store.MemberAsync(second, wrote);
+        await store.SentAsync(second, wrote);
+        MembershipState? stands = null;
+        switch (first)
+        {
+            case "a member of a campaign archived since":
+                await store.MemberAsync(duplicate, await store.CampaignAsync(CampaignStatus.Archived));
+                break;
+            case "taken out of the campaign that wrote":
+                await store.MemberAsync(duplicate, wrote, MembershipState.Excluded);
+                stands = MembershipState.Excluded;
+                break;
+            case "archived, a member of the campaign that wrote":
+                await store.MemberAsync(duplicate, wrote);
+                stands = MembershipState.Enrolled;
+                await using (var db = harness.Open())
+                {
+                    await db.Contacts.Where(contact => contact.Id == duplicate.Id).ExecuteUpdateAsync(set => set.SetProperty(contact => contact.ArchivedAt, Noon.AddDays(-1)), Ct);
+                }
+
+                break;
+        }
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null)));
+        Assert.Equal(1, await harness.RespondAsync(Ct));
+
+        var line = Assert.Single(await store.AllLinesAsync());
+        Assert.Equal((wrote.Id, second.PublicId, true), (line.CampaignId, (string?)line.New!["contact_id"], (bool?)line.New!["campaign_own"]));
+        await using var check = harness.Open();
+        Assert.Equal(second.Id, (await check.WorkItems.SingleAsync(item => item.Role == Responder.Role, Ct)).ContactId);
+        Assert.Equal((stands, MembershipState.Paused), await StatesAsync(check, wrote, duplicate, second));
+    }
+
+    /// <summary>
+    /// The limit of the order: where the first is a member of another campaign that is not archived, the reply is theirs and
+    /// that campaign's. The one that holds the other alone hears nothing, though the letter answered was its own, and goes on
+    /// with that contact. Whose own the thread is, is read of the letters to the one named, so a responder wakes only where
+    /// they were written to; where they were not, it is the manager alone.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reply_to_a_letter_the_other_was_sent_is_heard_by_the_first_s_own_campaign(bool wroteToo)
     {
         using var harness = new DispatchHarness(Noon);
         var (store, source, first, second) = await PairAsync(harness);
@@ -243,26 +308,21 @@ public class ContactsOfOnePersonTests
         var another = await store.CampaignAsync();
         await store.MemberAsync(second, wrote);
         await store.SentAsync(second, wrote);
-        if (named != "a member of no campaign")
-        {
-            await store.MemberAsync(first, another);
-        }
-
-        if (answered)
+        await store.MemberAsync(first, another);
+        if (wroteToo)
         {
             await store.SentAsync(first, another);
         }
 
         await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null)));
-        Assert.Equal(answered ? 1 : 0, await harness.RespondAsync(Ct));
+        Assert.Equal(wroteToo ? 1 : 0, await harness.RespondAsync(Ct));
 
-        Assert.Empty(await store.LinesAsync(wrote, JournalKinds.InboundReplyObserved));
-        var lines = await store.LinesAsync(another, JournalKinds.InboundReplyObserved);
-        Assert.Equal(heard ? [(first.PublicId, answered)] : [], lines.Select(line => ((string?)line.New!["contact_id"], line.New!.AsObject().ContainsKey("campaign_own"))));
+        var line = Assert.Single(await store.AllLinesAsync());
+        Assert.Equal((another.Id, first.PublicId, wroteToo), (line.CampaignId, (string?)line.New!["contact_id"], line.New!.AsObject().ContainsKey("campaign_own")));
+        Assert.Equal(1, await harness.SummonAsync(Ct));
         await using var db = harness.Open();
-        Assert.Equal(first.Id, (await db.Events.SingleAsync(Ct)).ContactId);
-        Assert.Equal(answered ? [(another.Id, (int?)first.Id)] : [], (await db.WorkItems.Where(item => item.Role == Responder.Role).ToListAsync(Ct)).Select(item => (item.CampaignId, item.ContactId)));
-        Assert.Equal((heard ? MembershipState.Paused : null, null), await StatesAsync(db, another, first, second));
+        Assert.Equal(wroteToo ? [(another.Id, (int?)first.Id)] : [], (await db.WorkItems.Where(item => item.Role == Responder.Role).ToListAsync(Ct)).Select(item => (item.CampaignId, item.ContactId)));
+        Assert.Equal((MembershipState.Paused, null), await StatesAsync(db, another, first, second));
         Assert.Equal((null, MembershipState.Enrolled), await StatesAsync(db, wrote, first, second));
     }
 
@@ -291,14 +351,16 @@ public class ContactsOfOnePersonTests
     }
 
     /// <summary>
-    /// A reply in a sequence is said by the campaign that runs it, whichever of the two is its member. The line names the one
-    /// all the same: where they are a member, their line is paused and the responder is about them; where the other alone is,
-    /// nobody's line is paused and the responder is about nobody.
+    /// A reply in a sequence is said by the campaign that runs it, whichever of the two is its member. Where both are, the
+    /// line names the first; where the second alone is and the first is a member of nothing, the second; the line of the one
+    /// named is paused and the responder is about them. Where the first is a member of another campaign, the line names them
+    /// all the same: nobody's line is paused and the responder is about nobody.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_reply_in_a_sequence_names_the_one_and_pauses_nobody_else(bool member)
+    [InlineData("beside the second")]
+    [InlineData("of nothing")]
+    [InlineData("of another campaign")]
+    public async Task A_reply_in_a_sequence_names_the_one_and_pauses_nobody_else(string member)
     {
         using var harness = new DispatchHarness(Noon);
         var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
@@ -310,9 +372,9 @@ public class ContactsOfOnePersonTests
         }
 
         await store.MemberAsync(second, campaign);
-        if (member)
+        if (member != "of nothing")
         {
-            await store.MemberAsync(first, campaign);
+            await store.MemberAsync(first, member == "beside the second" ? campaign : await store.CampaignAsync());
         }
 
         await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
@@ -321,8 +383,14 @@ public class ContactsOfOnePersonTests
 
         await using var check = harness.Open();
         var responder = await check.WorkItems.SingleAsync(item => item.Role == Responder.Role, Ct);
-        Assert.Equal((member ? first.Id : null, first.PublicId), (responder.ContactId, (string?)responder.Context["inbound_reply"]!["contact_id"]));
-        Assert.Equal((member ? MembershipState.Paused : null, MembershipState.Enrolled), await StatesAsync(check, campaign, first, second));
+        (int? About, string Named, MembershipState? First, MembershipState? Second) expected = member switch
+        {
+            "beside the second" => (first.Id, first.PublicId, MembershipState.Paused, MembershipState.Enrolled),
+            "of nothing" => (second.Id, second.PublicId, null, MembershipState.Paused),
+            _ => (null, first.PublicId, null, MembershipState.Enrolled),
+        };
+        Assert.Equal((expected.About, expected.Named), (responder.ContactId, (string?)responder.Context["inbound_reply"]!["contact_id"]));
+        Assert.Equal((expected.First, expected.Second), await StatesAsync(check, campaign, first, second));
     }
 
     /// <summary>
@@ -424,6 +492,7 @@ public class ContactsOfOnePersonTests
         using var harness = new DispatchHarness(Noon);
         var (store, source, first, second) = await PairAsync(harness);
         var campaign = await store.CampaignAsync(pins: (Reader, "p_1"));
+        await store.MemberAsync(first, campaign);
         await store.MemberAsync(second, campaign);
         await using (var db = harness.Open())
         {
@@ -469,14 +538,20 @@ public class ContactsOfOnePersonTests
     {
         await using var db = open();
         var contacts = @case.Holders.Select(ContactOf).ToList();
-        foreach (var contact in contacts)
+        var held = contacts.Zip(@case.Holders).ToList();
+        foreach (var (contact, holder) in held)
         {
             db.Contacts.Add(contact);
+            if (holder.In is { } status)
+            {
+                var campaign = WorkItemFactory.NewCampaign(status: status, now: Noon.AddDays(-2));
+                db.CampaignContacts.Add(new CampaignContact { Campaign = campaign, Contact = contact, State = holder.State, AddedAt = Noon.AddDays(-1), UpdatedAt = Noon.AddDays(-1) });
+            }
+
             await db.SaveChangesAsync(Ct);
         }
 
-        var held = contacts.Zip(@case.Holders);
-        foreach (var (contact, holder) in @case.LastPinnedFirst ? held.Reverse() : held)
+        foreach (var (contact, holder) in @case.LastPinnedFirst ? Enumerable.Reverse(held) : held)
         {
             Pin(db, contact, holder.Kind);
             await db.SaveChangesAsync(Ct);
