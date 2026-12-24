@@ -884,4 +884,6 @@ If Jason helps you, [star it on GitHub](#star-us) so other GTM builders can find
 
 Built by the team at [Reply.io](https://reply.io) · Website: [reply.io/harness](https://reply.io/harness) · Questions: support@reply.io
 
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 </div>
