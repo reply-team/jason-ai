@@ -74,7 +74,7 @@ jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operat
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role responder --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --context '{"thread":"501","read":"wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE"}' --reason "a reply to answer" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-respond-501
 ```
 
-Where the line's `contact_id` is null, nobody is pinned to the thread: create the responder's item without
+Where the line's `contact_id` is null, the provider's identifier names nobody here: create the responder's item without
 `--contact`, and the responder finds the person through the read. Where it finds none, or more than one, it drafts no
 reply and says who wrote, and you raise one question at your next review. The same holds where the read does not show
 the thread's latest message: the responder drafts no reply and says so, and the question is yours.
@@ -119,9 +119,11 @@ jason route resolve --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --operation conver
 
 Where it names another plugin, or none, queue nothing, say so in your note and raise one question instead. Raise the
 responder at your next review, once the read shows whose thread it is; a thread the outreach of another campaign that is
-not archived owns is that campaign's to answer, never yours. Where the thread is the outreach of no campaign that is
-not archived, it may have reached every such campaign the person is in, and one answer is all they should get: before
-you raise the responder for it, read the person's chronicle across campaigns, by the line's `contact_id`:
+not archived owns is that campaign's to answer, never yours, unless that campaign has no line of it: where a person is
+two contacts, a line is said only where the one it names is a member, so a campaign that wrote to the other heard
+nothing, and the thread is yours. Where the thread is the outreach of no campaign that is not archived, it may have
+reached every such campaign the person is in, and one answer is all they should get: before you raise the responder for
+it, read the person's chronicle across campaigns, by the line's `contact_id`:
 
 ```
 jason journal list --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
@@ -140,9 +142,11 @@ read, the responder and an `optout.record` go on. What becomes of the line is yo
 reply's verdict says which. Read the latest `reply_classified` line for the thread, as your skill's review says:
 
 - **A person wrote for themselves, or asked to stop** — nature `person`, other than `not_now`, or `opt_out`: end their line in this campaign.
-  Their conversation goes on: an answer in their thread is no touch, and ending the line never reaches it. Where they
-  asked to stop, ending the line is the whole of your part: the register's entry and the provider's opt-out are the
-  responder's, recorded with its verdict, or the person's own, and you put nothing on the register yourself.
+  One person may be here as more than one contact: ask who holds their address, as below, and end the line of each
+  contact it answers who is a member of this campaign. Their conversation goes on: an answer in their thread is no touch,
+  and ending the line never reaches it. Where they asked to stop, ending the line is the whole of your part: the
+  register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and
+  you put nothing on the register yourself.
 - **A notice a machine sent** — `out_of_office` or `auto_reply`, nature `automatic`: the line goes on. Continue it, and
   move a touch still queued for them to the day the reply names, which the responder's `returns` list gives under
   `back_at`: give it that later `not_before`, or cancel it, with a reason, and the deep review creates the next touch
@@ -154,6 +158,7 @@ reply's verdict says which. Read the latest `reply_classified` line for the thre
   channel of theirs, which you name in your line.
 
 ```
+jason contact list --channel email --value marta@example.com
 jason campaign finish-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "they replied (jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRD): the line ends and the conversation goes on"
 jason campaign continue-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "an out-of-office notice, back on 2026-09-25"
 jason workitem update wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRF --not-before 2026-09-25T09:00:00Z --reason "the person is away until 2026-09-25"

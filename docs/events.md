@@ -101,20 +101,35 @@ An event that finds a campaign by neither concerns nobody: nothing else counts, 
 not a name. A value kept only as a divergence beside a pin is not a pin, and an identifier that names nobody reaches no
 campaign by the person either.
 
-**Whom an identifier names.** The one contact pinned with it at the plugin. One person may be two contacts here,
-imported twice for example, and both linked to one record at the provider. Contacts pinned with one identifier are one
-person when every one of them, an archived one included, would be written to at one email address, compared as the
-do-not-contact list compares addresses. The identifier then names one of them, always the same: one that is not
-archived before one that is, and of those the one made first. Where two addresses differ, or one of the contacts has no
-email, or has as its email a text the runtime would not store as one today, it names nobody; a LinkedIn profile they
-share is not compared.
+**Whom an identifier names.** The one contact pinned with it at the plugin, on any channel. One person may be two
+contacts here, imported twice for example, and both linked to one record at the provider. On an email thread, contacts
+pinned with one identifier are taken for one person when every one of them, an archived one included, would be written to
+at one email address, compared as the do-not-contact list compares addresses. The identifier then names one of them: one
+that is not archived before one that is; then one who is a local member of a campaign that is not archived before one
+who is a member of none; and of those the one made first. It is the same one until one of them is archived, or joins a
+campaign or leaves one. Where two addresses differ, or one of the contacts has no email, or has as its email a text the
+runtime would not store as one today, it names nobody.
 
-What follows is the named contact's alone. Only their line pauses. By the second rule a campaign that holds only the
-other contact hears nothing, even of an answer to its own letter, and only letters to the one named count for
-`campaign_own` (section 4): where another campaign had written to them, that campaign's responder is woken for the
-answer. A stop is wider: recorded for the one named, it is their address on the do-not-contact list, so the other
-contact is not written to at it either. The inbound read names a thread's person by the same rule
-([inbound sync](inbound-sync.md) §4).
+On LinkedIn, or on a channel the provider calls `other`, an identifier several contacts are pinned with names nobody:
+their address says nothing of who wrote there, and the one it would name may hold no profile, or another person's. A
+bounce says no channel and is an email's; an accepted invitation says none either, and there it names nobody.
+
+The address is all that is compared, so two people who share a mailbox, `info@` say, are taken for one. A reply of either
+is given to one of them, and a stop recorded for that one alone refuses them on every channel and leaves the other open
+on LinkedIn, whoever of the two asked. The responder's skill has it record the stop for every contact of the address.
+
+What follows is the named contact's alone. Only their line pauses, and a bounce is looked for among the letters to them.
+By the second rule a reply is heard where they are a member: where each of the two is in a live campaign of its own, the
+campaign of the one named hears it, and the one that wrote to the other hears nothing, even of an answer to its own
+letter. Only letters to the one named count for `campaign_own` (section 4), so where nobody had written to them the reply
+is left to a manager, and wakes no responder. Archive one of the two, or take it out of its campaigns, and the next reply
+is the other's.
+
+A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
+later email to the other contact too, one a person already approved included. A letter the provider already holds for the
+other, for a moment to come, is not taken back by it, and goes: ending the other's line takes it back
+([work execution](work-execution.md), "A person's line in a campaign"). The inbound read names a thread's person by the
+same rule ([inbound sync](inbound-sync.md) §4).
 
 **A send by the first rule alone.** A `message_sent` reaches a campaign by `campaign_pin` and never by the person: the
 second rule is not asked for it. That rule is there for what no provider campaign places, a direct email's reply, and

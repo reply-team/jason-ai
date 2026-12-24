@@ -28,8 +28,8 @@ public static class EventAttributionRules
     public const string CampaignPin = "campaign_pin";
 
     /// <summary>
-    /// The campaign rule found nobody, and the campaign holds, as a local member, the one contact pinned with the event's
-    /// contact identifier at the event's plugin.
+    /// The campaign rule found nobody, and the campaign holds, as a local member, the contact the event's contact
+    /// identifier names at the event's plugin.
     /// </summary>
     public const string ContactPin = "contact_pin";
 }

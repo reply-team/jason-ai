@@ -80,9 +80,11 @@ sent — and there is no reply to answer: say so in your answer and create nothi
 or the last message's `direction` is `unknown`, the read does not show you the latest message: create no reply, and say
 so in your answer, so that a person can be asked.
 
-**Where your item names nobody, find the person through the thread.** An item raised for a thread nobody is pinned
-to carries no contact. Look them up in Jason by the address the latest inbound message came `from`, never by the
-read's `contact`, which carries the provider's own identifier and a name: the name only says who wrote.
+**Where your item names nobody, find the person through the thread.** An item carries no contact where the provider's
+identifier names nobody here: no contact is pinned with it, or several are who are not one person. It carries none
+either where the brief's `contact_id` names somebody who is no member of this campaign: record the verdict against them.
+For an answer, look them up in Jason by the address the latest inbound message came `from`, never by the read's
+`contact`, which carries the provider's own identifier and a name: the name only says who wrote.
 
 ```
 jason contact list --query marta@example.com
@@ -236,11 +238,23 @@ where there is no contact to record against, as below, where the person was not 
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
 ```
 
-Then the provider's half: a `provider_op` item naming `optout.record`, with what they said, where it arrived and
-when, and a high `--priority` so it is the campaign's next item. It runs without anybody approving it — not running
-is the harm — and it runs even while the campaign is paused. What they said is Jason's record; the provider holds only
-a yes or a no. Do not remove them, or archive them or the campaign, until the opt-out has succeeded: any of these
-cancels the record still waiting to run.
+**One person may be here as more than one contact.** Ask who holds their address, and record the same verdict, of the
+same message, once more for each other contact it answers, under that contact's id. Each is then locked as the first is,
+the reply still counts once, and the first line stays your result's `verdict`. This is the one case in which a reply
+gets more than one line of yours:
+
+```
+jason contact list --channel email --value marta@example.com
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list; another contact of the same address"
+```
+
+Then the provider's half, once, for the first of them: a `provider_op` item naming `optout.record`, with what they said,
+where it arrived and when, and a high `--priority` so it is the campaign's next item. It runs without anybody approving
+it — not running is the harm — and it runs even while the campaign is paused. What they said is Jason's record; the
+provider holds only a yes or a no. Do not remove them, or archive them or the campaign, until the opt-out has succeeded:
+any of these cancels the record still waiting to run. Where a person archived them or took them out while you read, the
+create is refused, `contact_archived` or `contact_not_member`: the verdict you recorded holds, so create nothing more
+about them, and say in your summary that the provider was not told.
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation optout.record --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 100 --input '{"channel":"email","statement":"please take me off your list","arrived_via":"reply","said_at":"2026-10-03T08:14:00Z","learned_at":"2026-10-03T08:20:00Z"}' --reason "they asked not to be contacted again" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-optout

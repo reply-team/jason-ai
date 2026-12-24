@@ -285,8 +285,9 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   each `{mode, source}`, the source `campaign`, `preference` or `default`; `campaign.update` takes no mode.
 - `campaign.add_contacts`: the people Jason's campaign is about; enrolling them at the provider is a `provider_op`
   work item.
-- `campaign.remove_contacts`: the person's open work in the campaign is cancelled, and what the provider still holds for
-  them there for a later moment is taken back, one cancel a letter, made by the dispatcher.
+- `campaign.remove_contacts`: the person's open work in the campaign is cancelled, but for the read and the responder the
+  runtime made for a reply of theirs, and what the provider still holds for them there for a later moment is taken back,
+  one cancel a letter, made by the dispatcher.
 - `campaign.finish_contacts`: ends the line with each person named, at most 1000: an `enrolled` or `paused` member
   becomes `finished`, and their open touches in the campaign, the provider operations whose document says
   `touch: true`, are cancelled in the same save, and what the provider holds for them there is taken back, as at a
@@ -364,12 +365,13 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   merged or deleted: a contact stored with them and one stored without them hold one address from then on, and
   `contact.list` with `channel` and `value` answers both. Where each is linked to a provider's record of its own (its
   `external_ids`), leave both: a reply to either is matched. Otherwise archive one, and keep the linked one where only
-  one is. Once both are linked to one record, a reply from that person is given to one of them alone, the one that is
-  not archived, else the one made first, and only that one's line pauses ([docs/events.md](events.md) §3, "Whom an
-  identifier names"). An import matched by email refuses a row for such an address as `ambiguous_match` while neither is
-  archived. A contact that held an address in both forms keeps both, the one without them the primary where either was,
-  and its channels sent back as read are refused as `duplicate` until one is taken off; so is a new contact or an
-  imported row that gives one address in both forms. A text that is no address once they are gone stands as it stood.
+  one is. Once both are linked to one record, an email reply from that person is given to one of them alone, one that is
+  not archived first, then one who is in a campaign that is not, then the one made first, and only that one's line pauses;
+  a reply on LinkedIn is given to neither ([docs/events.md](events.md) §3, "Whom an identifier names"). An import matched
+  by email refuses a row for such an address as `ambiguous_match` while neither is archived. A contact that held an
+  address in both forms keeps both, the one without them the primary where either was, and its channels sent back as read
+  are refused as `duplicate` until one is taken off; so is a new contact or an imported row that gives one address in both
+  forms. A text that is no address once they are gone stands as it stood.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -381,7 +383,9 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   least one campaign not archived, or in the one `campaign_id` names, and composes with `query`, `order`,
   `include_archived` and the paging; with `channel` or `value` it is refused as `validation_failed`.
 - `contact.update`: Jason's own record of the person; the provider's contact is a `provider_op` work item.
-- `contact.archive`
+- `contact.archive`: nothing reaches out to the person any more. Their open work in every campaign is cancelled, but for
+  the read and the responder the runtime made for a reply of theirs, which reach nobody
+  ([docs/inbound-sync.md](inbound-sync.md) §1).
 - `contact.threads`: a person's threads, read from the provider when a person asks, outside any work item.
 - `contact.thread`: one thread, read the same way.
 

@@ -481,6 +481,67 @@ public class ContactsOfOnePersonTests
     }
 
     /// <summary>
+    /// Two contacts of one address, a LinkedIn profile each. The responder records the stop for the one its brief names and,
+    /// as its skill says, the same verdict of the same message for the other. Both are then refused on every channel; the
+    /// reply counts once; and no scan after it wakes a second responder, or a manager.
+    /// </summary>
+    [Fact]
+    public async Task A_stop_recorded_for_each_contact_of_the_address_counts_once_and_wakes_nobody_again()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var campaign = await store.CampaignAsync(pins: (Reader, "p_1"));
+        await using (var db = harness.Open())
+        {
+            foreach (var contact in new[] { first, second })
+            {
+                await store.MemberAsync(contact, campaign);
+                db.ContactChannels.Add(new ContactChannel { ContactId = contact.Id, Channel = "linkedin", Value = $"{Profile}-{contact.Id}", IsPrimary = true });
+            }
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await store.StoreAsync(source, null, Page("c-1", Moved()));
+        Assert.Equal((1, 1), (await harness.RespondAsync(Ct), await harness.SummonAsync(Ct)));
+        var letters = new List<string>();
+        await using (var db = harness.Open())
+        {
+            await db.WorkItems.ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, WorkItemStatus.Succeeded).SetProperty(item => item.FinishedAt, Noon), Ct);
+            foreach (var contact in new[] { first, second })
+            {
+                await new ReplyService(db, new JournalWriter(harness.Clock)).RecordAsync(
+                    ReplyLines.Request(campaign, contact, "t_501", "m-1", Stamp(Noon.AddHours(-3)), ReplyNature.OptOut) with { PluginId = Reader, Actor = new ActorRef(ActorType.Role, Responder.Role) },
+                    Ct);
+            }
+
+            var elsewhere = new[] { await store.CampaignAsync(), await store.CampaignAsync() };
+            foreach (var (contact, other) in new[] { first, second }.Zip(elsewhere))
+            {
+                await store.MemberAsync(contact, other);
+                letters.Add(Letter(db, other, contact, LinkedIn));
+            }
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal((0, 0), (await harness.RespondAsync(Ct), await harness.SummonAsync(Ct)));
+        Assert.Empty(await harness.ClaimAsync(Ct));
+
+        await using var check = harness.Open();
+        var counted = await new ReplyCounts(check).CountAsync(new ReplyCountRequest([campaign.PublicId], Noon.AddDays(-1), Noon.AddDays(1)), Ct);
+        Assert.Equal((1, 1), (counted.Total.Replies, counted.Total.Threads));
+        Assert.Equal(1, await check.WorkItems.CountAsync(item => item.Role == Responder.Role, Ct));
+        Assert.NotNull(await OptOuts.StandingAsync(check, first.Id, Ct));
+        Assert.NotNull(await OptOuts.StandingAsync(check, second.Id, Ct));
+        foreach (var letter in letters)
+        {
+            var refused = await harness.ReadItemAsync(letter, Ct);
+            Assert.Equal((WorkItemStatus.Failed, AttemptErrors.Suppressed), (refused.Status, Assert.Single(refused.Attempts).Error?.Code));
+        }
+    }
+
+    /// <summary>
     /// The campaign sends on its own to people who answered, and the other contact did: they were linked first, wrote, and
     /// were judged a person. Now both are linked and the person writes again. The line names the one the rule chooses; a
     /// letter to the other still waits for a person, since nobody has judged what was written last.
@@ -617,20 +678,27 @@ public class ContactsOfOnePersonTests
         return (states.GetValueOrDefault(first.Id), states.GetValueOrDefault(second.Id));
     }
 
-    /// <summary>An email to the contact, queued; its id.</summary>
-    private static string Letter(JasonDbContext db, Campaign campaign, Contact contact)
+    /// <summary>What an email and a LinkedIn message are sent with.</summary>
+    private static JsonObject Email => new()
+    {
+        ["channel"] = "email",
+        ["sender"] = new JsonObject { ["external_id"] = "snd-1", ["address"] = "sales@example.test" },
+        ["message"] = new JsonObject { ["format"] = "email", ["subject"] = "Hello", ["body"] = "Hello again." },
+    };
+
+    private static JsonObject LinkedIn => new()
+    {
+        ["channel"] = "linkedin",
+        ["sender"] = new JsonObject { ["external_id"] = "snd-2", ["address"] = "https://www.linkedin.com/in/ann-owner" },
+        ["message"] = new JsonObject { ["format"] = "linkedin_message", ["body"] = "One more thought." },
+    };
+
+    /// <summary>A letter to the contact, queued, an email unless said otherwise; its id.</summary>
+    private static string Letter(JasonDbContext db, Campaign campaign, Contact contact, JsonObject? input = null)
     {
         var item = WorkItemFactory.NewProviderOp(campaign, "message.send", Noon);
         (item.Campaign, item.CampaignId, item.ContactId) = (null, campaign.Id, contact.Id);
-        item.Context = new JsonObject
-        {
-            [WorkItemService.InputKey] = new JsonObject
-            {
-                ["channel"] = "email",
-                ["sender"] = new JsonObject { ["external_id"] = "snd-1", ["address"] = "sales@example.test" },
-                ["message"] = new JsonObject { ["format"] = "email", ["subject"] = "Hello", ["body"] = "Hello again." },
-            },
-        };
+        item.Context = new JsonObject { [WorkItemService.InputKey] = input ?? Email };
         db.WorkItems.Add(item);
         return item.PublicId;
     }

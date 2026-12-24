@@ -773,9 +773,10 @@ person through that plugin before the reply ([events](events.md) §4).
   any key of an open item's context.
 - A move on a thread makes wait, beside the contact it names, every contact a standing verdict names on that thread:
   where it names nobody, and where it names another contact, whether the two are one person ([events](events.md) §3) or
-  not. Only a responder that names the contact judges the move for them: the one made for it is about nobody, or about
-  the other, and clears nothing, so the contact waits for a verdict about a message at or after the move, or for a later
-  responder that names them.
+  not. A responder judges the move for them where it is about them or about the contact the move names, since it read the
+  whole thread. One about nobody, made where the move names nobody or a contact who is no member of the campaign, clears
+  nothing: the contact waits for a verdict about a message at or after the move, or for a later responder about one of
+  the two.
 - A contact whose last reply was judged by a verdict recorded before 0.42.0 waits for its nature, since such a verdict
   states none, until a verdict with a nature is recorded on that thread.
 - A send of the campaign's own into a thread that has a reply moves the thread, so the contact waits until the
@@ -866,8 +867,9 @@ whose open wait names it (§Provider blocks).
 ## A person's line in a campaign
 
 A membership's `state` is where the line with that person in that campaign stands. `enrolled` is a line that goes on.
-`excluded` is a person removed (`campaign.remove_contacts`), with every piece of their open work there cancelled and
-what the provider holds for them there taken back (below).
+`excluded` is a person removed (`campaign.remove_contacts`), with their open work there cancelled, but for the read and the
+responder the runtime made for a reply of theirs ([docs/inbound-sync.md](inbound-sync.md) §1), and what the provider holds
+for them there taken back (below).
 `finished` is a line that was ended: the claim refuses every touch to the person in that campaign, `line_finished`
 (below), while a reply in a thread the person opened, a take-back of a send and every read go on, and the line stays
 ended until it is reopened. `paused` is a line a reply paused, and while it is paused the claim takes none of
@@ -1047,9 +1049,10 @@ and no other, each count by its own definition. An audience is one campaign's, s
 one nobody landed under answers zeros, and a number the campaign holds none under is refused, `audience_unknown`. A
 member added any other way is in no audience.
 `--exclude-archived-contacts` (`exclude_archived_contacts`) on the same four leaves out the people whose own record is
-archived: archiving a person cancels their open work and keeps their memberships, so without it an archived member is
-counted and listed as before. With it on every read, a count and the list it opens still agree, now and in a period,
-and one campaign's list holds the people `contact.list` lists for that campaign without `--include-archived`.
+archived: archiving a person cancels their open work, but for what reads a reply of theirs, and keeps their memberships,
+so without it an archived member is counted and listed as before. With it on every read, a count and the list it opens
+still agree, now and in a period, and one campaign's list holds the people `contact.list` lists for that campaign without
+`--include-archived`.
 
 Now:
 

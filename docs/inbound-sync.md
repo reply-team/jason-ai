@@ -80,6 +80,14 @@ row, `thread` (`plugin_id` and `thread_id`), taken from `inbound_reply` once, wh
 the thread's open responder, and only while nobody but the runtime has patched that key: a person's, a role's or an
 attempt's `workitem.update` of it leaves the question's `thread` null, as a responder a person or a role created does.
 
+The two go on to their end though the contact they are about is put away meanwhile. `contact.archive` and
+`campaign.remove_contacts` cancel everything else open about the person, a read of the thread or a responder that a
+person or a role made included, and leave the two the runtime made: neither reaches anybody, and the reply may ask to
+stop. The responder's verdict is recorded as any is, so a stop is on the do-not-contact list all the same. Nothing it
+makes about the contact is taken: `workitem.create` answers `contact_archived`, or `contact_not_member`. Its end wakes no
+manager, as no responder's does unless it fails, and moves nobody's line: the person stays removed, or archived with the
+line as the reply left it. Archiving the campaign cancels the two with the rest of its open work.
+
 The step creates nothing, and still moves past the line, when `Responder:OnReply` is false; for a line older than
 `Responder:MaxAgeSeconds` (`reply_too_old`); for an events line found through the person rather than the campaign's own
 pin, and not marked `campaign_own`: the person may be another campaign's too, so the manager reads across campaigns
