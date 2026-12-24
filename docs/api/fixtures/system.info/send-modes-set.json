@@ -233,7 +233,7 @@
         "id": "reply",
         "state": "not_installed",
         "released": {
-          "version": "0.22.0",
+          "version": "0.22.1",
           "digest": "sha256:recorded-7"
         },
         "installed": null

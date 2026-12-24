@@ -39,7 +39,7 @@ public class ReplyPackageTests
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Empty(plugin.Problems);
         Assert.Equal(PluginKind.Provider, plugin.Kind);
-        Assert.Equal("0.22.0", plugin.Version);
+        Assert.Equal("0.22.1", plugin.Version);
         Assert.StartsWith("sha256:", plugin.Digest, StringComparison.Ordinal);
         Assert.Equal(
             ["audience.availability", "audience.filter_values", "audience.preview", "audience.search", "audience.search_cancel", "audience.search_status", "campaign.activate", "campaign.create", "campaign.enroll", "campaign.get", "campaign.pause", "contact.delete", "contact.update", "conversation.classify", "conversation.close", "conversation.get", "conversation.list", "conversation.reopen", "conversation.reply", "engagement.summarize", "enrollment.list", "enrollment.stop", "list_membership.add", "message.cancel", "message.send", "message.status", "optout.record", "schedule.list", "sender.list", "social_invitation.send"],
@@ -347,7 +347,7 @@ public class ReplyPackageTests
         Assert.Equal(FailureClass.Permanent, failed.Error.Class);
         Assert.Equal("campaign_not_found", failed.Error.Code);
         Assert.Equal(ReplyPlugins.PluginId, result.Provenance.PluginId);
-        Assert.Equal("0.22.0", result.Provenance.Version);
+        Assert.Equal("0.22.1", result.Provenance.Version);
     }
 
     /// <summary>
@@ -1718,16 +1718,37 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.22.0: a request that may have been made does not say the item is not sent again, since
+    /// The changelog opens with 0.22.1: Reply's code for a request it never made is read so only at 500, the status it
+    /// comes with, and at any other status the status decides, as the call that adds a file already read it.
+    /// </summary>
+    [Fact]
+    public void The_changelog_opens_with_0_22_1_reply_s_code_for_no_request_read_so_only_at_500()
+    {
+        var section = Flat(ChangelogSectionFromTop(0));
+
+        Assert.StartsWith(" ## 0.22.1 ", section, StringComparison.Ordinal);
+        Assert.All(
+            new[]
+            {
+                "`jasonFeedback.unknown`", "only at 500", "At any other status the answer is read by its status, as one with no code is",
+                "`feedback_outcome_unknown`", "The call that adds a file already read the code only at 500",
+                "Nothing else the package does changes",
+            },
+            word => Assert.Contains(word, section, StringComparison.Ordinal));
+        Assert.StartsWith(" ## 0.22.0 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The changelog keeps 0.22.0: a request that may have been made does not say the item is not sent again, since
     /// the runtime keeps only the mark from going again and a new preview may make a second request; three refusals do not
     /// say what the runtime says beside them, and the sign-in remedy does not explain PowerShell to every reader; the
     /// README brings the limit's class to the retryable answer; and a file is added by the CLI's form option, and a CLI
     /// sends files where its help lists it.
     /// </summary>
     [Fact]
-    public void The_changelog_opens_with_0_22_0_a_request_that_may_have_been_made_and_what_the_runtime_keeps_from_going_again()
+    public void The_changelog_keeps_0_22_0_a_request_that_may_have_been_made_and_what_the_runtime_keeps_from_going_again()
     {
-        var section = Flat(ChangelogSectionFromTop(0));
+        var section = Flat(ChangelogSectionFromTop(1));
 
         Assert.StartsWith(" ## 0.22.0 ", section, StringComparison.Ordinal);
         Assert.All(
@@ -1741,7 +1762,7 @@ public class ReplyPackageTests
                 "where `reply api --help` lists `--form`",
             },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
-        Assert.StartsWith(" ## 0.21.1 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+        Assert.StartsWith(" ## 0.21.1 ", Flat(ChangelogSectionFromTop(2)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1756,7 +1777,7 @@ public class ReplyPackageTests
     [Fact]
     public void The_changelog_keeps_0_22_0_feedback_sent_by_the_raw_call_with_its_files_and_key_and_the_jason_it_needs()
     {
-        var section = Flat(ChangelogSectionFromTop(0));
+        var section = Flat(ChangelogSectionFromTop(1));
 
         Assert.StartsWith(" ## 0.22.0 ", section, StringComparison.Ordinal);
         Assert.All(
@@ -1781,13 +1802,13 @@ public class ReplyPackageTests
     [Fact]
     public void The_changelog_keeps_0_21_1_the_words_only_version()
     {
-        var section = Flat(ChangelogSectionFromTop(1));
+        var section = Flat(ChangelogSectionFromTop(2));
 
         Assert.StartsWith(" ## 0.21.1 ", section, StringComparison.Ordinal);
         Assert.All(
             new[] { "Words only", "`jason plugin grant reply --exec reply`", "`jason route set --global`", "never pasted in place of the file", "Nothing the package does changes" },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
-        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(2)), StringComparison.Ordinal);
+        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(3)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1921,7 +1942,7 @@ public class ReplyPackageTests
     /// The sections newer than 0.21.0, the one the positions of <see cref="ChangelogSection"/> count from: the changelog's
     /// older sections are held by their place after it, and a version that only words changed is held by name where it is.
     /// </summary>
-    private const int SectionsNewerThan0210 = 2;
+    private const int SectionsNewerThan0210 = 3;
 
     /// <summary>The changelog's section at this position, counted from 0.21.0 and going back, from its heading up to the next one.</summary>
     private static string ChangelogSection(int position) => ChangelogSectionFromTop(position + SectionsNewerThan0210);
