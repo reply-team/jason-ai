@@ -104,11 +104,20 @@ campaign by the person either.
 **Whom an identifier names.** The one contact pinned with it at the plugin, on any channel. One person may be two
 contacts here, imported twice for example, and both linked to one record at the provider. On an email thread, contacts
 pinned with one identifier are taken for one person when every one of them, an archived one included, would be written to
-at one email address, compared as the do-not-contact list compares addresses. The identifier then names one of them: one
-that is not archived before one that is; then one who is a local member of a campaign that is not archived before one
-who is a member of none; and of those the one made first. It is the same one until one of them is archived, or joins a
-campaign or leaves one. Where two addresses differ, or one of the contacts has no email, or has as its email a text the
-runtime would not store as one today, it names nobody.
+at one email address, compared as the do-not-contact list compares addresses. The identifier then names one of them, in
+this order:
+
+1. one that is not archived;
+2. then one to whom exactly one campaign had written, and who is a member of it;
+3. then a member of any campaign that is not archived;
+4. then the one made first.
+
+Had written is what `campaign_own` asks below (section 4): a message, an invitation or an answer of a campaign that is not
+archived, which succeeded through the plugin at or before the event's own moment. A member is a local one, as in the
+second rule above. So whichever read finds a move names the same contact, and a letter sent after the move changes
+nothing; the next reply may be the other's, once one of the two is archived, joins a campaign or leaves one, or is
+written to by another. Where two addresses differ, or one of the contacts has no email, or has as its email a text the
+runtime would not store as one today, the identifier names nobody.
 
 On LinkedIn, or on a channel the provider calls `other`, an identifier several contacts are pinned with names nobody:
 their address says nothing of who wrote there, and the one it would name may hold no profile, or another person's. A
@@ -119,12 +128,12 @@ is given to one of them, and a stop recorded for that one alone refuses them on 
 on LinkedIn, whoever of the two asked. The responder's skill has it record the stop for every contact of the address.
 
 What follows is the named contact's alone. Only their line pauses, a bounce is looked for among the letters to them, and
-a campaign's numbers count the two as two people. By the second rule a reply is heard where the one named is a member:
-where each of the two is in a campaign of its own that is not archived, the campaign of the one named hears it, and the
-one that wrote to the other hears nothing, even of an answer to its own letter. Only letters to the one named count for
-`campaign_own` (section 4): an answer to a letter the other was sent is left to a manager, and wakes no responder, where
-the campaign that hears it had written nothing to the one named, though both be its members. Archive the one named, or
-take it out of its campaigns, and the next reply is the other's, if a campaign holds them.
+a campaign's numbers count the two as two people. By the second rule a reply is heard where the one named is a member, and
+only letters to the one named count for `campaign_own` (section 4), so the order asks first for a contact whose own
+campaign's responder the reply wakes. Where a campaign each had written to the two, the reply is heard by the campaign of
+the one made first, and the other hears nothing, even of an answer to its own letter. Where neither had one campaign that
+wrote to them and holds them, the reply is left to the manager of each campaign that holds the one named. Archive the one
+named, or take it out of its campaigns, and the next reply is the other's, if a campaign holds them.
 
 A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
 later email to the other contact too, one a person already approved included. A letter the provider already holds for the

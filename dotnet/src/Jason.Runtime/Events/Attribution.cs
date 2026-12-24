@@ -166,9 +166,9 @@ public static class CampaignPinRule
 /// the read gives, and who is a local member of it; then a local member of any campaign that is not archived; then the
 /// first made. A reply outside a sequence is heard only where the one named is a member, and wakes a responder at once only
 /// where one campaign alone had written to them: the second asks what the events store marks <c>campaign_own</c> by, with
-/// the same read (<see cref="SoleSenders"/>) and at the same moment, so where any of them is such a one, the one named is,
-/// and their campaign's responder is woken. A move is named the same whenever it is read and by whichever read; a later one
-/// may name another, once one of them is archived, joins a campaign or leaves one, or is written to.
+/// the same read (<see cref="SoleSenders"/>) and at the same moment, so where any of them is such a one, the one named is.
+/// Whichever read finds a move names the same contact, and a letter that went after it changes nothing; a later move may
+/// name another, once one of them is archived, joins a campaign or leaves one, or is written to by another.
 /// </para>
 /// <para>
 /// Otherwise it names nobody. Two addresses may be two people, and a contact with no email, or with a text the rule refuses,

@@ -365,13 +365,13 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   merged or deleted: a contact stored with them and one stored without them hold one address from then on, and
   `contact.list` with `channel` and `value` answers both. Where each is linked to a provider's record of its own (its
   `external_ids`), leave both: a reply to either is matched. Otherwise archive one, and keep the linked one where only
-  one is. Once both are linked to one record, an email reply from that person is given to one of them alone, one that is
-  not archived first, then one who is in a campaign that is not, then the one made first, and only that one's line pauses;
-  a reply on LinkedIn is given to neither ([docs/events.md](events.md) §3, "Whom an identifier names"). An import matched
-  by email refuses a row for such an address as `ambiguous_match` while neither is archived. A contact that held an
-  address in both forms keeps both, the one without them the primary where either was, and its channels sent back as read
-  are refused as `duplicate` until one is taken off; so is a new contact or an imported row that gives one address in both
-  forms. A text that is no address once they are gone stands as it stood.
+  one is. Once both are linked to one record, an email reply from that person is given to one of them alone, by the order
+  [docs/events.md](events.md) §3 states ("Whom an identifier names"), never to an archived one before one that is not, and
+  only that one's line pauses; a reply on LinkedIn is given to neither. An import matched by email refuses a row for such
+  an address as `ambiguous_match` while neither is archived. A contact that held an address in both forms keeps both, the
+  one without them the primary where either was, and its channels sent back as read are refused as `duplicate` until one is
+  taken off; so is a new contact or an imported row that gives one address in both forms. A text that is no address once
+  they are gone stands as it stood.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
