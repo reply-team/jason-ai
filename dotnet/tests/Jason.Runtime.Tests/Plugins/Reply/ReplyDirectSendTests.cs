@@ -196,7 +196,7 @@ public class ReplyDirectSendTests
     /// The fourth case: Reply holds the address with the mark, and nothing pins that record. Its lookup is exact, so asked
     /// for the address it answers nobody, and the person is made at Reply once more and written to there; what Reply knows of
     /// the first record, an opt-out made at Reply alone among it, is not seen. A stop on Jason's own list holds whatever
-    /// Reply holds: the send is refused before Reply is asked anything.
+    /// Reply holds: the send is refused before Reply is asked anything about the person.
     /// </summary>
     [Theory]
     [InlineData(false, false)]
@@ -216,7 +216,11 @@ public class ReplyDirectSendTests
             await api.Resolve<ScanRunner>().ScanOnceAsync(Ct);
             var refused = await api.PostOkAsync<WorkItemDto>(Operations.WorkItemGet, new { work_item_id = item }, Ct);
             Assert.Equal((WorkItemStatus.Failed, "suppressed"), (refused.Status, refused.LastError?.Code));
-            Assert.Empty(account.Calls);
+
+            // Nothing about the person: the same scan may also have the account's events read beside it, which asks Reply for
+            // changes to its inbox.
+            Assert.DoesNotContain(account.Calls, call => call.Command.StartsWith("contact", StringComparison.Ordinal));
+            Assert.Empty(account.Sent);
             return;
         }
 
