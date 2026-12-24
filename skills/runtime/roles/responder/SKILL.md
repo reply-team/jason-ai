@@ -436,12 +436,12 @@ does it too, and leaves something behind if the run is cut short.
 run. Where it is not null, read it before you create anything:
 
 - **What it lists is made.** Do not create it again, whatever its key and however you would word it now. A read may be
-  made again.
+  made again, under a key of its own.
 - **Which listed item is a person's letter.** A `message.send`, a `social_invitation.send` or a `conversation.reply`
   listed for a person is that letter: do not write it again in other words, for it would reach them twice. An `ai_role`
   item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still
-  to be made. Where more than one letter to a person is asked for, the key's channel and number say which is made; where
-  they do not, read the item with `jason workitem get`.
+  to be made. Where more than one letter to a person is asked for, the key's operation, channel and number say which is
+  made; where they do not, read the item with `jason workitem get`.
 - **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
   items of ten, or have ended by waiting for its first step: make what is missing, and go on.
 - **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,

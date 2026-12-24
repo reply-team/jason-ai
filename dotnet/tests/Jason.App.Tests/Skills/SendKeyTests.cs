@@ -127,7 +127,7 @@ public partial class SendKeyTests
         Assert.Contains("**What it lists is made.** Do not create it again, whatever its key and however you would word it now", section, StringComparison.Ordinal);
 
         // A read changes nothing and goes stale, and some skills ask for a second one.
-        Assert.Contains("A read may be made again.", section, StringComparison.Ordinal);
+        Assert.Contains("A read may be made again, under a key of its own.", section, StringComparison.Ordinal);
         Assert.Contains("`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create what may be among them.", section, StringComparison.Ordinal);
     }
 
@@ -144,7 +144,7 @@ public partial class SendKeyTests
         Assert.All(SendOperations(), operation => Assert.Contains($"`{operation}`", section, StringComparison.Ordinal));
         Assert.Contains("listed for a person is that letter: do not write it again in other words", section, StringComparison.Ordinal);
         Assert.Contains("An `ai_role` item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still to be made.", section, StringComparison.Ordinal);
-        Assert.Contains("Where more than one letter to a person is asked for, the key's channel and number say which is made; where they do not, read the item with `jason workitem get`.", section, StringComparison.Ordinal);
+        Assert.Contains("Where more than one letter to a person is asked for, the key's operation, channel and number say which is made; where they do not, read the item with `jason workitem get`.", section, StringComparison.Ordinal);
     }
 
     [Fact]
