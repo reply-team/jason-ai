@@ -247,10 +247,11 @@ ends non-zero, saying which act failed, when `jason` was not put in the terminal
 `jason`. The command-line archive, `jason-linux-x64.tar.gz`, is still published, for the update of a command-line install
 made before; the script does not install it.
 
-On macOS and Linux alike `install.sh` reads every file over https, with `curl` or `wget`, and follows a redirect only
-to https: an address or a redirect that is not https is refused, and nothing is installed. Once `manifest.json` has
-named the release, `checksums.txt` and the package are read from that release's own download path, so a release
-published while the line runs cannot hand it another release's files.
+On macOS and Linux alike `install.sh` reads a release over https, with `curl` or `wget`, and follows a redirect only to
+https: a redirect that is not https is refused, and nothing is installed. Pointed at a feed of its own with `--feed`, it
+reads the release from a folder, over https, or over http from this machine's own loopback address, and refuses any
+other address. Once `manifest.json` has named the release, `checksums.txt` and the package are read from that release's
+own download path, so a release published while the line runs cannot hand it another release's files.
 
 **On a Linux machine with no desktop** — a server reached over ssh, a container, an account that is root — this is what
 the line and `jason update apply` do today. The line refuses before anything is read when run as root, which a
