@@ -809,6 +809,31 @@ public class WarmthTests
     }
 
     /// <summary>
+    /// A verdict a later one replaced judges nothing, in either way a line is judged: about the line's own message, or beside
+    /// a responder that read the whole thread after the line. The one that stands states no nature, so the contact waits for
+    /// one.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_verdict_a_later_one_replaced_judges_no_line(bool besideAResponder)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var seed = await SeedAsync(db);
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", ReplyNature.Person);
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", nature: null);
+        await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", besideAResponder ? "2026-09-14T12:05:00.000Z" : "2026-09-14T11:30:00.000Z");
+        if (besideAResponder)
+        {
+            var (item, attempt) = await ResponderAsync(db, seed, seed.Contact, "thr-1");
+            await FinishAsync(db, item, attempt, succeeded: true);
+        }
+
+        Assert.Equal(WarmthState.AwaitingNature, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+    }
+
+    /// <summary>
     /// A move patched onto a responder that is already open: the responder's arm does not judge it, because the responder
     /// was not created after the line. What clears the line is a verdict with a
     /// nature recorded on the thread after it — the open responder's own verdict when it records after the patch, or any
