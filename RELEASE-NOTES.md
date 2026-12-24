@@ -45,9 +45,10 @@ everything 0.53.0 does, which
   either holds both. Both may still be written to, as any two contacts with one address are, so that person can get both
   contacts' letters. `jason contact list --channel email --value <address>` shows the two.
 - **An email reply from such a person is heard.** Where a provider links both contacts to one record, a reply to a letter
-  sent outside a sequence reached neither, a written "stop" included. It now reaches one of them, once, and a stop recorded
-  from it holds both. Where messages go on their own to people who answered, one to either contact waits until that reply is
-  judged. What such a person wrote before the update stays unheard: look in the mailbox.
+  sent outside a sequence reached neither, a written "stop" included. It now reaches one of them, once: the one whose
+  campaign holds the conversation, where one does. A stop recorded from it holds both. Where messages go on their own to
+  people who answered, one to either contact waits until that reply is judged. What such a person wrote before the update
+  stays unheard: look in the mailbox.
   [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
 - **Archiving a contact, or taking them out of a campaign, no longer stops the reading of their reply.** Everything else open
   about them is cancelled as before.
@@ -81,9 +82,10 @@ everything 0.53.0 does, which
 - **A person held as two contacts is still not heard on LinkedIn.** Where a provider links both to one record, a LinkedIn
   reply reaches neither, a written "stop" included. Archiving one of the two does not bring it back, so read such a
   person's LinkedIn replies in the provider's inbox.
-- **A thread of theirs can change campaigns.** Where one campaign holds a thread with one contact, and later a second
-  campaign writes to that contact and a third to the other, the next reply in the thread may go to the third campaign's
-  responder. A stop in it still holds both.
+- **Tidy a duplicate by archiving it, not by taking its address off.** Where the address of one of two such contacts is
+  changed or taken off after a provider linked both to one record, the person's answer outside a sequence reaches no
+  campaign, a "stop" in it is not recorded, and the next letter goes. The same answer is also heard by nobody where two
+  campaigns wrote to one of the two and the other stands only in a draft campaign. This is open in this candidate.
 - **`opted_out` in `jason campaign activity`** does not count, for the days before the update, an opt-out of an address
   stored with such a character. The stop itself holds.
 - **A person your provider holds only under such an address, and whom Jason never linked,** is not found by the address
