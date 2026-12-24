@@ -981,6 +981,26 @@ public class WarmthTests
     }
 
     /// <summary>
+    /// Where the verdict that stands on the thread states no nature, that responder's read is a judgement all the same: this
+    /// contact waits for a nature, as the one the line names does, and no longer for a judgement.
+    /// </summary>
+    [Fact]
+    public async Task A_responder_about_the_contact_a_line_names_leaves_this_one_waiting_for_a_nature_where_the_verdict_states_none()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db, nature: null);
+        var (item, attempt) = await ResponderAsync(db, seed, other, "thr-1");
+        var running = await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct);
+
+        await FinishAsync(db, item, attempt, succeeded: true);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, running);
+        Assert.Equal(WarmthState.AwaitingNature, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.AwaitingNature, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
     /// Nobody else's responder does: not one about a third contact, nor one about nobody, which is what the respond step
     /// makes where the contact the line names is no member of the campaign.
     /// </summary>
@@ -1034,19 +1054,19 @@ public class WarmthTests
     }
 
     /// <summary>
-    /// The contact answered on a thread and was judged a person; then the thread moved again, and the line names another
-    /// contact, or nobody where <paramref name="named"/> is false: the campaign's own read's, unless a rule is named, at the
-    /// same plugin, unless another is.
+    /// The contact answered on a thread and was judged a person, or as <paramref name="nature"/> says; then the thread moved
+    /// again, and the line names another contact, or nobody where <paramref name="named"/> is false: the campaign's own
+    /// read's, unless a rule is named, at the same plugin, unless another is.
     /// </summary>
     private static async Task<(ReplyLines.Seed Seed, Contact Other)> AnsweredThenAnotherNamedAsync(
-        JasonDbContext db, string? attributedBy = null, bool campaignOwn = false, string plugin = "mailbox", bool named = true)
+        JasonDbContext db, string? attributedBy = null, bool campaignOwn = false, string plugin = "mailbox", bool named = true, ReplyNature? nature = ReplyNature.Person)
     {
         var seed = await SeedAsync(db);
         var other = new Contact { PublicId = "cnt_01K52JR0000000000000000009", FirstName = "Ines", LastName = "Example", CreatedAt = Noon, UpdatedAt = Noon };
         db.Contacts.Add(other);
         await db.SaveChangesAsync(Ct);
         await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", "2026-09-14T11:30:00.000Z");
-        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", ReplyNature.Person);
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", nature);
         await ObservedAsync(db, seed.Campaign, named ? other : null, "thr-1", "2026-09-14T12:05:00.000Z", attributedBy, campaignOwn: campaignOwn, plugin: plugin);
         return (seed, other);
     }
