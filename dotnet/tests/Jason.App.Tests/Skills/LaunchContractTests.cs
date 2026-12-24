@@ -215,7 +215,9 @@ public partial class LaunchContractTests
     /// A role's result and its reasons travel inside the command, in single quotes, and an apostrophe ends those quotes: the
     /// line is broken, the host refuses it, and a role that takes the refusal for the end leaves its item undone. The one form
     /// both shells a role may have pass on is JSON's own escape: Bash's way of leaving the quotes is no PowerShell, and
-    /// PowerShell's doubled quote loses the apostrophe in Bash.
+    /// PowerShell's doubled quote loses the apostrophe in Bash. A text that is not JSON goes in double quotes, where every
+    /// shell leaves an apostrophe alone. And a host's refusal is told apart from Jason's own: the one is about the command's
+    /// shape, the other is an answer to be read.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill pack teaches what was not decided")]
@@ -224,11 +226,11 @@ public partial class LaunchContractTests
         var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
 
         Assert.Contains(
-            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason` is not JSON: word it without one.",
+            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an apostrophe is safe.",
             contract,
             StringComparison.Ordinal);
         Assert.Contains(
-            "**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.",
+            "**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.",
             contract,
             StringComparison.Ordinal);
 
@@ -237,7 +239,7 @@ public partial class LaunchContractTests
         {
             foreach (var line in SkillPack.PrintedCommands(role.File))
             {
-                Assert.False(ReasonWithAnApostrophe().IsMatch(line), $"'{role.Name}' prints a reason with an apostrophe in it: {line}");
+                Assert.False(ReasonBrokenByAnApostrophe().IsMatch(line), $"'{role.Name}' prints a reason in single quotes with an apostrophe in it: {line}");
             }
         }
 
@@ -268,8 +270,8 @@ public partial class LaunchContractTests
 
     private static string Flattened(string text) => Whitespace().Replace(text, " ");
 
-    [GeneratedRegex("--reason (?:\"[^\"]*'|'[^']*'[a-z])")]
-    private static partial Regex ReasonWithAnApostrophe();
+    [GeneratedRegex("--reason '[^']*'[a-z]")]
+    private static partial Regex ReasonBrokenByAnApostrophe();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();

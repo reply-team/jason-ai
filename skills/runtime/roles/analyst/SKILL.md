@@ -139,10 +139,13 @@ refused**, so do not build one:
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
 - no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason`
-  is not JSON: word it without one.
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
+  JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
+  apostrophe is safe.
 
-**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.
+**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
+may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
+error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has

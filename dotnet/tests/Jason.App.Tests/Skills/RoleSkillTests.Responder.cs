@@ -355,15 +355,15 @@ public partial class RoleSkillTests
         var skill = Flattened("responder");
 
         Assert.Contains(
-            "with `--nature opt_out` and the person's `--contact`: your item's contact, before you look up who else holds the address, so that the stop is on the list whatever happens after.",
+            "with `--nature opt_out` and the person's `--contact`: your item's contact, or the brief's `contact_id` where the item carries none, or else the person the look-up by address found, as above; and that before you look up who else holds the address, so that the stop is on the list whatever happens after.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "**Type each of these commands whole, on one line that begins with `jason`.** Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out.",
+            "**Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. A run that has read a stop never ends with no verdict recorded while a plain command is left to try.",
+            "**A command your host refused is typed again, once more, plainly:** the refusal is about its shape, not the work. An error `code` is Jason's own answer: read it. A run that has read a stop does not end with no verdict recorded before the plain command was tried.",
             skill,
             StringComparison.Ordinal);
 

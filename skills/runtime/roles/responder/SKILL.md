@@ -228,23 +228,25 @@ jason rolenote set --role responder --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --
 ```
 
 **When the person asks not to be contacted again, record it, in this order.** The verdict first, as every verdict is
-recorded, with `--nature opt_out` and the person's `--contact`: your item's contact, before you look up who else holds
-the address, so that the stop is on the list whatever happens after. Recording it is the whole of Jason's half: in the
-same act the runtime puts every address and profile the contact holds on the do-not-contact register, and from then on
-the claim refuses, in every campaign, every provider operation about them that the register gates, on a value they gain
-later too: a send, a reply, an invitation, an enrolment. What is for exactly such a person still runs: the provider's
-`optout.record` and, where the campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do not run
-`jason suppression add` for them: the runtime has done it, and a second entry by hand only repeats it. Use that verb
-where there is no contact to record against, as below, where the person was not found and an address is all there is.
+recorded, with `--nature opt_out` and the person's `--contact`: your item's contact, or the brief's `contact_id` where
+the item carries none, or else the person the look-up by address found, as above; and that before you look up who else
+holds the address, so that the stop is on the list whatever happens after. Recording it is the whole of Jason's half: in
+the same act the runtime puts every address and profile the contact holds on the do-not-contact register, and from then
+on the claim refuses, in every campaign, every provider operation about them that the register gates, on a value they
+gain later too: a send, a reply, an invitation, an enrolment. What is for exactly such a person still runs: the
+provider's `optout.record` and, where the campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do
+not run `jason suppression add` for them: the runtime has done it, and a second entry by hand only repeats it. Use that
+verb where there is no contact to record against, as below, where the person was not found and an address is all there
+is.
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
 ```
 
-**Type each of these commands whole, on one line that begins with `jason`.** Nothing goes before it: no variable, no
-`C=cmp_…` line above it. Every id is written out. **A refused command is typed again, once more, plainly:** the refusal
-is about its shape, not the work. A run that has read a stop never ends with no verdict recorded while a plain command
-is left to try.
+**Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes
+before it: no variable, no `C=cmp_…` line above it. Every id is written out. **A command your host refused is typed
+again, once more, plainly:** the refusal is about its shape, not the work. An error `code` is Jason's own answer: read
+it. A run that has read a stop does not end with no verdict recorded before the plain command was tried.
 
 **One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and
 record the same verdict, of the same message, once more for each other contact it answers, under that contact's id: one
@@ -437,10 +439,13 @@ refused**, so do not build one:
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
 - no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason`
-  is not JSON: word it without one.
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
+  JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
+  apostrophe is safe.
 
-**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.
+**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
+may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
+error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has
