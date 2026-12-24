@@ -108,9 +108,10 @@ do-not-contact list compares addresses. The identifier then names one of them, a
 archived before one that is, and of those the one made first. Where two addresses differ, or one of the contacts has no
 email, it names nobody; a LinkedIn profile they share is not compared.
 
-What follows is the named contact's alone. By the second rule a campaign that holds only the other contact hears
-nothing, even of an answer to its own letter; only letters to the one named count for `campaign_own` (section 4); and
-only their line pauses. A stop is wider: recorded for them, it is their address on the do-not-contact list, so the other
+What follows is the named contact's alone. Only their line pauses. By the second rule a campaign that holds only the
+other contact hears nothing, even of an answer to its own letter, and only letters to the one named count for
+`campaign_own` (section 4): where another campaign had written to them, that campaign's responder is woken for the
+answer. A stop is wider: recorded for the one named, it is their address on the do-not-contact list, so the other
 contact is not written to at it either. The inbound read names a thread's person by the same rule
 ([inbound sync](inbound-sync.md) §4).
 

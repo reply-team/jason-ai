@@ -34,9 +34,9 @@ jason rolenote set --role manager --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --no
 
 `trigger` is `inbound_reply_observed` when the runtime's own read of the campaign's conversations found a thread that
 moved: somebody may have replied. The line names the thread, when it moved, the provider's `unread` and
-`has_meeting_intent`, and `contact_id` when exactly one person is pinned to it — never what anybody wrote, so the line
-is where to look, not what was said. One read can say several threads, and only the first woke you; read every line
-of the kind since your last review:
+`has_meeting_intent`, and `contact_id` when the provider's identifier is one person's here — never what anybody wrote,
+so the line is where to look, not what was said. One read can say several threads, and only the first woke you; read
+every line of the kind since your last review:
 
 ```
 jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind inbound_reply_observed --since 2026-09-18T09:00:00Z
