@@ -1,6 +1,6 @@
 ---
 name: responder
-description: Use when Jason launches you as the responder role on an ai_role work item — read the reply the brief points at, classify it by the categories beside this file and the person's own, record the verdict, then act, draft toward the campaign's goals or ask the person, and answer in the shape the item asks for.
+description: Use first, before any other tool, whenever Jason launches you as the responder role on an ai_role work item, on its first run and on every later one — read the reply the brief points at, classify it by the categories beside this file and the person's own, record the verdict, then act, draft toward the campaign's goals or ask the person, and answer in the shape the item asks for.
 metadata:
   status: draft
 ---
@@ -114,8 +114,9 @@ verdict, whoever recorded it: record nothing, and react as that line's reaction 
 it, as below.
 
 - `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its
-  draft: draft nothing, and say so in your summary, with the outcome `nothing`. Where none is, write the draft under
-  that line, naming it in `reply_verdict`.
+  draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an
+  earlier run of your own work item, is that draft however it ended, a person's no and a send that may have gone out
+  included: draft no other. Where there is none, write the draft under that line, naming it in `reply_verdict`.
 - `act`: do the act.
 - `escalate`: ask, unless a question about this thread is still open — its row's `thread` names it, or its words do —
   and where one is, the outcome is `nothing`.
@@ -245,10 +246,10 @@ cancels the record still waiting to run.
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation optout.record --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 100 --input '{"channel":"email","statement":"please take me off your list","arrived_via":"reply","said_at":"2026-10-03T08:14:00Z","learned_at":"2026-10-03T08:20:00Z"}' --reason "they asked not to be contacted again" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-optout
 ```
 
-The key, built from your own work item's id, is what keeps a run that is cut short and runs again from recording the
-same opt-out twice: the same create answers with the item the first run made. Two different items in one run need two
-different keys, so name what makes each one different — the person, the act — or the second is refused with
-`idempotency_key_reused`.
+The key, built from your own work item's id, keeps a second run of this work item, where a person or a setting gives it
+one, from recording the same opt-out twice: the same create answers with the item the first run made. Two different items
+in one run need two different keys, so name what makes each one different — the person's id, the act — or the second is
+refused with `idempotency_key_reused`.
 
 Taking them out of the provider's sequence as well is a person's decision. Read `jason campaign get` first, and propose
 it only where its `external_ids` holds an item whose `kind` is `campaign`: that is the provider's campaign, which the
@@ -312,11 +313,24 @@ the read reports it, and its `body` is the whole text, exactly as a person will 
 returns may carry the provider's markup; what you write is plain text with ordinary line breaks, never a tag such as
 `<br>` and never an entity such as `&nbsp;`. Write an address or a link without angle brackets, and put no `<` right
 before a letter. Its context names the verdict it answers, `reply_verdict`, the `jrn_` id the record answered with.
-Its key is built from your own work item's id, the thread and the number of this reply in it — `-reply-501-1`, then
-`-reply-501-2` — so that two replies in one thread are two keys.
+
+<!-- send-key:begin -->
+**The key of a send has one form, so that the same letter has the same key in every run.** For a `message.send`, a
+`social_invitation.send` or a `conversation.reply` it is
+`<your work item's id>-<operation>-<the contact's id>-<channel>-<number>`. The number is this item's place among the
+items of that operation your work item makes for that person on that channel, in the order they are to go: 1 for the
+first, and the 1 is always written. What an earlier run of your work item made keeps its number. Nothing else goes into
+the key: no name, no word of your own, no date and no attempt. A letter by email and the one after it end in `-email-1`
+and `-email-2`; one by email and one on LinkedIn end in `-email-1` and `-linkedin-1`.
+
+**`idempotency_key_reused` on a send says the letter is already made.** The refusal names the item the key made: that is
+this letter, in the words an earlier run gave it. Keep it, whatever its status, make no other key for it, and go on. Only
+a letter that is truly another one to the same person, or one this skill has you make in place of a send that ended with
+a code it names, takes the next number.
+<!-- send-key:end -->
 
 ```
-jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.reply --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","thread":{"external_id":"501"},"body":"Thursday at 10 works. I will send an invitation."}' --context '{"reply_verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "an answer to Marta Alvarez's reply" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-reply-501-1
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.reply --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","thread":{"external_id":"501"},"body":"Thursday at 10 works. I will send an invitation."}' --context '{"reply_verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "an answer to Marta Alvarez's reply" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-conversation.reply-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1
 ```
 
 Whether it goes out now or waits for a person is the runtime's to decide, never yours. A person may have set a standing
@@ -415,6 +429,29 @@ chain; naming somebody yourself breaks it.
 
 Send a heartbeat while you work, so the runtime knows you are alive rather than stopped. Recording progress
 does it too, and leaves something behind if the run is cut short.
+
+### When this run is not the item's first
+
+`earlier_work` is what the earlier runs of this same work item created, the newest first, and it is null on a first
+run. Where it is not null, read it before you create anything:
+
+- **What it lists is made.** Do not create it again, whatever its key and however you would word it now. A read may be
+  made again, under a key of its own.
+- **Which listed item is a person's letter.** A `message.send`, a `social_invitation.send` or a `conversation.reply`
+  listed for a person is that letter: do not write it again in other words, for it would reach them twice. An `ai_role`
+  item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still
+  to be made. Where more than one letter to a person is asked for, the key's operation, channel and number say which is
+  made; where they do not, read the item with `jason workitem get`.
+- **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
+  items of ten, or have ended by waiting for its first step: make what is missing, and go on.
+- **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,
+  and `last_error_code` says why one failed. A `failed` letter may be a person's no (`approval_rejected`) or may have gone
+  out all the same: do not make it again, unless this skill names its code and says to. For anything else that ended,
+  where this skill says what follows, do that; where it says nothing, do not make it again, and say in your answer that
+  it ended.
+
+`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create
+what may be among them. Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.
 
 ### Read what the person has said, in one order
 
@@ -519,7 +556,8 @@ When the wait is over, the runtime launches you again, as a new attempt, and the
 runtime allows ran out, or `resumed_by_actor` when a person ended the wait early. Its `items` are the items you
 waited for, in the order you named them, each with its status, the code it failed with if it failed, and its result.
 A result marked `result_omitted` did not fit: read it with `jason workitem get`. An item that failed or was
-cancelled has ended like any other; what that means for the work is yours to decide.
+cancelled has ended like any other; what that means for the work is yours to decide, but a letter that ended is not
+made again, as "When this run is not the item's first" says.
 
 ### The file beside this one
 

@@ -346,7 +346,7 @@ public partial class RoleSkillTests
         Assert.Contains(printed, line => line.StartsWith("jason campaign list-contacts ", StringComparison.Ordinal) && line.EndsWith("--summary paused", StringComparison.Ordinal));
         Assert.Contains(printed, line => line.StartsWith("jason campaign list-contacts ", StringComparison.Ordinal) && line.EndsWith("--summary finished", StringComparison.Ordinal));
         var touch = Assert.Single(printed, line => line.Contains("--operation message.send", StringComparison.Ordinal));
-        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-touch-2-cnt_", touch, StringComparison.Ordinal);
+        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-message.send-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1", touch, StringComparison.Ordinal);
     }
 
     /// <summary>
