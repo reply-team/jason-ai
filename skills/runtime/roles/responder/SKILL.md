@@ -192,14 +192,13 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501
 
 Type no actor: under your attempt the command records the verdict as this attempt's, and that is what lets a standing
 approval cover the draft you create from the same work. `--plugin` and `--thread` are your brief's; `--message-at` is
-the `sent_at` of the latest inbound message in the read's result, copied exactly as the read gives it, the part after
-the seconds and the Z included, never reformatted and never from a clock. `--message` is never the provider's
-identifier. It is `at-` and that same moment: `--message at-2026-10-03T08:14:00.000Z`. Every run that reads this reply
-then types the same. Where the read gives no `sent_at`, copy the `at` of the last of the brief's `moves`. `--reaction`
-is the word your category's reaction opens with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you
-write a reply, whether or not a standing approval exists; below `question_below` it is `escalate`. The reason names the
-rule you applied and never quotes or paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your
-result's `verdict`.
+the `sent_at` of the latest inbound message in the read's result, copied character for character, never reformatted and
+never from a clock. `--message` is never the provider's identifier. It is `at-` and that same moment:
+`--message at-2026-10-03T08:14:00.000Z`. Every run that reads this reply then types the same. Where the read gives no
+`sent_at`, copy the `at` of the last of the brief's `moves`. `--reaction` is the word your category's reaction opens
+with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you write a reply, whether or not a standing
+approval exists; below `question_below` it is `escalate`. The reason names the rule you applied and never quotes or
+paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your result's `verdict`.
 
 **State `--nature` on every verdict you record.** It is the one word of a verdict the runtime itself reads, and it is
 read from what the reply is, never from your category or your reaction: `person` where a person wrote it themselves (it
@@ -252,11 +251,11 @@ copied character for character as above. **A command your host refused is typed 
 is about its shape, not the work. An error `code` is Jason's own answer: read it. A run that has read a stop does not
 end with no verdict recorded before the plain command was tried.
 
-Where the address holds anything but letters, digits and `. _ - + @ : /`, do not type it. Look the person up by the
-longest plain piece of it, as `jason contact list --query 'brien@example.com'`, compare the whole address yourself, and
-go on by the contact's id: the verdict puts the address on the list without your typing it. Where nobody here holds it,
-record the verdict without a nature, and raise a question on your own item that says a person asked to stop from an
-address you could not type, and that the person has to add it to the do-not-contact list.
+Where the address holds anything but letters, digits and `. _ - + @`, do not type it. Look the person up by the longest
+plain piece of it, as `jason contact list --query 'brien@example.com'`, compare the whole address yourself, and go on by
+the contact's id: the verdict puts the address on the list without your typing it. Where nobody here holds it, record
+the verdict without a nature, and raise a question on your own item that says a person asked to stop from an address you
+could not type, and that the person has to add it to the do-not-contact list.
 
 **One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and
 record the same verdict, of the same message, once more for each other contact it answers, under that contact's id and
@@ -460,7 +459,7 @@ refused**, so do not build one:
   stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
   apostrophes; otherwise write "the contact";
 - **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
-  `. _ - + @ : /`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
   place, and where it says nothing, raise a question that says what could not be recorded.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and

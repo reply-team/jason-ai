@@ -256,7 +256,7 @@ public partial class LaunchContractTests
         {
             "- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a straight one `\\u0027`, as in `don\\u0027t`, a curly one `\\u2018` or `\\u2019`. One missed ends the quotes. What somebody else wrote travels only there;",
             "- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and apostrophes; otherwise write \"the contact\";",
-            "- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and `. _ - + @ : /`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its place, and where it says nothing, raise a question that says what could not be recorded.",
+            "- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its place, and where it says nothing, raise a question that says what could not be recorded.",
         })
         {
             Assert.Contains(rule, contract, StringComparison.Ordinal);
@@ -327,13 +327,13 @@ public partial class LaunchContractTests
     [GeneratedRegex(" --message .* --message-at (?<at>[^ ]+)")]
     private static partial Regex Message();
 
-    [GeneratedRegex(" --thread '[A-Za-z0-9._+@:/-]+' ")]
+    [GeneratedRegex(" --thread '[A-Za-z0-9._+@-]+' ")]
     private static partial Regex PlainThread();
 
     [GeneratedRegex("--(?:value|query) [^ ]*@[^ ]*")]
     private static partial Regex Address();
 
-    [GeneratedRegex("^--(?:value|query) '[A-Za-z0-9._+@:/-]+'$")]
+    [GeneratedRegex("^--(?:value|query) '[A-Za-z0-9._+@-]+'$")]
     private static partial Regex PlainAddress();
 
     [GeneratedRegex("--reason '[^']*'[a-z]")]

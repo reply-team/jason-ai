@@ -142,14 +142,14 @@ take-back of your own beside it. The hold cancels nothing else and never stops t
 read, the responder and an `optout.record` go on. What becomes of the line is yours, and you end it or continue it: the
 reply's verdict says which. Read the latest `reply_classified` line for the thread, as your skill's review says:
 
-- **A person wrote for themselves, or asked to stop** — nature `person`, other than `not_now`, or `opt_out`: end their
-  line in this campaign. One person may be here as more than one contact: ask who holds their address, as below, and end
-  the line of each contact it answers who is a member of this campaign. Where the address holds anything but letters,
-  digits and `. _ - + @ : /`, do not type it: look by the longest plain piece of it, as
-  `jason contact list --query 'brien@example.com'`, and compare the whole address yourself. Their conversation goes on:
-  an answer in their thread is no touch, and ending the line never reaches it. Where they asked to stop, ending the line
-  is the whole of your part: the register's entry and the provider's opt-out are the responder's, recorded with its
-  verdict, or the person's own, and you put nothing on the register yourself.
+- **A person wrote for themselves, or asked to stop** — nature `person`, other than `not_now`, or `opt_out`: end their line in this campaign.
+  One person may be here as more than one contact: ask who holds their address, as below, and end the line of each
+  contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and
+  `. _ - + @`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`,
+  and compare the whole address yourself. Their conversation goes on: an answer in their thread is no touch,
+  and ending the line never reaches it. Where they asked to stop, ending the line is the whole of your part: the
+  register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and
+  you put nothing on the register yourself.
 - **A notice a machine sent** — `out_of_office` or `auto_reply`, nature `automatic`: the line goes on. Continue it, and
   move a touch still queued for them to the day the reply names, which the responder's `returns` list gives under
   `back_at`: give it that later `not_before`, or cancel it, with a reason, and the deep review creates the next touch
@@ -196,11 +196,10 @@ A reply that no responder judges is told to nobody: the person hears of a reply 
 recorded a verdict that says a person wrote it. So where you read a reply that no responder judged — the runtime raised
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
-that category's row gives, your own confidence, and `--nature` from what the reply is. Take the reply's `plugin` and
-`thread` from the read's result, and the person from the line. `--message-at` is the `sent_at` of the latest inbound
-message in the read's result, copied exactly as the read gives it, the part after the seconds and the Z included, never
-reformatted and never from a clock. `--message` is never the provider's identifier: it is `at-` and that same moment, as
-the responder types it:
+that category's row gives, your own confidence, and `--nature` from what the reply is. Take the reply's `plugin`
+and `thread` from the read's result, and the person from the line. `--message-at` is the `sent_at` of the
+latest inbound message in the read's result, copied character for character, never reformatted and never from a clock.
+`--message` is never the provider's identifier: it is `at-` and that same moment, as the responder types it:
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-06T11:15:00.000Z --message-at 2026-05-06T11:15:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged, read from wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE"

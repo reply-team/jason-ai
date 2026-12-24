@@ -221,7 +221,7 @@ public partial class RoleSkillTests
         var skill = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains(
-            "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and `. _ - + @ : /`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, and compare the whole address yourself.",
+            "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and `. _ - + @`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, and compare the whole address yourself.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains("jason contact list --channel email --value 'marta@example.com'", skill, StringComparison.Ordinal);

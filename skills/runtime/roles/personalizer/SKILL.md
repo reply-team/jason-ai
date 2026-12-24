@@ -112,7 +112,7 @@ refused**, so do not build one:
   stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
   apostrophes; otherwise write "the contact";
 - **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
-  `. _ - + @ : /`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
   place, and where it says nothing, raise a question that says what could not be recorded.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
