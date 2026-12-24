@@ -49,9 +49,8 @@ The level, `feedback.level`, is a named preference of the installation, so it ho
 every agent host on this machine; "The offer" reads it. When the person says to stop offering ("stop suggesting
 feedback", "don't ask me about that again"), set `off` at once; when they say you may offer again, set `suggest`. Ask
 no confirming question, and say in one line what you set. The level is the person's own word, set under the person of
-this login, the name Jason writes this person's other acts under. Read the login's name with `whoami` first, then set
-the level with that name in place of `<login>`; where `whoami` prints a name with a backslash in it, `machine\login` as
-on Windows, the login's name is the part after the last backslash:
+this login, the name Jason writes this person's other acts under. Read the login's name first, then set the level with
+the name it printed in place of `<login>`. On Linux and macOS, read it with `whoami`:
 
 ```
 whoami
@@ -59,7 +58,8 @@ printf '%s\n' '{"level":"off"}' | jason preference set feedback.level --actor hu
 printf '%s\n' '{"level":"suggest"}' | jason preference set feedback.level --actor human:<login> --value-file -
 ```
 
-In PowerShell, read it with `[Environment]::UserName`:
+On Windows, read it as Jason does, with `[Environment]::UserName`, since `whoami` there prints the machine's name too.
+From Git Bash or cmd that is `powershell -NoProfile -Command "[Environment]::UserName"`; in PowerShell:
 
 ```
 [Environment]::UserName

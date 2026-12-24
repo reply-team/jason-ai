@@ -58,18 +58,22 @@ public partial class InteractiveSkillTests
         // nobody: with no actor the command line writes this login's person. Told to use "the account's" name, real sessions
         // sent under the provider profile's name the preview had just shown. The read is a command of its own because, in
         // an interactive session's auto mode, Claude Code's classifier refused a command holding $(...) as undermining
-        // oversight. Windows' own whoami, the one cmd and PowerShell run, prints the machine's or the domain's name and a
-        // backslash before the login's, and a level set under all of it is journaled under a second name.
+        // oversight.
         Assert.Contains(
-            "The level is the person's own word, set under the person of this login, the name Jason writes this person's other acts under. Read the login's name with `whoami` first, then set the level with that name in place of `<login>`; where `whoami` prints a name with a backslash in it, `machine\\login` as on Windows, the login's name is the part after the last backslash:",
+            "The level is the person's own word, set under the person of this login, the name Jason writes this person's other acts under. Read the login's name first, then set the level with the name it printed in place of `<login>`. On Linux and macOS, read it with `whoami`:",
             skill,
             StringComparison.Ordinal);
         // Run by `claude -p` with an allow rule for jason alone, every here-document that carried JSON was refused by Claude
         // Code's own check before it reached Jason ("Contains brace with quote character"), and in its manual mode one asks
         // every time; the value is piped in from printf.
         Assert.Contains("printf '%s\\n' '{\"level\":\"off\"}' | jason preference set feedback.level --actor human:<login> --value-file -", skill, StringComparison.Ordinal);
-        // In PowerShell the login's name is read as the command line reads it for its default.
-        Assert.Contains("In PowerShell, read it with `[Environment]::UserName`:", skill, StringComparison.Ordinal);
+        // Windows' own whoami, the one cmd and PowerShell run, prints the machine's or the domain's name and a backslash
+        // before the login's, and a level set under it is journaled under a second name. So on Windows the name is read as
+        // the command line reads it for its default, Environment.UserName, which PowerShell answers from any shell.
+        Assert.Contains(
+            "On Windows, read it as Jason does, with `[Environment]::UserName`, since `whoami` there prints the machine's name too. From Git Bash or cmd that is `powershell -NoProfile -Command \"[Environment]::UserName\"`; in PowerShell:",
+            skill,
+            StringComparison.Ordinal);
         // A name with a space is split by the shell, and the level's command refuses the second word; Jason Desktop gives
         // such a name in single quotes. A read that prints nothing leaves no name to set the level under.
         Assert.Contains("A name with a space goes in single quotes on the line, as `--actor 'human:Ada Lovelace'`; where the read prints nothing, say in one sentence that the level was not set and why.", skill, StringComparison.Ordinal);
