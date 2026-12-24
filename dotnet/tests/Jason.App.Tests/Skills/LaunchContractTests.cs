@@ -212,6 +212,25 @@ public partial class LaunchContractTests
     }
 
     /// <summary>
+    /// A role's result and its reasons travel inside the command, in single quotes, and an apostrophe ends those quotes: the
+    /// line is broken, the host refuses it, and the run ends without its item. The one form both shells a role may have pass
+    /// on is JSON's own escape: Bash's way of leaving the quotes is no PowerShell, and PowerShell's doubled quote loses the
+    /// apostrophe in Bash.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a skill pack teaches what was not decided")]
+    public void The_launch_contract_says_how_an_apostrophe_is_written_inside_single_quotes()
+    {
+        var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
+
+        Assert.Contains(
+            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.",
+            contract,
+            StringComparison.Ordinal);
+        Assert.Equal("don't", JsonNode.Parse("\"don\\u0027t\"")!.GetValue<string>());
+    }
+
+    /// <summary>
     /// And one block per file. Two blocks in one file would leave the second unread by every guard here, which
     /// is the quiet way a correction lands in a file and changes nothing.
     /// </summary>

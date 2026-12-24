@@ -337,9 +337,44 @@ public partial class RoleSkillTests
     {
         var skill = Flattened("responder");
 
-        Assert.Contains("**One person may be here as more than one contact.** Ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id.", skill, StringComparison.Ordinal);
+        Assert.Contains("**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id: one whole line for each contact.", skill, StringComparison.Ordinal);
         Assert.Contains("This is the one case in which a reply gets more than one line of yours:", skill, StringComparison.Ordinal);
         Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A stop is not lost to a refused command. A host grants a command that begins with `jason` and nothing else, and a
+    /// role that set a variable on a line above it was refused, stopped there, and left the stop unrecorded. So the first
+    /// verdict comes before the look-up of who else holds the address, the shape is said where the command is typed, and a
+    /// refusal is answered by the same command typed plainly.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
+    public void The_responder_never_loses_a_stop_to_a_refused_command()
+    {
+        var skill = Flattened("responder");
+
+        Assert.Contains(
+            "with `--nature opt_out` and the person's `--contact`: your item's contact, before you look up who else holds the address, so that the stop is on the list whatever happens after.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**Type each of these commands whole, on one line that begins with `jason`.** Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. A run that has read a stop never ends with no verdict recorded while a plain command is left to try.",
+            skill,
+            StringComparison.Ordinal);
+
+        // Said where the command is typed: after the first verdict's command and before the look-up.
+        var recorded = skill.IndexOf("--nature opt_out --reason", StringComparison.Ordinal);
+        var shape = skill.IndexOf("**Type each of these commands whole", StringComparison.Ordinal);
+        var lookUp = skill.IndexOf("jason contact list --channel email --value", StringComparison.Ordinal);
+        Assert.True(recorded >= 0 && shape > recorded && lookUp > shape, $"the first verdict ({recorded}), the shape ({shape}), then the look-up ({lookUp})");
+
+        // The person's own words travel in the provider's half, and people write apostrophes.
+        Assert.Contains("Write an apostrophe in it as `\\u0027`: `\"statement\":\"please don\\u0027t write to me again\"`.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>

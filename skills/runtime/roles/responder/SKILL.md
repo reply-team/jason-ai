@@ -228,22 +228,28 @@ jason rolenote set --role responder --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --
 ```
 
 **When the person asks not to be contacted again, record it, in this order.** The verdict first, as every verdict is
-recorded, with `--nature opt_out` and the person's `--contact`. Recording it is the whole of Jason's half: in the same
-act the runtime puts every address and profile the contact holds on the do-not-contact register, and from then on the
-claim refuses, in every campaign, every provider operation about them that the register gates, on a value they gain
+recorded, with `--nature opt_out` and the person's `--contact`: your item's contact, before you look up who else holds
+the address, so that the stop is on the list whatever happens after. Recording it is the whole of Jason's half: in the
+same act the runtime puts every address and profile the contact holds on the do-not-contact register, and from then on
+the claim refuses, in every campaign, every provider operation about them that the register gates, on a value they gain
 later too: a send, a reply, an invitation, an enrolment. What is for exactly such a person still runs: the provider's
-`optout.record` and, where the campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do not
-run `jason suppression add` for them: the runtime has done it, and a second entry by hand only repeats it. Use that verb
+`optout.record` and, where the campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do not run
+`jason suppression add` for them: the runtime has done it, and a second entry by hand only repeats it. Use that verb
 where there is no contact to record against, as below, where the person was not found and an address is all there is.
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
 ```
 
-**One person may be here as more than one contact.** Ask who holds their address, and record the same verdict, of the
-same message, once more for each other contact it answers, under that contact's id. Each is then locked as the first is,
-the reply still counts once, and the first line stays your result's `verdict`. This is the one case in which a reply
-gets more than one line of yours:
+**Type each of these commands whole, on one line that begins with `jason`.** Nothing goes before it: no variable, no
+`C=cmp_…` line above it. Every id is written out. **A refused command is typed again, once more, plainly:** the refusal
+is about its shape, not the work. A run that has read a stop never ends with no verdict recorded while a plain command
+is left to try.
+
+**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and
+record the same verdict, of the same message, once more for each other contact it answers, under that contact's id: one
+whole line for each contact. Each is then locked as the first is, the reply still counts once, and the first line stays
+your result's `verdict`. This is the one case in which a reply gets more than one line of yours:
 
 ```
 jason contact list --channel email --value marta@example.com
@@ -254,12 +260,12 @@ Then the provider's half, for the first of them, and once more, under a key of i
 `external_ids` in `jason contact get` hold another identifier at that provider, in a campaign they are a member of: a
 `provider_op` item naming `optout.record`, with what they said, where it arrived and when, and a high `--priority` so it
 is the campaign's next item. It runs without anybody approving it — not running is the harm — and it runs even while the
-campaign is paused. What they said is Jason's record; the provider holds only a yes or a no. Do not remove them, or
-archive them or the campaign, until the opt-out has succeeded: any of these cancels the record still waiting to run.
-Where a person archived them or took them out while you read, the create is refused, `contact_archived` or
-`contact_not_member`: the verdict you recorded holds. Create it for another contact of that address who is a member of
-this campaign, by its id; where there is none, create nothing more about them, and say in your summary that the provider
-was not told.
+campaign is paused. What they said is Jason's record; the provider holds only a yes or a no. Write an apostrophe in it
+as `\u0027`: `"statement":"please don\u0027t write to me again"`. Do not remove them, or archive them or the campaign,
+until the opt-out has succeeded: any of these cancels the record still waiting to run. Where a person archived them or
+took them out while you read, the create is refused, `contact_archived` or `contact_not_member`: the verdict you
+recorded holds. Create it for another contact of that address who is a member of this campaign, by its id; where there
+is none, create nothing more about them, and say in your summary that the provider was not told.
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation optout.record --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 100 --input '{"channel":"email","statement":"please take me off your list","arrived_via":"reply","said_at":"2026-10-03T08:14:00Z","learned_at":"2026-10-03T08:20:00Z"}' --reason "they asked not to be contacted again" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-optout
@@ -429,7 +435,9 @@ refused**, so do not build one:
 
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
-- every id written out in full, every time, never through a variable you set earlier.
+- every id written out in full, every time, never through a variable you set earlier;
+- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.
 
 **A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
 

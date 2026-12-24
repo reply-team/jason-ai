@@ -378,7 +378,9 @@ refused**, so do not build one:
 
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
-- every id written out in full, every time, never through a variable you set earlier.
+- every id written out in full, every time, never through a variable you set earlier;
+- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.
 
 **A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
 
