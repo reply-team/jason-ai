@@ -125,7 +125,7 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("see [linkedin]", Mask("see www.linkedin.com/company/acme"));
         Assert.Equal(
             "see [linkedin] and [Contact-1 linkedin]",
-            MaskedAndClean(Masking(new MaskedContact("Juno", "Dale", null, [new("linkedin", "https://www.linkedin.com/company/dale-pottery")])), "see linkedin.com/company/acme-labs and https://www.linkedin.com/company/dale-pottery"));
+            MaskedAndClean(Masking(new MaskedContact("Juno", "Dale", null, [new("linkedin", "https://www.linkedin.com/company/dale-pottery-example")])), "see linkedin.com/company/acme-labs-example and https://www.linkedin.com/company/dale-pottery-example"));
         Assert.Equal("mail [email] today", MaskedAndClean(masking, "mail bob@acme.example-ines@brightline.example today"));
         Assert.Equal("call [phone]", Mask("call 415-555-0101"));
         Assert.Equal("call [phone]", Mask("call 415 555 0101"));
@@ -823,7 +823,8 @@ public sealed class FeedbackMaskingTests
     /// Catches the account's or the machine's name passing as a word, words that only begin like them being eaten, an
     /// address that holds the account's, the machine's or the domain's name cut by that name's mark, the rest of it
     /// sent, and such a name that crosses an address's edge sent in part beside the address's mark; a contact's name,
-    /// company, handle or site cut the same way, and the machine's mark lost where it holds that value whole.
+    /// company, handle or site cut the same way, or cutting a longer name that begins inside it; the machine's mark
+    /// lost where it holds that value whole; and a path that runs into a contact's name kept apart from it.
     /// </summary>
     [Fact]
     public void The_account_s_and_the_machine_s_names_are_found_as_whole_words_in_any_case()
@@ -933,6 +934,16 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Contact-1 wrote", MaskedAndClean(quist, "quist-okafor wrote"));
         var pharma = new FeedbackMasking(new MachineNames("/home/juno", "/home/juno/.jason", null, null, "juno", "desk", "CONTOSO"), [Person("Ines", "Okafor", "Contoso Pharma")]);
         Assert.Equal("Company-1 said", MaskedAndClean(pharma, "contoso pharma said"));
+
+        // A longer name that begins inside such a value goes into its mark too, as beside the machine's mark it was found
+        // on its own: cut by the value kept whole, the rest of it would be sent.
+        var pottery = new FeedbackMasking(Account("juno"), [Person("Juno", "Dale", "Dale Pottery")]);
+        Assert.Equal("Contact-1 called", MaskedAndClean(pottery, "juno dale pottery called"));
+        var marie = new FeedbackMasking(Account("ada"), [Person("Ada", "Marie"), Person("Marie", "Grant")]);
+        Assert.Equal("Contact-1 asked", MaskedAndClean(marie, "ada marie grant asked"));
+        Assert.Equal("v0.53.1\nNotes Contact-1", MaskedAndClean(marie, "v0.53.1\nNotes /home/ada marie grant"));
+        var opsHandle = new FeedbackMasking(Account("sam"), [new MaskedContact("Ines", "Okafor", null, [new("twitter", "@sam_doe"), new("telegram", "doe_acme_ops")])]);
+        Assert.Equal("ping [Contact-1 twitter] now", MaskedAndClean(opsHandle, "ping @sam_doe_acme_ops now"));
 
         // Where the machine's name or directory holds the contact's value whole, the machine's mark stays.
         var same = new FeedbackMasking(new MachineNames("/home/samdoe", "/home/samdoe/.jason", null, null, "samdoe", "desk", null), [new MaskedContact("Juno", "Dale", null, [new("twitter", "samdoe")])]);

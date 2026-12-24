@@ -53,11 +53,11 @@ public enum MaskKind
 /// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark, and a name or a directory of the
 /// machine that an address holds or crosses goes into that mark whole, as it goes into a secret's: a name's mark inside an
 /// address would cut it and the rest of the address would be sent, and an address's mark that stopped inside a name
-/// would send the rest of the name. A contact's name, company or other way to be reached that holds or crosses a name or
-/// a directory of the machine goes the same way, whole by the contact's or the company's mark. The machine's names then,
-/// so a home directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address;
-/// then contacts' numbers by their digits, other numbers by shape, and last the contacts' names and companies and any
-/// other way to reach them. What one step wrote is never read by the next: a mark is not text.
+/// would send the rest of the name. A contact's name, company or other way to be reached that holds or crosses a name or a
+/// directory of the machine goes the same way, whole by the contact's or the company's mark. The machine's names then, so a
+/// home directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address or runs
+/// into a contact's name; then contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
+/// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
 /// <para>
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
@@ -375,7 +375,10 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// A contact's name, company or other way to be reached, as the contacts' terms find it, that a name or a directory
-    /// of the machine lies in or crosses the edge of, each grown over it as an address is. Those the machine's names hold
+    /// of the machine lies in or crosses the edge of, each grown over it as an address is, and over every term it
+    /// overlaps of those the last step would find between the machine's names: a longer name that begins inside it
+    /// would otherwise be cut, and the rest of it sent. So two people, or a person and a company, whose names overlap in
+    /// the text read as the first one's mark where the machine's name is in the first. Those the machine's names hold
     /// whole, and those no name overlaps, are left to the steps that took them before: the machine's names, and the
     /// contacts' terms last.
     /// </summary>
@@ -392,10 +395,30 @@ public sealed partial class FeedbackMasking
             return [];
         }
 
-        return OverMachineNames(piece, _terms.Find(piece)
+        var kept = _terms.Find(piece)
             .Select(found => (Start: found.Start, End: found.Start + found.Length, Mark: found.Value))
             .Where(span => names.Any(name => name.Start < span.End && name.End > span.Start)
-                && !names.Any(name => name.Start <= span.Start && name.End >= span.End)));
+                && !names.Any(name => name.Start <= span.Start && name.End >= span.End))
+            .ToList();
+        if (kept.Count == 0)
+        {
+            return [];
+        }
+
+        var between = new List<(int Start, int End, Mark Mark)>();
+        var from = 0;
+        foreach (var name in names.OrderBy(name => name.Start).Append((Start: piece.Length, End: piece.Length)))
+        {
+            if (name.Start > from)
+            {
+                var start = from;
+                between.AddRange(_terms.Find(piece[start..name.Start]).Select(found => (start + found.Start, start + found.Start + found.Length, found.Value)));
+            }
+
+            from = Math.Max(from, name.End);
+        }
+
+        return OverMachineNames(piece, kept.Concat(between.Where(term => kept.Any(span => term.Start < span.End && term.End > span.Start))));
     }
 
     private Mark EmailMark(string address) =>
