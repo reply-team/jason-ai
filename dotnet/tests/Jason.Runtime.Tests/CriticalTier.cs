@@ -118,9 +118,9 @@ internal static partial class CriticalTier
     [
         (379, 627, 975, 470),     // Jason.App.Tests
         (420, 4104, 7933, 940),   // Jason.Cli.Tests
-        (110, 940, 4972, 141),    // Jason.Contracts.Tests
-        (49, 310, 493, 55),       // Jason.PluginHost.Tests
-        (897, 7309, 15729, 1397), // Jason.Runtime.Tests
+        (110, 941, 4978, 141),    // Jason.Contracts.Tests
+        (49, 310, 494, 55),       // Jason.PluginHost.Tests
+        (897, 7321, 15786, 1399), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 
