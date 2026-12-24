@@ -166,7 +166,8 @@ public class ProviderSendLineTests
     [Fact]
     public void The_sequence_asks_the_campaign_rule_alone_about_a_send_whatever_rules_follow_it()
     {
-        var pins = new PinFacts([], [new ContactPin(7, "cnt_01JC0000000000000000000003", "c_1001")], [new ContactMembership(7, 3, Noon)]);
+        var named = new Dictionary<string, ContactPin>(StringComparer.Ordinal) { ["c_1001"] = new(7, "cnt_01JC0000000000000000000003", "c_1001") };
+        var pins = new PinFacts([], named, [new ContactMembership(7, 3, Noon)]);
         var send = ReadEvent.Read(Sent(campaign: null))!;
 
         Assert.Equal([3], EventAttributionSequence.OfThisVersion().Attribute(ReadEvent.Read(Bounced(campaign: null))!, pins).Select(found => found.CampaignId));

@@ -77,9 +77,6 @@ public sealed class InboundSync(
     /// <summary>The kind of pin that links a campaign at a plugin.</summary>
     private const string CampaignPin = "campaign";
 
-    /// <summary>The kind of pin that names a person at a plugin.</summary>
-    private const string ContactPin = "contact";
-
     private static readonly Action<ILogger, string, string, Exception?> Skipped = LoggerMessage.Define<string, string>(
         LogLevel.Information,
         new EventId(1, nameof(Skipped)),
@@ -243,10 +240,10 @@ public sealed class InboundSync(
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var said = await SaidAsync(db, campaign.Id, threads.Select(thread => thread.Key).ToList(), ct).ConfigureAwait(false);
         var fresh = threads.Where(thread => !said.Contains(thread.Key)).ToList();
-        var people = await PeopleAsync(db, pluginId, fresh, ct).ConfigureAwait(false);
+        var people = await ContactPinRule.NamedAsync(db, pluginId, fresh.Select(thread => thread.Person).OfType<string>(), ct).ConfigureAwait(false);
         foreach (var thread in fresh)
         {
-            var person = thread.Person is { } value && people.TryGetValue(value, out var found) ? found : null;
+            var person = thread.Person is { } value ? people.GetValueOrDefault(value) : null;
             journal.Append(
                 db,
                 Actors.Dispatcher,
@@ -261,11 +258,11 @@ public sealed class InboundSync(
                     ["last_activity_at"] = thread.Moment,
                     ["unread"] = thread.Unread,
                     ["has_meeting_intent"] = thread.HasMeetingIntent,
-                    ["contact_id"] = person?.PublicId,
+                    ["contact_id"] = person?.ContactPublicId,
                 },
                 workItem: item,
                 attempt: attempt,
-                contactId: person?.Id);
+                contactId: person?.ContactId);
         }
 
         // The provider holds more: the next page is asked for now, from where this one ended and with the same start, so
@@ -426,34 +423,6 @@ public sealed class InboundSync(
             .ToListAsync(ct)
             .ConfigureAwait(false);
         return new HashSet<string>(said, StringComparer.Ordinal);
-    }
-
-    /// <summary>
-    /// The contact each person is, by the identifier the provider gave: the one contact pinned at this plugin with it, and
-    /// nobody when none is or more than one is. A value recorded only beside a pin, as a divergence, is not a pin.
-    /// </summary>
-    private static async Task<Dictionary<string, Person>> PeopleAsync(
-        JasonDbContext db,
-        string pluginId,
-        List<Observation> threads,
-        CancellationToken ct)
-    {
-        var values = threads.Select(thread => thread.Person).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        if (values.Count == 0)
-        {
-            return new Dictionary<string, Person>(StringComparer.Ordinal);
-        }
-
-        var pins = await db.ExternalIds
-            .AsNoTracking()
-            .Where(pin => pin.PluginId == pluginId && pin.Kind == ContactPin && pin.ContactId != null && values.Contains(pin.Value))
-            .Select(pin => new { pin.Value, Contact = new Person(pin.Contact!.Id, pin.Contact.PublicId) })
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-        return pins
-            .GroupBy(pin => pin.Value, StringComparer.Ordinal)
-            .Where(group => group.Count() == 1)
-            .ToDictionary(group => group.Key, group => group.Single().Contact, StringComparer.Ordinal);
     }
 
     /// <summary>Which page the read asked for, as its own context says: the offset of its first thread.</summary>
@@ -713,9 +682,6 @@ public sealed class InboundSync(
 
     /// <summary>A campaign this step will consider, and where its read stands as this step read it.</summary>
     private sealed record Live(int Id, string PublicId, DateTime? Watermark, DateTime? SyncedAt, int? ItemId, int Offset, int Failures);
-
-    /// <summary>The person a thread belongs to, by key for the line's column and by public id for what it says.</summary>
-    private sealed record Person(int Id, string PublicId);
 }
 
 /// <summary>Why a campaign was not read, one code per reason, in the order they are asked.</summary>

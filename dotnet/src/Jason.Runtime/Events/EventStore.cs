@@ -61,9 +61,6 @@ public readonly record struct EventFence
 /// </remarks>
 public sealed class EventStore(JournalWriter journal, TimeProvider clock, IEventAttribution attribution)
 {
-    /// <summary>The kind of pin that names a person at a plugin.</summary>
-    private const string ContactPinKind = "contact";
-
     /// <summary>
     /// The fields each kind other than a moved thread carries into its line beside the ones every line has: the kind's
     /// members in the contract but its kind, ids, moment, the two identifiers every line resolves (campaign and contact)
@@ -407,8 +404,8 @@ public sealed class EventStore(JournalWriter journal, TimeProvider clock, IEvent
 
     /// <summary>
     /// The pins the page's events can be found by: the plugin's own, under the two kinds an event names, for the values the
-    /// page holds, and the local memberships of the contacts those name — one contact a value, as an event names its
-    /// person. A campaign that is archived is told nothing, and a value kept only as a divergence is not a pin; an
+    /// page holds, and the local memberships of the contacts those name — one contact a value (<see cref="ContactPinRule"/>).
+    /// A campaign that is archived is told nothing, and a value kept only as a divergence is not a pin; an
     /// archived contact is a member of nothing here and is still the person an event names. The members are read here, for
     /// every person the page names, before any rule runs, because the rules are pure over these facts and read nothing
     /// themselves.
@@ -416,20 +413,10 @@ public sealed class EventStore(JournalWriter journal, TimeProvider clock, IEvent
     private static async Task<PinFacts> PinsAsync(JasonDbContext db, string pluginId, List<ReadEvent> reads, CancellationToken ct)
     {
         var campaignValues = reads.Select(read => read.Campaign).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var contactValues = reads.Select(read => read.Contact).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
 
         var campaigns = await CampaignPinRule.HoldersAsync(db, pluginId, campaignValues, ct).ConfigureAwait(false);
-        List<ContactPin> contacts = contactValues.Count == 0
-            ? []
-            : await db.ExternalIds
-                .AsNoTracking()
-                .Where(pin => pin.PluginId == pluginId && pin.Kind == ContactPinKind && pin.ContactId != null && contactValues.Contains(pin.Value))
-                .Select(pin => new ContactPin(pin.ContactId!.Value, pin.Contact!.PublicId, pin.Value))
-                .ToListAsync(ct)
-                .ConfigureAwait(false);
-
-        var named = new PinFacts(campaigns, contacts, []);
-        var people = reads.Select(named.ContactOf).OfType<ContactPin>().Select(pin => pin.ContactId).Distinct().ToList();
+        var contacts = await ContactPinRule.NamedAsync(db, pluginId, reads.Select(read => read.Contact).OfType<string>(), ct).ConfigureAwait(false);
+        var people = contacts.Values.Select(pin => pin.ContactId).Distinct().ToList();
         List<ContactMembership> members = people.Count == 0
             ? []
             : await db.CampaignContacts

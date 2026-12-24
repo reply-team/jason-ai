@@ -143,11 +143,11 @@ public class InboundSyncHarvestTests
     }
 
     /// <summary>
-    /// The person a thread belongs to is the one contact pinned at that plugin with the identifier the provider gave,
-    /// and nobody when no contact or more than one is. A value recorded only as a divergence is not a pin.
+    /// The person a thread belongs to is the contact the provider's identifier names at that plugin, and nobody when no
+    /// contact is pinned with it, or two whom no address makes one person. A value recorded only as a divergence is not a pin.
     /// </summary>
     [Fact]
-    public async Task The_person_is_named_only_when_exactly_one_contact_is_pinned_with_that_identifier()
+    public async Task The_person_is_named_only_when_that_identifier_names_one()
     {
         using var harness = new DispatchHarness(Noon);
         var read = await StartedAsync(harness);

@@ -1,5 +1,7 @@
 using Jason.Contracts.Api;
+using Jason.Contracts.Channels;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Routing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jason.Runtime.Events;
@@ -26,24 +28,19 @@ public sealed record ContactPin(int ContactId, string ContactPublicId, string Va
 public sealed record ContactMembership(int ContactId, int CampaignId, DateTime AddedAt);
 
 /// <summary>
-/// The pins a page's events can be found by: those of the plugin the page was read from, for the identifiers the page
-/// names, and the local memberships of the contacts they name, read once before anything is written. Campaigns that are
+/// The pins a page's events can be found by, read once before anything is written: those of the plugin the page was read
+/// from, for the identifiers the page names. The campaigns holding one; the one contact each identifier of a person names
+/// (<see cref="ContactPinRule"/>), by the identifier; and the local memberships of those contacts. Campaigns that are
 /// archived are not among them — what is over is told nothing — and a value kept only as a divergence beside a pin is
 /// not a pin.
 /// </summary>
-public sealed record PinFacts(IReadOnlyList<CampaignPin> Campaigns, IReadOnlyList<ContactPin> Contacts, IReadOnlyList<ContactMembership> Members)
+public sealed record PinFacts(IReadOnlyList<CampaignPin> Campaigns, IReadOnlyDictionary<string, ContactPin> Contacts, IReadOnlyList<ContactMembership> Members)
 {
-    /// <summary>The person an event names: the one contact pinned with the identifier the provider gave, and nobody when none is or more than one is.</summary>
+    /// <summary>The person an event names, by the identifier the provider gave; nobody where it gave none, or one that names nobody.</summary>
     public ContactPin? ContactOf(ReadEvent read)
     {
         ArgumentNullException.ThrowIfNull(read);
-        if (read.Contact is not { } value)
-        {
-            return null;
-        }
-
-        var pinned = Contacts.Where(pin => string.Equals(pin.Value, value, StringComparison.Ordinal)).Take(2).ToList();
-        return pinned.Count == 1 ? pinned[0] : null;
+        return read.Contact is { } value ? Contacts.GetValueOrDefault(value) : null;
     }
 }
 
@@ -146,10 +143,94 @@ public static class CampaignPinRule
 }
 
 /// <summary>
-/// The contact rule: an event reaches every campaign that is not archived and holds, as a local member, the one contact
-/// pinned with the event's contact identifier at the event's plugin — each said from when the person joined it. Nothing
-/// else about the person counts: a contact pinned at another plugin, a value kept as a divergence, an identifier two
-/// contacts are pinned with, an excluded membership and an archived contact all find nobody.
+/// The contact-pin rule: which one contact, if any, an identifier of the provider's names at a plugin. One function, read
+/// by the store for the person an event names and by the inbound read for the person a thread is with, so the two cannot
+/// come to disagree about whose a reply is.
+/// </summary>
+/// <remarks>
+/// <para>
+/// It is the one contact pinned with the identifier. Where several are, they are one person only if every one of them, an
+/// archived one included, would be written to at one email address: the address the claim reads
+/// (<see cref="CanonicalInput.Reachable"/>), compared by its key (<see cref="ChannelRules.KeyOfStored"/>), as the
+/// do-not-contact register compares it, so a stop recorded for the one named holds them all. The identifier then names one
+/// of them, the same at every read: one that is not archived before one that is, and of those the first made.
+/// </para>
+/// <para>
+/// Otherwise it names nobody. Two addresses may be two people, and a contact with no email, or with a text the rule refuses,
+/// has no address to compare; a LinkedIn profile is not compared. Nothing is merged and no pin changes, and what the others
+/// are members of, or were sent, is not read as the named one's.
+/// </para>
+/// </remarks>
+public static class ContactPinRule
+{
+    /// <summary>The kind of pin that names a person at a plugin.</summary>
+    private const string Kind = "contact";
+
+    /// <summary>
+    /// The contact each of these identifiers names at the plugin, by the identifier; one that names nobody is not there. A
+    /// value kept only as a divergence beside a pin is not a pin. Addresses are read only for contacts that share an
+    /// identifier, so a page where nobody does costs the one read of the pins.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, ContactPin>> NamedAsync(
+        JasonDbContext db,
+        string pluginId,
+        IEnumerable<string> identifiers,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(identifiers);
+        var named = new Dictionary<string, ContactPin>(StringComparer.Ordinal);
+        var values = identifiers.Distinct(StringComparer.Ordinal).ToList();
+        if (values.Count == 0)
+        {
+            return named;
+        }
+
+        var pins = await db.ExternalIds
+            .AsNoTracking()
+            .Where(pin => pin.PluginId == pluginId && pin.Kind == Kind && pin.ContactId != null && values.Contains(pin.Value))
+            .Select(pin => new ContactPin(pin.ContactId!.Value, pin.Contact!.PublicId, pin.Value))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        var held = pins.GroupBy(pin => pin.Value, StringComparer.Ordinal).Select(group => group.ToList()).ToList();
+        var sharing = held.Where(holders => holders.Count > 1).SelectMany(holders => holders).Select(pin => pin.ContactId).Distinct().ToList();
+        var contacts = sharing.Count == 0
+            ? []
+            : await db.Contacts
+                .AsNoTracking()
+                .Include(contact => contact.Channels)
+                .Where(contact => sharing.Contains(contact.Id))
+                .ToDictionaryAsync(contact => contact.Id, ct)
+                .ConfigureAwait(false);
+
+        foreach (var holders in held)
+        {
+            var one = holders.Count == 1 ? holders[0].ContactId : OneOf([.. holders.Select(pin => contacts[pin.ContactId])]);
+            if (holders.Find(pin => pin.ContactId == one) is { } pin)
+            {
+                named.Add(pin.Value, pin);
+            }
+        }
+
+        return named;
+    }
+
+    /// <summary>Which of several contacts pinned with one identifier it names, by internal key; null where they are not one person.</summary>
+    private static int? OneOf(IReadOnlyList<Contact> holders) =>
+        holders.Select(AddressKey).Distinct(StringComparer.Ordinal).ToList() is [not null]
+            ? holders.OrderBy(contact => contact.ArchivedAt is not null).ThenBy(contact => contact.Id).First().Id
+            : null;
+
+    /// <summary>The key of the email address the claim would write to the contact at, or null where it has none.</summary>
+    private static string? AddressKey(Contact contact) =>
+        CanonicalInput.Reachable(contact, ChannelRules.Email) is { } email ? ChannelRules.KeyOfStored(email.Channel, email.Value) : null;
+}
+
+/// <summary>
+/// The contact rule: an event reaches every campaign that is not archived and holds, as a local member, the contact the
+/// event's contact identifier names at the event's plugin (<see cref="ContactPinRule"/>) — each said from when the person
+/// joined it. Nothing else about the person counts: a contact pinned at another plugin, a value kept as a divergence, an
+/// identifier that names nobody, an excluded membership and an archived contact all find nobody.
 /// </summary>
 public sealed class ContactPinAttribution : IEventAttribution
 {

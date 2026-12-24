@@ -1,0 +1,393 @@
+using System.Text.Json.Nodes;
+using Jason.Contracts.Api;
+using Jason.Contracts.Ids;
+using Jason.Runtime.Dispatch;
+using Jason.Runtime.Execution;
+using Jason.Runtime.Journal;
+using Jason.Runtime.Persistence;
+using Jason.Runtime.Replies;
+using Jason.Runtime.Tests.Dispatch;
+using Jason.Runtime.Tests.Persistence;
+using Jason.Runtime.Tests.Plugins;
+using Jason.Runtime.Tests.Replies;
+using Jason.Runtime.WorkItems;
+using Microsoft.EntityFrameworkCore;
+using static Jason.Runtime.Tests.Events.EventStoreFixture;
+
+namespace Jason.Runtime.Tests.Events;
+
+/// <summary>
+/// An identifier of the provider's that several contacts are pinned with, as when one person was imported twice. Where every
+/// one of them would be written to at one email address they are one person, and both reads that name a reply's person, the
+/// events store and the campaign's own inbound read, name the same one of them; otherwise it names nobody. The reply is then
+/// that one contact's alone. Only a stop reaches the others, by the address on the register.
+/// </summary>
+public class ContactsOfOnePersonTests
+{
+    private const string Identifier = "c_1001";
+
+    private const string Address = "marta@example.test";
+
+    /// <summary>The same address as a version up to 0.53.0 could store it.</summary>
+    private const string Marked = "marta" + StoredBefore.Mark + "@example.test";
+
+    private const string Profile = "https://www.linkedin.com/in/marta-example";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>One contact pinned with the identifier: its email addresses in the order they were stored, the first its primary.</summary>
+    private sealed record Holder(params string[] Emails)
+    {
+        public bool Archived { get; init; }
+
+        public bool NoPrimary { get; init; }
+
+        public string? LinkedIn { get; init; }
+    }
+
+    /// <summary>The contacts in the order they were made, and which of them the identifier names: null for nobody.</summary>
+    private sealed record Case(int? Named, params Holder[] Holders)
+    {
+        public bool LastPinnedFirst { get; init; }
+    }
+
+    private static readonly Holder Live = new(Address);
+
+    private static readonly Holder Archived = new(Address) { Archived = true };
+
+    private static readonly Dictionary<string, Case> Table = new(StringComparer.Ordinal)
+    {
+        ["one contact, with no email"] = new(0, new Holder()),
+        ["one contact, archived"] = new(0, Archived),
+        ["two of one address"] = new(0, Live, Live),
+        ["two of one address, the later one pinned first"] = new(0, Live, Live) { LastPinnedFirst = true },
+        ["two of one address, the first stored with a character nobody sees"] = new(0, new Holder(Marked), Live) { LastPinnedFirst = true },
+        ["two of one address, the second stored with a character nobody sees"] = new(0, Live, new Holder(Marked)),
+        ["two of one address, the first archived"] = new(1, Archived, Live),
+        ["two of one address, the second archived"] = new(0, Live, Archived) { LastPinnedFirst = true },
+        ["two of one address, both archived"] = new(0, Archived, Archived) { LastPinnedFirst = true },
+        ["three of one address, the first archived"] = new(1, Archived, Live, Live) { LastPinnedFirst = true },
+        ["three, the last of another address"] = new(null, Live, Live, new Holder("ines@example.test")),
+        ["two of two addresses"] = new(null, Live, new Holder("ines@example.test")),
+        ["two of two addresses, one of them archived"] = new(null, Live, new Holder("ines@example.test") { Archived = true }),
+        ["two, one with no email"] = new(null, Live, new Holder()),
+        ["two of one LinkedIn profile, with no email"] = new(null, new Holder() { LinkedIn = Profile }, new Holder() { LinkedIn = Profile }),
+        ["two of one text that is no address"] = new(null, new Holder("marta..e@example.test"), new Holder("marta..e@example.test")),
+        ["two, the one's primary beside the other's"] = new(null, Live, new Holder("ines@example.test", Address)),
+        ["two of one address, the primary of neither"] = new(0, new Holder(Address, "ines@example.test") { NoPrimary = true }, Live) { LastPinnedFirst = true },
+    };
+
+    public static TheoryData<string> Cases => [.. Table.Keys];
+
+    /// <summary>The events store: every kind of event names the same contact, stored with it and said by its line.</summary>
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task The_events_store_names_one_of_them_only_where_they_are_one_person(string holders)
+    {
+        using var store = new EventStoreFixture();
+        var source = await store.SourceAsync();
+        await store.CampaignAsync(pins: (Reader, "p_1"));
+        var named = await PinnedAsync(store.Open, Table[holders]);
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(contact: Identifier), Bounced(contact: Identifier), Sent(contact: Identifier)));
+
+        await using var db = store.Open();
+        Assert.Equal([named?.Id, named?.Id, named?.Id], await db.Events.OrderBy(stored => stored.Id).Select(stored => stored.ContactId).ToListAsync(Ct));
+        var lines = await store.AllLinesAsync();
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, line => Assert.Equal((named?.Id, named?.PublicId), (line.ContactId, (string?)line.New!["contact_id"])));
+    }
+
+    /// <summary>The campaign's own inbound read names the same one, by the same rule.</summary>
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task The_inbound_read_names_the_one_the_events_store_does(string holders)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+        var named = await PinnedAsync(harness.Open, Table[holders]);
+        await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
+
+        Assert.Equal(1, (await harness.SyncAsync(Ct)).Observed);
+
+        await using var db = harness.Open();
+        var line = await db.Journal.SingleAsync(entry => entry.Kind == JournalKinds.InboundReplyObserved, Ct);
+        Assert.Equal((named?.Id, named?.PublicId), (line.ContactId, (string?)line.New!["contact_id"]));
+    }
+
+    /// <summary>
+    /// A campaign wrote to both, outside a sequence, and the person answers twice. Each move is said once and names the one;
+    /// the first wakes one responder, about them, and the second is recorded on it. Their line is paused and the other's goes
+    /// on. Both pins stay as they were.
+    /// </summary>
+    [Fact]
+    public async Task A_reply_is_the_one_s_alone_and_wakes_one_responder()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var campaign = await store.CampaignAsync();
+        foreach (var contact in new[] { first, second })
+        {
+            await store.MemberAsync(contact, campaign);
+            await store.SentAsync(contact, campaign);
+        }
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null, at: Noon.AddHours(-3))));
+        Assert.Equal(1, await harness.RespondAsync(Ct));
+        await store.StoreAsync(source, "c-1", Page("c-2", Moved(campaign: null, at: Noon.AddHours(-1))));
+        Assert.Equal(0, await harness.RespondAsync(Ct));
+
+        var lines = await store.LinesAsync(campaign, JournalKinds.InboundReplyObserved);
+        Assert.Equal([first.PublicId, first.PublicId], lines.Select(line => (string?)line.New!["contact_id"]));
+        await using var db = harness.Open();
+        var responder = await db.WorkItems.SingleAsync(item => item.Role == Responder.Role, Ct);
+        Assert.Equal((first.Id, 2), (responder.ContactId, (int?)responder.Context["inbound_reply"]!["move_count"]));
+        Assert.Equal((MembershipState.Paused, MembershipState.Enrolled), await StatesAsync(db, campaign, first, second));
+        Assert.Equal(
+            [(first.Id, Identifier, null), (second.Id, Identifier, null)],
+            (await db.ExternalIds.Where(pin => pin.Kind == "contact").OrderBy(pin => pin.ContactId).ToListAsync(Ct)).Select(pin => (pin.ContactId!.Value, pin.Value, pin.DivergedValue)));
+    }
+
+    /// <summary>
+    /// A reply outside a sequence is heard where the one named is a member, and nowhere else: a campaign that holds the other
+    /// alone says nothing, though the letter answered was its own, and goes on with that contact. Whose own the thread is, is
+    /// read of the letters to the one named too, so it wakes a responder only where they were written to.
+    /// </summary>
+    [Theory]
+    [InlineData("a member of no campaign", false, false)]
+    [InlineData("a member of another campaign, which wrote them nothing", true, false)]
+    [InlineData("a member of another campaign, which wrote to them", true, true)]
+    public async Task A_reply_outside_a_sequence_is_heard_only_where_the_one_named_is_a_member(string named, bool heard, bool answered)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var wrote = await store.CampaignAsync();
+        var another = await store.CampaignAsync();
+        await store.MemberAsync(second, wrote);
+        await store.SentAsync(second, wrote);
+        if (named != "a member of no campaign")
+        {
+            await store.MemberAsync(first, another);
+        }
+
+        if (answered)
+        {
+            await store.SentAsync(first, another);
+        }
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null)));
+        Assert.Equal(answered ? 1 : 0, await harness.RespondAsync(Ct));
+
+        Assert.Empty(await store.LinesAsync(wrote, JournalKinds.InboundReplyObserved));
+        var lines = await store.LinesAsync(another, JournalKinds.InboundReplyObserved);
+        Assert.Equal(heard ? [(first.PublicId, answered)] : [], lines.Select(line => ((string?)line.New!["contact_id"], line.New!.AsObject().ContainsKey("campaign_own"))));
+        await using var db = harness.Open();
+        Assert.Equal(first.Id, (await db.Events.SingleAsync(Ct)).ContactId);
+        Assert.Equal(answered ? [(another.Id, (int?)first.Id)] : [], (await db.WorkItems.Where(item => item.Role == Responder.Role).ToListAsync(Ct)).Select(item => (item.CampaignId, item.ContactId)));
+        Assert.Equal((heard ? MembershipState.Paused : null, null), await StatesAsync(db, another, first, second));
+        Assert.Equal((null, MembershipState.Enrolled), await StatesAsync(db, wrote, first, second));
+    }
+
+    /// <summary>
+    /// A campaign that holds both and wrote to the other alone hears the reply, naming the one: no letter to them makes the
+    /// thread its own, so it is the manager that is woken, and no responder.
+    /// </summary>
+    [Fact]
+    public async Task A_reply_to_a_letter_the_other_was_sent_wakes_the_manager_and_no_responder()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var campaign = await store.CampaignAsync();
+        await store.MemberAsync(first, campaign);
+        await store.MemberAsync(second, campaign);
+        await store.SentAsync(second, campaign);
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null)));
+
+        Assert.Equal(0, await harness.RespondAsync(Ct));
+        Assert.Equal(1, await harness.SummonAsync(Ct));
+        var line = Assert.Single(await store.LinesAsync(campaign, JournalKinds.InboundReplyObserved));
+        Assert.Equal(first.PublicId, (string?)line.New!["contact_id"]);
+        await using var db = harness.Open();
+        Assert.Equal((MembershipState.Paused, MembershipState.Enrolled), await StatesAsync(db, campaign, first, second));
+    }
+
+    /// <summary>
+    /// A reply in a sequence is said by the campaign that runs it, whichever of the two is its member. The line names the one
+    /// all the same: where they are a member, their line is paused and the responder is about them; where the other alone is,
+    /// nobody's line is paused and the responder is about nobody.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_reply_in_a_sequence_names_the_one_and_pauses_nobody_else(bool member)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+        var (store, _, first, second) = await PairAsync(harness);
+        Campaign campaign;
+        await using (var db = harness.Open())
+        {
+            campaign = await db.Campaigns.SingleAsync(row => row.Id == read.CampaignId, Ct);
+        }
+
+        await store.MemberAsync(second, campaign);
+        if (member)
+        {
+            await store.MemberAsync(first, campaign);
+        }
+
+        await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
+        Assert.Equal(1, (await harness.SyncAsync(Ct)).Observed);
+        Assert.Equal(1, await harness.RespondAsync(Ct));
+
+        await using var check = harness.Open();
+        var responder = await check.WorkItems.SingleAsync(item => item.Role == Responder.Role, Ct);
+        Assert.Equal((member ? first.Id : null, first.PublicId), (responder.ContactId, (string?)responder.Context["inbound_reply"]!["contact_id"]));
+        Assert.Equal((member ? MembershipState.Paused : null, MembershipState.Enrolled), await StatesAsync(check, campaign, first, second));
+    }
+
+    /// <summary>
+    /// A person written to as two contacts, one of them stored before the update with a character nobody sees, asks to be left
+    /// alone. The reply is heard, by one responder; the stop it records for the contact its brief names is the address on the
+    /// register; and the next letter to either is refused: to the other in the same campaign, whose line no reply paused, and
+    /// to the one named in a campaign they join later.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S1, "a stop heard for one of two contacts of an address holds both")]
+    public async Task A_stop_in_a_reply_holds_every_contact_of_the_address()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        await using (var starting = harness.Open())
+        {
+            StoredEmailKeys.Read(starting).Write(starting);
+        }
+
+        var campaign = await store.CampaignAsync();
+        foreach (var contact in new[] { first, second })
+        {
+            await store.MemberAsync(contact, campaign);
+            await store.SentAsync(contact, campaign);
+        }
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null)));
+        Assert.Equal(1, await harness.RespondAsync(Ct));
+        var later = await store.CampaignAsync();
+        await store.MemberAsync(first, later);
+
+        string toFirst, toSecond;
+        await using (var db = harness.Open())
+        {
+            var read = await db.WorkItems.SingleAsync(item => item.Operation == Responder.ReadOperation, Ct);
+            (read.Status, read.FinishedAt) = (WorkItemStatus.Succeeded, Noon);
+            var responder = await db.WorkItems.SingleAsync(item => item.Role == Responder.Role, Ct);
+            var heard = (string)responder.Context["inbound_reply"]!["contact_id"]!;
+            var asked = await db.Contacts.SingleAsync(contact => contact.PublicId == heard, Ct);
+            await new ReplyService(db, new JournalWriter(harness.Clock)).RecordAsync(
+                ReplyLines.Request(campaign, asked, "t_501", "m-1", Stamp(Noon.AddHours(-3)), ReplyNature.OptOut) with { PluginId = Reader },
+                Ct);
+            toFirst = Letter(db, later, first);
+            toSecond = Letter(db, campaign, second);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Empty(await harness.ClaimAsync(Ct));
+
+        await using var check = harness.Open();
+        Assert.Equal(("email", Address), await check.Suppressions.Select(entry => ValueTuple.Create(entry.Channel, entry.Value)).SingleAsync(Ct));
+        foreach (var letter in new[] { toFirst, toSecond })
+        {
+            var refused = await harness.ReadItemAsync(letter, Ct);
+            Assert.Equal((WorkItemStatus.Failed, AttemptErrors.Suppressed), (refused.Status, Assert.Single(refused.Attempts).Error?.Code));
+        }
+    }
+
+    /// <summary>The case's contacts, made in their order and pinned with the identifier in that order or the other way round; the one it is to name.</summary>
+    private static async Task<Contact?> PinnedAsync(Func<JasonDbContext> open, Case @case)
+    {
+        await using var db = open();
+        var contacts = @case.Holders.Select(ContactOf).ToList();
+        foreach (var contact in contacts)
+        {
+            db.Contacts.Add(contact);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        foreach (var contact in @case.LastPinnedFirst ? contacts.AsEnumerable().Reverse() : contacts)
+        {
+            Pin(db, contact);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        return @case.Named is { } named ? contacts[named] : null;
+    }
+
+    private static Contact ContactOf(Holder holder)
+    {
+        var contact = new Contact { PublicId = PublicId.New("cnt"), FirstName = "Marta", CreatedAt = Noon, UpdatedAt = Noon, ArchivedAt = holder.Archived ? Noon : null };
+        contact.Channels.AddRange(holder.Emails.Select((email, at) => new ContactChannel { Channel = "email", Value = email, IsPrimary = at == 0 && !holder.NoPrimary }));
+        if (holder.LinkedIn is { } profile)
+        {
+            contact.Channels.Add(new ContactChannel { Channel = "linkedin", Value = profile, IsPrimary = true });
+        }
+
+        return contact;
+    }
+
+    private static void Pin(JasonDbContext db, Contact contact) => db.ExternalIds.Add(new ExternalId
+    {
+        ContactId = contact.Id,
+        PluginId = Reader,
+        Kind = "contact",
+        Value = Identifier,
+        RecordedAt = Noon.AddDays(-2),
+        RecordedByAttemptId = "att_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+    });
+
+    /// <summary>
+    /// The account, and two contacts of one address linked to one record there, the second stored with a character nobody sees
+    /// and pinned first. The rule names the first.
+    /// </summary>
+    private static async Task<(EventStoreFixture Store, EventSource Source, Contact First, Contact Second)> PairAsync(DispatchHarness harness)
+    {
+        InboundSyncHarvestTests.Load(harness, TestPlugins.Loaded(Reader, operations: ["conversation.list", Responder.ReadOperation, "message.send"]));
+        InboundSyncHarvestTests.RouteAll(harness, Reader);
+        var store = new EventStoreFixture(harness.Open, harness.Clock);
+        var source = await store.SourceAsync();
+        var first = await PinnedAsync(harness.Open, new Case(0, Live, new Holder(Marked)) { LastPinnedFirst = true });
+        await using var db = harness.Open();
+        return (store, source, first!, await db.Contacts.SingleAsync(contact => contact.Id != first!.Id, Ct));
+    }
+
+    /// <summary>A page of the inbound read with one thread of the person's, which moved half an hour ago.</summary>
+    private static JsonObject ReplyOn(string thread) =>
+        InboundSyncHarvestTests.Page(InboundSyncHarvestTests.Thread(thread, Noon.AddMinutes(-30), contact: Identifier));
+
+    /// <summary>Where the two contacts' lines stand in the campaign: null for one that is no member.</summary>
+    private static async Task<(MembershipState? First, MembershipState? Second)> StatesAsync(JasonDbContext db, Campaign campaign, Contact first, Contact second)
+    {
+        var states = await db.CampaignContacts.AsNoTracking()
+            .Where(member => member.CampaignId == campaign.Id)
+            .ToDictionaryAsync(member => member.ContactId, member => (MembershipState?)member.State, Ct);
+        return (states.GetValueOrDefault(first.Id), states.GetValueOrDefault(second.Id));
+    }
+
+    /// <summary>An email to the contact, queued; its id.</summary>
+    private static string Letter(JasonDbContext db, Campaign campaign, Contact contact)
+    {
+        var item = WorkItemFactory.NewProviderOp(campaign, "message.send", Noon);
+        (item.Campaign, item.CampaignId, item.ContactId) = (null, campaign.Id, contact.Id);
+        item.Context = new JsonObject
+        {
+            [WorkItemService.InputKey] = new JsonObject
+            {
+                ["channel"] = "email",
+                ["sender"] = new JsonObject { ["external_id"] = "snd-1", ["address"] = "sales@example.test" },
+                ["message"] = new JsonObject { ["format"] = "email", ["subject"] = "Hello", ["body"] = "Hello again." },
+            },
+        };
+        db.WorkItems.Add(item);
+        return item.PublicId;
+    }
+}
