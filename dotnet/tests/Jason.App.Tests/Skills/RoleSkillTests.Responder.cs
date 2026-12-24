@@ -337,7 +337,7 @@ public partial class RoleSkillTests
     {
         var skill = Flattened("responder");
 
-        Assert.Contains("**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id: one whole line for each contact.", skill, StringComparison.Ordinal);
+        Assert.Contains("**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id and with the same `--message` and `--message-at`, character for character: one whole line for each contact.", skill, StringComparison.Ordinal);
         Assert.Contains("This is the one case in which a reply gets more than one line of yours:", skill, StringComparison.Ordinal);
         Assert.Contains("jason contact list --channel email --value 'marta@example.com'", skill, StringComparison.Ordinal);
     }
@@ -359,13 +359,17 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "**Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out.",
+            "**Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out. Both moments are the read's `sent_at`, copied character for character as above.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
             "**A command your host refused is typed again, once more, plainly:** the refusal is about its shape, not the work. An error `code` is Jason's own answer: read it. A run that has read a stop does not end with no verdict recorded before the plain command was tried.",
             skill,
             StringComparison.Ordinal);
+
+        // Two runs about one reply name it the same way only when both copy the one moment the read gives.
+        Assert.Contains("`--message-at` is the `sent_at` of the latest inbound message in the read's result, copied character for character, never reformatted and never from a clock. `--message` is never the provider's identifier. It is `at-` and that same moment: `--message at-2026-10-03T08:14:00.000Z`. Every run that reads this reply then types the same. Where the read gives no `sent_at`, copy the `at` of the last of the brief's `moves`.", skill, StringComparison.Ordinal);
+        Assert.Contains("`--message-at` is the `sent_at` of the latest inbound message in the read's result, copied character for character, never reformatted and never from a clock. `--message` is never the provider's identifier: it is `at-` and that same moment, as the responder types it:", FlattenedEntry("manager", "inbound_reply"), StringComparison.Ordinal);
 
         // An address that is not plain is looked up by a piece of it, and the stop goes by the contact's id.
         Assert.Contains("Where the address holds anything but letters, digits and `. _ - + @`, do not type it. Look the person up by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, compare the whole address yourself, and go on by the contact's id: the verdict puts the address on the list without your typing it. Where nobody here holds it, record the verdict without a nature, and raise a question on your own item that says a person asked to stop from an address you could not type, and that the person has to add it to the do-not-contact list.", skill, StringComparison.Ordinal);

@@ -270,7 +270,7 @@ nothing; acting on the answer is yours, at the answered question's line, and is 
 1. Record the person's category as a second verdict for the same reply, which supersedes the first. Take the reply's
    `plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line,
    never from the question, so that the line which now stands loses none of them, with the reaction that category's row in
-   `categories.json` gives. `--message` is the line's own `message_id`, typed as it stands where it is `at-` and a moment.
+   `categories.json` gives. `--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment.
    An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it
    may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary. A person's
    word is no guess, so its confidence is 1. Name the answered question with

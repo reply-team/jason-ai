@@ -196,9 +196,10 @@ A reply that no responder judges is told to nobody: the person hears of a reply 
 recorded a verdict that says a person wrote it. So where you read a reply that no responder judged — the runtime raised
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
-that category's row gives, your own confidence, and `--nature` from what the reply is. Take the reply's `plugin`,
-`thread` and `message_at` from the read's result, and the person from the line. `--message` is never the provider's
-identifier: it is `at-` and the moment you give `--message-at`, exactly as the read gives it, as the responder types it:
+that category's row gives, your own confidence, and `--nature` from what the reply is. Take the reply's `plugin`
+and `thread` from the read's result, and the person from the line. `--message-at` is the `sent_at` of the
+latest inbound message in the read's result, copied character for character, never reformatted and never from a clock.
+`--message` is never the provider's identifier: it is `at-` and that same moment, as the responder types it:
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-06T11:15:00.000Z --message-at 2026-05-06T11:15:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged, read from wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE"

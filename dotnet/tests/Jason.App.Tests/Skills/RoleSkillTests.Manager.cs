@@ -580,7 +580,7 @@ public partial class RoleSkillTests
         Assert.Contains("`plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line, never from the question, so that the line which now stands loses none of them", skill, StringComparison.Ordinal);
 
         // The question is matched by the reply the first line names, so the line's own value is typed again.
-        Assert.Contains("`--message` is the line's own `message_id`, typed as it stands where it is `at-` and a moment. An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary.", skill, StringComparison.Ordinal);
+        Assert.Contains("`--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment. An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary.", skill, StringComparison.Ordinal);
 
         var printed = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason reply record ", StringComparison.Ordinal) && line.Contains("--category interested ", StringComparison.Ordinal));
         foreach (var option in new[] { "--plugin", "--thread", "--message", "--message-at", "--contact", "--category", "--confidence", "--reaction", "--goal", "--decision" })
