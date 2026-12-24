@@ -252,7 +252,7 @@ public static class ContactPinRule
                     contact,
                     contact.Memberships
                         .Where(member => member.State != MembershipState.Excluded && member.Campaign!.Status != CampaignStatus.Archived)
-                        .Select(member => new Place(member.CampaignId, member.Campaign!.Status == CampaignStatus.Active))
+                        .Select(member => new Place(member.CampaignId, member.Campaign!.Status == CampaignStatus.Active, member.AddedAt, member.Campaign!.EventsFrom))
                         .ToList()))
                 .ToDictionaryAsync(holder => holder.Contact.Id, ct)
                 .ConfigureAwait(false);
@@ -296,7 +296,7 @@ public static class ContactPinRule
         holders.Select(holder => AddressKey(holder.Contact)).Distinct(StringComparer.Ordinal).ToList() is [not null]
             ? holders
                 .OrderBy(holder => holder.Contact.ArchivedAt is not null)
-                .ThenBy(holder => !(OutsideASequence(person) is { } thread && holder.Campaigns.Any(place => place.Active && owned.Contains((place.CampaignId, thread)))))
+                .ThenBy(holder => !(OutsideASequence(person) is { } thread && holder.Campaigns.Any(place => place.IsToldOf(person.At) && owned.Contains((place.CampaignId, thread)))))
                 .ThenBy(holder => person.Reached is { } reached && !holder.Campaigns.Any(place => place.CampaignId == reached))
                 .ThenBy(holder => !(written.SoleBefore(holder.Contact.Id, person.At) is { } wrote && holder.Campaigns.Any(place => place.CampaignId == wrote && place.Active)))
                 .ThenBy(holder => holder.Campaigns.Count == 0)
@@ -311,7 +311,14 @@ public static class ContactPinRule
     private sealed record Holder(Contact Contact, List<Place> Campaigns);
 
     /// <summary>A campaign a contact is a member of, and whether it is active: a paused one, or a draft, reads no reply.</summary>
-    private sealed record Place(int CampaignId, bool Active);
+    private sealed record Place(int CampaignId, bool Active, DateTime AddedAt, DateTime? EventsFrom)
+    {
+        /// <summary>
+        /// Whether the campaign is told of a message of this moment from the person: it is active, and neither its first event
+        /// nor their joining it is later. One it is not told of stays with nobody by the campaign's holding the thread.
+        /// </summary>
+        public bool IsToldOf(DateTime moment) => Active && AddedAt <= moment && EventsFrom <= moment;
+    }
 
     /// <summary>The key of the email address the claim would write to the contact at, or null where it has none.</summary>
     private static string? AddressKey(Contact contact) =>

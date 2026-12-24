@@ -108,7 +108,8 @@ at one email address, compared as the do-not-contact list compares addresses. Th
 this order:
 
 1. one that is not archived;
-2. then, outside a sequence, a member of an active campaign that already holds the thread as its own;
+2. then, outside a sequence, a member of an active campaign that already holds the thread as its own and is told of the
+   message: one from no earlier than its first event and their joining it;
 3. then a member of the campaign whose sequence the reply is in;
 4. then one to whom exactly one campaign had written, where that campaign is active and they are a member of it;
 5. then a member of any campaign that is not archived;

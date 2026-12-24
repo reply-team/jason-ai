@@ -166,7 +166,12 @@ public class ProviderSendLineTests
     [Fact]
     public void The_sequence_asks_the_campaign_rule_alone_about_a_send_whatever_rules_follow_it()
     {
-        var named = new Dictionary<ProviderPerson, ContactPin> { [new("c_1001", "email", Noon.AddHours(-3), Reached: null, "t_501")] = new(7, "cnt_01JC0000000000000000000003", "c_1001") };
+        var person = new ContactPin(7, "cnt_01JC0000000000000000000003", "c_1001");
+        var named = new Dictionary<ProviderPerson, ContactPin>
+        {
+            [new("c_1001", "email", Noon.AddHours(-3), Reached: null, Thread: null)] = person,
+            [new("c_1001", "email", Noon.AddHours(-3), Reached: null, Thread: "t_501")] = person,
+        };
         var pins = new PinFacts([], named, [new ContactMembership(7, 3, Noon)]);
         var send = ReadEvent.Read(Sent(campaign: null))!;
 

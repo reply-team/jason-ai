@@ -652,6 +652,42 @@ public class ContactsOfOnePersonTests
         Assert.Equal((state, MembershipState.Enrolled), await StatesAsync(check, campaign, first, second));
     }
 
+    /// <summary>
+    /// A campaign is told nothing from before the person joined it, so a thread it holds as its own stays with its member only
+    /// for a message it would be told of. One written before the member joined, and read after, goes where it is heard.
+    /// </summary>
+    [Fact]
+    public async Task A_message_from_before_the_thread_s_member_joined_goes_where_it_is_heard()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        await using (var starting = harness.Open())
+        {
+            StoredEmailKeys.Read(starting).Write(starting);
+        }
+
+        var own = await store.CampaignAsync();
+        var elsewhere = await store.CampaignAsync();
+        await store.MemberAsync(second, own);
+        await store.SentAsync(second, own);
+        await store.MemberAsync(first, elsewhere);
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null, at: Noon.AddHours(-6))));
+        await store.SentAsync(first, elsewhere, at: Noon.AddHours(-4));
+        await using (var db = harness.Open())
+        {
+            await db.CampaignContacts.Where(member => member.CampaignId == own.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(member => member.AddedAt, Noon.AddMinutes(-1)), Ct);
+        }
+
+        await store.StoreAsync(source, "c-1", Page("c-2", Moved(campaign: null)));
+
+        var line = Assert.Single(await store.AllLinesAsync(), line => line.CampaignId == elsewhere.Id);
+        Assert.Equal(first.PublicId, (string?)line.New!["contact_id"]);
+        await harness.RespondAsync(Ct);
+        await using var woken = harness.Open();
+        Assert.Equal(first.Id, (await woken.WorkItems.SingleAsync(item => item.Role == Responder.Role && item.CampaignId == elsewhere.Id, Ct)).ContactId);
+    }
+
     private const string OtherWrittenOnce = "another campaign wrote to the other, once";
 
     private const string OtherNeverWritten = "another wrote to them too, and the other is where nobody wrote";
