@@ -1,0 +1,13 @@
+{
+  "operation": "suppression.list",
+  "case": "person-refused-address-clear",
+  "request": {
+    "channel": "email",
+    "value": "ingrid.\u200B.solberg@fjordline.example"
+  },
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

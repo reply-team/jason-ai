@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Mail;
 using System.Text;
 using Jason.Contracts.Channels;
 using Jason.Runtime.Tests;
@@ -48,6 +49,136 @@ public class ChannelRulesTests
         Assert.True(ChannelRules.IsKnown("linkedin"));
         Assert.False(ChannelRules.IsKnown("telegram"));
     }
+
+    /// <summary>
+    /// A mark nobody sees, pasted into an address with it, made another address of one a person had asked never to be
+    /// written to. It is dropped wherever it stands, so the two are one address to a contact, to the do-not-contact
+    /// register and to the claim. Which characters are such marks is <c>HiddenTextTests</c>' to hold, one by one.
+    /// </summary>
+    [Theory]
+    // Critical: an address with an unseen mark is the address without it, to the runtime and to every plugin.
+    [InlineData("b\u200B@example.com", Traits = ["Category", "Critical", "CriticalFamily", nameof(Family.S1)])]
+    [InlineData("\uFEFFb@example.com")]
+    [InlineData("\u200B b@example.com \u200B")]
+    [InlineData("b@exam\u00ADple.com")]
+    [InlineData("b@example.com\u2060")]
+    [InlineData("\u202Ab@example.com\u202C")]
+    [InlineData("B\u200E@Example\u200F.com")]
+    [InlineData("b\u200D@example.com")]
+    [InlineData("\u200Cb@example\u200C.com")]
+    [InlineData("b\uDB40\uDC61@example.com")]
+    [InlineData("b\uFE0F@example.com")]
+    [InlineData("b@example\uDB40\uDD00.com")]
+    [InlineData("b\u034F@example.com")]
+    [InlineData("\u3164b@example.com\uFFA0")]
+    [InlineData("b@\u2800example.com")]
+    [InlineData("b\u0080@example.com\u009F")]
+    [InlineData("b\u0085@example.com")]
+    public void An_email_is_keyed_without_the_marks_nobody_sees(string raw)
+    {
+        Assert.Equal("b@example.com", ChannelRules.NormalizeValue("email", raw, out var refusal));
+        Assert.Equal(ChannelRefusal.None, refusal);
+        Assert.Equal("b@example.com", ChannelRules.KeyOf("Email", raw));
+        Assert.Equal("b@example.com", ChannelRules.KeyOfStored("email", raw));
+    }
+
+    /// <summary>
+    /// A joiner between two letters of a script that spells with it is part of the word, a Persian domain's say: dropping
+    /// it there would name another domain. So it stays between any two characters outside ASCII, in a script that never
+    /// joins too, and a mark beside it changes nothing. What is kept is its own key.
+    /// </summary>
+    [Theory]
+    [InlineData("b@\u0646\u0627\u0645\u0647\u200C\u0627\u06CC.example")]
+    [InlineData("\u0438\u200C\u0432\u0430\u043D@example.com")]
+    public void A_joiner_between_two_characters_outside_ascii_stays_in_an_email(string address)
+    {
+        Assert.Equal(address, ChannelRules.NormalizeValue("email", address, out _));
+        Assert.Equal(address, ChannelRules.NormalizeValue("email", "\u200B" + address, out _));
+        Assert.Equal(address, ChannelRules.NormalizeValue("email", address.Replace("\u200C", "\u200C\u200B", StringComparison.Ordinal), out _));
+        Assert.Equal(address, ChannelRules.NormalizeValue("email", address.Replace("\u200C", "\uFE0F\u200C", StringComparison.Ordinal), out _));
+    }
+
+    /// <summary>
+    /// What is no address once its marks are gone is refused, as it would be without them: nothing before the at sign, two
+    /// dots in a row, white space, two addresses, a letter apart from its accent. So is an address that is one only as it
+    /// is given or only in lower case: a J with a caron, composed in lower case alone, and the Kelvin sign, which
+    /// lower-cases into the letter k.
+    /// </summary>
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\u200B@example.com")]
+    [InlineData("\u200B.b@example.com")]
+    [InlineData("b.\u200B.c@example.com")]
+    [InlineData("b@\u200B.com")]
+    [InlineData("b\u200B @example.com")]
+    [InlineData("b@example.com\u200B\nc@example.com")]
+    [InlineData("b@example.com\u0085c@example.com")]
+    [InlineData("e\u200B\u0301@example.com")]
+    [InlineData("J\u030C@example.com")]
+    [InlineData("\u212A@example.com")]
+    public void An_email_that_is_none_once_its_marks_are_gone_is_refused(string raw)
+    {
+        Assert.Null(ChannelRules.NormalizeValue("email", raw, out var refusal));
+        Assert.Equal(ChannelRefusal.Invalid, refusal);
+        Assert.Null(ChannelRules.KeyOfStored("email", raw));
+    }
+
+    /// <summary>
+    /// What the start that keys the stored addresses rests on. Versions before this rule stored an address lower-cased, with
+    /// its marks; so for every text they took, over letters, accents, capitals, joiners and marks in every order, the text
+    /// they stored has the key the same address is given now, or the address is refused now and reaches nobody. Were one text
+    /// taken now under another key than the stored one's, a stop recorded before would not hold for that person stored again.
+    /// And every key the rule gives, to those texts and to the ones it refused before, is its own key: an entry stored under
+    /// it now is found by the address, and that start finds nothing to do the next time.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S1, "a text stored by the rule before has the key the address is given now")]
+    public void What_the_rule_before_stored_has_the_key_the_same_address_is_given_now()
+    {
+        string[] symbols = ["b", "J", "I", "e", "\u030C", "\u0307", "\u0301", "\u0646", "\u00C9", "\u212A", ".", "\u200C", "\u200D", "\u200B", "\uFE0F", "\u0080", "\u00A0"];
+        var (taken, refused) = (0, 0);
+        var wrong = new List<string>();
+        foreach (var part in Enumerable.Range(1, 4).SelectMany(length => Texts(symbols, length)))
+        {
+            foreach (var given in new[] { part + "@example.com", "b@" + part + "x.com" })
+            {
+                var now = ChannelRules.NormalizeValue("email", given, out _);
+                var otherwise = !IsItsOwnKey(now);
+                if (BeforeTheMarksWereDropped(given) is { } stored)
+                {
+                    taken++;
+                    refused += now is null ? 1 : 0;
+                    var key = ChannelRules.KeyOfStored("email", stored);
+                    otherwise |= (now is not null && now != key) || !IsItsOwnKey(key);
+                }
+
+                if (otherwise)
+                {
+                    wrong.Add(string.Join(' ', given.Select(letter => ((int)letter).ToString("X4", CultureInfo.InvariantCulture))));
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count} text(s), of {taken} taken before and the rest, are keyed otherwise now than as they were stored, or to a text that is no key: {string.Join("; ", wrong.Take(5))}");
+        Assert.True(taken > 50_000 && refused < taken / 4, $"The texts prove little: {taken} were taken before, {refused} of them are refused now.");
+
+        static bool IsItsOwnKey(string? key) => key is null || (ChannelRules.KeyOfStored("email", key) == key && ChannelRules.KeyOf("email", key) == key);
+    }
+
+    /// <summary>The rule for an address in every version up to 0.53.0: lower-cased, with whatever marks it was pasted with.</summary>
+    private static string? BeforeTheMarksWereDropped(string given)
+    {
+        var value = given.Trim();
+        return !value.Any(char.IsWhiteSpace)
+            && MailAddress.TryCreate(value, out var address)
+            && address.Address.Equals(value, StringComparison.Ordinal)
+            && address.Host.Contains('.', StringComparison.Ordinal)
+                ? value.ToLowerInvariant()
+                : null;
+    }
+
+    private static IEnumerable<string> Texts(string[] symbols, int length) =>
+        length == 0 ? [string.Empty] : Texts(symbols, length - 1).SelectMany(text => symbols.Select(symbol => text + symbol));
 
     [Theory]
     // Critical: email and phone normalization.

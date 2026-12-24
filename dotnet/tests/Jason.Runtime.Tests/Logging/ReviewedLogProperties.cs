@@ -46,6 +46,11 @@ internal static class ReviewedLogProperties
         // above is the number of links there).
         "Keys", "Refused", "LeftBeside", "SharedKeys",
 
+        // How many do-not-contact entries and contacts' email addresses a start gave their key, and for how many contacts the
+        // primary moved with it: counts (RuntimeHost; Refused, LeftBeside and SharedKeys above are that start's too, and
+        // Backup below the copy it took).
+        "Entries", "Addresses", "Primaries",
+
         // The start's sweep of the settings writers' temporary files: how many it removed and how many it kept, counts
         // (RuntimeHost; Refused above is the number it could not remove).
         "Removed", "Kept",
@@ -99,8 +104,8 @@ internal static class ReviewedLogProperties
         // Versions and digests.
         "Version", "Digest",
 
-        // A migration that failed as the start began, by the id the history names it by: one of the build's own migrations
-        // (RuntimeHost).
+        // A migration that failed as the start began, by the id the history names it by: one of the build's own migrations,
+        // or the build's own words for the step that follows them, the stored email addresses' keys (RuntimeHost).
         "Migration",
 
         // The loopback address the API listens on.

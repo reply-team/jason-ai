@@ -17,12 +17,20 @@ namespace Jason.Runtime.Persistence;
 
 /// <param name="LinkedInKeys">What the start that re-keyed the stored LinkedIn links left; null on any other start.</param>
 /// <param name="StaleMigrationLockCleared">Whether a migration lock a start stopped part way left behind was cleared first.</param>
+/// <param name="EmailKeys">What the start wrote of the stored email addresses' keys; null where there was nothing to write.</param>
+/// <param name="EmailKeysCopy">
+/// The copy taken before the keys were written; null where nothing was written, or where the copy taken before this start's
+/// migrations, <paramref name="BackupFile"/>, stands for it. Never <paramref name="BackupFile"/> itself, which an update
+/// records as the copy to put back where a migration keeps the version before from starting.
+/// </param>
 public sealed record MigrationReport(
     IReadOnlyList<string> AppliedMigrations,
     IReadOnlyList<string> NewlyApplied,
     string? BackupFile,
     LinkedInKeyCounts? LinkedInKeys = null,
-    bool StaleMigrationLockCleared = false);
+    bool StaleMigrationLockCleared = false,
+    EmailKeyCounts? EmailKeys = null,
+    string? EmailKeysCopy = null);
 
 /// <summary>
 /// The LinkedIn profile links a database holds, in the register and the contacts' channels together, counted as the
@@ -52,16 +60,37 @@ public sealed record LinkedInKeyCounts(int Stored, int Keys, int Refused, int Le
 /// copy back — the installation as it stood — but only while the chronicle stands at the line written down, since a line
 /// recorded after it would be lost; otherwise it puts back its own and names that copy for a person to decide on.
 /// </para>
+/// <para>
+/// After the migrations, at every start, the stored email addresses are given their key (<see cref="StoredEmailKeys"/>). It
+/// is no migration, so the version before still starts on what it leaves. Where a start migrated, the step is part of that:
+/// the copy taken before covers it, and a failure of it puts both back. Where none did, a start that finds something to
+/// write takes a copy first, by the same routine and into the same directory, under a name of its own
+/// (<see cref="EmailKeysCopy"/>): an update that is taken back finds its migration's copy by the name of those, and would
+/// take this one for the sign of a database the version before cannot start on. A failure of the step there leaves the
+/// database as it was and the start refused (<see cref="EmailKeysFailedException"/>).
+/// </para>
 /// </remarks>
 public sealed class DatabaseMigrator(JasonPaths paths)
 {
     public const int RetainedBackups = 1;
+
+    /// <summary>
+    /// What a copy taken before a migration is named after its moment, the migration following: <c>jason update rollback</c>
+    /// finds the copy its update's first start took by this name.
+    /// </summary>
+    internal const string MigrationCopy = "before-";
+
+    /// <summary>What a copy taken before stored email addresses are given their key is named after its moment.</summary>
+    internal const string EmailKeysCopy = "email-keys";
 
     /// <summary>The line the chronicle stands at: its newest entry's key, 0 while it holds none.</summary>
     internal const string JournalHighWaterQuery = "SELECT coalesce(max(id), 0) AS \"Value\" FROM journal";
 
     /// <summary>Added to the context the migrations run on; for a test that stops a migration part way.</summary>
     internal IReadOnlyList<IInterceptor> Interceptors { get; init; } = [];
+
+    /// <summary>How the database is copied into a file opened for it; for a test that stops a copy part way.</summary>
+    internal Action<SqliteConnection, SqliteConnection> CopyInto { get; init; } = static (source, destination) => source.BackupDatabase(destination);
 
     /// <summary>What a backup's name is stamped from.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -143,7 +172,7 @@ public sealed class DatabaseMigrator(JasonPaths paths)
         var record = found is Found.Known or Found.Unknown ? stopped : null;
         if (pending.Count > 0 && databaseExisted)
         {
-            backup = BackupBefore(db, pending[0]);
+            backup = TakeCopy(db, MigrationCopy + pending[0]);
             if (found == Found.Known)
             {
                 // The stopped start's copy and line are carried forward, and the later of the two last migrations: a second
@@ -162,16 +191,23 @@ public sealed class DatabaseMigrator(JasonPaths paths)
         }
 
         var staleLockCleared = false;
+        EmailKeyCounts? emailKeys = null;
+        string? emailKeysCopy = null;
         if (pending.Count > 0)
         {
+            var migrated = false;
             try
             {
                 staleLockCleared = ClearStaleMigrationLock(db);
                 db.Database.Migrate();
+                migrated = true;
+
+                // Under the copy this start took before it migrated, which a failure of either puts back.
+                emailKeys = StoredEmailKeys.Read(db) is { NothingToWrite: false } keys ? keys.Write(db) : null;
             }
             catch (Exception failure) when (backup is not null)
             {
-                var migration = FailedAt(db, pending);
+                var migration = migrated ? StoredEmailKeys.Step : FailedAt(db, pending);
                 db.Dispose();
                 if (found == Found.Known)
                 {
@@ -225,8 +261,12 @@ public sealed class DatabaseMigrator(JasonPaths paths)
             // at every start is where a person hears of it.
             if (backup is not null && found != Found.Unreadable)
             {
-                Prune(keep: backup, named);
+                Prune(MigrationCopy, keep: backup, named);
             }
+        }
+        else
+        {
+            (emailKeys, emailKeysCopy) = KeyStoredEmails(db);
         }
 
         // A database made by this start held nothing to re-key, so only one that existed is counted.
@@ -234,7 +274,45 @@ public sealed class DatabaseMigrator(JasonPaths paths)
 
         db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
         var applied = db.Database.GetAppliedMigrations().ToList();
-        return new MigrationReport(applied, pending, backup, linkedIn, staleLockCleared);
+        return new MigrationReport(applied, pending, backup, linkedIn, staleLockCleared, emailKeys, emailKeysCopy);
+    }
+
+    /// <summary>
+    /// The stored email addresses given their key by a start that had nothing to migrate: under a copy it takes first, and
+    /// only where there is something to write, so an ordinary start takes none. What was written and the copy, or neither.
+    /// </summary>
+    private (EmailKeyCounts? Written, string? Copy) KeyStoredEmails(JasonDbContext db)
+    {
+        string? copy = null;
+        var copying = false;
+        EmailKeyCounts written;
+        try
+        {
+            var keys = StoredEmailKeys.Read(db);
+            if (keys.NothingToWrite)
+            {
+                return (null, null);
+            }
+
+            copying = true;
+            copy = TakeCopy(db, EmailKeysCopy);
+            copying = false;
+            written = keys.Write(db);
+        }
+        catch (Exception failure)
+        {
+            // The database is as it was, so the copy says nothing it does not; and a start tried again and again, as one at
+            // sign-in is, would leave a copy of the whole database each time.
+            if (copy is not null)
+            {
+                DeleteCopy(copy);
+            }
+
+            throw new EmailKeysFailedException(failure, copying ? paths.BackupsDirectory : null);
+        }
+
+        Prune(EmailKeysCopy, keep: copy, named: null);
+        return (written, copy);
     }
 
     /// <summary>
@@ -459,11 +537,15 @@ public sealed class DatabaseMigrator(JasonPaths paths)
         }
     }
 
-    private string BackupBefore(JasonDbContext db, string firstPendingMigration)
+    /// <summary>
+    /// A copy of the database as it stands, taken online and consistent, in the backups directory under the moment and
+    /// <paramref name="named"/>. One that could not be finished is deleted: nothing may ever take it for the database.
+    /// </summary>
+    private string TakeCopy(JasonDbContext db, string named)
     {
         Directory.CreateDirectory(paths.BackupsDirectory);
         var stamp = Clock.GetUtcNow().UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
-        var stem = Path.Combine(paths.BackupsDirectory, $"jason-{stamp}-before-{firstPendingMigration}");
+        var stem = Path.Combine(paths.BackupsDirectory, $"jason-{stamp}-{named}");
 
         // A backup never takes the place of another: a start in the same second as one that failed would otherwise write
         // over the copy that one took, which may be the last of the installation as it stood.
@@ -485,7 +567,12 @@ public sealed class DatabaseMigrator(JasonPaths paths)
             // Not pooled: a pooled connection would hold the copy open after this, and it may have to be read back or let go of.
             using var destination = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupFile, Pooling = false }.ToString());
             destination.Open();
-            source.BackupDatabase(destination);
+            CopyInto(source, destination);
+        }
+        catch
+        {
+            DeleteCopy(backupFile);
+            throw;
         }
         finally
         {
@@ -552,9 +639,10 @@ public sealed class DatabaseMigrator(JasonPaths paths)
         }
     }
 
-    private void Prune(string keep, string? named)
+    /// <summary>The older copies of one kind let go of, the newest <see cref="RetainedBackups"/> kept, and any <paramref name="named"/>.</summary>
+    private void Prune(string kind, string keep, string? named)
     {
-        var older = Directory.EnumerateFiles(paths.BackupsDirectory, "jason-*-before-*.db")
+        var older = Directory.EnumerateFiles(paths.BackupsDirectory, $"jason-*-{kind}*.db")
             .Where(file => !string.Equals(Path.GetFullPath(file), Path.GetFullPath(keep), StringComparison.Ordinal))
             .Where(file => named is null || !string.Equals(Path.GetFullPath(file), Path.GetFullPath(named), StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(file => Path.GetFileName(file), StringComparer.Ordinal)
@@ -562,15 +650,33 @@ public sealed class DatabaseMigrator(JasonPaths paths)
 
         foreach (var file in older)
         {
-            try
-            {
-                File.Delete(file);
-            }
-            catch (Exception held) when (held is IOException or UnauthorizedAccessException)
-            {
-                // Something still holds it open. The migration has succeeded, so this start goes on, and the backup is
-                // left for the next start that migrates to let go of.
-            }
+            // Where something still holds one open, what the start took it for has succeeded all the same, so the start goes
+            // on, and the copy is left for the next start that takes one to let go of.
+            DeleteCopy(file);
+        }
+    }
+
+    /// <summary>
+    /// A copy let go of, with the journal SQLite keeps beside one while it is written: a copy cut short, by a full disk or by
+    /// the end of the process, leaves it there, and nothing else would ever delete it. A copy that stays keeps its journal.
+    /// </summary>
+    private static void DeleteCopy(string file)
+    {
+        TryDelete(file);
+        if (!File.Exists(file))
+        {
+            TryDelete(file + "-journal");
+        }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception held) when (held is IOException or UnauthorizedAccessException)
+        {
         }
     }
 

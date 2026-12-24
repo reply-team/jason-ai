@@ -1039,8 +1039,10 @@ The value the runtime's contacts, its do-not-contact register and its claim comp
 runtime's own key, by the very function the runtime calls, or `null` where the runtime would store none. Compare a
 provider's spelling of an address with the one the runtime stored through it, and you compare as the register does,
 never by a copy of the rule that could come to differ. The channel's name is read as the runtime reads one, so
-`LinkedIn` and `linkedin` key alike; a channel without a rule of its own keys a value as its text trimmed. The input
-bound is the stored value's, 500 characters after trimming: anything longer is `null`. Both arguments must be strings,
+`LinkedIn` and `linkedin` key alike; an email address is keyed in lower case and without the invisible characters
+pasted along with it, a zero-width space say, but for a joiner between two characters outside ASCII; a channel without
+a rule of its own keys a value as its text trimmed. The input bound is the stored value's, 500 characters after
+trimming: anything longer is `null`. Both arguments must be strings,
 or it is a `TypeError`. It is a pure function — no grant, no budget, nothing written to stderr — and a runtime older
 than 0.13.0 has no such function.
 
@@ -1355,10 +1357,11 @@ does not.
 The rule has four parts.
 
 1. **The plugin owns the binding.** With no pin, find the provider's contact by the consumed channel's value, compared
-   the way the runtime keys that value — `host.channelKey` answers that key: an email address without regard to case,
-   and a LinkedIn profile link by the name after `/in/`, decoded once, composed and lowercased, whatever host of
-   linkedin.com's, slashes, query or fragment it carries — and read the lookup to its end. The value you are handed is
-   that key already, so compare it as it stands. A provider's search may match by resemblance, so the comparison is
+   the way the runtime keys that value — `host.channelKey` answers that key: an email address without regard to case and
+   without the invisible characters pasted along with it, and a LinkedIn profile link by the name after `/in/`, decoded
+   once, composed and lowercased, whatever host of linkedin.com's, slashes, query or fragment it carries — and read the
+   lookup to its end. The value you are handed is that key already, so compare it as it stands. A provider's search may
+   match by resemblance, so the comparison is
    yours; and
    a lookup you cannot finish says nothing about a second match, so it is refused, never taken for nobody or for one.
    More than one match is `contact_not_unique`, and nothing is done. Create only where the word is `find_or_create`,
@@ -1391,6 +1394,12 @@ to the holder, so the claim asks the register about the key. A contact that stil
 updated with its channels as read: the value the rule refuses answers `invalid`, and the one left beside the key answers
 `duplicate`, because it keys to the key the contact already holds. No stop is lost by either rewrite, the journal keeps
 every line it had, and neither adds one.
+
+An email address a version up to 0.53.0 stored with invisible characters is brought to its key the same way, by the
+second rewrite's rules, but at every start rather than once, since an earlier version run on the data again may store
+more. So the address you are handed holds none, but for a text that is no address without them. A provider that keeps
+them, and looks an address up by its exact text, does not find its own record by the address you are handed: such a
+record is reached through its pin alone, and with no pin the person is one the provider does not hold.
 
 ### Repeating after a lost answer
 

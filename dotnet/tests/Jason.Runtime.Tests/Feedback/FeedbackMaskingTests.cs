@@ -73,6 +73,40 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
+    /// Catches an address passing because it was pasted with characters nobody sees: it reads as the address, and a
+    /// contact's is held without them, so it is masked whole wherever they stand, a contact's as the contact's.
+    /// </summary>
+    [Theory]
+    [InlineData("ask ines\u200B@brightline.example, twice", "ask [Contact-1 email], twice")]
+    [InlineData("\uFEFFines@bright\u00ADline.example\u2060 said", "\uFEFF[Contact-1 email]\u2060 said")]
+    [InlineData("in\u200Des%40brightline.exam\uDB40\uDD00ple", "[Contact-1 email]")]
+    [InlineData("bob\uFE0F@acme.example wrote", "[email] wrote")]
+    public void An_address_pasted_with_characters_nobody_sees_is_masked_whole(string text, string masked) =>
+        Assert.Equal(masked, MaskedAndClean(new FeedbackMasking(Nobody, Contacts), text));
+
+    /// <summary>
+    /// Catches the second of two addresses passing in part where nothing but a character nobody sees stands between them, as
+    /// a page puts one where a line may break: without it the two run into one, whose end is not where either ends. Both go
+    /// whole, whichever of them is a contact's, and so does the text beside an address that such a character cuts in two.
+    /// </summary>
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\u2800")]
+    [InlineData("\u3164")]
+    [InlineData("\uFEFF")]
+    [InlineData("\u2060")]
+    [InlineData("\u0085")]
+    [InlineData("\u200D")]
+    public void Two_addresses_with_nothing_but_a_character_nobody_sees_between_them_are_both_masked_whole(string between)
+    {
+        var masking = new FeedbackMasking(Nobody, Contacts);
+
+        Assert.Equal("to [email], twice", MaskedAndClean(masking, $"to x@acme.example{between}ines@brightline.example, twice"));
+        Assert.Equal("to [email], twice", MaskedAndClean(masking, $"to ines@brightline.example{between}x@acme.example, twice"));
+        Assert.Equal("to [email], twice", MaskedAndClean(masking, $"to i{between}nes@brightline.example{between}x@acme.example{between}y@acme.example, twice"));
+    }
+
+    /// <summary>
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
     /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, an at sign as <c>%40</c>, a page of LinkedIn's
     /// Sales Navigator or Recruiter, or its short address.

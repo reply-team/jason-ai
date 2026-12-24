@@ -14,7 +14,7 @@ namespace Jason.Runtime.Tests;
 /// and only <c>JASON_UPDATE_FIXTURES=1</c> rewrites. Ids, digests, the data directory and the few values that are
 /// not the clock's are scrubbed so a file is the same on every machine.
 /// </summary>
-public static class ApiFixtures
+public static partial class ApiFixtures
 {
     public const string UpdateVariable = "JASON_UPDATE_FIXTURES";
 
@@ -493,6 +493,7 @@ public static class ApiFixtures
         "contact.get/person-after-move",
         "contact.get/person-finished",
         "contact.get/person-panel",
+        "contact.get/person-refused-address",
         "contact.get/unrouted",
         "contact.get/with-campaigns",
         "contact.list/archived",
@@ -818,6 +819,7 @@ public static class ApiFixtures
         "subscription.runs/succeeded",
         "suppression.add/person-email",
         "suppression.add/person-linkedin",
+        "suppression.add/person-refused-address",
         "suppression.list/aguilar-email-clear",
         "suppression.list/grace-email-clear",
         "suppression.list/mateo-email-clear",
@@ -828,6 +830,8 @@ public static class ApiFixtures
         "suppression.list/person-linkedin-clear",
         "suppression.list/person-linkedin-listed",
         "suppression.list/person-phone-clear",
+        "suppression.list/person-refused-address-clear",
+        "suppression.list/person-refused-address-listed",
         "suppression.list/person-second-email-clear",
         "suppression.remove/person-email",
         "suppression.remove/person-linkedin",
@@ -991,12 +995,20 @@ public static class ApiFixtures
     // Relaxed escaping so a mark like <data> reads as written; the files are documents, never wire bytes.
     private static readonly JsonSerializerOptions Pretty = new(JasonJson.Options) { WriteIndented = true, IndentSize = 2, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>The file's text for an exchange: indented, LF, one final newline, so a diff reads as a document.</summary>
+    /// <summary>
+    /// The file's text for an exchange: indented, LF, one final newline, so a diff reads as a document. A format character,
+    /// which nobody would see in it, is written as its escape.
+    /// </summary>
     public static string Text(JsonObject exchange)
     {
         ArgumentNullException.ThrowIfNull(exchange);
-        return exchange.ToJsonString(Pretty).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
+        return Unseen().Replace(
+            exchange.ToJsonString(Pretty).Replace("\r\n", "\n", StringComparison.Ordinal),
+            found => string.Create(CultureInfo.InvariantCulture, $"\\u{(int)found.Value[0]:X4}")) + "\n";
     }
+
+    [GeneratedRegex(@"\p{Cf}")]
+    private static partial Regex Unseen();
 
     /// <summary>Compares, or writes under the variable, and says what to do otherwise.</summary>
     public static void Hold(string @case, JsonObject exchange)

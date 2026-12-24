@@ -104,8 +104,9 @@ public static partial class ChannelRules
     /// than it was given — a letter outside ASCII written as its escapes, a query kept — and that value still names its
     /// person. Two rules bound a key whatever the value's length: LinkedIn's, by the canonical start and at most 100 code
     /// points of the name, and the one phone and WhatsApp share, by E.164's sixteen characters. An email address, and a
-    /// value on a channel without a rule, is keyed whole however long it is; only the LinkedIn re-key calls this today. Null
-    /// where there is no channel name or no value, or the rule refuses the value.
+    /// value on a channel without a rule, is keyed whole however long it is. The LinkedIn re-key calls this, so does the
+    /// step of every start that keys the stored email addresses, and so does the register, asked about a contact's stored
+    /// value or given it. Null where there is no channel name or no value, or the rule refuses the value.
     /// </summary>
     public static string? KeyOfStored(string? channel, string? value) =>
         NormalizeChannelName(channel, out _) is { } name && !string.IsNullOrWhiteSpace(value) ? ByRule(name, value.Trim()) : null;
@@ -146,18 +147,28 @@ public static partial class ChannelRules
         _ => trimmed,
     };
 
-    /// <summary>A mailbox, not a header: a display name, a second address or any whitespace means the caller sent the wrong thing.</summary>
-    private static string? NormalizeEmail(string value)
+    /// <summary>
+    /// A mailbox, not a header: a display name, a second address or any whitespace means the caller sent the wrong thing. A
+    /// character nobody sees, pasted along with an address, is not part of it (<see cref="HiddenText.TakenOutOf"/>): kept, it
+    /// would make another address of one that reads the same, and a stop for the one would not hold for the other.
+    /// </summary>
+    /// <remarks>
+    /// The address is held to the form as it was given and lower-cased, so a key is always its own key. The two differ only
+    /// for a letter that is composed in lower case alone, a J with a caron say: kept, such an address would be stored under a
+    /// text this rule refuses, and nobody could add or lift a stop by it.
+    /// </remarks>
+    private static string? NormalizeEmail(string given)
     {
-        if (value.Any(char.IsWhiteSpace) || !MailAddress.TryCreate(value, out var address))
-        {
-            return null;
-        }
-
-        return address.Address.Equals(value, StringComparison.Ordinal) && address.Host.Contains('.', StringComparison.Ordinal)
-            ? value.ToLowerInvariant()
-            : null;
+        var value = HiddenText.TakenOutOf(given).Trim();
+        var key = value.ToLowerInvariant();
+        return IsMailbox(value) && (key == value || IsMailbox(key)) ? key : null;
     }
+
+    private static bool IsMailbox(string value) =>
+        !value.Any(char.IsWhiteSpace)
+        && MailAddress.TryCreate(value, out var address)
+        && address.Address.Equals(value, StringComparison.Ordinal)
+        && address.Host.Contains('.', StringComparison.Ordinal);
 
     private static string? NormalizePhoneNumber(string value)
     {

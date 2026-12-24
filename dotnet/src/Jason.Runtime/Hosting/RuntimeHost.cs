@@ -33,7 +33,8 @@ namespace Jason.Runtime.Hosting;
 /// <summary>
 /// Composes one runtime process: a data directory this build may run (its layout, and a database no newer Jason migrated) →
 /// data directory → configuration → instance lock → logging → an update left
-/// part-way → database migration → capability token → Kestrel on 127.0.0.1 → descriptor. The descriptor is published
+/// part-way → database migration, and the stored email addresses given their key → capability token → Kestrel on
+/// 127.0.0.1 → descriptor. The descriptor is published
 /// last so a client never finds an endpoint that is not yet listening, and off the caller's thread, so a reader holding it keeps
 /// the start's task from completing, never the caller from going on.
 /// </summary>
@@ -207,6 +208,12 @@ public static class RuntimeHost
 
                 throw;
             }
+            catch (EmailKeysFailedException failed)
+            {
+                // The kind of failure alone, as above. Nothing runs on addresses keyed in part: they are keyed whole or not at all.
+                logger.Error("The runtime did not start: the stored email addresses could not be given their key ({ExceptionType}), and nothing was changed", failed.InnerException?.GetType().Name);
+                throw;
+            }
 
             if (migration.StaleMigrationLockCleared)
             {
@@ -225,6 +232,20 @@ public static class RuntimeHost
                     linkedIn.Refused,
                     linkedIn.LeftBeside,
                     linkedIn.SharedKeys);
+            }
+
+            if (migration.EmailKeys is { } emails)
+            {
+                // Counts alone again, and said only by a start that wrote something.
+                logger.Information(
+                    "Stored email addresses given their key, without the characters nobody sees: {Entries} do-not-contact entries, {Addresses} contact addresses, {Primaries} contacts whose primary moved to the address holding the key, {LeftBeside} left as they stood beside the one holding their key, {Refused} left as they stood because the rule refuses them, {SharedKeys} keys held by more than one contact; copy taken before {Backup}",
+                    emails.Entries,
+                    emails.Addresses,
+                    emails.Primaries,
+                    emails.LeftBeside,
+                    emails.Refused,
+                    emails.SharedKeys,
+                    migration.EmailKeysCopy ?? migration.BackupFile);
             }
 
             var token = CapabilityToken.Generate();
@@ -445,9 +466,9 @@ public static class RuntimeHost
         // setting's path and its type, refused before there is a log to read. And so is an endpoint descriptor that could not be
         // put in place, the last step of a start: without it no client could find this runtime. And so is a process that does
         // not compose text, refused before anything else. And so is a migration that failed, with where the database was put
-        // back from.
+        // back from, and so are stored email addresses that could not be given their key.
         catch (Exception refused) when (refused is RuntimeAlreadyRunningException or DataDirectoryUnusableException or InvalidSettingsException
-            or DescriptorUnpublishableException or TextCompositionUnavailableException or MigrationFailedException
+            or DescriptorUnpublishableException or TextCompositionUnavailableException or MigrationFailedException or EmailKeysFailedException
             or UnfinishedUpdateRefusalException or LayoutRefusalException or DataNewerRefusalException
             || UnreadableStoredValueException.In(refused) is not null)
         {

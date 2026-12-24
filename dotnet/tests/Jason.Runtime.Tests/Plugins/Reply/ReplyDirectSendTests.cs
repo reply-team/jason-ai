@@ -3,8 +3,11 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Operations;
 using Jason.Runtime.Dispatch;
+using Jason.Runtime.Journal;
+using Jason.Runtime.Persistence;
 using Jason.Runtime.Tests.Dispatch;
 using Jason.Runtime.Tests.Routing;
+using Microsoft.EntityFrameworkCore;
 
 namespace Jason.Runtime.Tests.Plugins.Reply;
 
@@ -23,6 +26,9 @@ public class ReplyDirectSendTests
 
     private const string Address = "marta@example.com";
     private const string Mailbox = "ann@example.com";
+
+    /// <summary>The same address as it was stored when it was pasted with a zero-width space.</summary>
+    private const string Marked = "marta\u200B@example.com";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -140,6 +146,139 @@ public class ReplyDirectSendTests
         Assert.Empty(account.Sent);
     }
 
+    /// <summary>
+    /// A contact stored before the marks nobody sees were dropped from an address, on a runtime started since: the package
+    /// is handed the address without them, so the person is sent to and answered. With a pin that holds whichever way Reply
+    /// spells the address; without one, where Reply holds it without the mark, as the lookup is asked for it. Neither the pin
+    /// nor the lines about the person are written again.
+    /// </summary>
+    [Theory]
+    [InlineData(Marked, true)]
+    [InlineData(Address, true)]
+    [InlineData(Address, false)]
+    public async Task A_person_stored_with_a_mark_in_their_address_is_sent_to_and_answered(string heldAtReply, bool pinned)
+    {
+        var thread = ReplyConversationListTests.Thread(501, "2026-10-03T07:41:09Z");
+        thread["contact"]!["email"] = heldAtReply;
+        using var account = new ReplyAccount().WithContact(1001, heldAtReply, "Marta").WithSender(12, "email", "Ann Owner", Mailbox).WithThread(thread);
+        using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
+        await using var started = await StartIdleAsync();
+        var api = await DispatchHarness.ScannedOnceAsync(started, Ct);
+        var (campaign, contact) = await StoredBeforeAsync(api, pinned);
+
+        var sent = await SendAsync(api, campaign, contact, Message());
+        Assert.Equal("sent", (string?)sent.Result!["items"]![0]!["status"]);
+        Assert.Single(account.Sent);
+
+        var answered = await SendAsync(
+            api,
+            campaign,
+            contact,
+            new JsonObject { ["channel"] = "email", ["thread"] = new JsonObject { ["external_id"] = "501" }, ["body"] = "Thursday works." },
+            "conversation.reply");
+        Assert.Equal("sent", (string?)answered.Result!["items"]![0]!["status"]);
+        Assert.Single(account.OutboundIn(501));
+        Assert.Single(account.Contacts);
+
+        await using var after = Open(api);
+        var kept = await after.Contacts.AsNoTracking().Include(person => person.Channels).Include(person => person.ExternalIds).SingleAsync(Ct);
+        Assert.Equal(Address, kept.Channels.Single().Value);
+        var pin = Assert.Single(kept.ExternalIds);
+        Assert.Equal(("contact", "1001", null), (pin.Kind, pin.Value, pin.DivergedValue));
+
+        // The chronicle names the person by their id: no line of it says the address, in either spelling.
+        var lines = await after.Journal.AsNoTracking().ToListAsync(Ct);
+        Assert.Contains(lines, line => line.Kind == JournalKinds.ApprovalRequested);
+        Assert.DoesNotContain(lines, line => line.New?.ToJsonString().Contains("example.com", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    /// The fourth case: Reply holds the address with the mark, and nothing pins that record. Its lookup is exact, so asked
+    /// for the address it answers nobody, and the person is made at Reply once more and written to there; what Reply knows of
+    /// the first record, an opt-out made at Reply alone among it, is not seen. A stop on Jason's own list holds whatever
+    /// Reply holds: the send is refused before Reply is asked anything about the person.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_person_Reply_holds_with_a_mark_and_nothing_pins_is_made_there_again_unless_Jason_holds_a_stop(bool optedOutAtReply, bool stoppedHere)
+    {
+        using var account = new ReplyAccount().WithContact(1001, Marked, "Marta", optedOut: optedOutAtReply).WithSender(12, "email", "Ann Owner", Mailbox);
+        using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
+        await using var started = await StartIdleAsync();
+        var api = await DispatchHarness.ScannedOnceAsync(started, Ct);
+        var (campaign, contact) = await StoredBeforeAsync(api, pinned: false, stopped: stoppedHere);
+
+        if (stoppedHere)
+        {
+            var item = await CreateAsync(api, campaign, "message.send", Message(), contact);
+            await api.Resolve<ScanRunner>().ScanOnceAsync(Ct);
+            var refused = await api.PostOkAsync<WorkItemDto>(Operations.WorkItemGet, new { work_item_id = item }, Ct);
+            Assert.Equal((WorkItemStatus.Failed, "suppressed"), (refused.Status, refused.LastError?.Code));
+
+            // Nothing about the person: the same scan may also have the account's events read beside it, which asks Reply for
+            // changes to its inbox.
+            Assert.DoesNotContain(account.Calls, call => call.Command.StartsWith("contact", StringComparison.Ordinal));
+            Assert.Empty(account.Sent);
+            return;
+        }
+
+        var sent = await SendAsync(api, campaign, contact, Message());
+
+        Assert.Equal("sent", (string?)sent.Result!["items"]![0]!["status"]);
+        Assert.Equal([$"1001 {Marked}", $"1002 {Address}"], account.Contacts.Select(held => $"{held!["id"]} {held["email"]}"));
+        await using var after = Open(api);
+        Assert.Equal("1002", (await after.ExternalIds.AsNoTracking().SingleAsync(pin => pin.Kind == "contact", Ct)).Value);
+    }
+
+    /// <summary>A runtime on the real package whose dispatcher never ticks on its own, and whose start summons nothing.</summary>
+    private static Task<RuntimeApiFixture> StartIdleAsync() => ReplyPlugins.StartAsync(
+        Ct,
+        paths =>
+        {
+            var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
+            settings["Dispatcher"] = JsonNode.Parse(Idle);
+            StartlessTriggers.Narrow(settings);
+            File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString());
+            TestRoutes.WriteGlobal(paths, TestRoutes.GlobalDefault(ReplyPlugins.PluginId));
+        });
+
+    /// <summary>
+    /// A person as a version before stored them, the address with its mark, pinned or not and on the do-not-contact list or
+    /// not, and then what a start of this version does to them.
+    /// </summary>
+    private static async Task<(string Campaign, string Contact)> StoredBeforeAsync(RuntimeApiFixture api, bool pinned, bool stopped = false)
+    {
+        var (campaign, contact) = await WorkAsync(api);
+        await using var db = Open(api);
+        var stored = await db.Contacts.Include(person => person.Channels).SingleAsync(person => person.PublicId == contact, Ct);
+        stored.Channels.Single().Value = Marked;
+        if (pinned)
+        {
+            stored.ExternalIds.Add(new ExternalId
+            {
+                PluginId = ReplyPlugins.PluginId,
+                Kind = "contact",
+                Value = "1001",
+                RecordedAt = DateTime.UtcNow,
+                RecordedByAttemptId = "att_01K5B7Q2WE5X3M9T0YH4C6RDN0",
+            });
+        }
+
+        if (stopped)
+        {
+            db.Suppressions.Add(new Suppression { PublicId = "sup_01K5B7Q2WE5X3M9T0YH4C6RDN0", Channel = "email", Value = Marked, Reason = "said stop", CreatedAt = DateTime.UtcNow });
+        }
+
+        await db.SaveChangesAsync(Ct);
+        await using var starting = Open(api);
+        StoredEmailKeys.Read(starting).Write(starting);
+        return (campaign, contact);
+    }
+
+    private static JasonDbContext Open(RuntimeApiFixture api) => new(JasonDbContext.CreateOptions(api.Paths.DatabaseFile));
+
     private static JsonObject Message() => new()
     {
         ["channel"] = "email",
@@ -163,9 +302,9 @@ public class ReplyDirectSendTests
     }
 
     /// <summary>A send, parked by the claim for a person, approved, and claimed again: the item as it ended.</summary>
-    private static async Task<WorkItemDto> SendAsync(RuntimeApiFixture api, string campaign, string contact, JsonObject arguments)
+    private static async Task<WorkItemDto> SendAsync(RuntimeApiFixture api, string campaign, string contact, JsonObject arguments, string operation = "message.send")
     {
-        var item = await CreateAsync(api, campaign, "message.send", arguments, contact);
+        var item = await CreateAsync(api, campaign, operation, arguments, contact);
         Assert.Equal(0, (await api.Resolve<ScanRunner>().ScanOnceAsync(Ct)).Claimed);
 
         var approval = Assert.Single((await api.PostOkAsync<Page<ApprovalSummaryDto>>(Operations.ApprovalList, new { }, Ct)).Items);

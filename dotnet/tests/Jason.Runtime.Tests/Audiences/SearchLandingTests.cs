@@ -11,6 +11,7 @@ using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Plugins;
 using Jason.Runtime.Plugins.Invocation;
+using Jason.Runtime.Tests.Persistence;
 using Jason.Runtime.Tests.Plugins;
 using Microsoft.EntityFrameworkCore;
 
@@ -116,6 +117,66 @@ public sealed class SearchLandingTests
         Assert.Equal(person["external_id"]!.GetValue<string>(), (await after.ExternalIds.AsNoTracking().SingleAsync(Ct)).Value);
         var line = Assert.Single(await LinesAsync(after, JournalKinds.AudiencePeopleLanded));
         Assert.Equal((1, 1, 0), ((int)line.New!["people"]!, (int)line.New["landed"]!, (int)line.New["created"]!));
+    }
+
+    /// <summary>
+    /// A person stored before the marks nobody sees were dropped from an address is known, after a start, by the address as
+    /// the provider writes it, with the mark. Where a second contact held it without one, the two hold one address now, and
+    /// the person is the oldest of them, as of any two.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_person_stored_with_a_mark_in_their_address_is_known_by_the_address_as_the_provider_writes_it(bool heldWithoutItToo)
+    {
+        const string marked = "ada" + StoredBefore.Mark + "@quayside.example";
+        using var scene = await Scene.AcceptedAsync();
+        int expected;
+        await using (var db = scene.Open())
+        {
+            var old = Known(marked, "email");
+            db.Contacts.Add(old);
+            await db.SaveChangesAsync(Ct);
+            expected = old.Id;
+            if (heldWithoutItToo)
+            {
+                db.Contacts.Add(Known("ada@quayside.example", "email"));
+                await db.SaveChangesAsync(Ct);
+            }
+        }
+
+        scene.StartAgain();
+        await scene.ReadAsync(Page("in_progress", found: 1, cursor: "after-1", hasMore: false, Person("p-9", "Ada", "Lin", null, ("email", marked))));
+
+        await using var after = scene.Open();
+        Assert.Equal(heldWithoutItToo ? 2 : 1, await after.Contacts.CountAsync(Ct));
+        Assert.Equal(expected, (await after.CampaignContacts.AsNoTracking().SingleAsync(Ct)).ContactId);
+    }
+
+    /// <summary>
+    /// An address put on the do-not-contact list with a mark before an update, and a search after it that lands that person,
+    /// new to the directory, with the address as the provider writes it: the contact is made with the address, and the list
+    /// holds it.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S1, "a stop stored before an update holds for a person a search lands after it")]
+    public async Task A_person_a_search_lands_after_an_update_is_stopped_by_the_entry_stored_with_the_mark()
+    {
+        const string marked = "ada" + StoredBefore.Mark + "@quayside.example";
+        using var scene = await Scene.AcceptedAsync();
+        await using (var db = scene.Open())
+        {
+            db.Suppressions.Add(new Suppression { PublicId = PublicId.New("sup"), Channel = "email", Value = marked, Reason = "said stop", CreatedAt = Noon });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        scene.StartAgain();
+        await scene.ReadAsync(Page("in_progress", found: 1, cursor: "after-1", hasMore: false, Person("p-9", "Ada", "Lin", null, ("email", marked))));
+
+        await using var after = scene.Open();
+        var ada = (await after.ContactChannels.AsNoTracking().SingleAsync(Ct)).Value;
+        Assert.Equal("ada@quayside.example", ada);
+        Assert.True(await new SuppressionService(after, new JournalWriter(scene.Clock), scene.Clock).IsSuppressedAsync(after, "email", ada, Ct));
     }
 
     /// <summary>
@@ -607,6 +668,9 @@ public sealed class SearchLandingTests
         public WorkItem Search { get; private set; } = null!;
 
         public JasonDbContext Open() => _database.Open();
+
+        /// <summary>The runtime's next start on the database, as far as it writes what is stored.</summary>
+        public void StartAgain() => StoredBefore.Start(_database);
 
         public void Dispose() => _database.Dispose();
 
