@@ -27,7 +27,7 @@
         "properties": {
           "plugin": { "type": "string", "minLength": 1, "maxLength": 256, "description": "The plugin the reply was read through." },
           "thread": { "type": "string", "minLength": 1, "maxLength": 256, "description": "The provider's identifier for the thread." },
-          "message_id": { "type": "string", "minLength": 1, "maxLength": 256, "description": "What names the reply in its thread: the provider's identifier, or `at-` and the moment it came, as Jason's own roles write it." },
+          "message_id": { "type": "string", "minLength": 1, "maxLength": 256, "description": "The provider's identifier for the reply." },
           "message_at": { "type": "string", "format": "date-time", "description": "When the reply arrived." },
           "contact_id": { "type": ["null", "string"], "pattern": "^cnt_", "description": "The contact who replied, or null where the verdict names none." },
           "category": { "type": "string", "minLength": 1, "maxLength": 100, "description": "The word that names what kind of reply it is." },
