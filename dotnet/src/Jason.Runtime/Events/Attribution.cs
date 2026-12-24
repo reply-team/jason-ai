@@ -152,8 +152,9 @@ public static class CampaignPinRule
 /// It is the one contact pinned with the identifier. Where several are, they are one person only if every one of them, an
 /// archived one included, would be written to at one email address: the address the claim reads
 /// (<see cref="CanonicalInput.Reachable"/>), compared by its key (<see cref="ChannelRules.KeyOfStored"/>), as the
-/// do-not-contact register compares it, so a stop recorded for the one named holds them all. The identifier then names one
-/// of them, the same at every read: one that is not archived before one that is, and of those the first made.
+/// do-not-contact register compares it, so a stop of that address, recorded for the one named, holds them all. The
+/// identifier then names one of them, the same at every read: one that is not archived before one that is, and of those
+/// the first made.
 /// </para>
 /// <para>
 /// Otherwise it names nobody. Two addresses may be two people, and a contact with no email, or with a text the rule refuses,

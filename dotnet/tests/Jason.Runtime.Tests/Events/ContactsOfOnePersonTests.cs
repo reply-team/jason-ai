@@ -248,6 +248,37 @@ public class ContactsOfOnePersonTests
     }
 
     /// <summary>
+    /// The inbound read cannot say who moved a thread, so a line no later than Jason's own letter to the one named pauses
+    /// nobody. A letter to the other is not among those compared: the move it made is taken for a reply and pauses the one
+    /// named, which is the safe side.
+    /// </summary>
+    [Theory]
+    [InlineData(true, MembershipState.Enrolled)]
+    [InlineData(false, MembershipState.Paused)]
+    public async Task Jason_s_own_letter_explains_a_move_only_where_it_went_to_the_one_named(bool toTheNamed, MembershipState state)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+        var (store, _, first, second) = await PairAsync(harness);
+        Campaign campaign;
+        await using (var db = harness.Open())
+        {
+            campaign = await db.Campaigns.SingleAsync(row => row.Id == read.CampaignId, Ct);
+        }
+
+        await store.MemberAsync(first, campaign);
+        await store.MemberAsync(second, campaign);
+        await store.SentAsync(toTheNamed ? first : second, campaign, at: Noon.AddMinutes(-30));
+
+        await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
+        await harness.SyncAsync(Ct);
+        await harness.RespondAsync(Ct);
+
+        await using var check = harness.Open();
+        Assert.Equal((state, MembershipState.Enrolled), await StatesAsync(check, campaign, first, second));
+    }
+
+    /// <summary>
     /// A person written to as two contacts, one of them stored before the update with a character nobody sees, asks to be left
     /// alone. The reply is heard, by one responder; the stop it records for the contact its brief names is the address on the
     /// register; and the next letter to either is refused: to the other in the same campaign, whose line no reply paused, and

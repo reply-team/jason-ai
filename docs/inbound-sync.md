@@ -310,6 +310,9 @@ The rule has limits, and they run both ways:
 - A reply that came before Jason's own latest letter went out, and is read only after it, has a moment that letter
   reaches, so it does not hold at once. The role that judges the reply, woken for it as for any line, ends the line or
   continues it.
+- Where two contacts are one person ([events](events.md) §3), the touches compared are those to the contact the line
+  names. A touch of Jason's own to the other that moves the thread is read as the other side's move and holds the one
+  named: the safe side again.
 
 The rule is for a line that does not know who moved the thread, whichever writer said it: a line this read wrote, and a
 line the events store wrote from a `thread_moved` event that names no side, `moved_by` null
