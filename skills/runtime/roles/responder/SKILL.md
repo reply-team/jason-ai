@@ -81,10 +81,11 @@ or the last message's `direction` is `unknown`, the read does not show you the l
 so in your answer, so that a person can be asked.
 
 **Where your item names nobody, find the person through the thread.** An item carries no contact where the provider's
-identifier names nobody here: no contact is pinned with it, or several are who are not one person. Look them up in Jason
-by the address the latest inbound message came `from`, never by the read's `contact`, which carries the provider's own
-identifier and a name: the name only says who wrote. An item carries none either where the brief's `contact_id` names
-somebody who is no member of this campaign: record the verdict against them, and look up whom to answer the same way.
+identifier names nobody here: no contact is pinned with it, or several are who are not one person or whose thread is not
+an email one. Look them up in Jason by the address the latest inbound message came `from`, never by the read's
+`contact`, which carries the provider's own identifier and a name: the name only says who wrote. An item carries none
+either where the brief's `contact_id` names somebody who is no member of this campaign: record the verdict against them,
+and look up whom to answer the same way.
 
 ```
 jason contact list --query marta@example.com
@@ -93,9 +94,10 @@ jason contact list --query marta@example.com
 A person found counts only when their value on the thread's channel equals that address exactly: `--query` matches any
 part of a name, a company, a title, a channel value or a custom field's value (never the provider's record), so a result
 can be somebody else, and a `from` that is a display name rather than an address matches nobody. Exactly one such
-person: the reply names them with `--contact`. None, or more than one: create no reply, and say in your answer who
-wrote, from which address, and why nothing was drafted as an item, so that a person can be asked. A reply that names the
-wrong person anyway is refused by the reply's own check, below, with nothing sent.
+person: the reply names them with `--contact`. Of several, answer the one who is a member of this campaign, where
+exactly one is: the same look-up with `--campaign` lists its members alone. Otherwise create no reply, and say in your
+answer who wrote, from which address, and why nothing was drafted as an item, so that a person can be asked. A reply
+that names the wrong person anyway is refused by the reply's own check, below, with nothing sent.
 
 **One verdict per reply, one draft per verdict.** Before you classify, read the thread's work and the verdicts on it:
 this person's items in this campaign that are open or have succeeded, the verdicts already recorded on the campaign's
@@ -248,13 +250,16 @@ jason contact list --channel email --value marta@example.com
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list; another contact of the same address"
 ```
 
-Then the provider's half, once, for the first of them: a `provider_op` item naming `optout.record`, with what they said,
-where it arrived and when, and a high `--priority` so it is the campaign's next item. It runs without anybody approving
-it — not running is the harm — and it runs even while the campaign is paused. What they said is Jason's record; the
-provider holds only a yes or a no. Do not remove them, or archive them or the campaign, until the opt-out has succeeded:
-any of these cancels the record still waiting to run. Where a person archived them or took them out while you read, the
-create is refused, `contact_archived` or `contact_not_member`: the verdict you recorded holds, so create nothing more
-about them, and say in your summary that the provider was not told.
+Then the provider's half, for the first of them, and once more, under a key of its own, for each other contact whose
+`external_ids` in `jason contact get` hold another identifier at that provider, in a campaign they are a member of: a
+`provider_op` item naming `optout.record`, with what they said, where it arrived and when, and a high `--priority` so it
+is the campaign's next item. It runs without anybody approving it — not running is the harm — and it runs even while the
+campaign is paused. What they said is Jason's record; the provider holds only a yes or a no. Do not remove them, or
+archive them or the campaign, until the opt-out has succeeded: any of these cancels the record still waiting to run.
+Where a person archived them or took them out while you read, the create is refused, `contact_archived` or
+`contact_not_member`: the verdict you recorded holds. Create it for another contact of that address who is a member of
+this campaign, by its id; where there is none, create nothing more about them, and say in your summary that the provider
+was not told.
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation optout.record --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 100 --input '{"channel":"email","statement":"please take me off your list","arrived_via":"reply","said_at":"2026-10-03T08:14:00Z","learned_at":"2026-10-03T08:20:00Z"}' --reason "they asked not to be contacted again" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-optout

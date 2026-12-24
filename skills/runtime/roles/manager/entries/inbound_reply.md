@@ -119,11 +119,12 @@ jason route resolve --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --operation conver
 
 Where it names another plugin, or none, queue nothing, say so in your note and raise one question instead. Raise the
 responder at your next review, once the read shows whose thread it is; a thread the outreach of another campaign that is
-not archived owns is that campaign's to answer, never yours, unless that campaign has no line of it: where a person is
-two contacts, a line is said only where the one it names is a member, so a campaign that wrote to the other heard
-nothing, and the thread is yours. Where the thread is the outreach of no campaign that is not archived, it may have
-reached every such campaign the person is in, and one answer is all they should get: before you raise the responder for
-it, read the person's chronicle across campaigns, by the line's `contact_id`:
+not archived owns is that campaign's to answer, never yours, unless that campaign has no line of it, as
+`jason journal list --campaign <that campaign> --kind inbound_reply_observed` shows: where a person is two contacts, a
+line is said only where the one it names is a member, so a campaign that wrote to the other heard nothing, and the
+thread is yours. Where the thread is the outreach of no campaign that is not archived, it may have reached every such
+campaign the person is in, and one answer is all they should get: before you raise the responder for it, read the
+person's chronicle across campaigns, by the line's `contact_id`:
 
 ```
 jason journal list --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD

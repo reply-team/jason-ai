@@ -151,7 +151,7 @@ public partial class RoleSkillTests
         Assert.Contains("under `attributed_by`", skill, StringComparison.Ordinal);
         Assert.Contains("`contact_pin` is the person alone", skill, StringComparison.Ordinal);
         Assert.Contains("Raise the responder at your next review, once the read shows whose thread it is;", skill, StringComparison.Ordinal);
-        Assert.Contains("a thread the outreach of another campaign that is not archived owns is that campaign's to answer, never yours, unless that campaign has no line of it:", skill, StringComparison.Ordinal);
+        Assert.Contains("a thread the outreach of another campaign that is not archived owns is that campaign's to answer, never yours, unless that campaign has no line of it, as `jason journal list --campaign <that campaign> --kind inbound_reply_observed` shows:", skill, StringComparison.Ordinal);
         Assert.Contains("a line is said only where the one it names is a member, so a campaign that wrote to the other heard nothing, and the thread is yours.", skill, StringComparison.Ordinal);
 
         // The provider event's section stays in the head, and reads a detected reply as the reply's entry says.
