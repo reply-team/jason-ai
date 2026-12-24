@@ -50,9 +50,11 @@ public enum MaskKind
 /// longer secret that holds such a value is taken whole; then the secrets by their shape or name, so the password of
 /// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
 /// it; a secret that overlaps a name or a directory of the machine takes it whole, so no part of the account's name is left
-/// beside it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
-/// LinkedIn addresses, contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
-/// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
+/// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark whatever name of the machine it
+/// holds, since a name's mark inside one would cut it and the rest of it would be sent. The machine's names then, so a
+/// home directory reads <c>~</c> even where a contact shares the account's name; then contacts' numbers by their digits,
+/// other numbers by shape, and last the contacts' names and companies and any other way to reach them. What one step
+/// wrote is never read by the next: a mark is not text.
 /// </para>
 /// <para>
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
@@ -268,9 +270,9 @@ public sealed partial class FeedbackMasking
         }
 
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
-        pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
         pieces.Replace(LinkedIns);
+        pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(ContactPhones);
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
         pieces.Replace(piece => ContactShapes.PlainPhone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
