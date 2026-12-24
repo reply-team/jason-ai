@@ -39,11 +39,17 @@ public static class HiddenText
     /// The text without the characters nobody sees in it, for a value that is compared: two spellings that look alike are
     /// then one. Taken out are the format characters, the letters, marks and signs drawn as nothing, and the control
     /// characters from U+0080 to U+009F. A joiner alone may stay, between two characters outside ASCII, where a script may
-    /// spell with it; beside a Latin letter without an accent, a digit or a sign of an address it says nothing. What stands
-    /// beside a joiner is read once the rest is gone, so a mark next to one changes nothing, and of several in a row the
-    /// last stays. ASCII's own control characters are not taken out: a line break between two values is no mark inside one.
-    /// What is left is unchanged by a second pass.
+    /// spell with it; anywhere else it goes, white space beside it included. What stands beside a joiner is read once the
+    /// rest is gone, so a mark next to one changes nothing, and of several in a row the last stays. ASCII's own control
+    /// characters are not taken out: a line break between two values is no mark inside one. What is left is unchanged by a
+    /// second pass, and by one after its edges are trimmed.
     /// </summary>
+    /// <remarks>
+    /// One spelling is lost: a joiner after a virama at the end of a word, before the at sign or a dot, as older Malayalam and
+    /// Bengali text writes a final consonant and as a domain may lawfully end a label. It says something there, and it goes all
+    /// the same, so an address with it is the address without it. No mailbox is known to be told from another by it, and
+    /// kept it would look like nothing beside the at sign, which is what the rule is against.
+    /// </remarks>
     public static string TakenOutOf(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -96,8 +102,11 @@ public static class HiddenText
     private static bool IsUnseen(Rune rune) =>
         (IsFormat(rune) && !IsJoiner(rune)) || IsDrawnAsNothing(rune) || rune.Value is >= 0x80 and <= 0x9F;
 
-    /// <summary>A character a joiner may stand between: one outside ASCII that is no joiner itself.</summary>
-    private static bool Spells(Rune rune) => !rune.IsAscii && !IsJoiner(rune);
+    /// <summary>
+    /// A character a joiner may stand between: one outside ASCII that is no joiner itself and no white space, which the edges
+    /// of an address are trimmed of after this, so a joiner kept beside one would be the address's first or last character.
+    /// </summary>
+    private static bool Spells(Rune rune) => !rune.IsAscii && !IsJoiner(rune) && !Rune.IsWhiteSpace(rune);
 
     private static bool IsFormat(Rune rune) => Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format;
 

@@ -128,37 +128,41 @@ public class ChannelRulesTests
     /// its marks; so for every text they took, over letters, accents, capitals, joiners and marks in every order, the text
     /// they stored has the key the same address is given now, or the address is refused now and reaches nobody. Were one text
     /// taken now under another key than the stored one's, a stop recorded before would not hold for that person stored again.
-    /// And every key is its own key, so that start finds nothing to do the next time.
+    /// And every key the rule gives, to those texts and to the ones it refused before, is its own key: an entry stored under
+    /// it now is found by the address, and that start finds nothing to do the next time.
     /// </summary>
     [Fact]
     [Critical(Family.S1, "a text stored by the rule before has the key the address is given now")]
     public void What_the_rule_before_stored_has_the_key_the_same_address_is_given_now()
     {
-        string[] symbols = ["b", "J", "I", "e", "\u030C", "\u0307", "\u0301", "\u0646", "\u00C9", "\u212A", ".", "\u200C", "\u200D", "\u200B", "\uFE0F", "\u0080"];
+        string[] symbols = ["b", "J", "I", "e", "\u030C", "\u0307", "\u0301", "\u0646", "\u00C9", "\u212A", ".", "\u200C", "\u200D", "\u200B", "\uFE0F", "\u0080", "\u00A0"];
         var (taken, refused) = (0, 0);
         var wrong = new List<string>();
         foreach (var part in Enumerable.Range(1, 4).SelectMany(length => Texts(symbols, length)))
         {
             foreach (var given in new[] { part + "@example.com", "b@" + part + "x.com" })
             {
-                if (BeforeTheMarksWereDropped(given) is not { } stored)
+                var now = ChannelRules.NormalizeValue("email", given, out _);
+                var otherwise = !IsItsOwnKey(now);
+                if (BeforeTheMarksWereDropped(given) is { } stored)
                 {
-                    continue;
+                    taken++;
+                    refused += now is null ? 1 : 0;
+                    var key = ChannelRules.KeyOfStored("email", stored);
+                    otherwise |= (now is not null && now != key) || !IsItsOwnKey(key);
                 }
 
-                taken++;
-                var now = ChannelRules.NormalizeValue("email", given, out _);
-                var key = ChannelRules.KeyOfStored("email", stored);
-                refused += now is null ? 1 : 0;
-                if ((now is not null && now != key) || (key is not null && (ChannelRules.KeyOfStored("email", key) != key || ChannelRules.KeyOf("email", key) != key)))
+                if (otherwise)
                 {
                     wrong.Add(string.Join(' ', given.Select(letter => ((int)letter).ToString("X4", CultureInfo.InvariantCulture))));
                 }
             }
         }
 
-        Assert.True(wrong.Count == 0, $"{wrong.Count} of {taken} text(s) are keyed otherwise now than as they were stored, or to a text that is no key: {string.Join("; ", wrong.Take(5))}");
+        Assert.True(wrong.Count == 0, $"{wrong.Count} text(s), of {taken} taken before and the rest, are keyed otherwise now than as they were stored, or to a text that is no key: {string.Join("; ", wrong.Take(5))}");
         Assert.True(taken > 50_000 && refused < taken / 4, $"The texts prove little: {taken} were taken before, {refused} of them are refused now.");
+
+        static bool IsItsOwnKey(string? key) => key is null || (ChannelRules.KeyOfStored("email", key) == key && ChannelRules.KeyOf("email", key) == key);
     }
 
     /// <summary>The rule for an address in every version up to 0.53.0: lower-cased, with whatever marks it was pasted with.</summary>
