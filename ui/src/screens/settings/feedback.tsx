@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { ApiError, Unpaired } from '../../api/client';
 import { useApi } from '../../api/context';
 import { t } from '../../platform/i18n';
-import { mode } from '../../platform/mode';
 import { feedbackKey, shown, type Shown } from './feedback-model';
 import { readPreferences, valueOf, type PreferenceItem, type PreferenceSetRequest } from './voice-model';
 
@@ -13,19 +12,17 @@ import { readPreferences, valueOf, type PreferenceItem, type PreferenceSetReques
  * waits the switch is inert and still shows what the runtime holds. A refusal is said in the section in the runtime's
  * words; a write that gets no answer is said in a plain sentence, where the models show the error's own text, which
  * tells a person nothing. A level this page does not know is said as it is with no switch, where "How messages go" still
- * offers its choices: a switch shows only on or off, so it would present a guess as what is set. Live only: the Demo
- * says where it is set and reads nothing, as "How messages go" does.
+ * offers its choices: a switch shows only on or off, so it would present a guess as what is set. Live only: Settings
+ * leaves it out of the Demo, which has no installation's preferences to show.
  */
 export function FeedbackSection() {
     const api = useApi();
-    const demo = mode.value === 'demo';
     const [read, setRead] = useState<'reading' | 'ready' | 'unreadable'>('reading');
     const [held, setHeld] = useState<Shown>({ on: true });
     const [busy, setBusy] = useState(false);
     const [refused, setRefused] = useState<string | null>(null);
 
     useEffect(() => {
-        if (demo) return;
         let current = true;
         readPreferences(api).then(
             (items) => {
@@ -38,7 +35,7 @@ export function FeedbackSection() {
         return () => {
             current = false;
         };
-    }, [api, demo]);
+    }, [api]);
 
     async function flip(level: 'off' | 'suggest') {
         setBusy(true);
@@ -61,13 +58,12 @@ export function FeedbackSection() {
     return (
         <section data-section="feedback" aria-labelledby="settings-feedback-heading">
             <h2 id="settings-feedback-heading">{t('feedback.settings.heading')}</h2>
-            {demo && <p className="muted">{t('feedback.settings.demo')}</p>}
-            {!demo && read === 'reading' && <p className="muted">{t('feedback.settings.reading')}</p>}
-            {!demo && read === 'unreadable' && <p className="voice-problem">{t('feedback.settings.unreadable')}</p>}
-            {!demo && read === 'ready' && 'unknown' in held && (
+            {read === 'reading' && <p className="muted">{t('feedback.settings.reading')}</p>}
+            {read === 'unreadable' && <p className="voice-problem">{t('feedback.settings.unreadable')}</p>}
+            {read === 'ready' && 'unknown' in held && (
                 <p className="muted">{t('feedback.settings.unknown', { level: held.unknown })}</p>
             )}
-            {!demo && read === 'ready' && 'on' in held && (
+            {read === 'ready' && 'on' in held && (
                 <p>
                     <span id="settings-feedback-switch">{t('feedback.settings.switch')}</span>{' '}
                     <button
