@@ -15,9 +15,10 @@ namespace Jason.Runtime.Tests.Events;
 
 /// <summary>
 /// An event the campaign rule finds no campaign for reaches the person it names instead: every campaign that is not
-/// archived and holds, as a local member, the one contact pinned with the event's contact identifier at the event's own
-/// plugin — rule <c>contact_pin</c>. Never beside a campaign the campaign rule found, and never by a pin of another
-/// plugin, a divergence, an identifier two contacts share, or a membership made after the event was stored.
+/// archived and holds, as a local member, the contact the event's identifier names at the event's own plugin — rule
+/// <c>contact_pin</c>. Never beside a campaign the campaign rule found, and never by a pin of another plugin, a
+/// divergence, an identifier that names nobody, or a membership made after the event was stored. Which of several contacts
+/// an identifier names is <see cref="ContactsOfOnePersonTests"/>'s.
 /// </summary>
 public class ContactPinRuleTests
 {
@@ -202,7 +203,7 @@ public class ContactPinRuleTests
         Assert.True(attributions.Count == 0, $"A divergence reached a campaign: {Said(attributions)}.");
     }
 
-    /// <summary>An identifier two contacts are pinned with names nobody, so it reaches neither one's campaigns: the event's person and its campaigns cannot disagree.</summary>
+    /// <summary>An identifier two contacts are pinned with, no address making them one person, names nobody, so it reaches neither one's campaigns: the event's person and its campaigns cannot disagree.</summary>
     [Fact]
     public async Task A_value_two_contacts_are_pinned_with_reaches_no_campaign()
     {
@@ -274,6 +275,9 @@ public class ContactPinRuleTests
             plan.Any(step => step.StartsWith("SEARCH ", StringComparison.Ordinal) && step.Contains("USING INDEX ix_campaign_contacts_contact_id (contact_id=?)", StringComparison.Ordinal)),
             $"The memberships are not searched by contact:{shown}");
         Assert.True(!plan.Any(step => step.StartsWith("SCAN ", StringComparison.Ordinal)), $"The members step walks a table:{shown}");
+
+        // Each identifier here has one holder, so nobody's address is read to tell one person from two.
+        Assert.DoesNotContain(recorder.Commands, command => command.Text.Contains("\"contact_channels\"", StringComparison.Ordinal));
     }
 
     /// <summary>

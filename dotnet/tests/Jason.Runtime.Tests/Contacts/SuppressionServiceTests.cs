@@ -389,7 +389,7 @@ public class SuppressionServiceTests
     }
 
     /// <summary>
-    /// Anywhere else such a text is refused as it always was: where no contact holds it, where one holds another text that
+    /// Anywhere else such a text is refused: where no contact holds it, where one holds another text that
     /// reads the same, and where one holds it on another channel. An entry there would stop nobody and look like one that
     /// does. A contact that holds an address the rule takes changes nothing about how that address is kept.
     /// </summary>

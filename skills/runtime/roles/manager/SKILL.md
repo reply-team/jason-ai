@@ -392,7 +392,7 @@ refused `touch_ceiling_reached`, and the line would end again, so the question w
 concerns this campaign. The line's `kind` says what: `reply_detected` — the provider detected a reply, in the `thread`
 it names where it names one; `bounce` — a message to the person bounced, `hard` or `soft` under `bounce` where the
 provider says; `invitation_accepted` — the person accepted an invitation, sent from the `account` it names. It names
-the person by `contact_id` when exactly one contact is pinned with the provider's identifier, and the stored event by
+the person by `contact_id` when the provider's identifier is one person's here, and the stored event by
 `event_id` — never what anybody wrote. It names no work item and no attempt: it was read from the provider, not done
 by a run, so there is no item behind it to open. Read every line of the kind since your last review:
 

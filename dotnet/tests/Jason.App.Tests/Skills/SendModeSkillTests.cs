@@ -56,7 +56,7 @@ public partial class SendModeSkillTests
         var skill = RoleSkillTests.Flattened("responder");
         var records = Records("responder");
 
-        Assert.Equal(2, records.Count);
+        Assert.Equal(3, records.Count);
         Assert.All(records, line => Assert.Contains(" --nature ", line, StringComparison.Ordinal));
         Assert.Contains(records, line => line.Contains("--nature opt_out", StringComparison.Ordinal) && line.Contains("--contact ", StringComparison.Ordinal));
         Assert.Contains("**State `--nature` on every verdict you record.**", skill, StringComparison.Ordinal);

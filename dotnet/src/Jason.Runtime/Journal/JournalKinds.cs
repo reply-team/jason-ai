@@ -242,15 +242,15 @@ public static partial class JournalKinds
 
     /// <summary>
     /// A read of a campaign's conversations found a thread that moved since the read began: the thread, the moment it
-    /// moved, the provider's own flags, and the person it belongs to where one is pinned. Never a subject, a preview or a
-    /// name. This is a trigger kind: a reply is the manager's to read, and only the runtime's own read may say one came.
+    /// moved, the provider's own flags, and the person it belongs to where the provider's identifier names one. Never a
+    /// subject, a preview or a name. This is a trigger kind: a reply is the manager's to read, and only the runtime's own read may say one came.
     /// </summary>
     public const string InboundReplyObserved = "inbound_reply_observed";
 
     /// <summary>
     /// A provider's event that is not a thread moving — a reply the provider detected, an invitation accepted, a message
     /// that bounced — stored and found to concern the campaign by an identifier its operations pinned: the event's kind,
-    /// identifiers, moment and the provider's own flags, and the person where one contact is pinned. Never anything
+    /// identifiers, moment and the provider's own flags, and the person where its identifier names one. Never anything
     /// anybody wrote. A trigger kind, and only the runtime's own store may say one.
     /// </summary>
     public const string ProviderEventObserved = "provider_event_observed";
@@ -259,7 +259,7 @@ public static partial class JournalKinds
     /// A message the account sent, as a provider's events reported it — by Jason, a sequence or a person in the provider's
     /// own screens — stored and found to concern the campaign by the provider campaign it belongs to, pinned by the
     /// campaign's own operations, and by nothing else: the plugin, the stored event, the moment, the channel, the thread and
-    /// the message by their identifiers, and the person where one contact is pinned. Never a subject, a body or a name.
+    /// the message by their identifiers, and the person where its identifier names one. Never a subject, a body or a name.
     /// Only the runtime's own store says one, under the event's own key, once per campaign, which the database holds. Not a
     /// default manager trigger: a send is the course the campaign planned, and an installation may add it.
     /// </summary>

@@ -4,6 +4,7 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Json;
 using Jason.Contracts.Operations;
 using Jason.Runtime.Approvals;
+using Jason.Runtime.Dispatch;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Execution;
 using Jason.Runtime.Journal;
@@ -104,8 +105,9 @@ public sealed class WorkItemCanceller(JournalWriter journal, TimeProvider clock,
     }
 
     /// <summary>
-    /// Everything a campaign still has open, or — with a contact — everything it still has open about that person. A
-    /// campaign archived keeps the work its contracts say runs in an archived campaign: a search's stop. With
+    /// Everything a campaign still has open, or — with a contact — everything it still has open about that person but the
+    /// read and the responder of a reply of theirs (<see cref="Responder.WithoutItsOwn"/>). A campaign archived keeps the
+    /// work its contracts say runs in an archived campaign: a search's stop, and no reply's. With
     /// <paramref name="operations"/>, only the open provider work of those operations: a line ended stops the person's
     /// touches and leaves their conversation, and every other item, to run.
     /// </summary>
@@ -122,7 +124,7 @@ public sealed class WorkItemCanceller(JournalWriter journal, TimeProvider clock,
         var query = db.WorkItems.Include(w => w.Attempts).Where(w => w.CampaignId == campaignId && !Finished.Contains(w.Status));
         if (contactId is { } contact)
         {
-            query = query.Where(w => w.ContactId == contact);
+            query = Responder.WithoutItsOwn(query.Where(w => w.ContactId == contact));
         }
         else
         {
@@ -138,13 +140,14 @@ public sealed class WorkItemCanceller(JournalWriter journal, TimeProvider clock,
         return await CancelAllAsync(db, await query.ToListAsync(cancellationToken).ConfigureAwait(false), actor, reason, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Everything still open about one person, wherever it lives: archiving a contact is not a per-campaign act.</summary>
+    /// <summary>
+    /// Everything still open about one person, wherever it lives, since archiving a contact is not a per-campaign act; but the
+    /// read and the responder of a reply of theirs, as a removal leaves them.
+    /// </summary>
     public async Task<int> CancelOpenForContactAsync(JasonDbContext db, int contactId, ActorRef actor, string reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var items = await db.WorkItems
-            .Include(w => w.Attempts)
-            .Where(w => w.ContactId == contactId && !Finished.Contains(w.Status))
+        var items = await Responder.WithoutItsOwn(db.WorkItems.Include(w => w.Attempts).Where(w => w.ContactId == contactId && !Finished.Contains(w.Status)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return await CancelAllAsync(db, items, actor, reason, cancellationToken).ConfigureAwait(false);
