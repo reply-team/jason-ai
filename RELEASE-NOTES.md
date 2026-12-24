@@ -24,8 +24,8 @@ replaces the title and the body together.
 Jason 0.53.1 is a short release that mends two things: an email address with a character nobody sees in it no longer
 slips past your do-not-contact list, and one of Jason's roles that is cut short and run again no longer writes the same
 letter twice. This is its first candidate, 0.53.1-rc.1, published as a pre-release for a look before 0.53.1. It holds
-everything 0.53.0-rc.2 does, which
-[that candidate's notes](https://github.com/reply-team/jason-ai/blob/v0.53.0-rc.2/RELEASE-NOTES.md) tell.
+everything 0.53.0 does, which
+[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.0/RELEASE-NOTES.md) tell.
 
 ## Fixed since 0.53.0
 
@@ -44,11 +44,13 @@ everything 0.53.0-rc.2 does, which
 - **One person held as two contacts, one stored with such a character and one without, is now one address.** A stop on
   either holds both. Both may still be written to, as any two contacts with one address are, so that person can get both
   contacts' letters. `jason contact list --channel email --value <address>` shows the two.
-- **A reply from such a person is heard.** Where a provider links both contacts to one record, a reply reached neither, a
-  written "stop" included. It now reaches one of them, once, in the campaigns that contact is in, and a stop recorded from
-  it holds both. Where messages go on their own to people who answered, one to either contact waits until that reply is
-  judged.
+- **An email reply from such a person is heard.** Where a provider links both contacts to one record, a reply to a letter
+  sent outside a sequence reached neither, a written "stop" included. It now reaches one of them, once, and a stop recorded
+  from it holds both. Where messages go on their own to people who answered, one to either contact waits until that reply is
+  judged. What such a person wrote before the update stays unheard: look in the mailbox.
   [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
+- **Archiving a contact, or taking them out of a campaign, no longer stops the reading of their reply.** Everything else open
+  about them is cancelled as before.
 
 **The same letter, written twice**
 
@@ -61,7 +63,7 @@ everything 0.53.0-rc.2 does, which
 ## Upgrading from 0.53.0
 
 - **This candidate is installed by hand.** Jason Desktop's update and `jason update apply` move to the latest release,
-  which a candidate never is. The install line that names it, under Installing below, installs it over 0.53.0-rc.2 or
+  which a candidate never is. The install line that names it, under Installing below, installs it over 0.53.0 or
   0.52.5 on Windows and on a Linux with apt. On a Mac and with an AppImage, replace Jason.app or the AppImage with this
   release's own.
   [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md).
@@ -69,12 +71,19 @@ everything 0.53.0-rc.2 does, which
   approved and not yet sent when you updated.
 - **Going back works.** The earlier version starts on the same data, and every stop holds for the address as it reads. To
   that version an address typed again with such a character is another address, as it always was, and where the list held
-  one address twice, lifting one entry there lets the person be written to.
+  one address twice, lifting one entry there lets the person be written to. Nor does it hold an automatic letter to the
+  other of two such contacts for a reply nobody has judged.
 - **If you edited a role's skill, the update keeps your file.** Take its new first line, the `description`, and the
   section "When this run is not the item's first" from this release, or a later run of that role may not read your skill.
 
 ## Known issues
 
+- **A person held as two contacts is still not heard on LinkedIn.** Where a provider links both to one record, a LinkedIn
+  reply reaches neither, a written "stop" included. Archiving one of the two does not bring it back, so read such a
+  person's LinkedIn replies in the provider's inbox.
+- **A thread of theirs can change campaigns.** Where one campaign holds a thread with one contact, and later a second
+  campaign writes to that contact and a third to the other, the next reply in the thread may go to the third campaign's
+  responder. A stop in it still holds both.
 - **`opted_out` in `jason campaign activity`** does not count, for the days before the update, an opt-out of an address
   stored with such a character. The stop itself holds.
 - **A person your provider holds only under such an address, and whom Jason never linked,** is not found by the address
