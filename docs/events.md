@@ -108,19 +108,21 @@ at one email address, compared as the do-not-contact list compares addresses. Th
 this order:
 
 1. one that is not archived;
-2. then a member of the campaign whose sequence the reply is in;
-3. then one to whom exactly one campaign had written, where that campaign is active and they are a member of it;
-4. then a member of any campaign that is not archived;
-5. then the one made first.
+2. then, outside a sequence, a member of an active campaign that already holds the thread as its own;
+3. then a member of the campaign whose sequence the reply is in;
+4. then one to whom exactly one campaign had written, where that campaign is active and they are a member of it;
+5. then a member of any campaign that is not archived;
+6. then the one made first.
 
 The campaign whose sequence a reply is in is the one the first rule above finds, or the one whose threads the inbound read
-lists; a reply outside a sequence has none, and the third step decides about it. Had written is what `campaign_own` asks
-below (section 4): a message, an invitation or an answer of a campaign that is not archived, which succeeded through the
-plugin at or before the event's own moment. A member is a local one, as in the second rule above. So whichever read finds
-a move names the same contact, and a letter sent after the move changes nothing. The next reply may be the other's, once
-one of the two is archived, joins a campaign or leaves one, or is written to by another, or once a campaign that wrote is
-paused or live again. Where two addresses differ, or one of the contacts has no email, or has as its email a text the
-runtime would not store as one today, the identifier names nobody.
+lists; a reply outside a sequence has none. What makes a thread a campaign's own, and what counts as having written, is
+what `campaign_own` asks below (section 4): written is a message, an invitation or an answer of a campaign that is not
+archived, which succeeded through the plugin at or before the event's own moment. A member is a local one, as in the
+second rule above. So whichever read finds a move names the same contact, and a letter sent after the move changes
+nothing. The next reply may be the other's, once one of the two is archived, joins a campaign or leaves one, or once a
+campaign is paused or live again; and, in a thread no campaign holds yet, once one of the two is written to by another.
+Where two addresses differ, or one of the contacts has no email, or has as its email a text the runtime would not store as
+one today, the identifier names nobody.
 
 On LinkedIn, or on a channel the provider calls `other`, an identifier several contacts are pinned with names nobody:
 their address says nothing of who wrote there, and the one it would name may hold no profile, or another person's. A
@@ -134,15 +136,20 @@ What follows is the named contact's alone. Only their line pauses, a bounce is l
 a campaign's numbers count the two as two people. A reply in a sequence is heard by the campaign that runs it whichever of
 the two it names, so its own member comes first, and a letter it holds for them waits. Outside a sequence, by the second
 rule, a reply is heard where the one named is a member, and only letters to the one named count for `campaign_own`
-(section 4), so the order asks for a contact whose own campaign's responder the reply wakes. Where an active campaign each
-had written to the two, the reply is heard by the campaign of the one made first, and the other hears nothing, even of an
-answer to its own letter. Where neither had one active campaign that wrote to them and holds them, the reply is left to
-the manager of each campaign that holds the one named, unless the thread is already that campaign's own. Archive the one
-named, or take it out of its campaigns, and the next reply is the other's, if a campaign holds them.
+(section 4), so the order asks for a contact whose own campaign's responder the reply wakes. A thread an active campaign
+holds as its own stays with the contact it writes to there, whoever has written to either since. In a thread no campaign
+holds yet, where an active campaign each had written to the two, the reply is heard by the campaign of the one made first,
+and the other hears nothing, even of an answer to its own letter; where neither had one active campaign that wrote to them
+and holds them, the reply is left to the manager of each campaign that holds the one named. Archive the one named, or take
+it out of its campaigns, and the next reply is the other's, if a campaign holds them.
 
-Known limits: a thread that is already one campaign's own with one of the two can go to another campaign's responder,
-about the other contact, once a second campaign has written to the first and another has written to the second. And on
-LinkedIn a reply of a person who is two contacts linked to one record, a request to stop included, reaches neither.
+Known limits:
+
+- On LinkedIn a reply of a person who is two contacts linked to one record, a request to stop included, reaches neither.
+- Where the address of one of the two is changed or taken off after both were linked to one record, an answer outside a
+  sequence is heard by no campaign, and a stop in it is not recorded: archive the duplicate instead.
+- Where two campaigns wrote to one of the two and the other, made first, stands only in a draft campaign, an answer
+  outside a sequence, in a thread no campaign holds yet, is heard by no campaign.
 
 A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
 later email to the other contact too, one a person already approved included. A letter the provider already holds for the
