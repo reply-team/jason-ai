@@ -19,12 +19,11 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.53.1-rc.2
+# Jason 0.53.1
 
-Jason 0.53.1 is a short release that mends two things: an email address with a character nobody sees in it no longer
-slips past your do-not-contact list, and one of Jason's roles that is cut short and run again no longer writes the same
-letter twice. This is its second candidate, 0.53.1-rc.2, published as a pre-release for a look before 0.53.1. It holds
-everything 0.53.0 does, which
+Jason 0.53.1 is a short release after 0.53.0. An email address with a character nobody sees in it no longer slips past
+your do-not-contact list; a role that is cut short and run again on the same work no longer writes the same letter twice;
+and a written "stop" is recorded in more of the cases where it was missed. It holds everything 0.53.0 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.0/RELEASE-NOTES.md) tell.
 
 ## Fixed since 0.53.0
@@ -48,11 +47,11 @@ everything 0.53.0 does, which
   sent outside a sequence reached neither, a written "stop" included. It now reaches one of them, once: the one whose
   campaign holds the conversation, where one does. A stop recorded from it refuses every later email to both; the other
   contact's line and other channels end only where it is recorded for them too. Where messages go on their own to people
-  who answered, one to either contact waits until that reply is judged. What such a person wrote before the update stays
-  unheard: look in the mailbox.
+  who answered, one to the contact the reply names, or to the other on the same conversation, waits until that reply is
+  judged. What such a person wrote before the update stays unheard: look in the mailbox.
   [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
-- **Archiving a contact, or taking them out of a campaign, no longer stops the reading of their reply.** Everything else open
-  about them is cancelled as before.
+- **Archiving a contact, or taking them out of a campaign, no longer stops Jason's own reading of their reply,** the one it
+  started when the reply came. Everything else open about them is cancelled as before.
 
 **What you send as feedback**
 
@@ -78,10 +77,9 @@ everything 0.53.0 does, which
 
 ## Upgrading from 0.53.0
 
-- **This candidate is installed by hand.** Jason Desktop's update and `jason update apply` move to the latest release,
-  which a candidate never is. The install line that names it, under Installing below, installs it over 0.53.0 or
-  0.52.5 on Windows and on a Linux with apt. On a Mac and with an AppImage, replace Jason.app or the AppImage with this
-  release's own.
+- **Updating from 0.53.0.** Jason Desktop's update item takes it on macOS and Windows, and so does `jason update apply` in
+  a terminal; on Linux, a deb takes it with the system's own updates, and an AppImage by its own update item or
+  `jason update apply`.
   [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md).
 - **A letter to a contact whose address held such a character is asked again,** where it was waiting for your yes or
   approved and not yet sent when you updated.
@@ -94,19 +92,32 @@ everything 0.53.0 does, which
   until `jason plugin install reply --replace`.
 - **If you edited a role's skill, the update keeps your file, and it lacks what this release changes.** The simplest way is
   to start from this release's file and put your own words back. Without the new text a later run of that role may not read
-  your skill, may write a letter twice, or may leave a written stop unrecorded. What changed: in every role the
-  `description` and the part under "How this runtime launched you"; in the manager, the planner and the responder the key
-  of a send; in the responder and the manager how a reply is named and a stop is recorded.
+  your skill, may write a letter twice, or may leave a written stop unrecorded. What changed:
+  - in every role, the `description` and the part under "How this runtime launched you";
+  - in the manager, the planner and the responder, the key of a send;
+  - in the responder and the manager, how a reply is named and a stop is recorded;
+  - in the manager's entries, `inbound_reply.md`, which now ends the line of every contact of the address, and
+    `deep_review.md`, the key of a send and its number;
+  - in the planner, that after a wait's deadline the missing research or writing is raised once more, never a send;
+  - in the critic, that a note on a letter quotes nothing of it;
+  - in the analyst, that replies are matched by their moment.
 
 ## Known issues
 
 - **A person held as two contacts is still not heard on LinkedIn.** Where a provider links both to one record, a LinkedIn
   reply reaches neither, a written "stop" included. Archiving one of the two does not bring it back, so read such a
   person's LinkedIn replies in the provider's inbox.
-- **Tidy a duplicate by archiving it, not by taking its address off.** Where the address of one of two such contacts is
-  changed or taken off after a provider linked both to one record, the person's answer outside a sequence reaches no
-  campaign, a "stop" in it is not recorded, and the next letter goes. The same answer is also heard by nobody where two
-  campaigns wrote to one of the two and the other stands only in a draft campaign.
+- **Tidy a duplicate by archiving it, not by taking its address off,** and once nothing of theirs waits to be read.
+  Where the address of one of two such contacts is changed or taken off after a provider linked both to one record, the
+  person's answer outside a sequence reaches no campaign, a "stop" in it is not recorded, and the next letter goes. The
+  same answer is also heard by nobody where two campaigns wrote to one of the two and the other stands only in a draft
+  campaign.
+- **A reading of a reply that a manager started by hand is still stopped** when the contact is archived or taken out of the
+  campaign, and a "stop" in that reply is then not recorded.
+- **A letter your provider already holds for a later moment,** to the other contact of the same person, is not taken back by
+  a stop, and goes. Ending that contact's line takes it back.
+- **A reply judged before the update may be counted twice** where you correct its judgement after it: the first judgement
+  then stands beside yours.
 - **`opted_out` in `jason campaign activity`** does not count, for the days before the update, an opt-out of an address
   stored with such a character. The stop itself holds.
 - **A person your provider holds only under such an address, and whom Jason never linked,** is not found by the address
