@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Jason.Contracts;
@@ -14,6 +15,16 @@ internal static partial class ContactShapes
 
     private const string EncodedAt = "%40";
 
+    /// <summary>A plus sign as JSON's default encoder writes it, which a local part may hold.</summary>
+    private const string EscapedPlus = @"\u002B";
+
+    /// <summary>
+    /// What parts a number's groups besides its digits: spaces, the no-break ones and the ideographic one among them,
+    /// brackets, a dot, a slash, and every dash a keyboard, a word processor or a phone writes, the minus sign and the
+    /// full-width hyphen among them.
+    /// </summary>
+    private const string NumberSeparators = @" \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-";
+
     /// <summary>Where a LinkedIn address picked up the end of a sentence.</summary>
     private const string Trailing = ".,;:!?";
 
@@ -23,10 +34,11 @@ internal static partial class ContactShapes
     /// are disjoint and the cost is linear in the text's length however long a run of letters without one is, and however
     /// many <c>%40</c> stand in a row, whose characters a local part may hold. An underscore before the local part is not
     /// part of it, so <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The
-    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it. An address pasted with characters nobody
-    /// sees reads as the address, so it is found with them (<see cref="HiddenText"/>). The text is read as it stands too,
-    /// since such a character may be all that parts two addresses, which run into one without it; what the two readings find
-    /// over one another is one stretch, so neither leaves a part of an address behind.
+    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it, and a plus sign in the local part written
+    /// <c>\u002B</c>, as JSON's default encoder writes it. An address pasted with characters nobody sees reads as the
+    /// address, so it is found with them (<see cref="HiddenText"/>). The text is read as it stands too, since such a
+    /// character may be all that parts two addresses, which run into one without it; what the two readings find over one
+    /// another is one stretch, so neither leaves a part of an address behind.
     /// </summary>
     public static IReadOnlyList<(int Start, int End)> Emails(string text)
     {
@@ -71,7 +83,8 @@ internal static partial class ContactShapes
             }
 
             var start = at;
-            while (start > floor && LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal))
+            while (start > floor && (LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal)
+                || (text[start - 1] == '\\' && string.Compare(text, start - 1, EscapedPlus, 0, EscapedPlus.Length, StringComparison.OrdinalIgnoreCase) == 0)))
             {
                 start--;
             }
@@ -91,8 +104,12 @@ internal static partial class ContactShapes
         return spans;
     }
 
-    /// <summary>An address with its at sign as it is written, <c>%40</c> read as <c>@</c>, and without the characters nobody sees, so every spelling is one address.</summary>
-    public static string WithAtSign(string address) => HiddenText.TakenOutOf(address).Replace(EncodedAt, "@", StringComparison.Ordinal);
+    /// <summary>
+    /// An address in one spelling: <c>%40</c> read as <c>@</c>, <c>\u002B</c> as <c>+</c>, and without the characters nobody
+    /// sees, so every spelling is one address.
+    /// </summary>
+    public static string OneSpelling(string address) =>
+        HiddenText.TakenOutOf(address).Replace(EncodedAt, "@", StringComparison.Ordinal).Replace(EscapedPlus, "+", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether the whole value is one email address.</summary>
     public static bool IsEmail(string value) => Emails(value) is [var only] && only.Start == 0 && only.End == value.Length;
@@ -165,20 +182,23 @@ internal static partial class ContactShapes
         return (core, found[core.Length..]);
     }
 
-    /// <summary>The digits of a text, in order.</summary>
+    /// <summary>The digits of a text, in order, each as its ASCII digit (<see cref="AsciiDigit"/>).</summary>
     public static string Digits(string text)
     {
         var digits = new StringBuilder(text.Length);
         foreach (var character in text)
         {
-            if (char.IsAsciiDigit(character))
+            if (char.IsDigit(character))
             {
-                digits.Append(character);
+                digits.Append(AsciiDigit(character));
             }
         }
 
         return digits.ToString();
     }
+
+    /// <summary>A digit of any script, full-width and Arabic-Indic among them, as the ASCII digit of its value.</summary>
+    public static char AsciiDigit(char digit) => (char)('0' + CharUnicodeInfo.GetDecimalDigitValue(digit));
 
     /// <summary>
     /// A LinkedIn address of a person, a company or an old public profile, a person's page in Sales Navigator or Recruiter,
@@ -205,13 +225,15 @@ internal static partial class ContactShapes
     public static partial Regex PlainPhone();
 
     /// <summary>
-    /// A run of digits with spaces and punctuation, in which a contact's number is looked for by its digits. Letters,
-    /// underscores and plus signs do not hide its digits; another digit does. A no-break space parts its groups as a space does.
+    /// A run of digits with spaces and punctuation, in which a contact's number is looked for by its digits: a digit of any
+    /// script, full-width and Arabic-Indic among them, and its groups parted as <see cref="NumberSeparators"/> says, so
+    /// <c>030/1234567</c> and <c>030–1234567</c> are <c>030 1234567</c>. Letters, underscores and plus signs do not hide its
+    /// digits; another digit does.
     /// </summary>
-    [GeneratedRegex(@"(?<![0-9])\+?\(?[0-9][0-9 \u00A0\u202F().+-]{6,}[0-9](?![0-9])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\d)\+?\(?\d[\d+" + NumberSeparators + @"]{6,}\d(?!\d)", RegexOptions.CultureInvariant)]
     public static partial Regex PhoneRun();
 
-    /// <summary>A whole value that is a phone number's shape.</summary>
-    [GeneratedRegex(@"\A\+?\(?[0-9][0-9 \u00A0\u202F().-]*[0-9]\z", RegexOptions.CultureInvariant)]
+    /// <summary>A whole value that is a phone number's shape, in the digits and with the separators of <see cref="PhoneRun"/>.</summary>
+    [GeneratedRegex(@"\A\+?\(?\d[\d" + NumberSeparators + @"]*\d\z", RegexOptions.CultureInvariant)]
     public static partial Regex WholePhone();
 }

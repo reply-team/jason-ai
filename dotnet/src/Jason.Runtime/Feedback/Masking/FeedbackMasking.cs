@@ -372,7 +372,7 @@ public sealed partial class FeedbackMasking
     }
 
     private Mark EmailMark(string address) =>
-        _emails.TryGetValue(ContactShapes.WithAtSign(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
+        _emails.TryGetValue(ContactShapes.OneSpelling(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
 
     private IEnumerable<(int Start, int End, Mark Mark)> LinkedIns(string piece)
     {
@@ -387,13 +387,13 @@ public sealed partial class FeedbackMasking
     }
 
     /// <summary>
-    /// Each contact's number in a run of digits, found by its digits however it is spelled: every stretch of seven to fifteen
-    /// digits is tried from each digit in turn, so a run that holds two numbers gives both, and a number of ten digits or
-    /// more is also known by its last ten, so the national and the international spelling are one number. A stretch that
-    /// is whole groups of the run — it starts and ends where a space, a dash or the run's end parts the digits — is also a
-    /// contact's number written nationally where, with a leading 0 dropped, it has eight digits or more and the contact's
-    /// number ends with it, or it ends with the contact's: <c>0412 345 678</c> for <c>+61 412 345 678</c>, and the other
-    /// way round.
+    /// Each contact's number in a run of digits, found by its digits however it is spelled, a digit of another script read
+    /// as its value (<see cref="ContactShapes.PhoneRun"/>): every stretch of seven to fifteen digits is tried from each digit
+    /// in turn, so a run that holds two numbers gives both, and a number of ten digits or more is also known by its last
+    /// ten, so the national and the international spelling are one number. A stretch that is whole groups of the run — it
+    /// starts and ends where a separator or the run's end parts the digits — is also a contact's number written nationally
+    /// where, with a leading 0 dropped, it has eight digits or more and the contact's number ends with it, or it ends with
+    /// the contact's: <c>0412 345 678</c> for <c>+61 412 345 678</c>, and the other way round.
     /// </summary>
     private IEnumerable<(int, int, Mark)> ContactPhones(string piece)
     {
@@ -407,7 +407,7 @@ public sealed partial class FeedbackMasking
             var positions = new List<int>();
             for (var index = 0; index < run.Length; index++)
             {
-                if (char.IsAsciiDigit(run.Value[index]))
+                if (char.IsDigit(run.Value[index]))
                 {
                     positions.Add(index);
                 }
@@ -420,7 +420,7 @@ public sealed partial class FeedbackMasking
                 (int Last, int Contact)? hit = null;
                 for (var last = first; last < Math.Min(first + 15, positions.Count); last++)
                 {
-                    digits.Append(run.Value[positions[last]]);
+                    digits.Append(ContactShapes.AsciiDigit(run.Value[positions[last]]));
                     if (digits.Length < 7)
                     {
                         continue;
@@ -489,7 +489,7 @@ public sealed partial class FeedbackMasking
 
         if (ContactShapes.IsEmail(value))
         {
-            _emails.TryAdd(ContactShapes.WithAtSign(value), contact);
+            _emails.TryAdd(ContactShapes.OneSpelling(value), contact);
         }
         else if (ContactShapes.WholeLinkedIn().IsMatch(value))
         {

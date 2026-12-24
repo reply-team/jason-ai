@@ -109,8 +109,9 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
-    /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, an at sign as <c>%40</c>, a page of LinkedIn's
-    /// Sales Navigator or Recruiter, or its short address.
+    /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, in a number or an address, a contact's address
+    /// then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or Recruiter, or its short
+    /// address.
     /// </summary>
     [Fact]
     public void Anybody_else_s_address_number_and_linkedin_page_and_a_key_go_by_their_shape()
@@ -128,6 +129,9 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("call [phone]", Mask("call 415\u202F555\u202F0101"));
         Assert.Equal("{\"phone\":\"[phone]\"}", MaskedAndClean(masking, JsonSerializer.Serialize(new { phone = "+44 20 7946 0123" })));
         Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(masking, "mail bob%40acme.example or ines%40brightline.example"));
+        var plus = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jdoe+crm@example.com")]));
+        Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(plus, "mail bob\\u002Bx@acme.example or jdoe\\u002bcrm@example.com"));
+        Assert.Equal("{\"to\":\"[Contact-1 email]\"}", MaskedAndClean(plus, JsonSerializer.Serialize(new { to = "jdoe+crm@example.com" })));
         foreach (var page in new[]
         {
             "https://www.linkedin.com/sales/lead/ACwAAA1b2C3d4E5,NAME_SEARCH,x9Yz",
@@ -608,6 +612,31 @@ public sealed class FeedbackMaskingTests
         foreach (var kept in new[] { "build 412345 of 2026", "ticket 2345678", "order 412-345 at 06:12", "the id 7412345678" })
         {
             Assert.Equal(kept, Mask(australian, kept));
+        }
+
+        // With a slash, another dash, or digits of another kind, as a word processor, a phone or another script writes them,
+        // listed so too; anybody else's number written nationally is still left as it is written.
+        foreach (var (stored, written) in new[]
+        {
+            ("+49 30 1234567", "030/1234567"),
+            ("+49 30 1234567", "030\u20131234567"),
+            ("+49 30 1234567", "030 \u2014 123 45 67"),
+            ("+49 30 1234567", "030\u20111234567"),
+            ("+49 30 1234567", "+49 30 123\u22124567"),
+            ("+49 30 1234567", "\uFF10\uFF13\uFF10\uFF0D\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17"),
+            ("+49 30 1234567", "+\uFF14\uFF19\u3000\uFF13\uFF10\u3000\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17"),
+            ("+20 10 1234 5678", "\u0660\u0661\u0660 \u0661\u0662\u0663\u0664 \u0665\u0666\u0667\u0668"),
+            ("+98 912 345 6789", "\u06F0\u06F9\u06F1\u06F2 \u06F3\u06F4\u06F5 \u06F6\u06F7\u06F8\u06F9"),
+            ("030/1234567", "+49 30 1234567"),
+            ("\uFF10\uFF13\uFF10\uFF0D\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17", "030 1234567"),
+        })
+        {
+            Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(Masking(Channel("phone", stored)), $"call {written} today"));
+        }
+
+        foreach (var kept in new[] { "call 030/1234567 or 030 1234567 today", "call 0412 345 678 today" })
+        {
+            Assert.Equal(kept, Mask(masking, kept));
         }
     }
 
