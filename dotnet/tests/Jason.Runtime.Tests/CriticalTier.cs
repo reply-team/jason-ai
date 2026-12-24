@@ -68,7 +68,7 @@ internal static partial class CriticalTier
         [Family.P1] =  [  0,   0,   0,   0,  12,   0],
         [Family.P2] =  [  0,   6,   0,   0, 117,   0],
         [Family.P3] =  [  0,   0,   0,   0,   3,   0],
-        [Family.S1] =  [  0,   1,  11,   0,  68,   0],
+        [Family.S1] =  [  0,   1,  11,   0,  70,   0],
         [Family.S2] =  [  2,   1,  10,   0,  97,   0],
         [Family.S3] =  [  0,   3,   3,   9,  29,   0],
         [Family.S4] =  [  0,  30,   0,   0,   4,   0],
@@ -120,7 +120,7 @@ internal static partial class CriticalTier
         (420, 4104, 7933, 940),   // Jason.Cli.Tests
         (110, 941, 4978, 141),    // Jason.Contracts.Tests
         (49, 310, 494, 55),       // Jason.PluginHost.Tests
-        (898, 7335, 15856, 1404), // Jason.Runtime.Tests
+        (899, 7337, 15879, 1406), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 

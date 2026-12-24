@@ -541,10 +541,8 @@ public class ContactsOfOnePersonTests
         Assert.Equal((expected.First, expected.Second), await StatesAsync(check, campaign, first, second));
     }
 
-    /// <summary>
-    /// Which of the two the sequence's campaign holds, and which writer hears the reply. The first layout is of the tier: the
-    /// letter goes, on a person's own yes, before anybody has read a reply that may ask to stop.
-    /// </summary>
+    /// <summary>Which of the two the sequence's campaign holds, and which writer hears the reply.</summary>
+    // Critical: an approved letter of a sequence waits while a reply in it, which may ask to stop, is not judged.
     public static TheoryData<bool, bool> Sequences() =>
         CriticalRows.Mark(
             new TheoryData<bool, bool> { { true, true }, { true, false }, { false, true }, { false, false } },
