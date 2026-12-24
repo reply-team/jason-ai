@@ -12,8 +12,15 @@ namespace Jason.Runtime.Persistence;
 /// console by then, so the reason it would not start reaches whoever started it only as a refusal. A start that migrated
 /// first is refused with that one instead, since it puts the migrations back together with this step.
 /// </remarks>
-public sealed class EmailKeysFailedException(Exception cause) : Exception(
-    $"The runtime did not start: it could not bring the email addresses stored before to the form it compares them in ({cause?.Message}). "
+/// <param name="cause">What failed.</param>
+/// <param name="copiedInto">
+/// The folder of copies, where it was the copy taken first that failed; null where the addresses themselves could not be read
+/// or written. Said, because the cause alone reads as a fault of the database: "unable to open database file" is the copy's.
+/// </param>
+public sealed class EmailKeysFailedException(Exception cause, string? copiedInto = null) : Exception(
+    (copiedInto is null
+        ? $"The runtime did not start: it could not bring the email addresses stored before to the form it compares them in ({cause?.Message}). "
+        : $"The runtime did not start: before it brings the email addresses stored before to the form it compares them in it copies the database into {copiedInto}, and it could not make that copy ({cause?.Message}). ")
     + "It does not run without that, because a do-not-contact entry stored in the earlier form might not hold for the person it names. "
     + "Nothing was changed, and the version that ran on this data before still runs on it. Start the runtime again once the cause is gone.",
     cause);

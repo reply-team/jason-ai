@@ -89,6 +89,9 @@ public sealed class DatabaseMigrator(JasonPaths paths)
     /// <summary>Added to the context the migrations run on; for a test that stops a migration part way.</summary>
     internal IReadOnlyList<IInterceptor> Interceptors { get; init; } = [];
 
+    /// <summary>How the database is copied into a file opened for it; for a test that stops a copy part way.</summary>
+    internal Action<SqliteConnection, SqliteConnection> CopyInto { get; init; } = static (source, destination) => source.BackupDatabase(destination);
+
     /// <summary>What a backup's name is stamped from.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -281,6 +284,7 @@ public sealed class DatabaseMigrator(JasonPaths paths)
     private (EmailKeyCounts? Written, string? Copy) KeyStoredEmails(JasonDbContext db)
     {
         string? copy = null;
+        var copying = false;
         EmailKeyCounts written;
         try
         {
@@ -290,7 +294,9 @@ public sealed class DatabaseMigrator(JasonPaths paths)
                 return (null, null);
             }
 
+            copying = true;
             copy = TakeCopy(db, EmailKeysCopy);
+            copying = false;
             written = keys.Write(db);
         }
         catch (Exception failure)
@@ -299,10 +305,10 @@ public sealed class DatabaseMigrator(JasonPaths paths)
             // sign-in is, would leave a copy of the whole database each time.
             if (copy is not null)
             {
-                TryDelete(copy);
+                DeleteCopy(copy);
             }
 
-            throw new EmailKeysFailedException(failure);
+            throw new EmailKeysFailedException(failure, copying ? paths.BackupsDirectory : null);
         }
 
         Prune(EmailKeysCopy, keep: copy, named: null);
@@ -561,11 +567,11 @@ public sealed class DatabaseMigrator(JasonPaths paths)
             // Not pooled: a pooled connection would hold the copy open after this, and it may have to be read back or let go of.
             using var destination = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupFile, Pooling = false }.ToString());
             destination.Open();
-            source.BackupDatabase(destination);
+            CopyInto(source, destination);
         }
         catch
         {
-            TryDelete(backupFile);
+            DeleteCopy(backupFile);
             throw;
         }
         finally
@@ -646,7 +652,20 @@ public sealed class DatabaseMigrator(JasonPaths paths)
         {
             // Where something still holds one open, what the start took it for has succeeded all the same, so the start goes
             // on, and the copy is left for the next start that takes one to let go of.
-            TryDelete(file);
+            DeleteCopy(file);
+        }
+    }
+
+    /// <summary>
+    /// A copy let go of, with the journal SQLite keeps beside one while it is written: a copy cut short, by a full disk or by
+    /// the end of the process, leaves it there, and nothing else would ever delete it. A copy that stays keeps its journal.
+    /// </summary>
+    private static void DeleteCopy(string file)
+    {
+        TryDelete(file);
+        if (!File.Exists(file))
+        {
+            TryDelete(file + "-journal");
         }
     }
 

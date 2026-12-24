@@ -1066,9 +1066,9 @@ Every start that migrates writes a backup under `~/.jason/state/backups/` first,
 ledger at `complete`. A start that has nothing to migrate and finds email addresses stored with invisible characters
 ("Going back" above) writes a copy there as well before it changes them, named `jason-<stamp>-email-keys.db`, and keeps
 the newest such copy; its log line says where. A rollback never restores that one, since the version before starts on
-the database without it. A start that cannot change them all changes none, does not run, and says why. Putting a backup
-back is four steps, and it is a manual procedure on purpose — nothing here
-decides for you that yesterday's database is the one you want:
+the database without it. A start that cannot change them all changes none, does not run, and says why, naming
+this folder where it was the copy that failed. Putting a backup back is four steps, and it is a manual procedure on
+purpose — nothing here decides for you that yesterday's database is the one you want:
 
 ```sh
 # 1. Stop the runtime, and make sure it is really gone.

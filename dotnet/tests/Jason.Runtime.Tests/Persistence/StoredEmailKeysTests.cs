@@ -392,7 +392,8 @@ public partial class StoredEmailKeysTests
     /// <summary>
     /// A person goes back to the version before: it starts on this database, since nothing here is a migration, stores
     /// addresses with their marks again, and is updated once more. That start keys what is new and leaves the rest, under a
-    /// copy of its own that takes the older one's place; a migration's copy beside it is not touched.
+    /// copy of its own that takes the older one's place, and that of a journal a start ended part way through its copy left
+    /// beside it; a migration's copy is not touched.
     /// </summary>
     [Fact]
     [Critical(Family.S1, "what the earlier version stored after going back is keyed at the next update")]
@@ -402,7 +403,9 @@ public partial class StoredEmailKeysTests
         var first = Start(dir);
         var migrated = Path.Combine(dir.Paths.BackupsDirectory, "jason-20260101T000000Z-before-20260101000000_Old.db");
         File.WriteAllText(migrated, "a migration's copy");
-        File.Move(first.EmailKeysCopy!, Path.Combine(dir.Paths.BackupsDirectory, "jason-20260102T000000Z-email-keys.db"));
+        var older = Path.Combine(dir.Paths.BackupsDirectory, "jason-20260102T000000Z-email-keys.db");
+        File.Move(first.EmailKeysCopy!, older);
+        File.WriteAllText(older + "-journal", "a journal");
         Execute(
             dir,
             $"""
@@ -450,6 +453,7 @@ public partial class StoredEmailKeysTests
         }
 
         Assert.DoesNotContain("example.com", failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(dir.Paths.BackupsDirectory, failed.Message, StringComparison.Ordinal);
 
         Execute(dir, "DROP TRIGGER stop_here");
         Assert.NotNull(Start(dir).EmailKeys);
@@ -457,8 +461,65 @@ public partial class StoredEmailKeysTests
     }
 
     /// <summary>
-    /// A copy that cannot be taken stops the step before it writes: the start is refused the same way, and the database is
-    /// as it was.
+    /// A row that is no longer as it was read is written over by nobody: the write fails whole, and the database stands as
+    /// the other writer left it. A key given to a text that was not read could be another person's.
+    /// </summary>
+    [Theory]
+    [InlineData("UPDATE suppressions SET value = 'else@example.com' WHERE public_id = 'sup_last'")]
+    [InlineData("UPDATE contact_channels SET value = 'else@example.com' WHERE contact_id = 3")]
+    [InlineData("UPDATE contact_channels SET is_primary = 0 WHERE contact_id = 2")]
+    [InlineData("DELETE FROM suppressions WHERE public_id = 'sup_last'")]
+    public void A_row_changed_between_the_read_and_the_write_fails_the_whole(string change)
+    {
+        using var dir = Stored(EveryCase);
+        using var db = Open(dir);
+        var keys = StoredEmailKeys.Read(db);
+        Execute(dir, change);
+        var before = Everything(dir);
+
+        var failed = Assert.Throws<InvalidOperationException>(() => keys.Write(db));
+
+        Assert.Equal(before, Everything(dir));
+        Assert.Contains("was no longer as it was read", failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("example.com", failed.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A copy that fails part way, for want of room say, leaves nothing in the folder: neither half a database under the name
+    /// of a copy nor the journal SQLite kept beside it. The refusal says that it was the copy, and into which folder. Once
+    /// there is room the next start does it all.
+    /// </summary>
+    [Fact]
+    public void A_copy_that_fails_part_way_leaves_nothing_and_the_refusal_names_its_folder()
+    {
+        using var dir = Stored(EveryCase);
+        var before = Everything(dir);
+        var stopped = new DatabaseMigrator(dir.Paths)
+        {
+            CopyInto = (source, destination) =>
+            {
+                source.BackupDatabase(destination);
+                File.WriteAllText(destination.DataSource + "-journal", "what a copy cut short leaves beside it");
+                throw new IOException("no room is left");
+            },
+        };
+
+        var failed = Assert.Throws<EmailKeysFailedException>(() => stopped.Migrate());
+
+        Assert.Empty(Copies(dir));
+        Assert.Equal(before, Everything(dir));
+        foreach (var said in new[] { "The runtime did not start", dir.Paths.BackupsDirectory, "no room is left", "Nothing was changed", "Start the runtime again" })
+        {
+            Assert.True(failed.Message.Contains(said, StringComparison.Ordinal), $"The refusal does not say '{said}': {failed.Message}");
+        }
+
+        Assert.NotNull(Start(dir).EmailKeys);
+        Assert.Single(Copies(dir));
+    }
+
+    /// <summary>
+    /// A copy that cannot be taken stops the step before it writes: the start is refused the same way, naming the folder,
+    /// and the database is as it was.
     /// </summary>
     [Fact]
     public void A_copy_that_cannot_be_taken_refuses_the_start_before_anything_is_written()
@@ -467,8 +528,9 @@ public partial class StoredEmailKeysTests
         File.WriteAllText(dir.Paths.BackupsDirectory, "a file where the folder of copies goes");
         var before = Everything(dir);
 
-        Assert.Throws<EmailKeysFailedException>(() => Start(dir));
+        var failed = Assert.Throws<EmailKeysFailedException>(() => Start(dir));
 
+        Assert.Contains(dir.Paths.BackupsDirectory, failed.Message, StringComparison.Ordinal);
         Assert.Equal(before, Everything(dir));
     }
 
