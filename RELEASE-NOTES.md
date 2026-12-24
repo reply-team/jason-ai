@@ -202,12 +202,12 @@ one.
   updates, through Software Updater or `sudo apt update && sudo apt upgrade`; where the runtime still runs 0.52.5 after
   that, the update item reads **Restart Jason and Its Runtime to Finish the Update to 0.53.0**, and the item, or
   `jason runtime restart`, brings the runtime up. An AppImage takes it by its own update item, or by
-  `jason update apply` in a terminal of the desktop, and replaces the file where it is; an AppImage you replace by hand
-  while its runtime runs asks nothing about that runtime, and after its first start `jason runtime restart` runs the
-  plugins it placed. The first start of the new version then sets Jason up again, as after any update. The install
-  line, run over 0.52.5, installs 0.53.0 on Windows and on a Linux with apt once Jason Desktop is quit, and while Jason
-  Desktop runs it says so and installs nothing; on a Mac and with an AppImage it keeps the Jason you have, for its own
-  update item.
+  `jason update apply` from a terminal with a display, not over ssh, and replaces the file where it is; an AppImage you
+  replace by hand while its runtime runs asks nothing about that runtime, and after its first start
+  `jason runtime restart` runs the plugins it placed. The first start of the new version then sets Jason up again, as
+  after any update. The install line, run over 0.52.5, installs 0.53.0 on Windows and on a Linux with apt once Jason
+  Desktop is quit, and while Jason Desktop runs it says so and installs nothing; on a Mac and with an AppImage it keeps
+  the Jason you have, for its own update item.
   [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md).
 - **On a Mac, after you drag the new Jason over the old one, Jason asks to restart its runtime.** This is so even when
   Jason's window is closed, because its runtime goes on in the background. The question comes when the new Jason first
