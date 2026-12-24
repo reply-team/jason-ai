@@ -327,9 +327,47 @@ public partial class RoleSkillTests
     }
 
     /// <summary>
+    /// One person may be two contacts here, and the brief names one of them: the stop is recorded for every contact that
+    /// holds the address, as the same verdict of the same message, so none is written to on any channel and the reply still
+    /// counts once.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
+    public void The_responder_records_a_stop_for_every_contact_of_the_address()
+    {
+        var skill = Flattened("responder");
+
+        Assert.Contains("**One person may be here as more than one contact.** Ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id.", skill, StringComparison.Ordinal);
+        Assert.Contains("This is the one case in which a reply gets more than one line of yours:", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The provider is told of the stop at every record the person has there, or it goes on writing to them from the other:
+    /// once for each contact linked to a record of its own. Where the first of them was put away meanwhile, the verdict
+    /// holds, and another contact of the address who is still a member carries it.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
+    public void The_responder_tells_the_provider_of_a_stop_at_every_record_the_person_has_there()
+    {
+        var skill = Flattened("responder");
+
+        Assert.Contains(
+            "Then the provider's half, for the first of them, and once more, under a key of its own, for each other contact whose `external_ids` in `jason contact get` hold another identifier at that provider, in a campaign they are a member of:",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "the create is refused, `contact_archived` or `contact_not_member`: the verdict you recorded holds. Create it for another contact of that address who is a member of this campaign, by its id; where there is none, create nothing more about them, and say in your summary that the provider was not told.",
+            skill,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A line that named no person brings an item that names nobody. The responder looks the person up by the address
-    /// they wrote from, and a match counts only on that exact address; exactly one is an answer, none or several is a
-    /// question for a person, never a guess, and the reply's own check is what stands behind a wrong one.
+    /// they wrote from, and a match counts only on that exact address; exactly one is an answer, and of several the one who
+    /// is a member of the campaign, since a reply about anybody else is refused. None, or no one of several, is a question
+    /// for a person, never a guess, and the reply's own check is what stands behind a wrong one.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
@@ -338,6 +376,7 @@ public partial class RoleSkillTests
         var skill = Flattened("responder");
 
         Assert.Contains("**Where your item names nobody, find the person through the thread.**", skill, StringComparison.Ordinal);
+        Assert.Contains("no contact is pinned with it, or several are who are not one person or whose thread is not an email one.", skill, StringComparison.Ordinal);
         Assert.Contains(
             "Look them up in Jason by the address the latest inbound message came `from`, never by the read's `contact`, which carries the provider's own identifier and a name: the name only says who wrote.",
             skill,
@@ -349,7 +388,11 @@ public partial class RoleSkillTests
             StringComparison.Ordinal);
         Assert.Contains("Exactly one such person: the reply names them with `--contact`.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "None, or more than one: create no reply, and say in your answer who wrote, from which address, and why nothing was drafted as an item, so that a person can be asked.",
+            "Of several, answer the one who is a member of this campaign, where exactly one is: the same look-up with `--campaign` lists its members alone.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Otherwise create no reply, and say in your answer who wrote, from which address, and why nothing was drafted as an item, so that a person can be asked.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains("A reply that names the wrong person anyway is refused by the reply's own check, below, with nothing sent.", skill, StringComparison.Ordinal);

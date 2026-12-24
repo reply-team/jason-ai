@@ -48,11 +48,12 @@ internal static class ReplyLines
     /// both writers do, or nobody.
     /// </summary>
     internal static async Task ObservedAsync(
-        JasonDbContext db, Campaign campaign, Contact? contact, string thread, string moment, string? attributedBy = null, string channel = "email", bool campaignOwn = false)
+        JasonDbContext db, Campaign campaign, Contact? contact, string thread, string moment, string? attributedBy = null, string channel = "email", bool campaignOwn = false,
+        string plugin = "mailbox")
     {
         var line = new JsonObject
         {
-            ["plugin"] = "mailbox",
+            ["plugin"] = plugin,
             ["thread"] = thread,
             ["channel"] = channel,
             ["last_activity_at"] = moment,
@@ -75,7 +76,7 @@ internal static class ReplyLines
             Actors.Dispatcher,
             JournalKinds.InboundReplyObserved,
             campaign,
-            key: InboundSync.ObservationKey("mailbox", thread, moment),
+            key: InboundSync.ObservationKey(plugin, thread, moment),
             updated: line,
             contactId: contact?.Id);
         await db.SaveChangesAsync(Ct);

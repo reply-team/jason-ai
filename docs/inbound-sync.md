@@ -80,6 +80,15 @@ row, `thread` (`plugin_id` and `thread_id`), taken from `inbound_reply` once, wh
 the thread's open responder, and only while nobody but the runtime has patched that key: a person's, a role's or an
 attempt's `workitem.update` of it leaves the question's `thread` null, as a responder a person or a role created does.
 
+The two go on to their end though the contact they are about is put away meanwhile. `contact.archive` and
+`campaign.remove_contacts` cancel everything else open about the person, a read of the thread or a responder that a
+person or a role made included, and leave the two the runtime made: neither reaches anybody, and the reply may ask to
+stop. The responder's verdict is recorded as any is, so a stop is on the do-not-contact list all the same. Nothing it
+makes about the contact is taken: `workitem.create` answers `contact_archived`, or `contact_not_member`. Its result is
+kept on the item for the manager's next review; its end wakes no manager, as no responder's does unless it fails, and
+moves nobody's line: the person stays removed, or archived with the line as the reply left it. Archiving the campaign
+cancels the two with the rest of its open work.
+
 The step creates nothing, and still moves past the line, when `Responder:OnReply` is false; for a line older than
 `Responder:MaxAgeSeconds` (`reply_too_old`); for an events line found through the person rather than the campaign's own
 pin, and not marked `campaign_own`: the person may be another campaign's too, so the manager reads across campaigns
@@ -272,8 +281,9 @@ For each thread on the page that moved at or after the read's `since`, one line:
 | `new` | the fields [the kind's document](contracts/journal/inbound_reply_observed.json) requires |
 
 `unread` and `has_meeting_intent` are the provider's own flags, said as it said them. `contact_id` names the person the
-thread belongs to: the one contact pinned at that plugin with the identifier the provider gave, and `null` when no
-contact is or more than one is. A value kept only as a divergence beside a pin is not a pin.
+thread belongs to: the contact the provider's identifier names at that plugin, by the rule an event's person is named by
+([events](events.md) §3, "Whom an identifier names"), and `null` when it names nobody. A value kept only as a divergence
+beside a pin is not a pin.
 
 **Said once.** A campaign says each move of a thread once, however often a read lists it, and the database refuses a
 second line under a key the campaign already holds. A thread that moves again is a new moment, and a new line: the
@@ -309,6 +319,9 @@ The rule has limits, and they run both ways:
 - A reply that came before Jason's own latest letter went out, and is read only after it, has a moment that letter
   reaches, so it does not hold at once. The role that judges the reply, woken for it as for any line, ends the line or
   continues it.
+- Where two contacts are one person ([events](events.md) §3), the touches compared are those to the contact the line
+  names. A touch of Jason's own to the other that moves the thread is read as the other side's move and holds the one
+  named: the safe side again.
 
 The rule is for a line that does not know who moved the thread, whichever writer said it: a line this read wrote, and a
 line the events store wrote from a `thread_moved` event that names no side, `moved_by` null

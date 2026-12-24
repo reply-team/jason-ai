@@ -770,11 +770,11 @@ depends on how the campaign's plugin is read: a plugin that reads an account's e
 person's settings may differ; say which way the campaign is read and give the number only as the default unless you
 have read theirs.
 
-**A line that names no person is read by its thread.** Its `contact_id` is null when no contact, or more than one, is
-pinned at that plugin with the identifier the provider gave, so there is nobody to name to `jason contact thread`.
-Read it with a `conversation.get` work item in the line's campaign, which needs only the thread. A reply then needs
-the person the thread is with: find them with `jason contact list --query`, or have the person name them, and create
-the reply in that same campaign.
+**A line that names no person is read by its thread.** Its `contact_id` is null when no contact is pinned at that plugin
+with the identifier the provider gave, or several are and the thread is not an email one or they do not share one
+address, so there is nobody to name to `jason contact thread`. Read it with a `conversation.get` work item in the line's
+campaign, which needs only the thread. A reply then needs the person the thread is with: find them with
+`jason contact list --query`, or have the person name them, and create the reply in that same campaign.
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.get --input '{"thread":{"external_id":"t_99812"},"limit":20,"offset":0}' --reason 'the reply Jason noticed names no person' --idempotency-key q3-latam-read-t99812

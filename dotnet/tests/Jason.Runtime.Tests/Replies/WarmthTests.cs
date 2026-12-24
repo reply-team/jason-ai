@@ -809,6 +809,31 @@ public class WarmthTests
     }
 
     /// <summary>
+    /// A verdict a later one replaced judges nothing, in either way a line is judged: about the line's own message, or beside
+    /// a responder that read the whole thread after the line. The one that stands states no nature, so the contact waits for
+    /// one.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_verdict_a_later_one_replaced_judges_no_line(bool besideAResponder)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var seed = await SeedAsync(db);
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", ReplyNature.Person);
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", nature: null);
+        await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", besideAResponder ? "2026-09-14T12:05:00.000Z" : "2026-09-14T11:30:00.000Z");
+        if (besideAResponder)
+        {
+            var (item, attempt) = await ResponderAsync(db, seed, seed.Contact, "thr-1");
+            await FinishAsync(db, item, attempt, succeeded: true);
+        }
+
+        Assert.Equal(WarmthState.AwaitingNature, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+    }
+
+    /// <summary>
     /// A move patched onto a responder that is already open: the responder's arm does not judge it, because the responder
     /// was not created after the line. What clears the line is a verdict with a
     /// nature recorded on the thread after it — the open responder's own verdict when it records after the patch, or any
@@ -901,6 +926,149 @@ public class WarmthTests
 
         Assert.Equal(WarmthState.Warm, warm);
         Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+    }
+
+    /// <summary>
+    /// An own line that names another contact, on a thread where a standing verdict names this one, makes this one wait as
+    /// well as the one it names: two contacts may be one person, and nothing here asks whether these two are.
+    /// </summary>
+    [Fact]
+    public async Task An_own_line_naming_another_contact_on_a_thread_a_verdict_names_the_contact_on_makes_both_wait()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>The wait ends for both with one verdict about that message, though it names the other alone.</summary>
+    [Fact]
+    public async Task A_verdict_about_a_line_that_names_another_contact_ends_the_wait_it_made()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db);
+        var waiting = await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct);
+
+        await VerdictAsync(db, seed.Campaign, other, "thr-1", "msg-2", "2026-09-14T12:05:00.000Z", ReplyNature.Automatic);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, waiting);
+        Assert.Equal(WarmthState.Warm, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
+    /// Our own answer moves the thread, the line names the other contact, and the responder made for it is about them: it
+    /// reads the thread whole, finds the verdict standing and records nothing. It judges the move for the contact who
+    /// answered too, or their wait would have no end while the lines name the other.
+    /// </summary>
+    [Fact]
+    public async Task A_responder_about_the_contact_a_line_names_ends_the_wait_it_made_for_this_one()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db);
+        var (item, attempt) = await ResponderAsync(db, seed, other, "thr-1");
+        var running = await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct);
+
+        await FinishAsync(db, item, attempt, succeeded: true);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, running);
+        Assert.Equal(WarmthState.Warm, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
+    /// Where the verdict that stands on the thread states no nature, that responder's read is a judgement all the same: this
+    /// contact waits for a nature, as the one the line names does, and no longer for a judgement.
+    /// </summary>
+    [Fact]
+    public async Task A_responder_about_the_contact_a_line_names_leaves_this_one_waiting_for_a_nature_where_the_verdict_states_none()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db, nature: null);
+        var (item, attempt) = await ResponderAsync(db, seed, other, "thr-1");
+        var running = await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct);
+
+        await FinishAsync(db, item, attempt, succeeded: true);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, running);
+        Assert.Equal(WarmthState.AwaitingNature, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.AwaitingNature, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
+    /// Nobody else's responder does: not one about a third contact, nor one about nobody, which is what the respond step
+    /// makes where the contact the line names is no member of the campaign.
+    /// </summary>
+    [Theory]
+    [InlineData("a third contact")]
+    [InlineData("nobody")]
+    public async Task A_responder_about_neither_ends_no_wait_a_line_naming_another_made(string about)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, _) = await AnsweredThenAnotherNamedAsync(db);
+        var third = new Contact { PublicId = "cnt_01K52JR0000000000000000007", FirstName = "Olga", LastName = "Example", CreatedAt = Noon, UpdatedAt = Noon };
+        db.Contacts.Add(third);
+        await db.SaveChangesAsync(Ct);
+
+        var (item, attempt) = await ResponderAsync(db, seed, about == "nobody" ? null : third, "thr-1");
+        await FinishAsync(db, item, attempt, succeeded: true);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+    }
+
+    /// <summary>A thread is one plugin's: a line on a thread another plugin calls by the same identifier makes nobody wait.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_line_of_another_plugin_s_thread_of_the_same_name_makes_the_contact_wait_for_nothing(bool named)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db, plugin: "other-mailbox", named: named);
+
+        Assert.Equal(WarmthState.Warm, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(named ? WarmthState.AwaitingJudgement : WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
+    /// A line the campaign heard only through the other contact's pin makes this one wait only where it is marked the
+    /// campaign's own: unmarked, it makes nobody wait.
+    /// </summary>
+    [Theory]
+    [InlineData(true, WarmthState.AwaitingJudgement)]
+    [InlineData(false, WarmthState.Warm)]
+    public async Task A_line_by_another_contact_s_pin_makes_the_contact_wait_only_where_the_thread_is_the_campaign_s_own(bool own, WarmthState expected)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db, EventAttributionRules.ContactPin, own);
+
+        Assert.Equal(expected, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(own ? WarmthState.AwaitingJudgement : WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
+    /// The contact answered on a thread and was judged a person, or as <paramref name="nature"/> says; then the thread moved
+    /// again, and the line names another contact, or nobody where <paramref name="named"/> is false: the campaign's own
+    /// read's, unless a rule is named, at the same plugin, unless another is.
+    /// </summary>
+    private static async Task<(ReplyLines.Seed Seed, Contact Other)> AnsweredThenAnotherNamedAsync(
+        JasonDbContext db, string? attributedBy = null, bool campaignOwn = false, string plugin = "mailbox", bool named = true, ReplyNature? nature = ReplyNature.Person)
+    {
+        var seed = await SeedAsync(db);
+        var other = new Contact { PublicId = "cnt_01K52JR0000000000000000009", FirstName = "Ines", LastName = "Example", CreatedAt = Noon, UpdatedAt = Noon };
+        db.Contacts.Add(other);
+        await db.SaveChangesAsync(Ct);
+        await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", "2026-09-14T11:30:00.000Z");
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", nature);
+        await ObservedAsync(db, seed.Campaign, named ? other : null, "thr-1", "2026-09-14T12:05:00.000Z", attributedBy, campaignOwn: campaignOwn, plugin: plugin);
+        return (seed, other);
     }
 
     [Fact]
@@ -1028,7 +1196,7 @@ public class WarmthTests
     }
 
     /// <summary>The steps the row below measured for twenty moves, each with its own responder, after the whole-thread rule.</summary>
-    private const int MeasuredTwentyMoves = 50847;
+    private const int MeasuredTwentyMoves = 52807;
 
     /// <summary>
     /// The cost is lines times responders on one thread, bounded by the thread and never by the campaign; the repair is that
@@ -1045,6 +1213,48 @@ public class WarmthTests
 
         Assert.InRange(twenty.Steps, 1, MeasuredTwentyMoves * 3 / 2);
         Assert.Equal(0, twenty.FullScanSteps);
+    }
+
+    /// <summary>
+    /// A thread of many answers, each judged for the contact by a responder of its own, moves as many times again under
+    /// another contact's name, and each of those lines waits. It is judged once, however many of the contact's verdicts name
+    /// the thread, and a responder is looked for beside the verdicts, never once for each: twice the thread costs about four
+    /// times the steps, where a judgement for every pair cost fifteen. No step is a full scan's. The steps are counted, not
+    /// timed.
+    /// </summary>
+    [Fact]
+    public async Task The_wait_read_judges_a_line_once_however_many_verdicts_name_its_thread()
+    {
+        var ten = await StepsWithLinesOfAnotherAsync(10);
+        var twenty = await StepsWithLinesOfAnotherAsync(20);
+
+        Assert.InRange(twenty.Steps, ten.Steps, 5 * ten.Steps);
+        Assert.Equal(0, twenty.FullScanSteps);
+    }
+
+    private static async Task<(int Steps, int FullScanSteps)> StepsWithLinesOfAnotherAsync(int count)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var seed = await SeedAsync(db);
+        var other = new Contact { PublicId = "cnt_01K52JR0000000000000000009", FirstName = "Ines", LastName = "Example", CreatedAt = Noon, UpdatedAt = Noon };
+        db.Contacts.Add(other);
+        await db.SaveChangesAsync(Ct);
+        for (var n = 0; n < count; n++)
+        {
+            await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", $"2026-09-14T10:{n:00}:00.000Z");
+            await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", $"msg-{n}", $"2026-09-14T10:{n:00}:00.000Z", ReplyNature.Person);
+            var (item, attempt) = await ResponderAsync(db, seed, seed.Contact, "thr-1");
+            await FinishAsync(db, item, attempt, succeeded: true);
+        }
+
+        for (var n = 0; n < count; n++)
+        {
+            await ObservedAsync(db, seed.Campaign, other, "thr-1", $"2026-09-14T11:{n:00}:00.000Z");
+        }
+
+        Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        return await QueryPlans.StepsAsync(db, Warmth.Awaiting(db, seed.Campaign.Id, seed.Contact.Id).ToQueryString(), Ct);
     }
 
     /// <summary>
