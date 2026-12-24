@@ -1,18 +1,20 @@
 using System.Globalization;
+using System.Text;
 
 namespace Jason.Runtime.Feedback.Masking;
 
 /// <summary>
 /// A set of terms found in a text by one walk from each place a term may begin, leftmost first and longest there, never
-/// two that overlap. Terms are added either to be found in any case or only as they are spelled; a space in a term stands
-/// for any run of white space in the text, so <c>Mateo Ruiz</c> is found across a line break. A walk is bounded by the
-/// longest term, so the cost is the text's length times that, however many terms there are: thousands of contacts' names
-/// are one set, not one pattern each.
+/// two that overlap. Terms are added to be found in any case and with or without accents, in any case, or only as they
+/// are spelled; a space in a term stands for any run of white space in the text, so <c>Mateo Ruiz</c> is found across a
+/// line break. A walk is bounded by the longest term, so the cost is the text's length times that, however many terms
+/// there are: thousands of contacts' names are one set, not one pattern each.
 /// </summary>
 /// <typeparam name="T">What a term stands for.</typeparam>
 internal sealed class TermTrie<T>
     where T : class
 {
+    private readonly Node _folded = new();
     private readonly Node _anyCase = new();
     private readonly Node _asSpelled = new();
     private readonly Func<string, int, bool> _mayBegin;
@@ -26,13 +28,19 @@ internal sealed class TermTrie<T>
         _mayEnd = mayEnd;
     }
 
-    public bool IsEmpty => _anyCase.IsLeaf && _asSpelled.IsLeaf;
+    public bool IsEmpty => _folded.IsLeaf && _anyCase.IsLeaf && _asSpelled.IsLeaf;
 
-    /// <summary>Adds a term found in any case. The first value given for a spelling is kept.</summary>
-    public void AddAnyCase(string term, T value) => Add(_anyCase, term.ToLowerInvariant(), value);
+    /// <summary>
+    /// Adds a term found in any case and with or without accents, the term and the text folded alike by
+    /// <see cref="LetterFold"/>. The first value given for a spelling is kept.
+    /// </summary>
+    public void AddFolded(string term, T value) => Add(_folded, term, value, Folding.Letters);
+
+    /// <summary>Adds a term found in any case, with the accents it has. The first value given for a spelling is kept.</summary>
+    public void AddAnyCase(string term, T value) => Add(_anyCase, term, value, Folding.Case);
 
     /// <summary>Adds a term found only as it is spelled here. The first value given for a spelling is kept.</summary>
-    public void AddAsSpelled(string term, T value) => Add(_asSpelled, term, value);
+    public void AddAsSpelled(string term, T value) => Add(_asSpelled, term, value, Folding.None);
 
     /// <summary>Every term in the text: leftmost first, the longest of those that begin at one place, none overlapping.</summary>
     public IEnumerable<(int Start, int Length, T Value)> Find(string text)
@@ -42,9 +50,19 @@ internal sealed class TermTrie<T>
         {
             if (_mayBegin(text, index))
             {
-                var anyCase = Walk(_anyCase, text, index, fold: true);
-                var asSpelled = Walk(_asSpelled, text, index, fold: false);
-                var best = anyCase.End >= asSpelled.End ? anyCase : asSpelled;
+                var best = Walk(_folded, text, index, Folding.Letters);
+                var anyCase = Walk(_anyCase, text, index, Folding.Case);
+                if (anyCase.End > best.End)
+                {
+                    best = anyCase;
+                }
+
+                var asSpelled = Walk(_asSpelled, text, index, Folding.None);
+                if (asSpelled.End > best.End)
+                {
+                    best = asSpelled;
+                }
+
                 if (best.Value is not null)
                 {
                     yield return (index, best.End - index, best.Value);
@@ -57,11 +75,17 @@ internal sealed class TermTrie<T>
         }
     }
 
-    private (int End, T? Value) Walk(Node root, string text, int start, bool fold)
+    private (int End, T? Value) Walk(Node root, string text, int start, Folding folding)
     {
-        var node = root;
-        var at = start;
         (int End, T? Value) found = (-1, null);
+        if (root.IsLeaf)
+        {
+            return found;
+        }
+
+        Span<char> folded = stackalloc char[LetterFold.Longest];
+        Node? node = root;
+        var at = start;
         while (true)
         {
             if (node.Value is not null && at > start && _mayEnd(text, at))
@@ -91,18 +115,26 @@ internal sealed class TermTrie<T>
                 continue;
             }
 
-            if (node.Next(fold ? char.ToLowerInvariant(next) : next) is not { } child)
+            // One letter of the text may be none of the term's, an accent standing alone, or two, ß; the walk moves on
+            // by the text's letters, so what it finds ends where a letter of the text ends.
+            var count = Fold(next, folding, folded);
+            for (var index = 0; index < count && node is not null; index++)
+            {
+                node = node.Next(folded[index]);
+            }
+
+            if (node is null)
             {
                 return found;
             }
 
-            node = child;
             at++;
         }
     }
 
-    private static void Add(Node root, string term, T value)
+    private static void Add(Node root, string term, T value, Folding folding)
     {
+        Span<char> folded = stackalloc char[LetterFold.Longest];
         var node = root;
         var spaced = false;
         foreach (var character in term.Trim())
@@ -113,13 +145,17 @@ internal sealed class TermTrie<T>
                 continue;
             }
 
-            if (spaced)
+            var count = Fold(character, folding, folded);
+            if (count > 0 && spaced)
             {
                 node = Child(node, ' ');
                 spaced = false;
             }
 
-            node = Child(node, character);
+            foreach (var letter in folded[..count])
+            {
+                node = Child(node, letter);
+            }
         }
 
         if (!ReferenceEquals(node, root))
@@ -129,6 +165,28 @@ internal sealed class TermTrie<T>
     }
 
     private static Node Child(Node node, char character) => node.Next(character) ?? node.Add(character);
+
+    private static int Fold(char character, Folding folding, Span<char> folded)
+    {
+        switch (folding)
+        {
+            case Folding.Letters:
+                return LetterFold.Fold(character, folded);
+            case Folding.Case:
+                folded[0] = char.ToLowerInvariant(character);
+                return 1;
+            default:
+                folded[0] = character;
+                return 1;
+        }
+    }
+
+    private enum Folding
+    {
+        None,
+        Case,
+        Letters,
+    }
 
     /// <summary>
     /// A node keeps its one child in two fields and a dictionary only from its second, since the trie holds every
@@ -218,4 +276,137 @@ internal static class TermBounds
 
         return true;
     }
+}
+
+/// <summary>
+/// How a term found with or without accents is compared with a text: letter by letter, each folded alike on both sides,
+/// so either may hold the accents. A letter is lowered and loses the accents it carries, <c>É</c> and <c>é</c> being
+/// <c>e</c>; a Latin letter of its own is spelled as a keyboard without it spells it, as the contact search's fold
+/// spells it: <c>ł</c>, <c>ø</c>, <c>đ</c>, <c>ð</c> and <c>ı</c> as <c>l</c>, <c>o</c>, <c>d</c>, <c>d</c> and <c>i</c>,
+/// <c>ß</c>, <c>þ</c>, <c>æ</c> and <c>œ</c> as <c>ss</c>, <c>th</c>, <c>ae</c> and <c>oe</c>; an accent no composed letter
+/// holds is nothing, so it goes with the letter it is on. An accent is a mark of Unicode's combining diacritical blocks,
+/// which Latin, Greek and Cyrillic letters carry, or one of the points Hebrew, Arabic and Syriac write or leave out, or
+/// the nukta of Devanagari and Gurmukhi, which ज़ and ਜ਼ carry and everyday Hindi and Punjabi often leave off; a vowel
+/// sign of another script, which its word cannot do without, is no accent and stays.
+/// <para>
+/// It is not <see cref="Jason.Runtime.Persistence.TextFold"/>, which folds a whole string and drops every mark that does
+/// not space, so it would take an Indic or Thai vowel sign and make another word of the name: this one folds a character
+/// at a time, so a match keeps the text's positions, and drops the accents and points alone.
+/// </para>
+/// </summary>
+internal static class LetterFold
+{
+    /// <summary>The most characters one character folds into.</summary>
+    public const int Longest = 2;
+
+    /// <summary>Writes the character folded into <paramref name="folded"/> and says how many characters that is: none, one or two.</summary>
+    public static int Fold(char character, Span<char> folded)
+    {
+        if (char.IsAscii(character))
+        {
+            folded[0] = char.ToLowerInvariant(character);
+            return 1;
+        }
+
+        if (IsAccent(character))
+        {
+            return 0;
+        }
+
+        var letter = char.ToLowerInvariant(WithoutAccents(character));
+        var plain = letter switch
+        {
+            'ł' => "l",
+            'ø' => "o",
+            'đ' or 'ð' => "d",
+            'ı' => "i",
+            'ß' => "ss",
+            'þ' => "th",
+            'æ' => "ae",
+            'œ' => "oe",
+            _ => null,
+        };
+        if (plain is null)
+        {
+            folded[0] = letter;
+            return 1;
+        }
+
+        plain.CopyTo(folded);
+        return plain.Length;
+    }
+
+    /// <summary>The text folded, one character at a time.</summary>
+    public static string Fold(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        Span<char> folded = stackalloc char[Longest];
+        foreach (var character in text)
+        {
+            builder.Append(folded[..Fold(character, folded)]);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// The text without its accents and with its letters of their own spelled plainly, each in the case it is written in:
+    /// <c>Saïd</c> is <c>Said</c>.
+    /// </summary>
+    public static string Plain(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        Span<char> folded = stackalloc char[Longest];
+        foreach (var character in text)
+        {
+            var count = Fold(character, folded);
+            if (count > 0 && char.IsUpper(character))
+            {
+                folded[0] = char.ToUpperInvariant(folded[0]);
+            }
+
+            builder.Append(folded[..count]);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>The letter without the accents it carries composed; one no normal form can hold, or that carries more than accents, as it is.</summary>
+    private static char WithoutAccents(char character)
+    {
+        string decomposed;
+        try
+        {
+            decomposed = char.IsSurrogate(character) ? string.Empty : character.ToString().Normalize(NormalizationForm.FormD);
+        }
+        catch (ArgumentException)
+        {
+            return character;
+        }
+
+        if (decomposed.Length == 0)
+        {
+            return character;
+        }
+
+        foreach (var mark in decomposed.AsSpan(1))
+        {
+            if (!IsAccent(mark))
+            {
+                return character;
+            }
+        }
+
+        return decomposed[0];
+    }
+
+    /// <summary>
+    /// A mark of the combining diacritical blocks (the first, its extension and supplement, and the half marks); a Hebrew
+    /// point or cantillation mark, the punctuation between them aside; an Arabic haraka, hamza or madda above or below a
+    /// letter, or the superscript alef; a Syriac vowel or point; or the nukta of Devanagari or Gurmukhi.
+    /// </summary>
+    private static bool IsAccent(char character) =>
+        character is (>= '\u0300' and <= '\u036F') or (>= '\u1AB0' and <= '\u1AFF') or (>= '\u1DC0' and <= '\u1DFF') or (>= '\uFE20' and <= '\uFE2F')
+            or (>= '\u064B' and <= '\u065F') or '\u0670' or (>= '\u0730' and <= '\u074A') or '\u093C' or '\u0A3C'
+        || (character is >= '\u0591' and <= '\u05C7' && CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark);
 }

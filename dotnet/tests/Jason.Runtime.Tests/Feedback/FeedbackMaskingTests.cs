@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Runtime.Feedback.Masking;
+using Jason.Runtime.Persistence;
 
 namespace Jason.Runtime.Tests.Feedback;
 
@@ -307,8 +308,9 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a name that is an everyday word, or of two letters, erasing the word wherever it stands, and the name passing
-    /// in the case it was stored in.
+    /// Catches a name that is an everyday word, or of two letters, erasing the word wherever it stands, and the name
+    /// passing in the case it was stored in, or, where it is an everyday word only without its accents, with them or
+    /// capitalised without them.
     /// </summary>
     [Fact]
     public void A_name_that_is_an_everyday_word_or_of_two_letters_is_found_only_as_spelled_and_capitalised()
@@ -324,11 +326,23 @@ public sealed class FeedbackMaskingTests
             Assert.Equal(1, Found(grant, "Grant replied"));
         }
 
-        // Spelled in lower case on the contact list, the lower-case word is the name too.
-        var capitalised = Masking(Person("Grant", "Holt"));
+        // Spelled in lower case on the contact list, the lower-case word is the name too. An accent does not make an
+        // everyday word another name.
+        var capitalised = Masking(Person("Grant", "Holt"), Person("Grânt", "Wyke"));
         Assert.Equal("grant access", Mask(capitalised, "grant access"));
         Assert.Equal(0, Found(capitalised, "grant access"));
         Assert.Equal("Contact-1 access", Mask(Masking(Person("grant", "Holt")), "grant access"));
+
+        // A name that is an everyday word only once its accents are dropped is found with them in any case, and as that
+        // word only as spelled and capitalised: beside Saïd, "Said" is the name and "said" a word.
+        var accented = Masking(Person("Saïd", "Tazrout"));
+        foreach (var written in new[] { "SAÏD", "saïd", "Said" })
+        {
+            Assert.Equal("Contact-1 wrote", MaskedAndClean(accented, $"{written} wrote"));
+        }
+
+        Assert.Equal("he said so", Mask(accented, "he said so"));
+        Assert.Equal(0, Found(accented, "he said so"));
 
         // A name of two letters is every "to", "an", "do" or "so" too, and a company of two letters every "hp" a text
         // holds. A name of several words is found whole in any case, as any name is.
@@ -345,9 +359,12 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a name passing because of its case, a line break inside it, or another of its ordinary spellings: without
-    /// its accents, with another apostrophe, decomposed where the contact list holds it composed, and in a script written
-    /// without spaces, joined in either order and touched by the next word.
+    /// Catches a name passing because of its case, a line break inside it, or another of its ordinary spellings: with
+    /// or without its accents, whichever the contact list holds, a letter of its own written plainly (ł, ø, đ, ð, ı, ß,
+    /// þ, æ, œ) among them, with or without the points Hebrew, Arabic and Syriac write or leave out and the nukta of
+    /// Devanagari and Gurmukhi, with another apostrophe, decomposed where the contact list holds it composed, with a
+    /// mark no letter composes with, and in a script written without spaces, joined in either order and touched by the
+    /// next word; and a fold taking what is no accent for one: Greek's final sigma, a letter written as two.
     /// </summary>
     [Fact]
     public void A_name_or_a_company_is_found_in_any_case_and_across_white_space()
@@ -374,6 +391,67 @@ public sealed class FeedbackMaskingTests
             Assert.Equal(masked, MaskedAndClean(spelled, text));
             Assert.True(Found(spelled, text) > 0, text);
         }
+
+        // Case and accents fold alike in the list and in the text, so either may hold them, and so do the points Hebrew,
+        // Arabic and Syriac write or leave out and the nukta of Devanagari and Gurmukhi; what follows the name keeps its
+        // place, ß being two letters, and a mark no letter composes with goes with the letter it is on.
+        foreach (var (listed, text) in new[]
+        {
+            (Person("Jose", "Garcia"), "José García"),
+            (Person("Jose", "Garcia"), "JOSÉ GARCÍA"),
+            (Person("Łukasz", "Wąsik"), "Lukasz Wasik"),
+            (Person("Lukasz", "Wasik"), "ŁUKASZ WĄSIK"),
+            (Person("Søren", "Holt"), "Soren"),
+            (Person("Soren", "Holt"), "Søren"),
+            (Person("Sırma", "Yılmaz"), "YILMAZ"),
+            (Person("Sırma", "Yılmaz"), "Yilmaz"),
+            (Person("Sirma", "Yilmaz"), "Yılmaz"),
+            (Person("Đorđe", "Vukić"), "Dorde Vukic"),
+            (Person("Dorde", "Vukic"), "Đorđe Vukić"),
+            (Person("Wiebke", "Strauß"), "STRAUSS"),
+            (Person("Wiebke", "Strauß"), "Strauss"),
+            (Person("Wiebke", "Strauss"), "Strauß"),
+            (Person("Guðrún", "Þórsdóttir"), "Gudrun Thorsdottir"),
+            (Person("Gudrun", "Thorsdottir"), "Guðrún Þórsdóttir"),
+            (Person("Frode", "Bækgaard"), "Frode Baekgaard"),
+            (Person("Frode", "Baekgaard"), "FRODE BÆKGAARD"),
+            (Person("Mette", "Kjær"), "Mette Kjaer"),
+            (Person("Mette", "Kjaer"), "Mette Kjær"),
+            (Person("Noémie", "Sœurin"), "Noemie Soeurin"),
+            (Person("Noemie", "Soeurin"), "Noémie Sœurin"),
+            (Person("Jose", "Garcia"), "Jose Garcia\u0331"),
+            (Person("سَلْمَى", "قَاسِم"), "سلمى قاسم"),
+            (Person("سلمى", "قاسم"), "سَلْمَى قَاسِم"),
+            (Person("אֶלְדָּד", "כַּרְמֶלִי"), "אלדד כרמלי"),
+            (Person("אלדד", "כרמלי"), "אֶלְדָּד כַּרְמֶלִי"),
+            (Person("ग़ज़ल", "खुराना"), "गजल खुराना"),
+            (Person("गजल", "खुराना"), "ग़ज़ल खुराना"),
+            (Person("ܡܰܠܟܳܐ", "ܐܰܕܰܝ"), "ܡܠܟܐ ܐܕܝ"),
+            (Person("ܡܠܟܐ", "ܐܕܝ"), "ܡܰܠܟܳܐ ܐܰܕܰܝ"),
+            (Person("ਖ਼ੁਸ਼ਵੀਰ", "ਜ਼ੀਰਾਵਾਲ"), "ਖੁਸਵੀਰ ਜੀਰਾਵਾਲ"),
+            (Person("ਖੁਸਵੀਰ", "ਜੀਰਾਵਾਲ"), "ਖ਼ੁਸ਼ਵੀਰ ਜ਼ੀਰਾਵਾਲ"),
+        })
+        {
+            Assert.Equal("told Contact-1, who never got it", MaskedAndClean(Masking(listed), $"told {text}, who never got it"));
+        }
+
+        Assert.Equal("Company-1 never got it", MaskedAndClean(Masking(Person("Ada", "Lindqvist", "Cafe Rouge")), "CAFÉ ROUGE never got it"));
+
+        // A letter reads as the contact search reads it: every letter the search spells in plain letters, ł as l or þ as
+        // th, the masking's fold spells the same.
+        for (var code = char.MinValue; code < char.MaxValue; code++)
+        {
+            var letter = code.ToString();
+            if (char.IsLetter(code) && TextFold.Text(letter) is var searched && searched.All(char.IsAsciiLetterLower))
+            {
+                Assert.Equal(searched, LetterFold.Fold(letter));
+            }
+        }
+
+        // Left as they are: Greek's final sigma is a letter of its own, no case of another, and ue for ü is a letter
+        // written as two, no accent.
+        var other = Masking(Person("Αλκίνοος", "Παπαδόπουλος"), Person("Ortrun", "Müller"));
+        Assert.Equal("ΠΑΠΑΔΟΠΟΥΛΟΣ and Mueller never got it", Mask(other, "ΠΑΠΑΔΟΠΟΥΛΟΣ and Mueller never got it"));
 
         // A name whose every word is under three letters is found only as the list spells it, whole or a part: Tô folded is
         // every "to", and Tô Ân folded every "to an". A name with a longer word is folded whole, short words and all.
@@ -445,14 +523,15 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a contact, a company or a value of a contact's other channel that is Jason, Claude or Reply, in any spelling,
-    /// erasing the subject of an item; such a contact passing under their full name, their other name or their ways to be
-    /// reached; and a company dropping its other words because one is Jason, Claude or Reply.
+    /// Catches a contact, a company or a value of a contact's other channel that is Jason, Claude or Reply, in any
+    /// spelling, erasing the subject of an item; one that is Jason, Claude or Reply only without its accents passing;
+    /// such a contact passing under their full name, their other name or their ways to be reached; and a company
+    /// dropping its other words because one is Jason, Claude or Reply.
     /// </summary>
     [Fact]
     public void Jason_claude_and_reply_are_never_masked_alone_and_a_contact_so_named_is_masked_by_the_full_name()
     {
-        foreach (var spelled in new Func<string, string>[] { name => name, name => name.ToLowerInvariant(), name => name.ToUpperInvariant() })
+        foreach (var spelled in new Func<string, string>[] { name => name, name => name.ToLowerInvariant(), name => name.ToUpperInvariant(), name => name.Replace('o', 'ó').Replace('e', 'é').Replace('y', 'ý') })
         {
             var masking = Masking(
                 new MaskedContact(spelled("Jason"), "Pike", "Pike Ceramics", [new("email", "jason@pike.example"), new("linkedin", "https://www.linkedin.com/in/jason-pike-example"), new("phone", "+44 20 7946 0958"), new("nickname", spelled("Jason"))]),
@@ -471,6 +550,12 @@ public sealed class FeedbackMaskingTests
                 "mail [Contact-1 email], see [Contact-1 linkedin], call [Contact-1 phone]",
                 MaskedAndClean(masking, "mail jason@pike.example, see https://www.linkedin.com/in/jason-pike-example, call +44 20 7946 0958"));
         }
+
+        // A name that is Jason, Claude or Reply only once its accents are dropped is a name of its own, found with them.
+        var accented = Masking(Person("Jasón", "Pike", "Réply"));
+        Assert.Equal(
+            "Contact-1 wrote to Company-1; Jason hangs, reply was empty",
+            MaskedAndClean(accented, "JASÓN wrote to Réply; Jason hangs, reply was empty"));
 
         var company = Masking(Person("Ada", "Quist", "Reply Quarry"));
         Assert.Equal("Company-1 wrote; Reply stays, Company-1 does not", MaskedAndClean(company, "Reply Quarry wrote; Reply stays, Quarry does not"));

@@ -73,11 +73,15 @@ public enum MaskKind
 /// contact at Acme Labs, and is never that one part, so <c>the group said</c> stays beside a contact at Group Inc. The
 /// words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
-/// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
-/// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
-/// José García, <c>cafe rouge</c> for Café Rouge; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
-/// decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is found
-/// as JSON writes it and decomposed, but not without its accents.
+/// A name, a company's whole name among them, that has a word of three letters or more is found in any case and with or
+/// without accents, the name and the text folded alike by <see cref="LetterFold"/>, so either may hold them:
+/// <c>Jose Garcia</c> and José García, <c>LUKASZ</c> and Łukasz, <c>Strauss</c> and Strauß are one name; a name whose
+/// every word is under three letters, only with the accents it is listed with. It is also found, in the cases it is found
+/// in, as JSON writes it, <c>In\u00e9s</c> for Inés; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien;
+/// and decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is
+/// found as JSON writes it and decomposed, but only with its own accents. A name that is an everyday word or Jason,
+/// Claude or Reply only without its accents, Saïd or Jasón, is found only with them, and an everyday word's plain
+/// spelling only as the everyday word is: beside a contact Saïd, <c>Said</c> is the name and <c>said</c> a word.
 /// A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name first or
 /// last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled, glued
 /// into a file's name — is not found: no list holds every spelling.
@@ -520,7 +524,8 @@ public sealed partial class FeedbackMasking
     /// <param name="term">What it is written as.</param>
     /// <param name="asSpelled">
     /// Whether it is found only as spelled here and capitalised, as a sentence's first word or a title writes it, in each
-    /// of its spellings; otherwise in any case.
+    /// of its spellings; otherwise in any case, and with or without accents where a word of it has three letters or more
+    /// and it is no everyday word or Jason, Claude or Reply once folded.
     /// </param>
     private void AddTerm(string text, Mark term, bool asSpelled)
     {
@@ -528,6 +533,20 @@ public sealed partial class FeedbackMasking
         {
             return;
         }
+
+        // A name that is an everyday word or Jason, Claude or Reply only once folded, Saïd or Jasón, is found with its
+        // accents and not folded, which would make it every "said" or every Jason; an everyday word's plain spelling,
+        // Said, is found as that word is, as spelled and capitalised.
+        var fold = LetterFold.Fold(text);
+        var foldsToWord = !asSpelled && !text.Contains(' ', StringComparison.Ordinal) && (EverydayWords.Contains(fold) || ProductNames.Contains(fold));
+        if (foldsToWord && EverydayWords.Contains(fold))
+        {
+            AddTerm(LetterFold.Plain(text), term, asSpelled: true);
+        }
+
+        // A name whose every word is under three letters keeps its accents: Tô folded is every "to", and Tô Ân every
+        // "to an".
+        var folded = !asSpelled && !foldsToWord && text.Split(' ').Any(word => word.Length >= 3);
 
         string[] spellings = asSpelled
             ? [.. new[] { text, char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant() }.Distinct(StringComparer.Ordinal)]
@@ -563,6 +582,10 @@ public sealed partial class FeedbackMasking
             if (asSpelled)
             {
                 _terms.AddAsSpelled(spelling, term);
+            }
+            else if (folded)
+            {
+                _terms.AddFolded(spelling, term);
             }
             else
             {
@@ -608,30 +631,11 @@ public sealed partial class FeedbackMasking
         return builder.ToString();
     }
 
-    /// <summary>
-    /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
-    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name whose
-    /// every word is under three letters is not folded: <c>Tô</c> without its accent is every "to", and <c>Tô Ân</c> every
-    /// "to an".
-    /// </summary>
-    private static IEnumerable<string> Spellings(string name)
-    {
-        var folded = name.Split(' ').All(word => word.Length < 3) ? name : WithoutAccents(name);
-        var spellings = new List<string> { name };
-        if (folded != name)
-        {
-            spellings.Add(folded);
-        }
-
-        if (name.IndexOfAny(Apostrophes) < 0)
-        {
-            return spellings;
-        }
-
-        return spellings
-            .SelectMany(spelling => Apostrophes.Select(apostrophe => string.Concat(spelling.Select(character => Apostrophes.Contains(character) ? apostrophe : character))))
-            .Distinct(StringComparer.Ordinal);
-    }
+    /// <summary>A name as the contact list spells it and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>.</summary>
+    private static IEnumerable<string> Spellings(string name) =>
+        name.IndexOfAny(Apostrophes) < 0
+            ? [name]
+            : Apostrophes.Select(apostrophe => string.Concat(name.Select(character => Apostrophes.Contains(character) ? apostrophe : character))).Distinct(StringComparer.Ordinal);
 
     /// <summary>A secret value as it is and as JSON writes it, escaped as the runtime writes it and with only what JSON requires.</summary>
     private static IEnumerable<string> SecretSpellings(string value)
@@ -648,34 +652,6 @@ public sealed partial class FeedbackMasking
         }
 
         return spellings.Distinct(StringComparer.Ordinal);
-    }
-
-    /// <summary>
-    /// The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or
-    /// <c>ł</c>, stays. A text no normal form can hold, a lone surrogate in it, as it is.
-    /// </summary>
-    private static string WithoutAccents(string text)
-    {
-        string decomposed;
-        try
-        {
-            decomposed = text.Normalize(NormalizationForm.FormD);
-        }
-        catch (ArgumentException)
-        {
-            return text;
-        }
-
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-        {
-            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(character) != System.Globalization.UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(character);
-            }
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     /// <summary>
