@@ -131,9 +131,11 @@ What follows is the named contact's alone. Only their line pauses, a bounce is l
 a campaign's numbers count the two as two people. By the second rule a reply is heard where the one named is a member, and
 only letters to the one named count for `campaign_own` (section 4), so the order asks first for a contact whose own
 campaign's responder the reply wakes. Where a campaign each had written to the two, the reply is heard by the campaign of
-the one made first, and the other hears nothing, even of an answer to its own letter. Where neither had one campaign that
-wrote to them and holds them, the reply is left to the manager of each campaign that holds the one named. Archive the one
-named, or take it out of its campaigns, and the next reply is the other's, if a campaign holds them.
+the one made first, and the other hears nothing, even of an answer to its own letter; while the first one's campaign is
+paused, the reply waits until it is live again, as any reply to a paused campaign does, and the other campaign goes on.
+Where neither had one campaign that wrote to them and holds them, the reply is left to the manager of each campaign that
+holds the one named. Archive the one named, or take it out of its campaigns, and the next reply is the other's, if a
+campaign holds them.
 
 A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
 later email to the other contact too, one a person already approved included. A letter the provider already holds for the
