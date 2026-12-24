@@ -138,7 +138,8 @@ a campaign's numbers count the two as two people. A reply in a sequence is heard
 the two it names, so its own member comes first, and a letter it holds for them waits. Outside a sequence, by the second
 rule, a reply is heard where the one named is a member, and only letters to the one named count for `campaign_own`
 (section 4), so the order asks for a contact whose own campaign's responder the reply wakes. A thread an active campaign
-holds as its own stays with the contact it writes to there, whoever has written to either since. In a thread no campaign
+holds as its own stays with that campaign, whoever has written to either since; where both are members of it, the rest
+of the order names one. In a thread no campaign
 holds yet, where an active campaign each had written to the two, the reply is heard by the campaign of the one made first,
 and the other hears nothing, even of an answer to its own letter; where neither had one active campaign that wrote to them
 and holds them, the reply is left to the manager of each campaign that holds the one named. Archive the one named, or take
