@@ -684,7 +684,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("wrote ~/notes.txt", MaskedAndClean(decomposed, "wrote /Users/zoe\u0308/notes.txt"));
     }
 
-    /// <summary>Catches the account's or the machine's name passing as a word, and words that only begin like them being eaten.</summary>
+    /// <summary>
+    /// Catches the account's or the machine's name passing as a word, words that only begin like them being eaten, an
+    /// address that holds the account's, the machine's or the domain's name cut by that name's mark, the rest of it sent,
+    /// and such a name that crosses an address's edge sent in part beside the address's mark.
+    /// </summary>
     [Fact]
     public void The_account_s_and_the_machine_s_names_are_found_as_whole_words_in_any_case()
     {
@@ -720,6 +724,43 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: [secret]", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
         Assert.Equal("jason plugin login --token [secret]", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
         Assert.Equal("private key: ~ 2026-11-02T14:21:07Z", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist 2026-11-02T14:21:07Z"));
+
+        // The addresses go before the machine's names: an email or a LinkedIn address that holds the account's, the
+        // machine's or the domain's name, in any case and in any part of it, is masked whole by an address's mark, a
+        // contact's by the contact's, and the name outside an address as before. Cut by the name's mark, the rest of the
+        // address would be sent while the preview looked masked.
+        var contoso = new FeedbackMasking(
+            new MachineNames(@"C:\Users\john", @"C:\Users\john\.jason", null, null, "john", "DESK-0423", "CONTOSO"),
+            [new MaskedContact("Ines", "Okafor", null, [new("email", "ines@contoso.example"), new("linkedin", "https://www.linkedin.com/in/ines-okafor-contoso")])]);
+        foreach (var (text, masked) in new[]
+        {
+            ("mail bob.smith@contoso.com", "mail [email]"),
+            ("mail smith.john@example.com", "mail [email]"),
+            ("see linkedin.com/in/john-smith-example", "see [linkedin]"),
+            ("mail john@example.com", "mail [email]"),
+            ("mail John.Smith@Contoso.com", "mail [email]"),
+            ("mail ops@desk-0423.example", "mail [email]"),
+            ("open ?to=smith.john%40example.com&x=1", "open ?to=[email]&x=1"),
+            ("see https://www.linkedin.com/in/john-smith-example.", "see [linkedin]."),
+            ("mail john\u200B@example.com", "mail [email]"),
+            ("mail ines@contoso.example, see https://www.linkedin.com/in/ines-okafor-contoso", "mail [Contact-1 email], see [Contact-1 linkedin]"),
+            ("john on DESK-0423 in CONTOSO\\john wrote to bob.smith@contoso.com", "<user> on <machine> in <domain>\\<user> wrote to [email]"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(contoso, text));
+        }
+
+        // A folder named after an address, as a Mac names the one a cloud drive syncs into, is the address inside home.
+        Assert.Equal("~/Library/CloudStorage/[email]/My Drive/x", MaskedAndClean(mac, "/Users/rilo/Library/CloudStorage/GoogleDrive-rilo@mail.example/My Drive/x"));
+
+        // A name or a directory of the machine that crosses an address's edge goes into the address's mark whole, as it
+        // goes into a secret's, rather than leave its rest beside the mark: an account's name with a space no local part
+        // holds, a machine's name that runs on past the domain's end, a home that holds an address.
+        Assert.Equal("mail [email]", MaskedAndClean(spaced, "mail Ada Quist@acme.example"));
+        Assert.Equal("see [linkedin]", MaskedAndClean(spaced, "see linkedin.com/in/Ada Quist"));
+        Assert.Equal("mail [email]", MaskedAndClean(new FeedbackMasking(Linux with { Machine = "example-desk" }, []), "mail bob@mail.example-desk"));
+        var addressedHome = new FeedbackMasking(new MachineNames("/home/john@contoso.example", "/home/john@contoso.example/.jason", null, null, "john@contoso.example", "desk-0423", null), []);
+        Assert.Equal("wrote [email]/notes.txt", MaskedAndClean(addressedHome, "wrote /home/john@contoso.example/notes.txt"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
