@@ -146,6 +146,32 @@ public class PersonPanelExchangesTests
         Assert.True(off.Removed);
     }
 
+    /// <summary>
+    /// The person with an address an earlier version stored that the rule refuses now, two dots in a row once the character
+    /// nobody sees between them is gone: it is still handed to a provider, so it is read clear, put on the register and read
+    /// listed by the text the person is answered with.
+    /// </summary>
+    [Fact]
+    public async Task Do_not_contact_an_address_the_rule_refuses_now()
+    {
+        const string stored = "ingrid.\u200B.solberg@fjordline.example";
+        await using var api = await StartAsync();
+        using (var scope = api.Resolve<IServiceScopeFactory>().CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
+            db.ContactChannels.Single(channel => channel.Channel == "email").Value = stored;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var person = await api.RecordAsync<ContactDto>(Operations.ContactGet, "person-refused-address", new { contact_id = Ingrid }, Ct);
+        var value = person.Channels.Single(channel => channel.Channel == "email").Value;
+        Assert.True(string.Equals(stored, value, StringComparison.Ordinal), "The person is answered with another text than the one stored.");
+        Assert.Empty((await api.RecordAsync<Page<SuppressionDto>>(Operations.SuppressionList, "person-refused-address-clear", new { channel = "email", value }, Ct)).Items);
+        var on = await api.RecordAsync<SuppressionDto>(Operations.SuppressionAdd, "person-refused-address", new { channel = "email", value, actor = Ada }, Ct);
+        Assert.True(string.Equals(stored, on.Value, StringComparison.Ordinal), "The entry stands under another text than the one stored.");
+        Assert.Single((await api.RecordAsync<Page<SuppressionDto>>(Operations.SuppressionList, "person-refused-address-listed", new { channel = "email", value }, Ct)).Items);
+    }
+
     /// <summary>The person excluded from a campaign, and the person as they read afterwards.</summary>
     [Fact]
     public async Task Exclude_from_a_campaign()
