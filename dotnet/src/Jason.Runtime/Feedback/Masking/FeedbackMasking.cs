@@ -50,11 +50,13 @@ public enum MaskKind
 /// longer secret that holds such a value is taken whole; then the secrets by their shape or name, so the password of
 /// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
 /// it; a secret that overlaps a name or a directory of the machine takes it whole, so no part of the account's name is left
-/// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark whatever name of the machine it
-/// holds, since a name's mark inside one would cut it and the rest of it would be sent. The machine's names then, so a
-/// home directory reads <c>~</c> even where a contact shares the account's name; then contacts' numbers by their digits,
-/// other numbers by shape, and last the contacts' names and companies and any other way to reach them. What one step
-/// wrote is never read by the next: a mark is not text.
+/// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark, and a name or a directory of the
+/// machine that an address holds or crosses goes into that mark whole, as it goes into a secret's: a name's mark inside an
+/// address would cut it and the rest of the address would be sent, and an address's mark that stopped inside a name
+/// would send the rest of the name. The machine's names then, so a home directory reads <c>~</c> even where a contact
+/// shares the account's name, unless the home holds an address; then contacts' numbers by their digits, other numbers by
+/// shape, and last the contacts' names and companies and any other way to reach them. What one step wrote is never read
+/// by the next: a mark is not text.
 /// </para>
 /// <para>
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
@@ -270,8 +272,8 @@ public sealed partial class FeedbackMasking
         }
 
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
-        pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
-        pieces.Replace(LinkedIns);
+        pieces.Replace(piece => OverMachineNames(piece, ContactShapes.Emails(piece).Select(span => (span.Start, span.End, EmailMark(piece[span.Start..span.End])))));
+        pieces.Replace(piece => OverMachineNames(piece, LinkedIns(piece)));
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(ContactPhones);
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
@@ -315,7 +317,15 @@ public sealed partial class FeedbackMasking
     /// The secrets in a piece, each grown over a name or a directory of the machine it overlaps, so a value that stops at
     /// a space inside the home's path takes the whole path rather than leave the rest of the account's name after it.
     /// </summary>
-    private IEnumerable<(int, int, Mark)> Secrets(string piece, IEnumerable<(int Start, int End)> spans)
+    private IEnumerable<(int, int, Mark)> Secrets(string piece, IEnumerable<(int Start, int End)> spans) =>
+        OverMachineNames(piece, spans.Select(span => (span.Start, span.End, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
+
+    /// <summary>
+    /// What a step found in a piece, each span grown over every name or directory of the machine it overlaps, and the
+    /// spans that then overlap or touch made one, written as the first one's mark. A name that crosses a span's edge goes
+    /// into its mark whole, since the rest of it, left beside the mark, is no longer the name the machine's step finds.
+    /// </summary>
+    private IEnumerable<(int, int, Mark)> OverMachineNames(string piece, IEnumerable<(int Start, int End, Mark Mark)> spans)
     {
         var found = spans.OrderBy(span => span.Start).ToList();
         if (found.Count == 0)
@@ -324,8 +334,8 @@ public sealed partial class FeedbackMasking
         }
 
         var names = _machine.Find(piece).Select(name => (Start: name.Start, End: name.Start + name.Length)).ToList();
-        var grown = new List<(int Start, int End)>();
-        foreach (var (start, end) in found)
+        var grown = new List<(int Start, int End, Mark Mark)>();
+        foreach (var (start, end, mark) in found)
         {
             var (from, to) = (start, end);
             foreach (var name in names)
@@ -338,21 +348,21 @@ public sealed partial class FeedbackMasking
 
             if (grown.Count > 0 && from <= grown[^1].End)
             {
-                grown[^1] = (grown[^1].Start, Math.Max(grown[^1].End, to));
+                grown[^1] = (grown[^1].Start, Math.Max(grown[^1].End, to), grown[^1].Mark);
             }
             else
             {
-                grown.Add((from, to));
+                grown.Add((from, to, mark));
             }
         }
 
-        return grown.Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark)));
+        return grown.Select(span => (span.Start, span.End - span.Start, span.Mark));
     }
 
     private Mark EmailMark(string address) =>
         _emails.TryGetValue(ContactShapes.WithAtSign(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
 
-    private IEnumerable<(int, int, Mark)> LinkedIns(string piece)
+    private IEnumerable<(int Start, int End, Mark Mark)> LinkedIns(string piece)
     {
         foreach (Match match in ContactShapes.LinkedIn().Matches(piece))
         {
@@ -360,7 +370,7 @@ public sealed partial class FeedbackMasking
             var mark = _linkedIns.TryGetValue(ContactShapes.LinkedInKey(core), out var contact)
                 ? new Mark(MaskKind.Contact, contact, "linkedin")
                 : Mark.Fixed(MaskKind.LinkedIn, "[linkedin]");
-            yield return (match.Index, core.Length, mark);
+            yield return (match.Index, match.Index + core.Length, mark);
         }
     }
 
