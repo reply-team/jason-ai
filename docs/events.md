@@ -106,7 +106,8 @@ imported twice for example, and both linked to one record at the provider. Conta
 person when every one of them, an archived one included, would be written to at one email address, compared as the
 do-not-contact list compares addresses. The identifier then names one of them, always the same: one that is not
 archived before one that is, and of those the one made first. Where two addresses differ, or one of the contacts has no
-email, it names nobody; a LinkedIn profile they share is not compared.
+email, or has as its email a text the runtime would not store as one today, it names nobody; a LinkedIn profile they
+share is not compared.
 
 What follows is the named contact's alone. Only their line pauses. By the second rule a campaign that holds only the
 other contact hears nothing, even of an answer to its own letter, and only letters to the one named count for
