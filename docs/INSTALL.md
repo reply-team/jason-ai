@@ -309,10 +309,10 @@ The line runs as you. Jason Desktop and everything it sets up are your account's
 in — stop before anything is downloaded, and say to run the line again as yourself. On Linux, where the system's package
 needs an administrator's password once, the line asks for it itself.
 
-`--version` (`-Version` for `install.ps1`) is the one flag taken, from 0.49.0 on macOS and Windows and from 0.49.1 on
-Linux: `--install-dir` and `--no-modify-path` (`-InstallDir`, `-NoModifyPath`) are refused before anything is read or
-written, since the application has its place and every install puts `jason` in the terminal. A release's own script
-before 0.49.1 still takes them on Linux, where it installs the command line:
+Besides `--feed` (`-Feed` for `install.ps1`), `--version` (`-Version`) is the one flag taken, from 0.49.0 on macOS and
+Windows and from 0.49.1 on Linux: `--install-dir` and `--no-modify-path` (`-InstallDir`, `-NoModifyPath`) are refused
+before anything is read or written, since the application has its place and every install puts `jason` in the terminal.
+A release's own script before 0.49.1 still takes them on Linux, where it installs the command line:
 
 - `--version X.Y.Z` installs a particular release instead of the latest. The script checks that the manifest
   it gets back is the release you asked for, rather than trusting the feed to have answered the question you

@@ -69,9 +69,10 @@ public partial class InteractiveSkillTests
         Assert.Contains("printf '%s\\n' '{\"level\":\"off\"}' | jason preference set feedback.level --actor human:<login> --value-file -", skill, StringComparison.Ordinal);
         // Windows' own whoami, the one cmd and PowerShell run, prints the machine's or the domain's name and a backslash
         // before the login's, and a level set under it is journaled under a second name. So on Windows the name is read as
-        // the command line reads it for its default, Environment.UserName, which PowerShell answers from any shell.
+        // the command line reads it for its default, Environment.UserName, which PowerShell answers from Git Bash too. The
+        // skill has lines that set the level for sh and for PowerShell alone, so no other shell is named.
         Assert.Contains(
-            "On Windows, read it as Jason does, with `[Environment]::UserName`, since `whoami` there prints the machine's name too. From Git Bash or cmd that is `powershell -NoProfile -Command \"[Environment]::UserName\"`; in PowerShell:",
+            "On Windows, read it as Jason does, with `[Environment]::UserName`, since `whoami` there prints the machine's or the domain's name too. From Git Bash that is `powershell -NoProfile -Command \"[Environment]::UserName\"`; in PowerShell:",
             skill,
             StringComparison.Ordinal);
         // A name with a space is split by the shell, and the level's command refuses the second word; Jason Desktop gives
@@ -265,10 +266,12 @@ public partial class InteractiveSkillTests
             StringComparison.Ordinal);
         // The chat reads nothing of the data directory outside its own folder, in every mode, and refuses a command that
         // names such a path; plain jason doctor writes its file under the logs directory there, so in the chat the file
-        // the skill proposes could be neither read nor attached. It is written into the chat's own folder instead. The
-        // refusal of a name already taken offers leaving out --output, which in the chat leads back to the logs directory.
+        // the skill proposes could be neither read nor attached. It is written into the chat's own folder instead. A plain
+        // dry run lists a file in the logs directory, so the person would approve one file and another be written, and
+        // would meet a name already taken only after their yes: the dry run takes the same --output. The refusal of a
+        // name taken offers leaving out --output, which in the chat leads back to the logs directory.
         Assert.Contains(
-            "In those modes the file `jason doctor` writes goes into the chat's own folder, the one you work in: plain `jason doctor` writes it in Jason's data directory, and the chat reads nothing of that directory outside its own folder. After the dry run and the person's yes, as \"Files\" says, run `jason doctor --output <the chat's folder>/jason-doctor.json`, with that folder's absolute path in place of `<the chat's folder>` and, where a file of that name is there already, a name of its own, such as `jason-doctor-2.json`; then read the file and attach it from there.",
+            "In those modes the file `jason doctor` writes goes into the chat's own folder, the one you work in: plain `jason doctor` writes it in Jason's data directory, and the chat reads nothing of that directory outside its own folder. So both steps \"Files\" gives take the same `--output`: run the dry run as `jason doctor --dry-run --output <the chat's folder>/jason-doctor.json`, with that folder's absolute path in place of `<the chat's folder>`, so that what it lists is the file to be written; where it says a file of that name is there already, use a name of its own, such as `jason-doctor-2.json`. On the person's yes, run the same line without `--dry-run`, then read the file and attach it from there.",
             chat,
             StringComparison.Ordinal);
         Assert.DoesNotContain("<<'EOF'", skill, StringComparison.Ordinal);
