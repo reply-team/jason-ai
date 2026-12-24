@@ -310,11 +310,11 @@ public partial class RoleSkillTests
 
         Assert.Contains("Somebody who asked to stop is sent no answer: recording the stop is the whole of what you do about that reply.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "Where no single person was found, there is no contact to record the verdict against, and `--nature opt_out` is refused without one: make the register's entry by hand, by the address they wrote from,",
+            "Where no single person was found, there is no contact to record the verdict against, and `--nature opt_out` is refused without one: make the register's entry by hand, by the address they wrote from where it is plain, and by the question above where it is not,",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "jason suppression add --channel email --value marta@example.com --reason \"replied asking to be taken off the list\"",
+            "jason suppression add --channel email --value 'marta@example.com' --reason \"replied asking to be taken off the list\"",
             SkillPack.PrintedCommands(SkillPack.Find("responder").File));
         Assert.Contains(RegisterReach, skill, StringComparison.Ordinal);
         Assert.Contains(
@@ -337,9 +337,51 @@ public partial class RoleSkillTests
     {
         var skill = Flattened("responder");
 
-        Assert.Contains("**One person may be here as more than one contact.** Ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id.", skill, StringComparison.Ordinal);
+        Assert.Contains("**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id and with the same `--message` and `--message-at`, character for character: one whole line for each contact.", skill, StringComparison.Ordinal);
         Assert.Contains("This is the one case in which a reply gets more than one line of yours:", skill, StringComparison.Ordinal);
-        Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value 'marta@example.com'", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A stop is not lost to a refused command. A host grants a command that begins with `jason` and nothing else, and a
+    /// role that set a variable on a line above it was refused, stopped there, and left the stop unrecorded. So the first
+    /// verdict comes before the look-up of who else holds the address, the shape is said where the command is typed, and a
+    /// refusal is answered by the same command typed plainly.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
+    public void The_responder_never_loses_a_stop_to_a_refused_command()
+    {
+        var skill = Flattened("responder");
+
+        Assert.Contains(
+            "with `--nature opt_out` and the person's `--contact`: your item's contact, or the brief's `contact_id` where the item carries none, or else the person the look-up by address found, as above; and that before you look up who else holds the address, so that the stop is on the list whatever happens after.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out. Both moments are the read's `sent_at`, copied character for character as above.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**A command your host refused is typed again, once more, plainly:** the refusal is about its shape, not the work. An error `code` is Jason's own answer: read it. A run that has read a stop does not end with no verdict recorded before the plain command was tried.",
+            skill,
+            StringComparison.Ordinal);
+
+        // Two runs about one reply name it the same way only when both copy the one moment the read gives.
+        Assert.Contains("`--message-at` is the `sent_at` of the latest inbound message in the read's result, copied character for character, never reformatted and never from a clock. `--message` is never the provider's identifier. It is `at-` and that same moment: `--message at-2026-10-03T08:14:00.000Z`. Every run that reads this reply then types the same. Where the read gives no `sent_at`, copy the `at` of the last of the brief's `moves`.", skill, StringComparison.Ordinal);
+        Assert.Contains("`--message-at` is the `sent_at` of the latest inbound message in the read's result, copied character for character, never reformatted and never from a clock. `--message` is never the provider's identifier: it is `at-` and that same moment, as the responder types it:", FlattenedEntry("manager", "inbound_reply"), StringComparison.Ordinal);
+
+        // An address that is not plain is looked up by a piece of it, and the stop goes by the contact's id.
+        Assert.Contains("Where the address holds anything but letters, digits and `. _ - + @`, do not type it. Look the person up by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, compare the whole address yourself, and go on by the contact's id: the verdict puts the address on the list without your typing it. Where nobody here holds it, record the verdict without a nature, and raise a question on your own item that says a person asked to stop from an address you could not type, and that the person has to add it to the do-not-contact list.", skill, StringComparison.Ordinal);
+
+        // Said where the command is typed: after the first verdict's command and before the look-up.
+        var recorded = skill.IndexOf("--nature opt_out --reason", StringComparison.Ordinal);
+        var shape = skill.IndexOf("**Type each of these commands whole", StringComparison.Ordinal);
+        var lookUp = skill.IndexOf("jason contact list --channel email --value", StringComparison.Ordinal);
+        Assert.True(recorded >= 0 && shape > recorded && lookUp > shape, $"the first verdict ({recorded}), the shape ({shape}), then the look-up ({lookUp})");
+
+        // The person's own words travel in the provider's half, and people write apostrophes.
+        Assert.Contains("Write every apostrophe in it as `\\u0027`, a curly one as `\\u2019`: `\"statement\":\"please don\\u0027t write to me again\"`.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -381,7 +423,7 @@ public partial class RoleSkillTests
             "Look them up in Jason by the address the latest inbound message came `from`, never by the read's `contact`, which carries the provider's own identifier and a name: the name only says who wrote.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("jason contact list --query marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --query 'marta@example.com'", skill, StringComparison.Ordinal);
         Assert.Contains(
             "A person found counts only when their value on the thread's channel equals that address exactly: `--query` matches any part of a name, a company, a title, a channel value or a custom field's value (never the provider's record), so a result can be somebody else, and a `from` that is a display name rather than an address matches nobody.",
             skill,
@@ -650,13 +692,13 @@ public partial class RoleSkillTests
 
         // A listing carries no context, so the verdict a draft cites is read item by item.
         Assert.Contains(
-            "A listing carries no context, so read each `conversation.reply` it shows with `jason workitem get` for its `context.reply_verdict`, and match that `jrn_` id to a `reply_classified` line by the line's `plugin`, `thread` and `message_id`.",
+            "A listing carries no context, so read each `conversation.reply` it shows with `jason workitem get` for its `context.reply_verdict`, and match that `jrn_` id to a `reply_classified` line by the line's `plugin`, `thread` and `message_at`.",
             skill,
             StringComparison.Ordinal);
 
         // A verdict already standing is the verdict, whoever recorded it, and the run reacts by its word.
         Assert.Contains(
-            "A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_id` — is the verdict, whoever recorded it: record nothing, and react as that line's reaction word says.",
+            "A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever recorded it: record nothing, and react as that line's reaction word says.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
