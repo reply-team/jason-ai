@@ -25,7 +25,7 @@ Jason 0.53.1 is a short release that mends two things: an email address with a c
 slips past your do-not-contact list, and one of Jason's roles that is cut short and run again no longer writes the same
 letter twice. This is its first candidate, 0.53.1-rc.1, published as a pre-release for a look before 0.53.1. It holds
 everything 0.53.0-rc.2 does, which
-[that candidate's notes](https://github.com/reply-team/jason-ai/releases/tag/v0.53.0-rc.2) tell.
+[that candidate's notes](https://github.com/reply-team/jason-ai/blob/v0.53.0-rc.2/RELEASE-NOTES.md) tell.
 
 ## Fixed since 0.53.0
 
