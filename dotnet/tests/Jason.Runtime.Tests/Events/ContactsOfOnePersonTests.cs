@@ -83,6 +83,9 @@ public class ContactsOfOnePersonTests
         ["two of one address, the primary of neither"] = new(0, new Holder(Address, "ines@example.test") { NoPrimary = true }, Live) { LastPinnedFirst = true },
     };
 
+    /// <summary>One address, and a LinkedIn profile on the second contact alone: by the address, the identifier names the first.</summary>
+    private static readonly Case OneWithAProfile = new(0, Live, new Holder(Address) { LinkedIn = Profile });
+
     public static TheoryData<string> Cases => [.. Table.Keys];
 
     /// <summary>The events store: every kind of event names the same contact, stored with it and said by its line.</summary>
@@ -119,6 +122,75 @@ public class ContactsOfOnePersonTests
         await using var db = harness.Open();
         var line = await db.Journal.SingleAsync(entry => entry.Kind == JournalKinds.InboundReplyObserved, Ct);
         Assert.Equal((named?.Id, named?.PublicId), (line.ContactId, (string?)line.New!["contact_id"]));
+    }
+
+    /// <summary>
+    /// The channel of a thread, whether two contacts hold the identifier or one, and whether it names one of them there. The
+    /// address says who wrote on an email thread alone: on LinkedIn the one it names may hold no profile, or somebody else's.
+    /// </summary>
+    public static TheoryData<string, bool, bool> Channels => new()
+    {
+        { "email", true, true },
+        { "linkedin", true, false },
+        { "other", true, false },
+        { "linkedin", false, true },
+        { "other", false, true },
+    };
+
+    /// <summary>
+    /// Of the two, one holds the address and nothing else and the other a LinkedIn profile too. On any channel but email the
+    /// identifier names nobody, on the very page where it names the one for an email thread. One contact pinned with it
+    /// alone is named whatever the channel.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Channels))]
+    public async Task The_events_store_names_one_of_two_on_an_email_thread_alone(string channel, bool two, bool named)
+    {
+        using var store = new EventStoreFixture();
+        var source = await store.SourceAsync();
+        await store.CampaignAsync(pins: (Reader, "p_1"));
+        var one = await PinnedAsync(store.Open, two ? OneWithAProfile : new Case(0, Live));
+
+        await store.StoreAsync(source, null, Page("c-1", Moved("t_500"), On(channel, Moved()), On(channel, Detected()), On(channel, Sent())));
+
+        await using var db = store.Open();
+        int? there = named ? one!.Id : null;
+        Assert.Equal([one!.Id, there, there, there], await db.Events.OrderBy(stored => stored.Id).Select(stored => stored.ContactId).ToListAsync(Ct));
+        Assert.Equal([one.Id, there, there, there], (await store.AllLinesAsync()).Select(line => line.ContactId));
+    }
+
+    /// <summary>The campaign's own inbound read, by the same rule.</summary>
+    [Theory]
+    [MemberData(nameof(Channels))]
+    public async Task The_inbound_read_names_one_of_two_on_an_email_thread_alone(string channel, bool two, bool named)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+        var one = await PinnedAsync(harness.Open, two ? OneWithAProfile : new Case(0, Live));
+        await InboundSyncHarvestTests.SucceedAsync(harness, read, InboundSyncHarvestTests.Page(
+            InboundSyncHarvestTests.Thread("t_500", Noon.AddMinutes(-20), contact: Identifier),
+            On(channel, InboundSyncHarvestTests.Thread("t_501", Noon.AddMinutes(-30), contact: Identifier))));
+
+        Assert.Equal(2, (await harness.SyncAsync(Ct)).Observed);
+
+        await using var db = harness.Open();
+        var lines = await db.Journal.Where(entry => entry.Kind == JournalKinds.InboundReplyObserved).OrderBy(entry => entry.Id).ToListAsync(Ct);
+        Assert.Equal([one!.Id, named ? one.Id : null], lines.Select(line => line.ContactId));
+        Assert.Equal([one.PublicId, named ? one.PublicId : null], lines.Select(line => (string?)line.New!["contact_id"]));
+    }
+
+    /// <summary>Two kinds of event say no channel: a bounce is an email's, and an accepted invitation is not.</summary>
+    [Fact]
+    public async Task A_bounce_names_the_one_and_an_accepted_invitation_nobody()
+    {
+        using var store = new EventStoreFixture();
+        var source = await store.SourceAsync();
+        await store.CampaignAsync(pins: (Reader, "p_1"));
+        var one = await PinnedAsync(store.Open, OneWithAProfile);
+
+        await store.StoreAsync(source, null, Page("c-1", Bounced(), Accepted()));
+
+        Assert.Equal([one!.Id, null], (await store.AllLinesAsync()).Select(line => line.ContactId));
     }
 
     /// <summary>
@@ -448,6 +520,13 @@ public class ContactsOfOnePersonTests
         var first = await PinnedAsync(harness.Open, new Case(0, Live, new Holder(Marked)) { LastPinnedFirst = true });
         await using var db = harness.Open();
         return (store, source, first!, await db.Contacts.SingleAsync(contact => contact.Id != first!.Id, Ct));
+    }
+
+    /// <summary>The same thread or event, on the channel given.</summary>
+    private static JsonObject On(string channel, JsonObject said)
+    {
+        said["channel"] = channel;
+        return said;
     }
 
     /// <summary>A page of the inbound read with one thread of the person's, which moved half an hour ago.</summary>

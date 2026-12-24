@@ -240,10 +240,10 @@ public sealed class InboundSync(
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var said = await SaidAsync(db, campaign.Id, threads.Select(thread => thread.Key).ToList(), ct).ConfigureAwait(false);
         var fresh = threads.Where(thread => !said.Contains(thread.Key)).ToList();
-        var people = await ContactPinRule.NamedAsync(db, pluginId, fresh.Select(thread => thread.Person).OfType<string>(), ct).ConfigureAwait(false);
+        var people = await ContactPinRule.NamedAsync(db, pluginId, fresh.Select(thread => thread.Person).OfType<ProviderPerson>(), ct).ConfigureAwait(false);
         foreach (var thread in fresh)
         {
-            var person = thread.Person is { } value ? people.GetValueOrDefault(value) : null;
+            var person = thread.Person is { } named ? people.GetValueOrDefault(named) : null;
             journal.Append(
                 db,
                 Actors.Dispatcher,
@@ -401,7 +401,8 @@ public sealed class InboundSync(
             var key = ObservationKey(pluginId, id, moment);
             if (seen.Add(key))
             {
-                threads.Add(new Observation(key, id, thread.Channel, moment, thread.Unread, thread.HasMeetingIntent, thread.Contact?.ExternalId));
+                ProviderPerson? person = thread.Contact?.ExternalId is { } identifier ? new ProviderPerson(identifier, thread.Channel) : null;
+                threads.Add(new Observation(key, id, thread.Channel, moment, thread.Unread, thread.HasMeetingIntent, person));
             }
         }
 
@@ -473,7 +474,7 @@ public sealed class InboundSync(
         string Moment,
         bool? Unread,
         bool? HasMeetingIntent,
-        string? Person);
+        ProviderPerson? Person);
 
     /// <summary>
     /// Starts a read, or skips the campaign by the first reason it cannot be read, in a fixed order: nothing routes the
