@@ -84,9 +84,10 @@ The two go on to their end though the contact they are about is put away meanwhi
 `campaign.remove_contacts` cancel everything else open about the person, a read of the thread or a responder that a
 person or a role made included, and leave the two the runtime made: neither reaches anybody, and the reply may ask to
 stop. The responder's verdict is recorded as any is, so a stop is on the do-not-contact list all the same. Nothing it
-makes about the contact is taken: `workitem.create` answers `contact_archived`, or `contact_not_member`. Its end wakes no
-manager, as no responder's does unless it fails, and moves nobody's line: the person stays removed, or archived with the
-line as the reply left it. Archiving the campaign cancels the two with the rest of its open work.
+makes about the contact is taken: `workitem.create` answers `contact_archived`, or `contact_not_member`. Its result is
+kept on the item for the manager's next review; its end wakes no manager, as no responder's does unless it fails, and
+moves nobody's line: the person stays removed, or archived with the line as the reply left it. Archiving the campaign
+cancels the two with the rest of its open work.
 
 The step creates nothing, and still moves past the line, when `Responder:OnReply` is false; for a line older than
 `Responder:MaxAgeSeconds` (`reply_too_old`); for an events line found through the person rather than the campaign's own

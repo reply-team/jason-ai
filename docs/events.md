@@ -118,12 +118,13 @@ The address is all that is compared, so two people who share a mailbox, `info@` 
 is given to one of them, and a stop recorded for that one alone refuses them on every channel and leaves the other open
 on LinkedIn, whoever of the two asked. The responder's skill has it record the stop for every contact of the address.
 
-What follows is the named contact's alone. Only their line pauses, and a bounce is looked for among the letters to them.
-By the second rule a reply is heard where they are a member: where each of the two is in a live campaign of its own, the
-campaign of the one named hears it, and the one that wrote to the other hears nothing, even of an answer to its own
-letter. Only letters to the one named count for `campaign_own` (section 4), so where nobody had written to them the reply
-is left to a manager, and wakes no responder. Archive one of the two, or take it out of its campaigns, and the next reply
-is the other's.
+What follows is the named contact's alone. Only their line pauses, a bounce is looked for among the letters to them, and
+a campaign's numbers count the two as two people. By the second rule a reply is heard where the one named is a member:
+where each of the two is in a campaign of its own that is not archived, the campaign of the one named hears it, and the
+one that wrote to the other hears nothing, even of an answer to its own letter. Only letters to the one named count for
+`campaign_own` (section 4): an answer to a letter the other was sent is left to a manager, and wakes no responder, where
+the campaign that hears it had written nothing to the one named, though both be its members. Archive the one named, or
+take it out of its campaigns, and the next reply is the other's, if a campaign holds them.
 
 A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
 later email to the other contact too, one a person already approved included. A letter the provider already holds for the
