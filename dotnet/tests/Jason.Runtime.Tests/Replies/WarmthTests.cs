@@ -934,8 +934,28 @@ public class WarmthTests
         Assert.Equal(WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
     }
 
-    /// <summary>The contact answered on a thread and was judged a person; then the thread moved again, and the line names another contact.</summary>
-    private static async Task<(ReplyLines.Seed Seed, Contact Other)> AnsweredThenAnotherNamedAsync(JasonDbContext db)
+    /// <summary>
+    /// A line the campaign heard only through the other contact's pin makes this one wait only where it is marked the
+    /// campaign's own: unmarked, it makes nobody wait.
+    /// </summary>
+    [Theory]
+    [InlineData(true, WarmthState.AwaitingJudgement)]
+    [InlineData(false, WarmthState.Warm)]
+    public async Task A_line_by_another_contact_s_pin_makes_the_contact_wait_only_where_the_thread_is_the_campaign_s_own(bool own, WarmthState expected)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db, EventAttributionRules.ContactPin, own);
+
+        Assert.Equal(expected, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(own ? WarmthState.AwaitingJudgement : WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>
+    /// The contact answered on a thread and was judged a person; then the thread moved again, and the line names another
+    /// contact: the campaign's own read's, unless a rule is named.
+    /// </summary>
+    private static async Task<(ReplyLines.Seed Seed, Contact Other)> AnsweredThenAnotherNamedAsync(JasonDbContext db, string? attributedBy = null, bool campaignOwn = false)
     {
         var seed = await SeedAsync(db);
         var other = new Contact { PublicId = "cnt_01K52JR0000000000000000009", FirstName = "Ines", LastName = "Example", CreatedAt = Noon, UpdatedAt = Noon };
@@ -943,7 +963,7 @@ public class WarmthTests
         await db.SaveChangesAsync(Ct);
         await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", "2026-09-14T11:30:00.000Z");
         await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", ReplyNature.Person);
-        await ObservedAsync(db, seed.Campaign, other, "thr-1", "2026-09-14T12:05:00.000Z");
+        await ObservedAsync(db, seed.Campaign, other, "thr-1", "2026-09-14T12:05:00.000Z", attributedBy, campaignOwn: campaignOwn);
         return (seed, other);
     }
 
