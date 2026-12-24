@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Jason.Contracts.Operations;
 using Jason.Runtime.Tests;
 
 namespace Jason.App.Tests.Skills;
@@ -405,7 +406,8 @@ public partial class CraftBlockTests
     /// The launch contract's own words: its headings, the identifiers it names (a code span holding an underscore or a
     /// dot), the phrases it sets in bold that are more than one word, and the noun and verb pairs of
     /// the commands it prints. Not its ordinary prose: the contract also says "brief", "note" and "lead", which a session
-    /// file needs.
+    /// file needs. Nor the names of the canonical operations: the contract names the sends, and those words are the
+    /// catalog's, which a person's session uses as much as a role does.
     /// </summary>
     private static IReadOnlyList<string> ContractVocabulary(string roleFile)
     {
@@ -428,7 +430,8 @@ public partial class CraftBlockTests
         foreach (Match span in CodeSpan().Matches(flat))
         {
             var term = span.Groups[1].Value.Trim();
-            if (term.Contains('_', StringComparison.Ordinal) || term.Contains('.', StringComparison.Ordinal))
+            if ((term.Contains('_', StringComparison.Ordinal) || term.Contains('.', StringComparison.Ordinal))
+                && !OperationCatalog.All.Any(operation => string.Equals(operation.Id, term, StringComparison.Ordinal)))
             {
                 terms.Add(term);
             }

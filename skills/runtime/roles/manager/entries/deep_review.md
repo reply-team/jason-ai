@@ -128,10 +128,11 @@ you create carries the doubt it came with" in your skill says. The copywriter's 
 jason workitem list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role copywriter --order finished
 ```
 
-Each touch's send has its own key, naming the person and the touch:
+Each touch's send has the key your skill gives every send. Its number counts what this review makes for the person, not
+the touches of their line, so it is 1 here, whichever touch this is:
 
 ```
-jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation message.send --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","sender":{"external_id":"12","address":"ann@example.com"},"message":{"format":"email","subject":"A question about your rollout","body":"A short note after my letter last week: the price list is ready whenever it is useful to you."}}' --reason "touch 2 of 3: the first went five days ago and there is no reply" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-touch-2-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation message.send --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","sender":{"external_id":"12","address":"ann@example.com"},"message":{"format":"email","subject":"A question about your rollout","body":"A short note after my letter last week: the price list is ready whenever it is useful to you."}}' --reason "touch 2 of 3: the first went five days ago and there is no reply" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-message.send-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1
 ```
 
 **A follow-up goes under the line's root, as a reply.** Created with no `follows`, an email `message.send` lands in the

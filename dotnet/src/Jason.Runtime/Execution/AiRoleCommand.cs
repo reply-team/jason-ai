@@ -319,7 +319,11 @@ public sealed class AiRoleCommand(
 
             // The entry the item carries, with its file's text whole as the copy in the work directory holds it: the same
             // words for every host, inside the one document it is already handed, and no change to its command line.
-            entry);
+            entry,
+
+            // What the item's earlier runs created, as the claim read it: a run that follows one cut short learns of it from
+            // the same object, on every host.
+            context.EarlierWork);
 
         try
         {

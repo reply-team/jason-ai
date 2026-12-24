@@ -28,15 +28,16 @@ public sealed record LaunchEnvelope(
     RoleMemoryLocation? RoleMemory = null,
     MemoryFileLocations? MemoryFiles = null,
     Resumption? Resumption = null,
-    LaunchEntry? Entry = null)
+    LaunchEntry? Entry = null,
+    EarlierWork? EarlierWork = null)
 {
     /// <summary>
-    /// 6 since <see cref="Entry"/> was added, 5 since <see cref="Resumption"/> was added, 4 since <see cref="MemoryFiles"/> was added and
+    /// 7 since <see cref="EarlierWork"/> was added, 6 since <see cref="Entry"/> was added, 5 since <see cref="Resumption"/> was added, 4 since <see cref="MemoryFiles"/> was added and
     /// <see cref="RoleMemory"/> named the campaign's project, 3 since <see cref="RoleMemory"/> was added, and 2 since
     /// <see cref="RuntimeLocation.CliCommand"/> was. Every change here is additive, so a host written against version 1
     /// keeps working: it reads the fields it knows and ignores the rest.
     /// </summary>
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 }
 
 /// <summary>
@@ -94,6 +95,40 @@ public sealed record ResumedItem(
     string? LastErrorCode,
     JsonNode? Result,
     bool ResultOmitted);
+
+/// <summary>
+/// What the earlier runs of this work item created, so a run that follows one cut short does not create it again. Null on an
+/// item's first run; on every later one, after a failure and after a wait alike, it is there, and empty where the earlier
+/// runs created nothing. Composed at the claim, from rows: the items whose creator is one of this item's earlier attempts,
+/// and nothing deeper. Facts only: what is still to be done is the brief's to say.
+/// </summary>
+/// <param name="Items">The items created, the newest first, at most <see cref="MaxItems"/>.</param>
+/// <param name="Omitted">How many older ones are not among <paramref name="Items"/>; 0 where all of them are.</param>
+public sealed record EarlierWork(IReadOnlyList<EarlierWorkItem> Items, int Omitted)
+{
+    /// <summary>The most items one envelope names.</summary>
+    public const int MaxItems = 100;
+}
+
+/// <summary>One work item an earlier run created, as it stood when this run was claimed.</summary>
+/// <param name="Role">The role, for agent work; null for a provider operation.</param>
+/// <param name="Operation">The canonical operation, for provider work; null for agent work.</param>
+/// <param name="ContactId">The person it is about; null where it is about nobody.</param>
+/// <param name="LastErrorCode">
+/// The code of its last error, where it has one, by the name <see cref="ResumedItem"/> has it: what tells a person's no,
+/// <c>approval_rejected</c>, from a failure. The code alone, never the message, which may be a person's words.
+/// </param>
+/// <param name="IdempotencyKey">The key it was created with; null where it was given none.</param>
+public sealed record EarlierWorkItem(
+    string WorkItemId,
+    WorkItemKind Kind,
+    string? Role,
+    string? Operation,
+    string? ContactId,
+    WorkItemStatus Status,
+    string? LastErrorCode,
+    string? IdempotencyKey,
+    DateTimeOffset CreatedAt);
 
 /// <summary>Where the runtime is, as a file to read rather than a secret to carry.</summary>
 /// <param name="CliCommand">

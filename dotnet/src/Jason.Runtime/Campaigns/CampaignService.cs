@@ -172,7 +172,7 @@ public sealed class CampaignService(
 
         return made is null ? null
             : string.Equals(made.IdempotencyDigest, digest, StringComparison.Ordinal) ? await AnswerAsync(made).ConfigureAwait(false)
-            : throw DomainErrors.IdempotencyKeyReused(made.PublicId);
+            : throw DomainErrors.CampaignKeyReused(made.PublicId);
     }
 
     public async Task<CampaignDto> GetAsync(CampaignGetRequest request, CancellationToken cancellationToken)

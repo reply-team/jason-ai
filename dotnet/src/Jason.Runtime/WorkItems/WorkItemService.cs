@@ -182,7 +182,7 @@ public sealed class WorkItemService(
 
         if (!string.Equals(made.IdempotencyDigest, digest, StringComparison.Ordinal))
         {
-            throw DomainErrors.IdempotencyKeyReused(made.PublicId);
+            throw DomainErrors.IdempotencyKeyReused(made.PublicId, made.Status);
         }
 
         // The create's own answer, about the item as it is now — its attempts included, and whether it is eligible read

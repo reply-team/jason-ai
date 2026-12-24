@@ -401,7 +401,10 @@ EOF
 **Give every create a key you could send again.** `--idempotency-key` names that one create, in words you
 choose. If its answer never comes back — a timeout, a session that ended mid-command — send the same command with
 the same key: it answers with what the first one made, and nothing is made twice. A different request under a key
-you already used is refused with `idempotency_key_reused`; give it a key of its own. Nothing makes a key up for you.
+you already used is refused with `idempotency_key_reused`, naming what the key made and, for a work item, how it stands.
+Read that first, and use it where it is what you meant. An item that has ended is not reopened: a letter the person
+rejected and wants in other words is new work, with a key of its own, and so is work that is truly different. Nothing
+makes a key up for you.
 
 **The campaign's own people are `campaign list-contacts`**, each with where they stand in it, in one of four states.
 `enrolled`: on the campaign, their line open. `paused`: they replied, and the runtime holds every touch to them while

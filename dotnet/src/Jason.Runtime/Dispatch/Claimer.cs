@@ -252,6 +252,12 @@ public sealed class Claimer(
                 ? await Resumptions.ForClaimAsync(db, item, attempt, ct).ConfigureAwait(false)
                 : null;
 
+            // And a run that is not the item's first is told what the earlier ones created, so one that follows a run cut
+            // short does not create it again.
+            var earlierWork = item.Status == WorkItemStatus.Scheduled
+                ? await EarlierWorks.ForClaimAsync(db, item, attempt, ct).ConfigureAwait(false)
+                : null;
+
             if (!await SaveAsync(db, item, ct).ConfigureAwait(false))
             {
                 continue;
@@ -288,7 +294,8 @@ public sealed class Claimer(
                         AgentLaunchDecision.Legacy legacy => legacy.ProjectPublicId,
                         _ => null,
                     },
-                    resumption));
+                    resumption,
+                    earlierWork));
 
                 if (agent is AgentLaunchDecision.Ready { Plan.Unreadable: { Count: > 0 } levels })
                 {
