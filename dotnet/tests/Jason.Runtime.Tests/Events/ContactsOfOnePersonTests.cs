@@ -447,7 +447,8 @@ public class ContactsOfOnePersonTests
     /// <summary>
     /// The campaign a reply in a sequence reaches is what the writer already holds, so it is asked of no read. The one
     /// function sends the same commands with it and without it, one for a contact alone and two more for a pair; and a page
-    /// of either writer costs exactly those two more for a pair in the sequence than for a contact alone.
+    /// of either writer costs exactly those two more for a pair in the sequence than for a contact alone. Whose own a thread
+    /// is costs one read more, for a pair outside a sequence and nobody else.
     /// </summary>
     [Fact]
     public async Task The_campaign_a_reply_reaches_costs_no_read()
@@ -455,17 +456,19 @@ public class ContactsOfOnePersonTests
         var (alone, pair) = (new Case(0, Reached), new Case(0, Reached, Written));
         Assert.Equal((1, 1), (await AskedOfTheRuleAsync(alone, reached: false), await AskedOfTheRuleAsync(alone, reached: true)));
         Assert.Equal((3, 3), (await AskedOfTheRuleAsync(pair, reached: false), await AskedOfTheRuleAsync(pair, reached: true)));
+        Assert.Equal((1, 1), (await AskedOfTheRuleAsync(alone, reached: false, "t_501"), await AskedOfTheRuleAsync(alone, reached: true, "t_501")));
+        Assert.Equal((4, 3), (await AskedOfTheRuleAsync(pair, reached: false, "t_501"), await AskedOfTheRuleAsync(pair, reached: true, "t_501")));
         Assert.Equal(2, await SentByTheStoreAsync(pair) - await SentByTheStoreAsync(alone));
         Assert.Equal(2, await SentByTheInboundReadAsync(pair) - await SentByTheInboundReadAsync(alone));
 
-        static async Task<int> AskedOfTheRuleAsync(Case holders, bool reached)
+        static async Task<int> AskedOfTheRuleAsync(Case holders, bool reached, string? thread = null)
         {
             using var store = new EventStoreFixture();
             var sequence = await store.CampaignAsync();
             var named = await PinnedAsync(store.Open, holders, sequence.Id);
             var log = new DispatchHarness.CommandLog();
             await using var db = store.Open(log);
-            var person = new ProviderPerson(Identifier, "email", Noon.AddHours(-1), reached ? sequence.Id : null);
+            var person = new ProviderPerson(Identifier, "email", Noon.AddHours(-1), reached ? sequence.Id : null, thread);
             var answer = await ContactPinRule.NamedAsync(db, Reader, [person], Ct);
             Assert.Equal(reached || holders.Holders.Length == 1, answer[person].ContactId == named!.Id);
             return log.Texts.Count;
@@ -647,6 +650,111 @@ public class ContactsOfOnePersonTests
 
         await using var check = harness.Open();
         Assert.Equal((state, MembershipState.Enrolled), await StatesAsync(check, campaign, first, second));
+    }
+
+    private const string OtherWrittenOnce = "another campaign wrote to the other, once";
+
+    private const string OtherNeverWritten = "another wrote to them too, and the other is where nobody wrote";
+
+    private const string BothWritten = "another wrote to them too, and a third to the other";
+
+    /// <summary>What happened since the thread became one campaign's own, and which writer hears the next message in it.</summary>
+    // Critical: a stop in a thread that is one campaign's own is recorded, where a manager elsewhere alone would hear it.
+    public static TheoryData<string, bool> OwnThreads() =>
+        CriticalRows.Mark(
+            new TheoryData<string, bool>
+            {
+                { OtherWrittenOnce, true },
+                { OtherWrittenOnce, false },
+                { OtherNeverWritten, true },
+                { OtherNeverWritten, false },
+                { BothWritten, true },
+                { BothWritten, false },
+            },
+            Family.S1,
+            data => data is [OtherNeverWritten, _]);
+
+    /// <summary>
+    /// A thread outside a sequence is one campaign's own, by an answer of the contact that campaign wrote to. Others write to
+    /// either of the two since, and the person writes in the thread again. The line names the same contact, that campaign's
+    /// responder is woken about them, and the stop it records refuses the next letter to either.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(OwnThreads))]
+    public async Task A_thread_that_is_one_campaign_s_own_stays_with_its_contact(string since, bool byEvents)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var read = byEvents ? null : await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+        var (store, source, first, second) = await PairAsync(harness);
+        await using (var starting = harness.Open())
+        {
+            StoredEmailKeys.Read(starting).Write(starting);
+        }
+
+        var own = read is null ? await store.CampaignAsync() : await CampaignOfAsync(harness, read);
+        var elsewhere = await store.CampaignAsync();
+        var (inside, outside) = since == BothWritten ? (first, second) : (second, first);
+        await store.MemberAsync(inside, own);
+        await store.SentAsync(inside, own);
+        await store.MemberAsync(outside, elsewhere);
+
+        // The answer that made the thread the campaign's own; the campaign's own read lists no other's threads.
+        if (read is null)
+        {
+            await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null, at: Noon.AddHours(-6))));
+            Assert.True((bool?)Assert.Single(await store.AllLinesAsync(), line => line.CampaignId == own.Id).New!["campaign_own"]);
+        }
+
+        if (since != OtherNeverWritten)
+        {
+            await store.SentAsync(outside, elsewhere, at: Noon.AddHours(-4));
+        }
+
+        if (since != OtherWrittenOnce)
+        {
+            var another = await store.CampaignAsync();
+            await store.MemberAsync(inside, another);
+            await store.SentAsync(inside, another, at: Noon.AddHours(-4));
+        }
+
+        if (read is null)
+        {
+            await store.StoreAsync(source, "c-1", Page("c-2", Moved(campaign: null)));
+        }
+        else
+        {
+            await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
+            Assert.Equal(1, (await harness.SyncAsync(Ct)).Observed);
+        }
+
+        var lines = await store.AllLinesAsync();
+        Assert.All(lines, line => Assert.Equal(inside.PublicId, (string?)line.New!["contact_id"]));
+        Assert.Equal(byEvents ? 2 : 1, lines.Count(line => line.CampaignId == own.Id));
+        Assert.Equal(1, await harness.RespondAsync(Ct));
+
+        var later = await store.CampaignAsync();
+        await store.MemberAsync(inside, later);
+        string toInside, toOutside;
+        await using (var db = harness.Open())
+        {
+            var responder = await db.WorkItems.SingleAsync(item => item.Role == Responder.Role, Ct);
+            Assert.Equal((own.Id, inside.Id), (responder.CampaignId, responder.ContactId));
+            await db.WorkItems.Where(item => item.CreatedByType == ActorType.System)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, WorkItemStatus.Succeeded).SetProperty(item => item.FinishedAt, Noon), Ct);
+            await new ReplyService(db, new JournalWriter(harness.Clock)).RecordAsync(
+                ReplyLines.Request(own, inside, "t_501", "m-1", Stamp(Noon.AddHours(-3)), ReplyNature.OptOut) with { PluginId = Reader },
+                Ct);
+            toInside = Letter(db, later, inside);
+            toOutside = Letter(db, elsewhere, outside);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Empty(await harness.ClaimAsync(Ct));
+        foreach (var letter in new[] { toInside, toOutside })
+        {
+            var refused = await harness.ReadItemAsync(letter, Ct);
+            Assert.Equal((WorkItemStatus.Failed, AttemptErrors.Suppressed), (refused.Status, Assert.Single(refused.Attempts).Error?.Code));
+        }
     }
 
     /// <summary>

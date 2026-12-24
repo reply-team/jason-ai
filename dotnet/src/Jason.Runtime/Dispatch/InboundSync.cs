@@ -402,7 +402,7 @@ public sealed class InboundSync(
             var key = ObservationKey(pluginId, id, moment);
             if (seen.Add(key))
             {
-                ProviderPerson? person = thread.Contact?.ExternalId is { } identifier ? new ProviderPerson(identifier, thread.Channel, moved.UtcDateTime, campaignId) : null;
+                ProviderPerson? person = thread.Contact?.ExternalId is { } identifier ? new ProviderPerson(identifier, thread.Channel, moved.UtcDateTime, campaignId, id) : null;
                 threads.Add(new Observation(key, id, thread.Channel, moment, thread.Unread, thread.HasMeetingIntent, person));
             }
         }

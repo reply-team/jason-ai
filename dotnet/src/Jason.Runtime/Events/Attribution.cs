@@ -23,10 +23,10 @@ public sealed record ContactPin(int ContactId, string ContactPublicId, string Va
 
 /// <summary>
 /// A person as a read names them: the provider's identifier, the channel of the thread or the event, null where it says
-/// none, the moment the thread moved or the event happened, in UTC, and the campaign whose sequence it is in, by its internal
-/// key, null outside one.
+/// none, the moment the thread moved or the event happened, in UTC, the campaign whose sequence it is in, by its internal
+/// key, null outside one, and the thread, null where an event names none.
 /// </summary>
-public readonly record struct ProviderPerson(string Identifier, string? Channel, DateTime At, int? Reached);
+public readonly record struct ProviderPerson(string Identifier, string? Channel, DateTime At, int? Reached, string? Thread);
 
 /// <summary>
 /// A contact's local membership — any state but <c>excluded</c> — in a campaign that is not archived, of a contact that
@@ -58,7 +58,12 @@ public sealed record PinFacts(IReadOnlyList<CampaignPin> Campaigns, IReadOnlyDic
     {
         ArgumentNullException.ThrowIfNull(read);
         return read.Contact is { } identifier
-            ? new ProviderPerson(identifier, read.Channel, read.OccurredAt.UtcDateTime, read.Campaign is { } value ? CampaignPinRule.SoleHolder(campaigns, value) : null)
+            ? new ProviderPerson(
+                identifier,
+                read.Channel,
+                read.OccurredAt.UtcDateTime,
+                read.Campaign is { } value ? CampaignPinRule.SoleHolder(campaigns, value) : null,
+                read.Text("thread"))
             : null;
     }
 }
@@ -175,7 +180,8 @@ public static class CampaignPinRule
 /// for the one named, refuses every later email to the others too.
 /// </para>
 /// <para>
-/// Which one, in this order: one that is not archived; then a local member of the campaign whose sequence the thread is in;
+/// Which one, in this order: one that is not archived; then, on a thread outside a sequence, a local member of an active
+/// campaign that already holds the thread as its own; then a local member of the campaign whose sequence the thread is in;
 /// then one to whom exactly one campaign had written by the moment the read gives, where it is active and holds them; then
 /// a local member of any campaign that is not archived; then the first made.
 /// </para>
@@ -183,11 +189,15 @@ public static class CampaignPinRule
 /// A reply in a sequence is its campaign's, whichever contact it names, and pauses a line only of that campaign's own member:
 /// so its member comes first, or a letter it holds for them would go while nobody has read the reply. The campaign is what
 /// the writer already knows, given with the question. A reply outside a sequence is heard only where the one named is a
-/// member, and wakes a responder at once only where one campaign alone had written to them and is not paused: so the third
-/// asks what the events store marks <c>campaign_own</c> by, with the same read (<see cref="SoleSenders"/>) and at the same
-/// moment. Whichever read finds a move names the same contact, and a letter that went after it changes nothing; a later move
-/// may name another, once one of them is archived, joins a campaign or leaves one, or is written to by another, or a
-/// campaign that wrote is paused or live again.
+/// member, and wakes a responder at once only in a campaign that holds the thread as its own (<see cref="CampaignOwnThreads"/>)
+/// or, on a thread none holds, where one campaign alone had written to them and is not paused. So the second keeps a thread
+/// where it is, whoever has written to either since, and the fourth asks what the events store marks <c>campaign_own</c> by,
+/// with the same read (<see cref="SoleSenders"/>) and at the same moment.
+/// </para>
+/// <para>
+/// Whichever read finds a move names the same contact, and a letter that went after it changes nothing. A later move may
+/// name another, once one of them is archived, joins a campaign or leaves one, or a campaign is paused or live again; or, on
+/// a thread no campaign holds, once one of them is written to by another.
 /// </para>
 /// <para>
 /// Otherwise it names nobody. Two addresses may be two people, and a contact with no email, or with a text the rule refuses,
@@ -204,7 +214,8 @@ public static class ContactPinRule
     /// <summary>
     /// The contact each of these people is at the plugin; one whose identifier names nobody is not there. A value kept only
     /// as a divergence beside a pin is not a pin. Addresses, memberships and who wrote are read only for contacts that share
-    /// an identifier an email thread names, so a page where nobody does costs the one read of the pins.
+    /// an identifier an email thread names, and whose own the thread is only where it is outside a sequence too, so a page
+    /// where nobody shares one costs the one read of the pins.
     /// </summary>
     public static async Task<IReadOnlyDictionary<ProviderPerson, ContactPin>> NamedAsync(
         JasonDbContext db,
@@ -229,13 +240,8 @@ public static class ContactPinRule
             .ToListAsync(ct)
             .ConfigureAwait(false);
         var held = pins.ToLookup(pin => pin.Value, StringComparer.Ordinal);
-        var sharing = asked
-            .Where(OnEmail)
-            .Select(person => held[person.Identifier].Select(pin => pin.ContactId).ToList())
-            .Where(holders => holders.Count > 1)
-            .SelectMany(holders => holders)
-            .Distinct()
-            .ToList();
+        var shared = asked.Where(person => OnEmail(person) && held[person.Identifier].Count() > 1).ToList();
+        var sharing = shared.SelectMany(person => held[person.Identifier]).Select(pin => pin.ContactId).Distinct().ToList();
         var contacts = sharing.Count == 0
             ? []
             : await db.Contacts
@@ -251,6 +257,12 @@ public static class ContactPinRule
                 .ToDictionaryAsync(holder => holder.Contact.Id, ct)
                 .ConfigureAwait(false);
         var written = await SoleSenders.OfAsync(db, pluginId, sharing, ct).ConfigureAwait(false);
+        var owned = await CampaignOwnThreads.OfAsync(
+            db,
+            pluginId,
+            [.. contacts.Values.SelectMany(holder => holder.Campaigns).Where(place => place.Active).Select(place => place.CampaignId).Distinct()],
+            [.. shared.Select(OutsideASequence).OfType<string>().Distinct(StringComparer.Ordinal)],
+            ct).ConfigureAwait(false);
 
         foreach (var person in asked)
         {
@@ -258,7 +270,7 @@ public static class ContactPinRule
             var one = holders switch
             {
                 [var alone] => alone.ContactId,
-                _ when OnEmail(person) => OneOf([.. holders.Select(pin => contacts[pin.ContactId])], written, person),
+                _ when OnEmail(person) => OneOf([.. holders.Select(pin => contacts[pin.ContactId])], written, owned, person),
                 _ => null,
             };
             if (holders.Find(pin => pin.ContactId == one) is { } pin)
@@ -273,14 +285,18 @@ public static class ContactPinRule
     /// <summary>Whether the person is named on an email thread, where one address makes several contacts one person.</summary>
     private static bool OnEmail(ProviderPerson person) => string.Equals(person.Channel, ChannelRules.Email, StringComparison.Ordinal);
 
+    /// <summary>The thread the person is named on, where it is outside a sequence; null in one, or where none is named.</summary>
+    private static string? OutsideASequence(ProviderPerson person) => person.Reached is null ? person.Thread : null;
+
     /// <summary>
     /// Which of several contacts pinned with one identifier it names for the person asked about, by internal key; null where
     /// they are not one person.
     /// </summary>
-    private static int? OneOf(IReadOnlyList<Holder> holders, SoleSenders.Written written, ProviderPerson person) =>
+    private static int? OneOf(IReadOnlyList<Holder> holders, SoleSenders.Written written, HashSet<(int CampaignId, string Thread)> owned, ProviderPerson person) =>
         holders.Select(holder => AddressKey(holder.Contact)).Distinct(StringComparer.Ordinal).ToList() is [not null]
             ? holders
                 .OrderBy(holder => holder.Contact.ArchivedAt is not null)
+                .ThenBy(holder => !(OutsideASequence(person) is { } thread && holder.Campaigns.Any(place => place.Active && owned.Contains((place.CampaignId, thread)))))
                 .ThenBy(holder => person.Reached is { } reached && !holder.Campaigns.Any(place => place.CampaignId == reached))
                 .ThenBy(holder => !(written.SoleBefore(holder.Contact.Id, person.At) is { } wrote && holder.Campaigns.Any(place => place.CampaignId == wrote && place.Active)))
                 .ThenBy(holder => holder.Campaigns.Count == 0)
