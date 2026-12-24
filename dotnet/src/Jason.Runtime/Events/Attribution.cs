@@ -23,9 +23,10 @@ public sealed record ContactPin(int ContactId, string ContactPublicId, string Va
 
 /// <summary>
 /// A person as a read names them: the provider's identifier, the channel of the thread or the event, null where it says
-/// none, and the moment the thread moved or the event happened, in UTC.
+/// none, the moment the thread moved or the event happened, in UTC, and the campaign whose sequence it is in, by its internal
+/// key, null outside one.
 /// </summary>
-public readonly record struct ProviderPerson(string Identifier, string? Channel, DateTime At);
+public readonly record struct ProviderPerson(string Identifier, string? Channel, DateTime At, int? Reached);
 
 /// <summary>
 /// A contact's local membership — any state but <c>excluded</c> — in a campaign that is not archived, of a contact that
@@ -36,17 +37,29 @@ public sealed record ContactMembership(int ContactId, int CampaignId, DateTime A
 /// <summary>
 /// The pins a page's events can be found by, read once before anything is written: those of the plugin the page was read
 /// from, for the identifiers the page names. The campaigns holding one; the one contact each person the page names is
-/// (<see cref="ContactPinRule"/>), by the identifier, the channel and the moment; and the local memberships of those
-/// contacts. Campaigns that are archived are not among them — what is over is told nothing — and a value kept only as a
-/// divergence beside a pin is not a pin.
+/// (<see cref="ContactPinRule"/>), by all the read says of them; and the local memberships of those contacts. Campaigns that
+/// are archived are not among them — what is over is told nothing — and a value kept only as a divergence beside a pin is
+/// not a pin.
 /// </summary>
 public sealed record PinFacts(IReadOnlyList<CampaignPin> Campaigns, IReadOnlyDictionary<ProviderPerson, ContactPin> Contacts, IReadOnlyList<ContactMembership> Members)
 {
     /// <summary>The person an event names, by the identifier the provider gave; nobody where it gave none, or one that names nobody.</summary>
     public ContactPin? ContactOf(ReadEvent read)
     {
+        return PersonOf(read, Campaigns) is { } person ? Contacts.GetValueOrDefault(person) : null;
+    }
+
+    /// <summary>
+    /// The person an event names, as <see cref="ContactPinRule"/> is asked about them; null where the provider gave no
+    /// identifier. The campaign whose sequence it is in is the one the campaign rule finds by <paramref name="campaigns"/>, the
+    /// pins the page's events are read with, so it costs no read of its own.
+    /// </summary>
+    public static ProviderPerson? PersonOf(ReadEvent read, IReadOnlyList<CampaignPin> campaigns)
+    {
         ArgumentNullException.ThrowIfNull(read);
-        return read.Person is { } person ? Contacts.GetValueOrDefault(person) : null;
+        return read.Contact is { } identifier
+            ? new ProviderPerson(identifier, read.Channel, read.OccurredAt.UtcDateTime, read.Campaign is { } value ? CampaignPinRule.SoleHolder(campaigns, value) : null)
+            : null;
     }
 }
 
@@ -162,13 +175,19 @@ public static class CampaignPinRule
 /// for the one named, refuses every later email to the others too.
 /// </para>
 /// <para>
-/// Which one, in this order: one that is not archived; then one to whom exactly one campaign had written before the moment
-/// the read gives, and who is a local member of it; then a local member of any campaign that is not archived; then the
-/// first made. A reply outside a sequence is heard only where the one named is a member, and wakes a responder at once only
-/// where one campaign alone had written to them: the second asks what the events store marks <c>campaign_own</c> by, with
-/// the same read (<see cref="SoleSenders"/>) and at the same moment, so where any of them is such a one, the one named is.
-/// Whichever read finds a move names the same contact, and a letter that went after it changes nothing; a later move may
-/// name another, once one of them is archived, joins a campaign or leaves one, or is written to by another.
+/// Which one, in this order: one that is not archived; then a local member of the campaign whose sequence the thread is in;
+/// then one to whom exactly one campaign had written by the moment the read gives, where it is active and holds them; then
+/// a local member of any campaign that is not archived; then the first made.
+/// </para>
+/// <para>
+/// A reply in a sequence is its campaign's, whichever contact it names, and pauses a line only of that campaign's own member:
+/// so its member comes first, or a letter it holds for them would go while nobody has read the reply. The campaign is what
+/// the writer already knows, given with the question. A reply outside a sequence is heard only where the one named is a
+/// member, and wakes a responder at once only where one campaign alone had written to them and is not paused: so the third
+/// asks what the events store marks <c>campaign_own</c> by, with the same read (<see cref="SoleSenders"/>) and at the same
+/// moment. Whichever read finds a move names the same contact, and a letter that went after it changes nothing; a later move
+/// may name another, once one of them is archived, joins a campaign or leaves one, or is written to by another, or a
+/// campaign that wrote is paused or live again.
 /// </para>
 /// <para>
 /// Otherwise it names nobody. Two addresses may be two people, and a contact with no email, or with a text the rule refuses,
@@ -227,7 +246,7 @@ public static class ContactPinRule
                     contact,
                     contact.Memberships
                         .Where(member => member.State != MembershipState.Excluded && member.Campaign!.Status != CampaignStatus.Archived)
-                        .Select(member => member.CampaignId)
+                        .Select(member => new Place(member.CampaignId, member.Campaign!.Status == CampaignStatus.Active))
                         .ToList()))
                 .ToDictionaryAsync(holder => holder.Contact.Id, ct)
                 .ConfigureAwait(false);
@@ -239,7 +258,7 @@ public static class ContactPinRule
             var one = holders switch
             {
                 [var alone] => alone.ContactId,
-                _ when OnEmail(person) => OneOf([.. holders.Select(pin => contacts[pin.ContactId])], written, person.At),
+                _ when OnEmail(person) => OneOf([.. holders.Select(pin => contacts[pin.ContactId])], written, person),
                 _ => null,
             };
             if (holders.Find(pin => pin.ContactId == one) is { } pin)
@@ -255,14 +274,15 @@ public static class ContactPinRule
     private static bool OnEmail(ProviderPerson person) => string.Equals(person.Channel, ChannelRules.Email, StringComparison.Ordinal);
 
     /// <summary>
-    /// Which of several contacts pinned with one identifier it names at the moment, by internal key; null where they are not
-    /// one person.
+    /// Which of several contacts pinned with one identifier it names for the person asked about, by internal key; null where
+    /// they are not one person.
     /// </summary>
-    private static int? OneOf(IReadOnlyList<Holder> holders, SoleSenders.Written written, DateTime at) =>
+    private static int? OneOf(IReadOnlyList<Holder> holders, SoleSenders.Written written, ProviderPerson person) =>
         holders.Select(holder => AddressKey(holder.Contact)).Distinct(StringComparer.Ordinal).ToList() is [not null]
             ? holders
                 .OrderBy(holder => holder.Contact.ArchivedAt is not null)
-                .ThenBy(holder => !(written.SoleBefore(holder.Contact.Id, at) is { } campaign && holder.Campaigns.Contains(campaign)))
+                .ThenBy(holder => person.Reached is { } reached && !holder.Campaigns.Any(place => place.CampaignId == reached))
+                .ThenBy(holder => !(written.SoleBefore(holder.Contact.Id, person.At) is { } wrote && holder.Campaigns.Any(place => place.CampaignId == wrote && place.Active)))
                 .ThenBy(holder => holder.Campaigns.Count == 0)
                 .ThenBy(holder => holder.Contact.Id)
                 .First().Contact.Id
@@ -272,7 +292,10 @@ public static class ContactPinRule
     /// One of several contacts pinned with one identifier, and the campaigns that are not archived they are a local member
     /// of, in any state but <c>excluded</c>: what the contact rule reaches a campaign by.
     /// </summary>
-    private sealed record Holder(Contact Contact, List<int> Campaigns);
+    private sealed record Holder(Contact Contact, List<Place> Campaigns);
+
+    /// <summary>A campaign a contact is a member of, and whether it is active: a paused one, or a draft, reads no reply.</summary>
+    private sealed record Place(int CampaignId, bool Active);
 
     /// <summary>The key of the email address the claim would write to the contact at, or null where it has none.</summary>
     private static string? AddressKey(Contact contact) =>

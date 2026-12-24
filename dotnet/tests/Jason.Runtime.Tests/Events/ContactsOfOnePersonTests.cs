@@ -3,6 +3,7 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Ids;
 using Jason.Runtime.Approvals;
 using Jason.Runtime.Dispatch;
+using Jason.Runtime.Events;
 using Jason.Runtime.Execution;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
@@ -55,6 +56,9 @@ public class ContactsOfOnePersonTests
         /// <summary>When that campaign first wrote to them; null where it never did.</summary>
         public DateTime? Wrote { get; init; }
 
+        /// <summary>Where their line stands in the campaign whose sequence the reply is in; null for one who was never in it.</summary>
+        public MembershipState? InReached { get; init; }
+
         /// <summary>Whether a campaign that does not hold them wrote to them, long before the reply.</summary>
         public bool WroteElsewhere { get; init; }
 
@@ -77,6 +81,9 @@ public class ContactsOfOnePersonTests
 
     /// <summary>The same member, whose campaign wrote to them before the reply, and nobody else did.</summary>
     private static readonly Holder Written = Member with { Wrote = Noon.AddDays(-1) };
+
+    /// <summary>The same contact, a member of the campaign whose sequence the reply is in, and of no other.</summary>
+    private static readonly Holder Reached = new(Address) { InReached = MembershipState.Enrolled };
 
     private static readonly Dictionary<string, Case> Table = new(StringComparer.Ordinal)
     {
@@ -115,6 +122,14 @@ public class ContactsOfOnePersonTests
         ["two of one address, the first written to only after the reply"] = new(1, Member with { Wrote = Noon.AddMinutes(-10) }, Written),
         ["two of one address, the first written to and archived"] = new(1, Written with { Archived = true }, Live),
         ["three of one address, only the last written to by its campaign"] = new(2, Member, Member, Written),
+        ["two of one address, the first written to by its campaign, paused since"] = new(1, Written with { In = CampaignStatus.Paused }, Written),
+        ["two of one address, each written to by its campaign, both paused since"] = new(0, Written with { In = CampaignStatus.Paused }, Written with { In = CampaignStatus.Paused }) { LastPinnedFirst = true },
+        ["two of one address, the first in the sequence's campaign, the second written to by another"] = new(0, Reached, Written) { LastPinnedFirst = true },
+        ["two of one address, the second in the sequence's campaign, the first written to by another"] = new(1, Written, Reached),
+        ["two of one address, the second in the sequence's campaign, its line there ended"] = new(1, Written, Reached with { InReached = MembershipState.Finished }),
+        ["two of one address, the second taken out of the sequence's campaign"] = new(0, Member, Reached with { InReached = MembershipState.Excluded }),
+        ["two of one address, both in the sequence's campaign, the second written to by another"] = new(1, Reached, Written with { InReached = MembershipState.Enrolled }),
+        ["two of one address, the first in the sequence's campaign and archived"] = new(1, Reached with { Archived = true }, Live),
     };
 
     /// <summary>One address, and a LinkedIn profile on the second contact alone: by the address, the identifier names the first.</summary>
@@ -129,8 +144,8 @@ public class ContactsOfOnePersonTests
     {
         using var store = new EventStoreFixture();
         var source = await store.SourceAsync();
-        await store.CampaignAsync(pins: (Reader, "p_1"));
-        var named = await PinnedAsync(store.Open, Table[holders]);
+        var sequence = await store.CampaignAsync(pins: (Reader, "p_1"));
+        var named = await PinnedAsync(store.Open, Table[holders], sequence.Id);
 
         await store.StoreAsync(source, null, Page("c-1", Moved(contact: Identifier), Bounced(contact: Identifier), Sent(contact: Identifier)));
 
@@ -148,7 +163,7 @@ public class ContactsOfOnePersonTests
     {
         using var harness = new DispatchHarness(Noon);
         var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
-        var named = await PinnedAsync(harness.Open, Table[holders]);
+        var named = await PinnedAsync(harness.Open, Table[holders], read.CampaignId);
         await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
 
         Assert.Equal(1, (await harness.SyncAsync(Ct)).Observed);
@@ -262,8 +277,8 @@ public class ContactsOfOnePersonTests
 
     /// <summary>
     /// A campaign wrote to the second, outside a sequence, and the person answers. Unless exactly one campaign wrote to the
-    /// first and holds them, the reply is the second's: the campaign that wrote hears it, their line is paused, and its
-    /// responder is woken for them, whatever campaigns the first is or was a member of.
+    /// first, holds them and is active, the reply is the second's: the campaign that wrote hears it, their line is paused,
+    /// and its responder is woken for them, whatever campaigns the first is or was a member of.
     /// </summary>
     [Theory]
     [InlineData("a member of no campaign")]
@@ -273,6 +288,7 @@ public class ContactsOfOnePersonTests
     [InlineData("a member of another campaign, which never wrote to them")]
     [InlineData("a member of the campaign that wrote, which wrote to the second alone")]
     [InlineData("a member of two campaigns, which both wrote to them")]
+    [InlineData("a member of the one campaign that wrote to them, paused since")]
     public async Task A_reply_to_a_letter_the_other_was_sent_is_theirs_where_no_one_campaign_is_the_first_s(string first)
     {
         using var harness = new DispatchHarness(Noon);
@@ -281,10 +297,17 @@ public class ContactsOfOnePersonTests
         await store.MemberAsync(second, wrote);
         await store.SentAsync(second, wrote);
 
-        // The provider knows the first by a letter of a campaign that holds them no longer.
+        // The provider knows the first by a letter of a campaign that holds them no longer, or of the one that does.
+        var paused = first.EndsWith("paused since", StringComparison.Ordinal);
         var gone = await store.CampaignAsync();
-        await store.MemberAsync(duplicate, gone, MembershipState.Excluded);
+        await store.MemberAsync(duplicate, gone, paused ? MembershipState.Enrolled : MembershipState.Excluded);
         await store.SentAsync(duplicate, gone);
+        if (paused)
+        {
+            await using var db = harness.Open();
+            await db.Campaigns.Where(campaign => campaign.Id == gone.Id).ExecuteUpdateAsync(set => set.SetProperty(campaign => campaign.Status, CampaignStatus.Paused), Ct);
+        }
+
         MembershipState? stands = null;
         switch (first)
         {
@@ -422,37 +445,84 @@ public class ContactsOfOnePersonTests
     }
 
     /// <summary>
-    /// A reply in a sequence is said by the campaign that runs it, whichever of the two is its member. Where both are, the
-    /// line names the first; where the second alone is and the first is a member of nothing, the second; the line of the one
-    /// named is paused and the responder is about them. Where the first is a member of another campaign, the line names them
-    /// all the same, and nobody's line is paused and the responder is about nobody; but where this campaign alone wrote to
-    /// the second beside the sequence, it names the second.
+    /// The campaign a reply in a sequence reaches is what the writer already holds, so it is asked of no read. The one
+    /// function sends the same commands with it and without it, one for a contact alone and two more for a pair; and a page
+    /// of either writer costs exactly those two more for a pair in the sequence than for a contact alone.
+    /// </summary>
+    [Fact]
+    public async Task The_campaign_a_reply_reaches_costs_no_read()
+    {
+        var (alone, pair) = (new Case(0, Reached), new Case(0, Reached, Written));
+        Assert.Equal((1, 1), (await AskedOfTheRuleAsync(alone, reached: false), await AskedOfTheRuleAsync(alone, reached: true)));
+        Assert.Equal((3, 3), (await AskedOfTheRuleAsync(pair, reached: false), await AskedOfTheRuleAsync(pair, reached: true)));
+        Assert.Equal(2, await SentByTheStoreAsync(pair) - await SentByTheStoreAsync(alone));
+        Assert.Equal(2, await SentByTheInboundReadAsync(pair) - await SentByTheInboundReadAsync(alone));
+
+        static async Task<int> AskedOfTheRuleAsync(Case holders, bool reached)
+        {
+            using var store = new EventStoreFixture();
+            var sequence = await store.CampaignAsync();
+            var named = await PinnedAsync(store.Open, holders, sequence.Id);
+            var log = new DispatchHarness.CommandLog();
+            await using var db = store.Open(log);
+            var person = new ProviderPerson(Identifier, "email", Noon.AddHours(-1), reached ? sequence.Id : null);
+            var answer = await ContactPinRule.NamedAsync(db, Reader, [person], Ct);
+            Assert.Equal(reached || holders.Holders.Length == 1, answer[person].ContactId == named!.Id);
+            return log.Texts.Count;
+        }
+
+        static async Task<int> SentByTheStoreAsync(Case holders)
+        {
+            using var store = new EventStoreFixture();
+            var source = await store.SourceAsync();
+            var sequence = await store.CampaignAsync(pins: (Reader, "p_1"));
+            await PinnedAsync(store.Open, holders, sequence.Id);
+            var log = new DispatchHarness.CommandLog();
+            await using var db = store.Open(log);
+            await store.Store.StoreAsync(db, source, null, Page("c-1", Moved()), "evr_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", Ct);
+            return log.Texts.Count;
+        }
+
+        static async Task<int> SentByTheInboundReadAsync(Case holders)
+        {
+            using var harness = new DispatchHarness(Noon);
+            var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+            await PinnedAsync(harness.Open, holders, read.CampaignId);
+            await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
+            harness.Commands.Clear();
+            Assert.Equal(1, (await harness.SyncAsync(Ct)).Observed);
+            return harness.Commands.Texts.Count;
+        }
+    }
+
+    /// <summary>
+    /// A reply in a sequence is said by the campaign that runs it, and names its own member first: the first where they are
+    /// one, else the second, wherever else the first is and whoever wrote to them. The line of the one named is paused and
+    /// the responder is about them. Only where neither is a member of it does it name one who is no member: nobody's line is
+    /// paused and the responder is about nobody.
     /// </summary>
     [Theory]
     [InlineData("beside the second")]
     [InlineData("of nothing")]
     [InlineData("of another campaign")]
-    [InlineData("of another campaign, this one having written to the second")]
-    public async Task A_reply_in_a_sequence_names_the_one_and_pauses_nobody_else(string member)
+    [InlineData("of another campaign, which alone wrote to them")]
+    [InlineData("of another campaign, the second taken out of this one")]
+    public async Task A_reply_in_a_sequence_names_its_campaign_s_own_member_first(string member)
     {
         using var harness = new DispatchHarness(Noon);
         var read = await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
         var (store, _, first, second) = await PairAsync(harness);
-        Campaign campaign;
-        await using (var db = harness.Open())
-        {
-            campaign = await db.Campaigns.SingleAsync(row => row.Id == read.CampaignId, Ct);
-        }
-
-        await store.MemberAsync(second, campaign);
+        var campaign = await CampaignOfAsync(harness, read);
+        var takenOut = member.EndsWith("taken out of this one", StringComparison.Ordinal);
+        await store.MemberAsync(second, campaign, takenOut ? MembershipState.Excluded : MembershipState.Enrolled);
         if (member != "of nothing")
         {
-            await store.MemberAsync(first, member == "beside the second" ? campaign : await store.CampaignAsync());
-        }
-
-        if (member.EndsWith("written to the second", StringComparison.Ordinal))
-        {
-            await store.SentAsync(second, campaign);
+            var theirs = member == "beside the second" ? campaign : await store.CampaignAsync();
+            await store.MemberAsync(first, theirs);
+            if (member.EndsWith("wrote to them", StringComparison.Ordinal))
+            {
+                await store.SentAsync(first, theirs);
+            }
         }
 
         await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
@@ -464,11 +534,86 @@ public class ContactsOfOnePersonTests
         (int? About, string Named, MembershipState? First, MembershipState? Second) expected = member switch
         {
             "beside the second" => (first.Id, first.PublicId, MembershipState.Paused, MembershipState.Enrolled),
-            "of another campaign" => (null, first.PublicId, null, MembershipState.Enrolled),
+            _ when takenOut => (null, first.PublicId, null, MembershipState.Excluded),
             _ => (second.Id, second.PublicId, null, MembershipState.Paused),
         };
         Assert.Equal((expected.About, expected.Named), (responder.ContactId, (string?)responder.Context["inbound_reply"]!["contact_id"]));
         Assert.Equal((expected.First, expected.Second), await StatesAsync(check, campaign, first, second));
+    }
+
+    /// <summary>
+    /// Which of the two the sequence's campaign holds, and which writer hears the reply. The first layout is of the tier: the
+    /// letter goes, on a person's own yes, before anybody has read a reply that may ask to stop.
+    /// </summary>
+    public static TheoryData<bool, bool> Sequences() =>
+        CriticalRows.Mark(
+            new TheoryData<bool, bool> { { true, true }, { true, false }, { false, true }, { false, false } },
+            Family.S1,
+            data => data is [true, _]);
+
+    /// <summary>
+    /// A sequence's campaign holds one of the two, and another campaign alone wrote to the other. The person answers in the
+    /// sequence, where a letter to its member was approved before. The line names that member, whichever writer says it, so
+    /// their line is paused and the letter waits at the claim while the reply is not judged.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Sequences))]
+    public async Task An_approved_letter_of_the_sequence_waits_while_the_reply_in_it_is_not_judged(bool holdsTheFirst, bool byEvents)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var read = byEvents ? null : await InboundSyncHarvestTests.StartedAsync(harness, watermark: Noon.AddHours(-2));
+        var (store, source, first, second) = await PairAsync(harness);
+        var sequence = read is null ? await store.CampaignAsync(pins: (Reader, "p_1")) : await CampaignOfAsync(harness, read);
+        var elsewhere = await store.CampaignAsync();
+        var (inside, outside) = holdsTheFirst ? (first, second) : (second, first);
+        await store.MemberAsync(inside, sequence);
+        await store.MemberAsync(outside, elsewhere);
+        await store.SentAsync(outside, elsewhere);
+        if (read is not null)
+        {
+            await InboundSyncHarvestTests.SucceedAsync(harness, read, ReplyOn("t_501"));
+        }
+
+        string letter;
+        await using (var db = harness.Open())
+        {
+            letter = Letter(db, sequence, inside);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Empty(await harness.ClaimAsync(Ct));
+        await using (var db = harness.Open())
+        {
+            var asked = await db.Approvals.Where(approval => approval.Status == ApprovalStatus.Pending).Select(approval => approval.PublicId).SingleAsync(Ct);
+            await new ApprovalService(db, new JournalWriter(harness.Clock), harness.Clock).ApproveAsync(new ApprovalDecisionRequest(asked, new ActorRef(ActorType.Human, "ada"), "reads well"), Ct);
+        }
+
+        if (read is null)
+        {
+            await store.StoreAsync(source, null, Page("c-1", Moved()));
+        }
+        else
+        {
+            Assert.Equal(1, (await harness.SyncAsync(Ct)).Observed);
+        }
+
+        Assert.Equal(1, await harness.RespondAsync(Ct));
+
+        // The read of the thread and the responder are out of the queue, and no verdict is recorded.
+        await using (var db = harness.Open())
+        {
+            await db.WorkItems.Where(item => item.CreatedByType == ActorType.System)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, WorkItemStatus.Succeeded).SetProperty(item => item.FinishedAt, Noon), Ct);
+        }
+
+        Assert.Empty(await harness.ClaimAsync(Ct));
+
+        await using var check = harness.Open();
+        Assert.Equal(inside.PublicId, (string?)Assert.Single(await store.AllLinesAsync()).New!["contact_id"]);
+        Assert.Equal((WorkItemStatus.Created, ApprovalStatus.Approved), (
+            (await check.WorkItems.SingleAsync(item => item.PublicId == letter, Ct)).Status,
+            (await check.Approvals.SingleAsync(Ct)).Status));
+        Assert.Equal(MembershipState.Paused, (await check.CampaignContacts.SingleAsync(member => member.CampaignId == sequence.Id && member.ContactId == inside.Id, Ct)).State);
     }
 
     /// <summary>
@@ -680,8 +825,11 @@ public class ContactsOfOnePersonTests
         Assert.Equal((ApprovalStatus.Pending, "awaiting_judgement"), await check.Approvals.Select(approval => ValueTuple.Create(approval.Status, approval.Reason)).SingleAsync(Ct));
     }
 
-    /// <summary>The case's contacts, made in their order and pinned with the identifier in that order or the other way round; the one it is to name.</summary>
-    private static async Task<Contact?> PinnedAsync(Func<JasonDbContext> open, Case @case)
+    /// <summary>
+    /// The case's contacts, made in their order and pinned with the identifier in that order or the other way round, those it
+    /// says in the campaign whose sequence the reply is in; the one the identifier is to name.
+    /// </summary>
+    private static async Task<Contact?> PinnedAsync(Func<JasonDbContext> open, Case @case, int? sequence = null)
     {
         await using var db = open();
         var store = new EventStoreFixture(open, new FixedClock(Noon));
@@ -695,6 +843,11 @@ public class ContactsOfOnePersonTests
             {
                 campaign = WorkItemFactory.NewCampaign(status: status, now: Noon.AddDays(-2));
                 db.CampaignContacts.Add(new CampaignContact { Campaign = campaign, Contact = contact, State = holder.State, AddedAt = Noon.AddDays(-1), UpdatedAt = Noon.AddDays(-1) });
+            }
+
+            if (holder.InReached is { } line)
+            {
+                db.CampaignContacts.Add(new CampaignContact { CampaignId = sequence!.Value, Contact = contact, State = line, AddedAt = Noon.AddDays(-1), UpdatedAt = Noon.AddDays(-1) });
             }
 
             await db.SaveChangesAsync(Ct);
@@ -765,6 +918,13 @@ public class ContactsOfOnePersonTests
     /// <summary>A page of the inbound read with one thread of the person's, which moved half an hour ago.</summary>
     private static JsonObject ReplyOn(string thread) =>
         InboundSyncHarvestTests.Page(InboundSyncHarvestTests.Thread(thread, Noon.AddMinutes(-30), contact: Identifier));
+
+    /// <summary>The campaign whose conversations the inbound read lists.</summary>
+    private static async Task<Campaign> CampaignOfAsync(DispatchHarness harness, WorkItem read)
+    {
+        await using var db = harness.Open();
+        return await db.Campaigns.AsNoTracking().SingleAsync(campaign => campaign.Id == read.CampaignId, Ct);
+    }
 
     /// <summary>Where the two contacts' lines stand in the campaign: null for one that is no member.</summary>
     private static async Task<(MembershipState? First, MembershipState? Second)> StatesAsync(JasonDbContext db, Campaign campaign, Contact first, Contact second)

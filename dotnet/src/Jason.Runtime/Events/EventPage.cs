@@ -100,12 +100,10 @@ public sealed record ReadEvent(string Kind, DateTimeOffset OccurredAt, JsonObjec
     public string? Contact => Text("contact");
 
     /// <summary>
-    /// The same person with the moment of the event and the channel it is on: the one it says, and email for a bounce, which
-    /// says none, since what bounces is an email. An accepted invitation says none either, and has none here.
+    /// The channel the event is on: the one it says, and email for a bounce, which says none, since what bounces is an
+    /// email. An accepted invitation says none either, and has none here.
     /// </summary>
-    public ProviderPerson? Person => Contact is { } identifier
-        ? new ProviderPerson(identifier, Kind == Bounce ? ChannelRules.Email : Text("channel"), OccurredAt.UtcDateTime)
-        : null;
+    public string? Channel => Kind == Bounce ? ChannelRules.Email : Text("channel");
 
     /// <summary>
     /// Whether the event can be a reply from the other side: a thread the other side moved, or one the provider cannot

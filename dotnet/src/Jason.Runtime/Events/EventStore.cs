@@ -415,7 +415,7 @@ public sealed class EventStore(JournalWriter journal, TimeProvider clock, IEvent
         var campaignValues = reads.Select(read => read.Campaign).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
 
         var campaigns = await CampaignPinRule.HoldersAsync(db, pluginId, campaignValues, ct).ConfigureAwait(false);
-        var contacts = await ContactPinRule.NamedAsync(db, pluginId, reads.Select(read => read.Person).OfType<ProviderPerson>(), ct).ConfigureAwait(false);
+        var contacts = await ContactPinRule.NamedAsync(db, pluginId, reads.Select(read => PinFacts.PersonOf(read, campaigns)).OfType<ProviderPerson>(), ct).ConfigureAwait(false);
         var people = contacts.Values.Select(pin => pin.ContactId).Distinct().ToList();
         List<ContactMembership> members = people.Count == 0
             ? []

@@ -232,7 +232,7 @@ public sealed class InboundSync(
             return 0;
         }
 
-        var threads = Observed(page!, since, pluginId);
+        var threads = Observed(page!, since, pluginId, campaign.Id);
 
         // What the campaign has said is read inside the transaction that writes: it takes the writer as it begins, as the
         // events store's does, so a move the store says meanwhile is either seen here or waits for this to commit, and the
@@ -384,9 +384,10 @@ public sealed class InboundSync(
     /// <summary>
     /// The threads of a page that moved at or after the read's start, each once, in the page's order and with its key:
     /// the plugin, the thread and the moment, hashed. A thread listed twice on one page is one move; a thread whose last
-    /// move is before the start is history, even if the provider listed it.
+    /// move is before the start is history, even if the provider listed it. The page is one campaign's own threads, so the
+    /// person of each is asked about as one its sequence reaches.
     /// </summary>
-    private static List<Observation> Observed(InboundPage page, DateTime since, string pluginId)
+    private static List<Observation> Observed(InboundPage page, DateTime since, string pluginId, int campaignId)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var threads = new List<Observation>();
@@ -401,7 +402,7 @@ public sealed class InboundSync(
             var key = ObservationKey(pluginId, id, moment);
             if (seen.Add(key))
             {
-                ProviderPerson? person = thread.Contact?.ExternalId is { } identifier ? new ProviderPerson(identifier, thread.Channel, moved.UtcDateTime) : null;
+                ProviderPerson? person = thread.Contact?.ExternalId is { } identifier ? new ProviderPerson(identifier, thread.Channel, moved.UtcDateTime, campaignId) : null;
                 threads.Add(new Observation(key, id, thread.Channel, moment, thread.Unread, thread.HasMeetingIntent, person));
             }
         }
