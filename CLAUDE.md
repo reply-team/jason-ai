@@ -318,7 +318,10 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   channels live in `contact_channels`. Migrations apply automatically on runtime start after a
   pre-migration backup; before them, first of all, a database holding a migration this build does not know is refused
   (`data_newer`) with no file added or removed and the database and its log unchanged; a migration that fails puts that backup back and the start fails saying so,
-  and older backups are pruned only after a migration has succeeded. Never edit a migration after it
+  and older backups are pruned only after a migration has succeeded. After them, at every start and before anything is
+  served or claimed, the email addresses an earlier version stored are given their key (`StoredEmailKeys`) on the
+  register and at the contacts in one transaction, under a copy of its own name; it is no migration, so an earlier
+  version still starts on the data, and a start that cannot do it runs nothing. Never edit a migration after it
   has been committed; raw SQL such as the journal triggers is added to a new migration when it is
   created. `work_items.result_json` is frozen by a trigger once the item is finished; a filtered
   unique index allows one live attempt per item.

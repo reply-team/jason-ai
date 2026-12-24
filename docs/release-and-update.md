@@ -946,6 +946,14 @@ plugins to keep and loads none, Reply's included, while the rollback says only t
 stay in `settings.json`, and once you are back `jason plugin install <id>` places the earlier release's package where
 that release publishes one ("Applying an older release", below).
 
+**Email addresses stay as the newer version keeps them.** From 0.53.1 on, a start brings the addresses an earlier
+version stored with invisible characters to the form without them ([runtime API](runtime-api.md), `contact.create`). It
+is no migration, so the version you go back to starts on that database, and every stop on the do-not-contact list holds
+there for the address as it reads. To that version an address given with such a character is still another address: one
+imported so again after you went back is not stopped by the entry without it, until you update again. And where the list
+holds one address twice, the entry that kept such characters stops nobody there, so lifting the other one lets that
+person be written to.
+
 **The database is restored only while it is certain that nothing has happened since.** That is decided from the
 chronicle: the line it stood at when the new version was declared healthy, against the line it stands at now. If
 it has moved on, work has been recorded that the older schema has no place for, and silently discarding it would
@@ -1055,8 +1063,12 @@ is deleted; read it before you rely on an older executable with the data directo
 
 Every start that migrates writes a backup under `~/.jason/state/backups/` first, named
 `jason-<stamp>-before-<migration>.db`. `jason runtime status` names the one this start wrote, and so does the
-ledger at `complete`. Putting one back is four steps, and it is a manual procedure on purpose — nothing here
-decides for you that yesterday's database is the one you want:
+ledger at `complete`. A start that has nothing to migrate and finds email addresses stored with invisible characters
+("Going back" above) writes a copy there as well before it changes them, named `jason-<stamp>-email-keys.db`, and keeps
+the newest such copy; its log line says where. A rollback never restores that one, since the version before starts on
+the database without it. A start that cannot change them all changes none, does not run, and says why, naming
+this folder where it was the copy that failed. Putting a backup back is four steps, and it is a manual procedure on
+purpose — nothing here decides for you that yesterday's database is the one you want:
 
 ```sh
 # 1. Stop the runtime, and make sure it is really gone.

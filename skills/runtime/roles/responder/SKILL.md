@@ -1,6 +1,6 @@
 ---
 name: responder
-description: Use when Jason launches you as the responder role on an ai_role work item — read the reply the brief points at, classify it by the categories beside this file and the person's own, record the verdict, then act, draft toward the campaign's goals or ask the person, and answer in the shape the item asks for.
+description: Use first, before any other tool, whenever Jason launches you as the responder role on an ai_role work item, on its first run and on every later one — read the reply the brief points at, classify it by the categories beside this file and the person's own, record the verdict, then act, draft toward the campaign's goals or ask the person, and answer in the shape the item asks for.
 metadata:
   status: draft
 ---
@@ -80,26 +80,31 @@ sent — and there is no reply to answer: say so in your answer and create nothi
 or the last message's `direction` is `unknown`, the read does not show you the latest message: create no reply, and say
 so in your answer, so that a person can be asked.
 
-**Where your item names nobody, find the person through the thread.** An item raised for a thread nobody is pinned
-to carries no contact. Look them up in Jason by the address the latest inbound message came `from`, never by the
-read's `contact`, which carries the provider's own identifier and a name: the name only says who wrote.
+**Where your item names nobody, find the person through the thread.** An item carries no contact where the provider's
+identifier names nobody here: no contact is pinned with it, or several are who are not one person or whose thread is not
+an email one. Look them up in Jason by the address the latest inbound message came `from`, never by the read's
+`contact`, which carries the provider's own identifier and a name: the name only says who wrote. An item carries none
+either where the brief's `contact_id` names somebody who is no member of this campaign: record the verdict against them,
+and look up whom to answer the same way.
 
 ```
-jason contact list --query marta@example.com
+jason contact list --query 'marta@example.com'
 ```
 
 A person found counts only when their value on the thread's channel equals that address exactly: `--query` matches any
 part of a name, a company, a title, a channel value or a custom field's value (never the provider's record), so a result
-can be somebody else, and a `from` that is a display name rather than an address matches nobody. Exactly one such
-person: the reply names them with `--contact`. None, or more than one: create no reply, and say in your answer who
-wrote, from which address, and why nothing was drafted as an item, so that a person can be asked. A reply that names the
-wrong person anyway is refused by the reply's own check, below, with nothing sent.
+can be somebody else, and a `from` that is a display name rather than an address matches nobody. An address that is not
+plain is not typed: look it up by a piece of it, as the stop's section below says. Exactly one such person: the reply
+names them with `--contact`. Of several, answer the one who is a member of this campaign, where exactly one is: the same
+look-up with `--campaign` lists its members alone. Otherwise create no reply, and say in your answer who wrote, from
+which address, and why nothing was drafted as an item, so that a person can be asked. A reply that names the wrong
+person anyway is refused by the reply's own check, below, with nothing sent.
 
 **One verdict per reply, one draft per verdict.** Before you classify, read the thread's work and the verdicts on it:
 this person's items in this campaign that are open or have succeeded, the verdicts already recorded on the campaign's
 replies, and the questions still waiting on a person. A listing carries no context, so read each `conversation.reply` it
 shows with `jason workitem get` for its `context.reply_verdict`, and match that `jrn_` id to a `reply_classified` line
-by the line's `plugin`, `thread` and `message_id`.
+by the line's `plugin`, `thread` and `message_at`.
 
 ```
 jason workitem list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --status created --status awaiting_approval --status scheduled --status processing --status waiting --status succeeded
@@ -108,14 +113,14 @@ jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classi
 jason decision list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 ```
 
-The reply you are about is the latest inbound message of the read, by its identifier and moment. A verdict already
-standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_id` — is the
-verdict, whoever recorded it: record nothing, and react as that line's reaction word says. Where none stands, classify
-it, as below.
+The reply you are about is the latest inbound message of the read, by its moment. A verdict already standing on this
+message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever
+recorded it: record nothing, and react as that line's reaction word says. Where none stands, classify it, as below.
 
 - `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its
-  draft: draft nothing, and say so in your summary, with the outcome `nothing`. Where none is, write the draft under
-  that line, naming it in `reply_verdict`.
+  draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an
+  earlier run of your own work item, is that draft however it ended, a person's no and a send that may have gone out
+  included: draft no other. Where there is none, write the draft under that line, naming it in `reply_verdict`.
 - `act`: do the act.
 - `escalate`: ask, unless a question about this thread is still open — its row's `thread` names it, or its words do —
   and where one is, the outcome is `nothing`.
@@ -182,16 +187,18 @@ the campaign's goals do not carry.
 **Record the verdict first, from your own attempt.**
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.9 --reaction draft --nature person --goal demo --reason "interested by the base table; a draft toward the demo"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501' --message at-2026-10-03T08:14:00.000Z --message-at 2026-10-03T08:14:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.9 --reaction draft --nature person --goal demo --reason "interested by the base table; a draft toward the demo"
 ```
 
 Type no actor: under your attempt the command records the verdict as this attempt's, and that is what lets a standing
-approval cover the draft you create from the same work. `--plugin` and `--thread` are your brief's; `--message` and
-`--message-at` are the latest inbound message's identifier and moment from the read. `--reaction` is the word your
-category's reaction opens with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you write a reply,
-whether or not a standing approval exists; below `question_below` it is `escalate`. The reason names the rule you
-applied and never quotes or paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your result's
-`verdict`.
+approval cover the draft you create from the same work. `--plugin` and `--thread` are your brief's; `--message-at` is
+the `sent_at` of the latest inbound message in the read's result, copied character for character, never reformatted and
+never from a clock. `--message` is never the provider's identifier. It is `at-` and that same moment:
+`--message at-2026-10-03T08:14:00.000Z`. Every run that reads this reply then types the same. Where the read gives no
+`sent_at`, copy the `at` of the last of the brief's `moves`. `--reaction` is the word your category's reaction opens
+with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you write a reply, whether or not a standing
+approval exists; below `question_below` it is `escalate`. The reason names the rule you applied and never quotes or
+paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your result's `verdict`.
 
 **State `--nature` on every verdict you record.** It is the one word of a verdict the runtime itself reads, and it is
 read from what the reply is, never from your category or your reaction: `person` where a person wrote it themselves (it
@@ -223,32 +230,64 @@ jason rolenote set --role responder --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --
 ```
 
 **When the person asks not to be contacted again, record it, in this order.** The verdict first, as every verdict is
-recorded, with `--nature opt_out` and the person's `--contact`. Recording it is the whole of Jason's half: in the same
-act the runtime puts every address and profile the contact holds on the do-not-contact register, and from then on the
-claim refuses, in every campaign, every provider operation about them that the register gates, on a value they gain
-later too: a send, a reply, an invitation, an enrolment. What is for exactly such a person still runs: the provider's
-`optout.record` and, where the campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do not
-run `jason suppression add` for them: the runtime has done it, and a second entry by hand only repeats it. Use that verb
-where there is no contact to record against, as below, where the person was not found and an address is all there is.
+recorded, with `--nature opt_out` and the person's `--contact`: your item's contact, or the brief's `contact_id` where
+the item carries none, or else the person the look-up by address found, as above; and that before you look up who else
+holds the address, so that the stop is on the list whatever happens after. Recording it is the whole of Jason's half: in
+the same act the runtime puts every address and profile the contact holds on the do-not-contact register, and from then
+on the claim refuses, in every campaign, every provider operation about them that the register gates, on a value they
+gain later too: a send, a reply, an invitation, an enrolment. What is for exactly such a person still runs: the
+provider's `optout.record` and, where the campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do
+not run `jason suppression add` for them: the runtime has done it, and a second entry by hand only repeats it. Use that
+verb where there is no contact to record against, as below, where the person was not found and an address is all there
+is.
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501' --message at-2026-10-03T08:14:00.000Z --message-at 2026-10-03T08:14:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
 ```
 
-Then the provider's half: a `provider_op` item naming `optout.record`, with what they said, where it arrived and
-when, and a high `--priority` so it is the campaign's next item. It runs without anybody approving it — not running
-is the harm — and it runs even while the campaign is paused. What they said is Jason's record; the provider holds only
-a yes or a no. Do not remove them, or archive them or the campaign, until the opt-out has succeeded: any of these
-cancels the record still waiting to run.
+**Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes
+before it: no variable, no `C=cmp_…` line above it. Every id is written out. Both moments are the read's `sent_at`,
+copied character for character as above. **A command your host refused is typed again, once more, plainly:** the refusal
+is about its shape, not the work. An error `code` is Jason's own answer: read it. A run that has read a stop does not
+end with no verdict recorded before the plain command was tried.
+
+Where the address holds anything but letters, digits and `. _ - + @`, do not type it. Look the person up by the longest
+plain piece of it, as `jason contact list --query 'brien@example.com'`, compare the whole address yourself, and go on by
+the contact's id: the verdict puts the address on the list without your typing it. Where nobody here holds it, record
+the verdict without a nature, and raise a question on your own item that says a person asked to stop from an address you
+could not type, and that the person has to add it to the do-not-contact list.
+
+**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and
+record the same verdict, of the same message, once more for each other contact it answers, under that contact's id and
+with the same `--message` and `--message-at`, character for character: one whole line for each contact. Each is then
+locked as the first is, the reply still counts once, and the first line stays your result's `verdict`. This is the one
+case in which a reply gets more than one line of yours:
+
+```
+jason contact list --channel email --value 'marta@example.com'
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501' --message at-2026-10-03T08:14:00.000Z --message-at 2026-10-03T08:14:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list; another contact of the same address"
+```
+
+Then the provider's half, for the first of them, and once more, under a key of its own, for each other contact whose
+`external_ids` in `jason contact get` hold another identifier at that provider, in a campaign they are a member of: a
+`provider_op` item naming `optout.record`, with what they said, where it arrived and when, and a high `--priority` so it
+is the campaign's next item. It runs without anybody approving it — not running is the harm — and it runs even while the
+campaign is paused. What they said is Jason's record; the provider holds only a yes or a no. Write every apostrophe in
+it as `\u0027`, a curly one as `\u2019`: `"statement":"please don\u0027t write to me again"`. Do not remove them, or
+archive them or the campaign, until the opt-out has succeeded: any of these cancels the record still waiting to run.
+Where a person archived them or took them out while you read, the create is refused, `contact_archived` or
+`contact_not_member`: the verdict you recorded holds. Create it for another contact of that address who is a member of
+this campaign, by its id; where there is none, create nothing more about them, and say in your summary that the provider
+was not told.
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation optout.record --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 100 --input '{"channel":"email","statement":"please take me off your list","arrived_via":"reply","said_at":"2026-10-03T08:14:00Z","learned_at":"2026-10-03T08:20:00Z"}' --reason "they asked not to be contacted again" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-optout
 ```
 
-The key, built from your own work item's id, is what keeps a run that is cut short and runs again from recording the
-same opt-out twice: the same create answers with the item the first run made. Two different items in one run need two
-different keys, so name what makes each one different — the person, the act — or the second is refused with
-`idempotency_key_reused`.
+The key, built from your own work item's id, keeps a second run of this work item, where a person or a setting gives it
+one, from recording the same opt-out twice: the same create answers with the item the first run made. Two different items
+in one run need two different keys, so name what makes each one different — the person's id, the act — or the second is
+refused with `idempotency_key_reused`.
 
 Taking them out of the provider's sequence as well is a person's decision. Read `jason campaign get` first, and propose
 it only where its `external_ids` holds an item whose `kind` is `campaign`: that is the provider's campaign, which the
@@ -270,10 +309,11 @@ account-wide. The register stops Jason's reach at once either way; if no such ca
 waits, and say so in your answer.
 
 Where no single person was found, there is no contact to record the verdict against, and `--nature opt_out` is refused
-without one: make the register's entry by hand, by the address they wrote from,
+without one: make the register's entry by hand, by the address they wrote from where it is plain, and by the question
+above where it is not,
 
 ```
-jason suppression add --channel email --value marta@example.com --reason "replied asking to be taken off the list"
+jason suppression add --channel email --value 'marta@example.com' --reason "replied asking to be taken off the list"
 ```
 
 and record the verdict without a nature, since no contact is stopped by it; no
@@ -297,13 +337,14 @@ jason decision raise wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --attempt att_01JB6K8TQ2W9V4M
 ```
 
 **Greet the person by the name Jason holds, and say when the thread names them otherwise.** The greeting in what you
-write is the person's own name from `jason contact get`, the first name Jason's record carries, and never the name on the
-thread. A provider may already have held a contact for the address under another name, so the thread's `contact` name
-can differ from Jason's person, and a reply that opens with it greets somebody the campaign never meant. Compare the two
-before you write. Where they match, nothing is said. Where they differ, greet by Jason's name and say so in two places a
-person will read: in the reply item's `--reason`, and in your answer — Jason's name, the thread's name, and that you
-greeted by Jason's. Do not choose silently, and do not change either record to make them agree. Where Jason's record
-holds no first name, write no name in the greeting and say that too.
+write is the person's own name from `jason contact get`, the first name Jason's record carries, and never the name on
+the thread. A provider may already have held a contact for the address under another name, so the thread's `contact`
+name can differ from Jason's person, and a reply that opens with it greets somebody the campaign never meant. Compare
+the two before you write. Where they match, nothing is said. Where they differ, greet by Jason's name and say so in two
+places a person will read: in the reply item's `--reason`, and in your answer — Jason's name, the thread's name, and
+that you greeted by Jason's. The thread's name goes into the reason only where it is letters, spaces, hyphens, dots and
+apostrophes; otherwise say that the thread names them otherwise. Do not choose silently, and do not change either record
+to make them agree. Where Jason's record holds no first name, write no name in the greeting and say that too.
 
 **Your answer goes into the person's own thread, as a draft.** What you would write back is a
 `provider_op` item naming `conversation.reply`, in this campaign, for the person the thread is with, naming the read's
@@ -312,11 +353,24 @@ the read reports it, and its `body` is the whole text, exactly as a person will 
 returns may carry the provider's markup; what you write is plain text with ordinary line breaks, never a tag such as
 `<br>` and never an entity such as `&nbsp;`. Write an address or a link without angle brackets, and put no `<` right
 before a letter. Its context names the verdict it answers, `reply_verdict`, the `jrn_` id the record answered with.
-Its key is built from your own work item's id, the thread and the number of this reply in it — `-reply-501-1`, then
-`-reply-501-2` — so that two replies in one thread are two keys.
+
+<!-- send-key:begin -->
+**The key of a send has one form, so that the same letter has the same key in every run.** For a `message.send`, a
+`social_invitation.send` or a `conversation.reply` it is
+`<your work item's id>-<operation>-<the contact's id>-<channel>-<number>`. The number is this item's place among the
+items of that operation your work item makes for that person on that channel, in the order they are to go: 1 for the
+first, and the 1 is always written. What an earlier run of your work item made keeps its number. Nothing else goes into
+the key: no name, no word of your own, no date and no attempt. A letter by email and the one after it end in `-email-1`
+and `-email-2`; one by email and one on LinkedIn end in `-email-1` and `-linkedin-1`.
+
+**`idempotency_key_reused` on a send says the letter is already made.** The refusal names the item the key made: that is
+this letter, in the words an earlier run gave it. Keep it, whatever its status, make no other key for it, and go on. Only
+a letter that is truly another one to the same person, or one this skill has you make in place of a send that ended with
+a code it names, takes the next number.
+<!-- send-key:end -->
 
 ```
-jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.reply --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","thread":{"external_id":"501"},"body":"Thursday at 10 works. I will send an invitation."}' --context '{"reply_verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "an answer to Marta Alvarez's reply" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-reply-501-1
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.reply --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","thread":{"external_id":"501"},"body":"Thursday at 10 works. I will send an invitation."}' --context '{"reply_verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "an answer to the reply of Marta Alvarez" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-conversation.reply-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1
 ```
 
 Whether it goes out now or waits for a person is the runtime's to decide, never yours. A person may have set a standing
@@ -396,9 +450,21 @@ refused**, so do not build one:
 
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
-- every id written out in full, every time, never through a variable you set earlier.
+- every id written out in full, every time, never through a variable you set earlier;
+- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a
+  straight one `\u0027`, as in `don\u0027t`, a curly one `\u2018` or `\u2019`. One missed ends the quotes. What somebody
+  else wrote travels only there;
+- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar
+  sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
+  stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
+  apostrophes; otherwise write "the contact";
+- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  place, and where it says nothing, raise a question that says what could not be recorded.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
+may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
+error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has
@@ -415,6 +481,29 @@ chain; naming somebody yourself breaks it.
 
 Send a heartbeat while you work, so the runtime knows you are alive rather than stopped. Recording progress
 does it too, and leaves something behind if the run is cut short.
+
+### When this run is not the item's first
+
+`earlier_work` is what the earlier runs of this same work item created, the newest first, and it is null on a first
+run. Where it is not null, read it before you create anything:
+
+- **What it lists is made.** Do not create it again, whatever its key and however you would word it now. A read may be
+  made again, under a key of its own.
+- **Which listed item is a person's letter.** A `message.send`, a `social_invitation.send` or a `conversation.reply`
+  listed for a person is that letter: do not write it again in other words, for it would reach them twice. An `ai_role`
+  item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still
+  to be made. Where more than one letter to a person is asked for, the key's operation, channel and number say which is
+  made; where they do not, read the item with `jason workitem get`.
+- **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
+  items of ten, or have ended by waiting for its first step: make what is missing, and go on.
+- **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,
+  and `last_error_code` says why one failed. A `failed` letter may be a person's no (`approval_rejected`) or may have gone
+  out all the same: do not make it again, unless this skill names its code and says to. For anything else that ended,
+  where this skill says what follows, do that; where it says nothing, do not make it again, and say in your answer that
+  it ended.
+
+`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create
+what may be among them. Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.
 
 ### Read what the person has said, in one order
 
@@ -519,7 +608,8 @@ When the wait is over, the runtime launches you again, as a new attempt, and the
 runtime allows ran out, or `resumed_by_actor` when a person ended the wait early. Its `items` are the items you
 waited for, in the order you named them, each with its status, the code it failed with if it failed, and its result.
 A result marked `result_omitted` did not fit: read it with `jason workitem get`. An item that failed or was
-cancelled has ended like any other; what that means for the work is yours to decide.
+cancelled has ended like any other; what that means for the work is yours to decide, but a letter that ended is not
+made again, as "When this run is not the item's first" says.
 
 ### The file beside this one
 

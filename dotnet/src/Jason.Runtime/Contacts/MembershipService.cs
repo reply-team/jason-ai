@@ -212,7 +212,7 @@ public sealed class MembershipService(
             }
 
             // Removing somebody is "stop touching this person here": their open work in this campaign would
-            // contradict that if it were left to run.
+            // contradict that if it were left to run. What reads a reply of theirs touches nobody, and goes on.
             foreach (var contactId in excludedContactIds)
             {
                 await canceller.CancelOpenAsync(db, campaign.Id, contactId, actor, "contact removed from campaign", cancellationToken).ConfigureAwait(false);

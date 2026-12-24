@@ -2,7 +2,7 @@
   "kind": "contact_archived",
   "version": 1,
   "since": "0.1.0",
-  "summary": "A person was archived in the contact directory, so nothing reaches out to them any more and their open work is cancelled.",
+  "summary": "A person was archived in the contact directory, so nothing reaches out to them any more and their open work is cancelled, but for the read and the responder the runtime made for a reply of theirs.",
   "subscribable": true,
   "entities": {
     "contact": { "at": "/key", "presence": "always" }

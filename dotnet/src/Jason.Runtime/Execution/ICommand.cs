@@ -40,6 +40,7 @@ namespace Jason.Runtime.Execution;
 /// The entry the item carries, by its name, as the row says; null where it carries none. The launch hands its text to
 /// the host in the envelope, read from the work directory's copy of the role's folder.
 /// </param>
+/// <param name="EarlierWork">What the item's earlier runs created, as the claim composed it; null for an item's first run and for provider work.</param>
 public sealed record CommandContext(
     string WorkItemId,
     string AttemptId,
@@ -65,7 +66,8 @@ public sealed record CommandContext(
     Resumption? Resumption = null,
     AgentHostKind? Host = null,
     IReadOnlyList<string>? Allow = null,
-    string? Entry = null);
+    string? Entry = null,
+    EarlierWork? EarlierWork = null);
 
 /// <summary>How the run ended, as the command saw it. What it means for the work item is decided elsewhere.</summary>
 public abstract record CommandOutcome

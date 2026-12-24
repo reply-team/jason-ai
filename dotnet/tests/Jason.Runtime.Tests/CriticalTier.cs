@@ -55,21 +55,21 @@ internal static partial class CriticalTier
         [Family.B8] =  [  0,   0,   0,   0,   1,   0],
         [Family.B9] =  [  5,   1,   0,   0,   6,   2],
         [Family.W1] =  [  0,   0,   0,   0,   7,   0],
-        [Family.W2] =  [  0,   2,   0,   0,  19,   0],
+        [Family.W2] =  [  0,   2,   0,   0,  22,   0],
         [Family.W3] =  [  0,   0,   0,   0,  63,   0],
         [Family.W4] =  [  0,   0,   0,   0,  17,   0],
         [Family.W5] =  [  0,   0,   6,   2,  28,   0],
         [Family.W6] =  [  0,   0,   0,   0,  10,   0],
-        [Family.W7] =  [  0,   0,   2,   0,  23,   0],
+        [Family.W7] =  [  0,   0,   2,   0,  24,   0],
         [Family.W8] =  [  0,   1,   1,   0,  12,   0],
         [Family.W9] =  [  0,   0,   0,   0,   7,   0],
         [Family.W10] = [  0,   0,   0,   0,  15,   0],
         [Family.W11] = [  0,   0,   0,   0,  17,   0],
         [Family.P1] =  [  0,   0,   0,   0,  12,   0],
-        [Family.P2] =  [  0,   5,   0,   0, 115,   0],
+        [Family.P2] =  [  0,   6,   0,   0, 117,   0],
         [Family.P3] =  [  0,   0,   0,   0,   3,   0],
-        [Family.S1] =  [  0,   1,   9,   0,  29,   0],
-        [Family.S2] =  [  2,   1,  10,   0,  96,   0],
+        [Family.S1] =  [  0,   1,  11,   0,  72,   0],
+        [Family.S2] =  [  2,   1,  10,   0,  97,   0],
         [Family.S3] =  [  0,   3,   3,   9,  29,   0],
         [Family.S4] =  [  0,  30,   0,   0,   4,   0],
         [Family.S5] =  [  0,   0,   0,   0,  23,   0],
@@ -86,7 +86,7 @@ internal static partial class CriticalTier
         [Family.E1] =  [  0,   0,   0,   0,   1,   0],
         [Family.E2] =  [  1,   0,   0,   0,   0,   0],
         [Family.F1] =  [  0,   0,   9,   1,  14,   0],
-        [Family.F2] =  [  0,   0,   0,   0,   4,   0],
+        [Family.F2] =  [  0,   0,   0,   0,   5,   0],
         [Family.F3] =  [  1,   4,   2,   1,   6,   1],
         [Family.F4] =  [  2,   2,   4,   4,  11,   0],
         [Family.F5] =  [  0,   4,   2,   0,   1,   0],
@@ -99,7 +99,7 @@ internal static partial class CriticalTier
         [Family.D1] =  [ 13,  13,   0,   0,   2,   0],
         [Family.D2] =  [  4,   0,   0,   0,   0,   0],
         [Family.D3] =  [  2, 317,   0,   0, 245,   0],
-        [Family.D4] =  [414, 126,   0,   0,   5,   0],
+        [Family.D4] =  [427, 126,   0,   0,   5,   0],
         [Family.X1] =  [  0,  10,   3,   1,  14,   0],
         [Family.X2] =  [  0,  20,   4,   3,  24,   0],
         [Family.X3] =  [  0,   1,   0,   0,   6,   0],
@@ -116,11 +116,11 @@ internal static partial class CriticalTier
     /// </summary>
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
-        (372, 616, 964, 463),     // Jason.App.Tests
-        (419, 4103, 7925, 939),   // Jason.Cli.Tests
-        (108, 934, 4922, 139),    // Jason.Contracts.Tests
-        (49, 310, 493, 55),       // Jason.PluginHost.Tests
-        (873, 7261, 15635, 1357), // Jason.Runtime.Tests
+        (385, 633, 981, 476),     // Jason.App.Tests
+        (420, 4104, 7933, 940),   // Jason.Cli.Tests
+        (110, 941, 4978, 141),    // Jason.Contracts.Tests
+        (49, 310, 494, 55),       // Jason.PluginHost.Tests
+        (900, 7339, 15886, 1408), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 

@@ -63,7 +63,7 @@ public class IdempotencyKeyOptionTests
     [InlineData("workitem", "create", "cmp_A", "--kind", "ai_role", "--role", "researcher")]
     public async Task A_key_already_used_by_a_different_request_is_a_refusal(params string[] verb)
     {
-        const string Refused = """{"error":{"code":"idempotency_key_reused","message":"This idempotency key already names 'cmp_A', which a different request created; give a different request a key of its own.","retryable":false}}""";
+        const string Refused = """{"error":{"code":"idempotency_key_reused","message":"This idempotency key already made 'cmp_A', from a request that differs from this one. Read it first: where it is the campaign you mean, use it. Only a truly different campaign takes a key of its own.","retryable":false}}""";
         using var cli = new CliRun(Refused, status: HttpStatusCode.Conflict);
 
         var exit = await cli.RunAsync([.. verb, "--idempotency-key", "launch-q3"]);

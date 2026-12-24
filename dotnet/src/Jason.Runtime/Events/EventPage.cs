@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jason.Contracts.Channels;
 using Jason.Contracts.Events;
 using Jason.Contracts.Operations;
 
@@ -97,6 +98,12 @@ public sealed record ReadEvent(string Kind, DateTimeOffset OccurredAt, JsonObjec
 
     /// <summary>The provider's person the event names, or null.</summary>
     public string? Contact => Text("contact");
+
+    /// <summary>
+    /// The channel the event is on: the one it says, and email for a bounce, which says none, since what bounces is an
+    /// email. An accepted invitation says none either, and has none here.
+    /// </summary>
+    public string? Channel => Kind == Bounce ? ChannelRules.Email : Text("channel");
 
     /// <summary>
     /// Whether the event can be a reply from the other side: a thread the other side moved, or one the provider cannot
