@@ -575,6 +575,7 @@ import personContactGetPersonAfterHalfMove from '../../../docs/api/fixtures/cont
 import personContactGetPersonAfterMove from '../../../docs/api/fixtures/contact.get/person-after-move.json';
 import personContactGetPersonFinished from '../../../docs/api/fixtures/contact.get/person-finished.json';
 import personContactGetPersonPanel from '../../../docs/api/fixtures/contact.get/person-panel.json';
+import personContactGetPersonRefusedAddress from '../../../docs/api/fixtures/contact.get/person-refused-address.json';
 import personContactUpdatePersonChannels from '../../../docs/api/fixtures/contact.update/person-channels.json';
 import personContactUpdatePersonCleared from '../../../docs/api/fixtures/contact.update/person-cleared.json';
 import personContactUpdatePersonPrimaries from '../../../docs/api/fixtures/contact.update/person-primaries.json';
@@ -582,6 +583,7 @@ import personContactUpdatePersonRefused from '../../../docs/api/fixtures/contact
 import personContactUpdatePersonSaved from '../../../docs/api/fixtures/contact.update/person-saved.json';
 import personSuppressionAddPersonEmail from '../../../docs/api/fixtures/suppression.add/person-email.json';
 import personSuppressionAddPersonLinkedin from '../../../docs/api/fixtures/suppression.add/person-linkedin.json';
+import personSuppressionAddPersonRefusedAddress from '../../../docs/api/fixtures/suppression.add/person-refused-address.json';
 import personSuppressionListAguilarEmailClear from '../../../docs/api/fixtures/suppression.list/aguilar-email-clear.json';
 import personSuppressionListGraceEmailClear from '../../../docs/api/fixtures/suppression.list/grace-email-clear.json';
 import personSuppressionListMateoEmailClear from '../../../docs/api/fixtures/suppression.list/mateo-email-clear.json';
@@ -592,6 +594,8 @@ import personSuppressionListPersonEmailListed from '../../../docs/api/fixtures/s
 import personSuppressionListPersonLinkedinClear from '../../../docs/api/fixtures/suppression.list/person-linkedin-clear.json';
 import personSuppressionListPersonLinkedinListed from '../../../docs/api/fixtures/suppression.list/person-linkedin-listed.json';
 import personSuppressionListPersonPhoneClear from '../../../docs/api/fixtures/suppression.list/person-phone-clear.json';
+import personSuppressionListPersonRefusedAddressClear from '../../../docs/api/fixtures/suppression.list/person-refused-address-clear.json';
+import personSuppressionListPersonRefusedAddressListed from '../../../docs/api/fixtures/suppression.list/person-refused-address-listed.json';
 import personSuppressionListPersonSecondEmailClear from '../../../docs/api/fixtures/suppression.list/person-second-email-clear.json';
 import personSuppressionRemovePersonEmail from '../../../docs/api/fixtures/suppression.remove/person-email.json';
 import personSuppressionRemovePersonLinkedin from '../../../docs/api/fixtures/suppression.remove/person-linkedin.json';
@@ -2125,6 +2129,10 @@ export const fixtures = {
     >,
     'contact.get/person-finished': personContactGetPersonFinished satisfies Exchange<{ contact_id: string }, Contact>,
     'contact.get/person-panel': personContactGetPersonPanel satisfies Exchange<{ contact_id: string }, Contact>,
+    'contact.get/person-refused-address': personContactGetPersonRefusedAddress satisfies Exchange<
+        { contact_id: string },
+        Contact
+    >,
     'contact.update/person-channels': personContactUpdatePersonChannels satisfies Exchange<
         ContactUpdateRequest,
         Contact
@@ -2141,6 +2149,10 @@ export const fixtures = {
     'contact.update/person-saved': personContactUpdatePersonSaved satisfies Exchange<ContactUpdateRequest, Contact>,
     'suppression.add/person-email': personSuppressionAddPersonEmail satisfies Exchange<SuppressionRequest, Suppression>,
     'suppression.add/person-linkedin': personSuppressionAddPersonLinkedin satisfies Exchange<
+        SuppressionRequest,
+        Suppression
+    >,
+    'suppression.add/person-refused-address': personSuppressionAddPersonRefusedAddress satisfies Exchange<
         SuppressionRequest,
         Suppression
     >,
@@ -2184,6 +2196,12 @@ export const fixtures = {
         SuppressionListRequest,
         Page<Suppression>
     >,
+    'suppression.list/person-refused-address-clear': personSuppressionListPersonRefusedAddressClear satisfies Exchange<
+        SuppressionListRequest,
+        Page<Suppression>
+    >,
+    'suppression.list/person-refused-address-listed':
+        personSuppressionListPersonRefusedAddressListed satisfies Exchange<SuppressionListRequest, Page<Suppression>>,
     'suppression.list/person-second-email-clear': personSuppressionListPersonSecondEmailClear satisfies Exchange<
         SuppressionListRequest,
         Page<Suppression>

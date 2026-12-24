@@ -85,6 +85,28 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(masked, MaskedAndClean(new FeedbackMasking(Nobody, Contacts), text));
 
     /// <summary>
+    /// Catches the second of two addresses passing in part where nothing but a character nobody sees stands between them, as
+    /// a page puts one where a line may break: without it the two run into one, whose end is not where either ends. Both go
+    /// whole, whichever of them is a contact's, and so does the text beside an address that such a character cuts in two.
+    /// </summary>
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\u2800")]
+    [InlineData("\u3164")]
+    [InlineData("\uFEFF")]
+    [InlineData("\u2060")]
+    [InlineData("\u0085")]
+    [InlineData("\u200D")]
+    public void Two_addresses_with_nothing_but_a_character_nobody_sees_between_them_are_both_masked_whole(string between)
+    {
+        var masking = new FeedbackMasking(Nobody, Contacts);
+
+        Assert.Equal("to [email], twice", MaskedAndClean(masking, $"to x@acme.example{between}ines@brightline.example, twice"));
+        Assert.Equal("to [email], twice", MaskedAndClean(masking, $"to ines@brightline.example{between}x@acme.example, twice"));
+        Assert.Equal("to [email], twice", MaskedAndClean(masking, $"to i{between}nes@brightline.example{between}x@acme.example{between}y@acme.example, twice"));
+    }
+
+    /// <summary>
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
     /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, an at sign as <c>%40</c>, a page of LinkedIn's
     /// Sales Navigator or Recruiter, or its short address.

@@ -39,7 +39,9 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// holds of a pair another writer — an opt-out's stop, a bounce's — puts on the register between this one's read and its
     /// save: the register's index of a pair refuses the save, and the add answers the entry that writer saved, with nothing
     /// it staged left on the context. A channel no contact has and Jason has no rule for is refused, since an entry there
-    /// stops nothing while it looks like one that does; a pair already on the register is answered before that is asked.
+    /// stops nothing while it looks like one that does; a pair already on the register is answered before that is asked. A
+    /// value the channel's rule refuses is refused, but for one a contact holds as it stands
+    /// (<see cref="HeldAsItStandsAsync"/>).
     /// </summary>
     public async Task<SuppressionDto> AddAsync(SuppressionAddRequest request, CancellationToken cancellationToken)
     {
@@ -47,7 +49,9 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
 
         var actor = Actors.Resolve(request.Actor);
         var errors = new ValidationErrors();
-        var (channel, value) = Normalize(request.Channel, request.Value, errors);
+        var named = ChannelRules.NormalizeChannelName(request.Channel, out _);
+        var held = named is null ? null : await HeldAsItStandsAsync(named, request.Value, cancellationToken).ConfigureAwait(false);
+        var (channel, value) = held is not null ? (named, held) : Normalize(request.Channel, request.Value, errors);
         if (channel is not null && value is not null
             && await FindAsync(channel, value, cancellationToken).ConfigureAwait(false) is { } existing)
         {
@@ -75,10 +79,10 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
             // the context, which a request scope may ask again, saves nothing of this add later.
             db.Entry(suppression).State = EntityState.Detached;
             db.Entry(line).State = EntityState.Detached;
-            var held = await FindAsync(channel!, value!, cancellationToken).ConfigureAwait(false);
+            var first = await FindAsync(channel!, value!, cancellationToken).ConfigureAwait(false);
             // A pair lifted again between the refusal and this read leaves nothing to answer: a lost race, a 409 as for any
             // other, not a failure of the runtime.
-            return held is null ? throw DomainErrors.ConcurrentUpdate() : ToDto(held);
+            return first is null ? throw DomainErrors.ConcurrentUpdate() : ToDto(first);
         }
 
         return ToDto(suppression);
@@ -210,7 +214,8 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
             {
                 value = await LeftAsItStoodAsync(channel, request.Value, cancellationToken).ConfigureAwait(false) is { } left
                     ? left.Value
-                    : ChannelValidation.Value(channel, request.Value, "value", errors);
+                    : await HeldAsItStandsAsync(channel, request.Value, cancellationToken).ConfigureAwait(false)
+                        ?? ChannelValidation.Value(channel, request.Value, "value", errors);
             }
         }
 
@@ -275,6 +280,25 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// </summary>
     private async Task<Suppression?> LeftAsItStoodAsync(string channel, string? raw, CancellationToken cancellationToken) =>
         string.IsNullOrWhiteSpace(raw) ? null : await FindAsync(channel, raw.Trim(), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// The value to ask the register about, and to put on it, for a text the channel's rule refuses while a contact, archived
+    /// or not, holds exactly that text: stored before the rule refused it, it is still the address the claim hands on, so it
+    /// is one a person can stop, and see on the register, by that text. It is the value a stop of the runtime's own takes, the
+    /// text as it stands. Null where the rule takes the text, and where no contact holds it: such an entry would stop nobody.
+    /// </summary>
+    private async Task<string?> HeldAsItStandsAsync(string channel, string? raw, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || ChannelRules.NormalizeValue(channel, raw, out _) is not null)
+        {
+            return null;
+        }
+
+        var text = raw.Trim();
+        return await db.ContactChannels.AnyAsync(held => held.Channel == channel && held.Value == text, cancellationToken).ConfigureAwait(false)
+            ? KeyOf(channel, text)
+            : null;
+    }
 
     /// <summary>
     /// The earliest entry left beside this one whose address reads the same: made before the characters nobody sees were

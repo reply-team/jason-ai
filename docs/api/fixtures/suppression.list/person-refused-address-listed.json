@@ -1,0 +1,21 @@
+{
+  "operation": "suppression.list",
+  "case": "person-refused-address-listed",
+  "request": {
+    "channel": "email",
+    "value": "ingrid.\u200B.solberg@fjordline.example"
+  },
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "id": "sup_1",
+        "channel": "email",
+        "value": "ingrid.\u200B.solberg@fjordline.example",
+        "reason": null,
+        "created_at": "2026-10-16T09:00:00.000Z"
+      }
+    ],
+    "next_cursor": null
+  }
+}

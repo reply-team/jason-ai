@@ -357,6 +357,64 @@ public class SuppressionServiceTests
     }
 
     /// <summary>
+    /// An address stored before that the rule refuses now stands as it stood, and is still handed to a provider: so a person
+    /// can ask the register about exactly that text and put it there by hand, for an archived contact too, and the claim's
+    /// question answers yes from then on. Added again it is the entry already there, and it is lifted by the text.
+    /// </summary>
+    [Theory]
+    [InlineData(StoredBefore.Mark + "@example.com", false)]
+    [InlineData("b." + StoredBefore.Mark + ".c@example.com", false)]
+    [InlineData("e" + StoredBefore.Mark + "\u0301@example.com", false)]
+    [InlineData("j\u030C@example.com", false)]
+    [InlineData(StoredBefore.Mark + "@example.com", true)]
+    [Critical(Family.S1, "a stored address the rule refuses can be stopped by hand")]
+    public async Task An_address_a_contact_holds_that_the_rule_refuses_is_put_on_the_register_by_that_text(string held, bool archived)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        await StoreAsync(db, "email", held, archived);
+        Assert.Null(ChannelRules.NormalizeValue("email", held, out _));
+        var service = NewService(db, new FixedClock(Noon));
+
+        Assert.Empty((await service.ListAsync(new SuppressionListRequest("email", held, null, null), TestContext.Current.CancellationToken)).Items);
+        var added = await service.AddAsync(new SuppressionAddRequest("Email", $" {held} ", null, "said stop"), TestContext.Current.CancellationToken);
+        var again = await service.AddAsync(new SuppressionAddRequest("email", held, null, "said stop again"), TestContext.Current.CancellationToken);
+
+        Assert.True(string.Equals(held, added.Value, StringComparison.Ordinal), "The entry does not stand under the text the contact holds.");
+        Assert.Equal(added.Id, again.Id);
+        Assert.True(await service.IsSuppressedAsync(db, "email", held, TestContext.Current.CancellationToken));
+        Assert.Equal(added.Id, Assert.Single((await service.ListAsync(new SuppressionListRequest("email", held, null, null), TestContext.Current.CancellationToken)).Items).Id);
+        Assert.Single(await db.Journal.Where(line => line.Kind == JournalKinds.SuppressionAdded).ToListAsync(TestContext.Current.CancellationToken));
+        Assert.True((await service.RemoveAsync(new SuppressionRemoveRequest("email", held, null, "asked again"), TestContext.Current.CancellationToken)).Removed);
+    }
+
+    /// <summary>
+    /// Anywhere else such a text is refused as it always was: where no contact holds it, where one holds another text that
+    /// reads the same, and where one holds it on another channel. An entry there would stop nobody and look like one that
+    /// does. A contact that holds an address the rule takes changes nothing about how that address is kept.
+    /// </summary>
+    [Theory]
+    [InlineData("email", "b@example.com", StoredBefore.Mark + "@example.com")]
+    [InlineData("email", StoredBefore.Mark + "@example.com", StoredBefore.Mark + StoredBefore.Mark + "@example.com")]
+    [InlineData("telegram", StoredBefore.Mark + "@example.com", StoredBefore.Mark + "@example.com")]
+    public async Task A_text_the_rule_refuses_that_no_contact_holds_on_that_channel_is_still_invalid(string channel, string held, string given)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        await StoreAsync(db, channel, held);
+        var service = NewService(db, new FixedClock(Noon));
+
+        var adding = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.AddAsync(new SuppressionAddRequest("email", given, null, null), TestContext.Current.CancellationToken));
+        var listing = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.ListAsync(new SuppressionListRequest("email", given, null, null), TestContext.Current.CancellationToken));
+
+        Assert.Equal(("value", "invalid"), (Assert.Single(adding.Details!).Field, Assert.Single(adding.Details!).Code));
+        Assert.Equal(("value", "invalid"), (Assert.Single(listing.Details!).Field, Assert.Single(listing.Details!).Code));
+        Assert.Empty(await db.Suppressions.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
     /// Entries that read the same on the list, all but one left with their marks by the start that found the key held. The
     /// one holding the key is lifted alone: the earliest of the others takes the key in the same save, with its own
     /// identifier, reason and moment, so nobody the list still names is written to. An entry of another address is not

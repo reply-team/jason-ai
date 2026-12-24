@@ -362,12 +362,14 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   two addresses. An address a version up to 0.53.0 stored with such characters is brought to this form when the runtime
   starts, on the do-not-contact list and at the contacts together, before anything is answered or claimed. Nothing is
   merged or deleted: a contact stored with them and one stored without them hold one address from then on, and
-  `contact.list` with `channel` and `value` answers both. Archive one of the two, and keep the one already linked to a
-  provider's record (its `external_ids`) where only one is. Once both are linked to one record, a reply from that person
-  is given to one of them alone, the one that is not archived, else the one made first, and only that one's line pauses
-  ([docs/events.md](events.md) §3, "Whom an identifier names"). A contact that held an address in both forms keeps both,
-  the one without them the primary where either was, and its channels sent back as read are refused as `duplicate` until
-  one is taken off. A text that is no address once they are gone stands as it stood.
+  `contact.list` with `channel` and `value` answers both. Where each is linked to a provider's record of its own (its
+  `external_ids`), leave both: a reply to either is matched. Otherwise archive one, and keep the linked one where only
+  one is. Once both are linked to one record, a reply from that person is given to one of them alone, the one that is
+  not archived, else the one made first, and only that one's line pauses ([docs/events.md](events.md) §3, "Whom an
+  identifier names"). An import matched by email refuses a row for such an address as `ambiguous_match` while neither is
+  archived. A contact that held an address in both forms keeps both, the one without them the primary where either was,
+  and its channels sent back as read are refused as `duplicate` until one is taken off; so is a new contact or an
+  imported row that gives one address in both forms. A text that is no address once they are gone stands as it stood.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -855,7 +857,9 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
   entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
   own, the contact comes first. An email address is one entry whatever its case and whatever invisible characters were
-  pasted along with it (`contact.create` above). The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  pasted along with it (`contact.create` above). A value the channel's rule refuses is refused here too, but for one a
+  contact here still holds as exactly that text, stored before the rule refused it: it is taken as it stands, and
+  `suppression.list` answers for it. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by

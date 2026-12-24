@@ -576,6 +576,25 @@ describe('Do not contact', () => {
         expect(await within(row(email)).findByRole('button', { name: 'Do not contact' })).toBeTruthy();
         expect(row(email).textContent).not.toContain('Jason will not contact');
     });
+
+    it('offers it for an address stored before that the runtime takes from nobody new, and puts that text there', async () => {
+        const stored = fixtures['contact.get/person-refused-address'].response.channels[0]!.value;
+        const api = people()
+            .answer('contact.get', 'contact.get/person-refused-address')
+            .answer(
+                'suppression.list',
+                'suppression.list/person-refused-address-clear',
+                'suppression.list/person-linkedin-clear',
+            )
+            .answer('suppression.add', 'suppression.add/person-refused-address');
+        open(api, ingrid.id, 'details');
+        await shown();
+        fireEvent.click(await waitFor(() => within(row(stored)).getByRole('button', { name: 'Do not contact' })));
+        fireEvent.click(within(row(stored)).getByRole('button', { name: 'Do not contact this address' }));
+
+        await waitFor(() => expect(row(stored).textContent).toContain('Jason will not contact this address'));
+        expect(asked(api, 'suppression.add')).toEqual([recorded('suppression.add/person-refused-address')]);
+    });
 });
 
 describe('Exclude', () => {
@@ -965,6 +984,28 @@ describe('Do not contact, for the whole person', () => {
         expect(asked(api, 'suppression.add')).toEqual([recorded('suppression.add/person-linkedin')]);
         await waitFor(() => expect(toggle().checked).toBe(true));
         expect(whole().textContent).not.toContain('On for');
+    });
+
+    it('stands for a person one of whose addresses the runtime takes from nobody new, and puts that one there too', async () => {
+        const api = people()
+            .answer('contact.get', 'contact.get/person-refused-address')
+            .answer(
+                'suppression.list',
+                'suppression.list/person-refused-address-clear',
+                'suppression.list/person-refused-address-listed',
+                'suppression.list/person-linkedin-clear',
+                'suppression.list/person-linkedin-listed',
+            )
+            .answer('suppression.add', 'suppression.add/person-refused-address', 'suppression.add/person-linkedin');
+        open(api, ingrid.id, 'details');
+        await waitFor(() => expect(toggle().checked).toBe(false));
+        fireEvent.click(toggle());
+
+        await waitFor(() => expect(toggle().checked).toBe(true));
+        expect(asked(api, 'suppression.add')).toEqual([
+            recorded('suppression.add/person-refused-address'),
+            recorded('suppression.add/person-linkedin'),
+        ]);
     });
 
     it('turned off, asks one reason and takes each address on the register off with it', async () => {
