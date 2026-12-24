@@ -794,6 +794,60 @@ public class ContactsOfOnePersonTests
     }
 
     /// <summary>
+    /// The thread is no reason to name a contact who is archived, nor one whose campaign is paused since and reads no reply:
+    /// the next message in it names the other, and the campaign that alone wrote to them hears it.
+    /// </summary>
+    [Theory]
+    [InlineData("the contact archived")]
+    [InlineData("the campaign paused")]
+    public async Task A_thread_that_is_one_campaign_s_own_goes_to_the_other_once(string since)
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var (own, elsewhere) = (await store.CampaignAsync(), await store.CampaignAsync());
+        await store.MemberAsync(first, own);
+        await store.SentAsync(first, own);
+        await store.MemberAsync(second, elsewhere);
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null, at: Noon.AddHours(-6))));
+        await store.SentAsync(second, elsewhere, at: Noon.AddHours(-4));
+        await using (var db = harness.Open())
+        {
+            _ = since == "the contact archived"
+                ? await db.Contacts.Where(contact => contact.Id == first.Id).ExecuteUpdateAsync(set => set.SetProperty(contact => contact.ArchivedAt, Noon.AddHours(-4)), Ct)
+                : await db.Campaigns.Where(campaign => campaign.Id == own.Id).ExecuteUpdateAsync(set => set.SetProperty(campaign => campaign.Status, CampaignStatus.Paused), Ct);
+        }
+
+        await store.StoreAsync(source, "c-1", Page("c-2", Moved(campaign: null)));
+
+        Assert.Equal(
+            [(own.Id, first.PublicId, true), (elsewhere.Id, second.PublicId, true)],
+            (await store.AllLinesAsync()).OrderBy(line => line.Id).Select(line => (line.CampaignId!.Value, (string?)line.New!["contact_id"], (bool?)line.New!["campaign_own"] ?? false)));
+    }
+
+    /// <summary>
+    /// Nor is it for a message from before the campaign went live, which the campaign is told nothing of: one read later, in a
+    /// thread the campaign has come to hold since, names the other, and is heard where they were written to by then.
+    /// </summary>
+    [Fact]
+    public async Task A_message_from_before_the_thread_s_campaign_went_live_goes_where_it_is_heard()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var (own, elsewhere) = (await store.CampaignAsync(eventsFrom: Noon.AddHours(-5)), await store.CampaignAsync());
+        await store.MemberAsync(first, own);
+        await store.SentAsync(first, own, at: Noon.AddMinutes(-270));
+        await store.MemberAsync(second, elsewhere);
+        await store.SentAsync(second, elsewhere);
+        await store.StoreAsync(source, null, Page("c-1", Moved(campaign: null, at: Noon.AddHours(-4))));
+
+        await store.StoreAsync(source, "c-1", Page("c-2", Moved(campaign: null, at: Noon.AddHours(-6))));
+
+        Assert.Equal(
+            [(own.Id, first.PublicId, true), (elsewhere.Id, second.PublicId, true)],
+            (await store.AllLinesAsync()).OrderBy(line => line.Id).Select(line => (line.CampaignId!.Value, (string?)line.New!["contact_id"], (bool?)line.New!["campaign_own"] ?? false)));
+    }
+
+    /// <summary>
     /// A person written to as two contacts, one of them stored before the update with a character nobody sees, asks to be left
     /// alone. The reply is heard, by one responder; the stop it records for the contact its brief names is the address on the
     /// register; and the next letter to either is refused: to the other in the campaign that wrote to them, whose line no
