@@ -53,11 +53,11 @@ public enum MaskKind
 /// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark, and a name or a directory of the
 /// machine that an address holds or crosses goes into that mark whole, as it goes into a secret's: a name's mark inside an
 /// address would cut it and the rest of the address would be sent, and an address's mark that stopped inside a name
-/// would send the rest of the name. A contact's other way to be reached, a handle or a site, that holds or crosses a name
-/// or a directory of the machine goes the same way, whole by the contact's mark. The machine's names then, so a home
-/// directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address; then
-/// contacts' numbers by their digits, other numbers by shape, and last the contacts' names and companies and any other
-/// way to reach them. What one step wrote is never read by the next: a mark is not text.
+/// would send the rest of the name. A contact's name, company or other way to be reached that holds or crosses a name or
+/// a directory of the machine goes the same way, whole by the contact's or the company's mark. The machine's names then,
+/// so a home directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address;
+/// then contacts' numbers by their digits, other numbers by shape, and last the contacts' names and companies and any
+/// other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
 /// <para>
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
@@ -287,7 +287,7 @@ public sealed partial class FeedbackMasking
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
         pieces.Replace(piece => OverMachineNames(piece, ContactShapes.Emails(piece).Select(span => (span.Start, span.End, EmailMark(piece[span.Start..span.End])))));
         pieces.Replace(piece => OverMachineNames(piece, LinkedIns(piece)));
-        pieces.Replace(ChannelsOverMachineNames);
+        pieces.Replace(ContactsOverMachineNames);
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(ContactPhones);
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
@@ -374,11 +374,12 @@ public sealed partial class FeedbackMasking
     }
 
     /// <summary>
-    /// A contact's other ways to be reached — a handle, a site — that a name or a directory of the machine lies in or
-    /// crosses the edge of, each grown over it as an address is. Those the machine's names hold whole, and those no name
-    /// overlaps, are left to the steps that took them before: the machine's names, and the contacts' terms last.
+    /// A contact's name, company or other way to be reached, as the contacts' terms find it, that a name or a directory
+    /// of the machine lies in or crosses the edge of, each grown over it as an address is. Those the machine's names hold
+    /// whole, and those no name overlaps, are left to the steps that took them before: the machine's names, and the
+    /// contacts' terms last.
     /// </summary>
-    private IEnumerable<(int, int, Mark)> ChannelsOverMachineNames(string piece)
+    private IEnumerable<(int, int, Mark)> ContactsOverMachineNames(string piece)
     {
         if (_terms.IsEmpty)
         {
@@ -392,7 +393,6 @@ public sealed partial class FeedbackMasking
         }
 
         return OverMachineNames(piece, _terms.Find(piece)
-            .Where(found => found.Value is { Kind: MaskKind.Contact, Channel: not null })
             .Select(found => (Start: found.Start, End: found.Start + found.Length, Mark: found.Value))
             .Where(span => names.Any(name => name.Start < span.End && name.End > span.Start)
                 && !names.Any(name => name.Start <= span.Start && name.End >= span.End)));

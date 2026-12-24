@@ -822,8 +822,8 @@ public sealed class FeedbackMaskingTests
     /// <summary>
     /// Catches the account's or the machine's name passing as a word, words that only begin like them being eaten, an
     /// address that holds the account's, the machine's or the domain's name cut by that name's mark, the rest of it
-    /// sent, and such a name that crosses an address's edge sent in part beside the address's mark; a contact's handle
-    /// or site cut the same way, and the machine's mark lost where it holds the contact's value whole.
+    /// sent, and such a name that crosses an address's edge sent in part beside the address's mark; a contact's name,
+    /// company, handle or site cut the same way, and the machine's mark lost where it holds that value whole.
     /// </summary>
     [Fact]
     public void The_account_s_and_the_machine_s_names_are_found_as_whole_words_in_any_case()
@@ -920,11 +920,32 @@ public sealed class FeedbackMaskingTests
         var deskSite = new FeedbackMasking(Linux with { Machine = "example-desk" }, [new MaskedContact("Juno", "Dale", null, [new("website", "bob.example")])]);
         Assert.Equal("see [Contact-1 website]", MaskedAndClean(deskSite, "see bob.example-desk"));
 
+        // A contact's name or company goes the same way, whole by its own mark, in any spelling the contact list finds.
+        MachineNames Account(string user) => new($"/home/{user}", $"/home/{user}/.jason", null, null, user, "desk", null);
+        var acme = new FeedbackMasking(Account("acme"), [Person("Juno", "Dale", "Acme Robotics")]);
+        Assert.Equal("Company-1 wrote", MaskedAndClean(acme, "acme robotics wrote"));
+        Assert.Equal("Company-1 wrote", MaskedAndClean(acme, "ACME ROBOTICS wrote"));
+        var ada = new FeedbackMasking(Account("ada"), [Person("Ada-Marie", "Quist")]);
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(ada, "Ada-Marie Quist wrote"));
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(ada, "ada-marie wrote"));
+        var quist = new FeedbackMasking(Account("quist"), [Person("Ines", "Quist-Okafor")]);
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(quist, "Ines Quist-Okafor wrote"));
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(quist, "quist-okafor wrote"));
+        var pharma = new FeedbackMasking(new MachineNames("/home/juno", "/home/juno/.jason", null, null, "juno", "desk", "CONTOSO"), [Person("Ines", "Okafor", "Contoso Pharma")]);
+        Assert.Equal("Company-1 said", MaskedAndClean(pharma, "contoso pharma said"));
+
         // Where the machine's name or directory holds the contact's value whole, the machine's mark stays.
         var same = new FeedbackMasking(new MachineNames("/home/samdoe", "/home/samdoe/.jason", null, null, "samdoe", "desk", null), [new MaskedContact("Juno", "Dale", null, [new("twitter", "samdoe")])]);
         Assert.Equal("ping <user> at ~/x", MaskedAndClean(same, "ping samdoe at /home/samdoe/x"));
         var studio = new FeedbackMasking(Linux with { DataDirectory = "/srv/acme-studio" }, [new MaskedContact("Juno", "Dale", null, [new("website", "acme-studio")])]);
         Assert.Equal("db at <data>/runtime.db", MaskedAndClean(studio, "db at /srv/acme-studio/runtime.db"));
+        Assert.Equal("<user> wrote", MaskedAndClean(new FeedbackMasking(Account("sam"), [Person("Sam", "Okafor")]), "Sam wrote"));
+        var adaQuist = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), [Person("Ada", "Quist")]);
+        Assert.Equal(@"~\notes, <user> wrote", MaskedAndClean(adaQuist, @"C:\Users\Ada Quist\notes, Ada Quist wrote"));
+
+        // A path whose last part begins a contact's name that goes on after a space or a line break is taken into the
+        // contact's mark, as a home that holds an address is taken into the address's: nothing of either is sent.
+        Assert.Equal("cd Contact-1 said hi; Contact-1", MaskedAndClean(new FeedbackMasking(Linux, [Person("Rilo", "Vantreese")]), "cd /home/rilo\nVantreese said hi; /home/rilo Vantreese"));
     }
 
     /// <summary>
@@ -972,6 +993,6 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(once, Mask(desk, once));
         Assert.Equal("/home/rilo rilo", Mask(new FeedbackMasking(Nobody, []), "/home/rilo rilo"));
 
-        Assert.Equal("~/notes and <user> Contact-1", Mask(new FeedbackMasking(Linux, [Person("Rilo", "Vantreese")]), "/home/rilo/notes and Rilo Vantreese"));
+        Assert.Equal("~/notes and Contact-1", Mask(new FeedbackMasking(Linux, [Person("Rilo", "Vantreese")]), "/home/rilo/notes and Rilo Vantreese"));
     }
 }
