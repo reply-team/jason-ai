@@ -140,9 +140,9 @@ answer to its own letter. Where neither had one active campaign that wrote to th
 the manager of each campaign that holds the one named, unless the thread is already that campaign's own. Archive the one
 named, or take it out of its campaigns, and the next reply is the other's, if a campaign holds them.
 
-Two limits are known. A thread that is already one campaign's own with one of the two can go to another campaign's
-responder, about the other contact, once a second campaign has written to the first and another has written to the second.
-And on LinkedIn a reply of a person who is two contacts linked to one record, a request to stop included, reaches neither.
+Known limits: a thread that is already one campaign's own with one of the two can go to another campaign's responder,
+about the other contact, once a second campaign has written to the first and another has written to the second. And on
+LinkedIn a reply of a person who is two contacts linked to one record, a request to stop included, reaches neither.
 
 A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
 later email to the other contact too, one a person already approved included. A letter the provider already holds for the
