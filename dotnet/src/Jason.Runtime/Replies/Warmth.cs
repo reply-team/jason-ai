@@ -70,10 +70,11 @@ public enum WarmthState
 /// only verdicts that would judge a line say no
 /// nature, the contact awaits the nature rather than a judgement. A waiting reply outranks warmth: a warm contact's new
 /// reply may be a request to stop, so it is judged before anything else is sent. A provider event's <c>reply_detected</c>
-/// line is not a reply that waits. A line that names nobody makes wait only a contact a standing verdict names on its thread,
-/// and only a responder that names that contact judges it: the responder created for the unnamed line is about nobody and
-/// clears nothing, so the contact waits for a verdict about a message at or after the move, or for a later responder that
-/// names them.
+/// line is not a reply that waits. A line that names nobody makes wait only a contact a standing verdict names on its
+/// thread, and a line that names another contact makes that contact wait too: two contacts may be one person, and the line
+/// names one of them (<see cref="ContactPinRule"/>); it is not asked whether these two are. Only a responder that names the
+/// contact judges such a line for them: the one created for it is about nobody, or about the other, and clears nothing here,
+/// so the contact waits for a verdict about a message at or after the move, or for a later responder that names them.
 /// </para>
 /// <para>
 /// Every read is written SQL that names its index, and a test pins each plan and the columns each search is bounded by,
@@ -120,8 +121,8 @@ public static class Warmth
     /// that judges it at all, 1 when every such line is judged only by verdicts that say no nature, 0 when none waits.
     /// </summary>
     /// <remarks>
-    /// The lines that name nobody are reached from the contact's own standing verdicts, through the thread each names,
-    /// never from the campaign's unnamed lines: inbound sync writes one for every thread of the account that moved, so a
+    /// The lines that do not name the contact are reached from the contact's own standing verdicts, through the thread each
+    /// names, never from the campaign's lines: inbound sync writes one for every thread of the account that moved, so a
     /// campaign may hold thousands, and only those on a thread the contact's verdicts name are read.
     /// </remarks>
     internal static IQueryable<int> Awaiting(JasonDbContext db, int campaignId, int contactId) =>
@@ -143,7 +144,7 @@ public static class Warmth
                   AND u.campaign_id = n.campaign_id AND u.kind = 'inbound_reply_observed'
                   AND json_extract(u.new_json, '$.thread') = json_extract(n.new_json, '$.thread')
                   AND json_extract(u.new_json, '$.plugin') = json_extract(n.new_json, '$.plugin')
-                  AND u.contact_id IS NULL AND json_extract(u.new_json, '$.contact_id') IS NULL
+                  AND u.contact_id IS NOT {0}
                   AND {{Own("u")}}
                   AND NOT {{Judged("u", "IS NOT NULL", "{0}")}})
             """,

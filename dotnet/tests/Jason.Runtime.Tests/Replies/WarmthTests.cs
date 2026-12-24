@@ -903,6 +903,50 @@ public class WarmthTests
         Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
     }
 
+    /// <summary>
+    /// An own line that names another contact, on a thread where a standing verdict names this one, makes this one wait as
+    /// well as the one it names: two contacts may be one person, and nothing here asks whether these two are.
+    /// </summary>
+    [Fact]
+    public async Task An_own_line_naming_another_contact_on_a_thread_a_verdict_names_the_contact_on_makes_both_wait()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.AwaitingJudgement, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>The wait ends for both with one verdict about that message, though it names the other alone.</summary>
+    [Fact]
+    public async Task A_verdict_about_a_line_that_names_another_contact_ends_the_wait_it_made()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var (seed, other) = await AnsweredThenAnotherNamedAsync(db);
+        var waiting = await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct);
+
+        await VerdictAsync(db, seed.Campaign, other, "thr-1", "msg-2", "2026-09-14T12:05:00.000Z", ReplyNature.Automatic);
+
+        Assert.Equal(WarmthState.AwaitingJudgement, waiting);
+        Assert.Equal(WarmthState.Warm, await Warmth.OfAsync(db, seed.Campaign.Id, seed.Contact.Id, Ct));
+        Assert.Equal(WarmthState.Cold, await Warmth.OfAsync(db, seed.Campaign.Id, other.Id, Ct));
+    }
+
+    /// <summary>The contact answered on a thread and was judged a person; then the thread moved again, and the line names another contact.</summary>
+    private static async Task<(ReplyLines.Seed Seed, Contact Other)> AnsweredThenAnotherNamedAsync(JasonDbContext db)
+    {
+        var seed = await SeedAsync(db);
+        var other = new Contact { PublicId = "cnt_01K52JR0000000000000000009", FirstName = "Ines", LastName = "Example", CreatedAt = Noon, UpdatedAt = Noon };
+        db.Contacts.Add(other);
+        await db.SaveChangesAsync(Ct);
+        await ObservedAsync(db, seed.Campaign, seed.Contact, "thr-1", "2026-09-14T11:30:00.000Z");
+        await VerdictAsync(db, seed.Campaign, seed.Contact, "thr-1", "msg-1", "2026-09-14T11:30:00.000Z", ReplyNature.Person);
+        await ObservedAsync(db, seed.Campaign, other, "thr-1", "2026-09-14T12:05:00.000Z");
+        return (seed, other);
+    }
+
     [Fact]
     public async Task An_unnamed_own_line_on_another_thread_does_not_touch_a_warm_contact()
     {

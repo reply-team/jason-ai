@@ -771,10 +771,11 @@ person through that plugin before the reply ([events](events.md) §4).
   reply of it at once. In practice this heals at the thread's next move.
 - A responder or a read whose context anyone but the runtime changed judges nothing, since `workitem.update` may rewrite
   any key of an open item's context.
-- A move on a thread that names no contact makes wait only a contact a standing verdict names on that thread, and only a
-  responder that names that contact judges it: the responder made for the unnamed move is about nobody and clears
-  nothing, so the contact waits for a verdict about a message at or after the move, or for a later responder that names
-  them.
+- A move on a thread makes wait, beside the contact it names, every contact a standing verdict names on that thread:
+  where it names nobody, and where it names another contact, whether the two are one person ([events](events.md) §3) or
+  not. Only a responder that names the contact judges the move for them: the one made for it is about nobody, or about
+  the other, and clears nothing, so the contact waits for a verdict about a message at or after the move, or for a later
+  responder that names them.
 - A contact whose last reply was judged by a verdict recorded before 0.42.0 waits for its nature, since such a verdict
   states none, until a verdict with a nature is recorded on that thread.
 - A send of the campaign's own into a thread that has a reply moves the thread, so the contact waits until the
@@ -788,7 +789,8 @@ person through that plugin before the reply ([events](events.md) §4).
 still go:
 
 - A reply the provider could not tie to one of the campaign's contacts, on a thread no verdict that stands names
-  anybody on: until a verdict names the person, nothing holds a first message to them.
+  anybody on: until a verdict names the person, nothing holds a first message to them. Where two contacts are one
+  person, the same goes for the one a reply does not name.
 - A reply the campaign heard of only through the contact's pin and whose line does not say `campaign_own`, because when
   it was written the thread was not already the campaign's own, and either another campaign the reply was found in held
   it, or the reply named a provider campaign, or this campaign was not the only one, of those not archived, that had

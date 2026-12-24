@@ -1,11 +1,13 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
 using Jason.Contracts.Ids;
+using Jason.Runtime.Approvals;
 using Jason.Runtime.Dispatch;
 using Jason.Runtime.Execution;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Replies;
+using Jason.Runtime.Tests.Approvals;
 using Jason.Runtime.Tests.Dispatch;
 using Jason.Runtime.Tests.Persistence;
 using Jason.Runtime.Tests.Plugins;
@@ -332,6 +334,58 @@ public class ContactsOfOnePersonTests
             var refused = await harness.ReadItemAsync(letter, Ct);
             Assert.Equal((WorkItemStatus.Failed, AttemptErrors.Suppressed), (refused.Status, Assert.Single(refused.Attempts).Error?.Code));
         }
+    }
+
+    /// <summary>
+    /// The campaign sends on its own to people who answered, and the other contact did: they were linked first, wrote, and
+    /// were judged a person. Now both are linked and the person writes again. The line names the one the rule chooses; a
+    /// letter to the other still waits for a person, since nobody has judged what was written last.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S2, "the automatic mode: a reply nobody judged holds every contact of the person")]
+    public async Task An_automatic_letter_to_the_other_waits_while_nobody_has_judged_the_reply()
+    {
+        using var harness = new DispatchHarness(Noon);
+        var (store, source, first, second) = await PairAsync(harness);
+        var campaign = await store.CampaignAsync(pins: (Reader, "p_1"));
+        await store.MemberAsync(second, campaign);
+        await using (var db = harness.Open())
+        {
+            await db.ExternalIds.Where(pin => pin.ContactId == first.Id).ExecuteDeleteAsync(Ct);
+        }
+
+        await store.StoreAsync(source, null, Page("c-1", Moved(at: Noon.AddHours(-3))));
+        string letter;
+        await using (var db = harness.Open())
+        {
+            await new ReplyService(db, new JournalWriter(harness.Clock)).RecordAsync(
+                ReplyLines.Request(campaign, second, "t_501", "m-1", Stamp(Noon.AddHours(-3)), ReplyNature.Person) with { PluginId = Reader },
+                Ct);
+            Pin(db, await db.Contacts.SingleAsync(contact => contact.Id == first.Id, Ct));
+            letter = Letter(db, campaign, second);
+            db.Preferences.Add(new Preference
+            {
+                Key = "send_mode.warm",
+                Value = new JsonObject { ["mode"] = "automatic" },
+                ValueHash = "sha256:" + new string('a', 64),
+                UpdatedByType = ActorType.Human,
+                UpdatedById = "ines",
+                CreatedAt = Noon,
+                UpdatedAt = Noon,
+            });
+            await db.SaveChangesAsync(Ct);
+            var item = await db.WorkItems.Include(row => row.Campaign).SingleAsync(row => row.PublicId == letter, Ct);
+            await new ReviewService(db, new JournalWriter(harness.Clock), TheClaimReadsEveryReview.Instance).ReviewAsync(
+                new WorkItemReviewRequest(letter, ReviewSubject.Hash(item), ReviewResult.Passed, null, null, new ActorRef(ActorType.Human, "ada")), Ct);
+        }
+
+        await store.StoreAsync(source, "c-1", Page("c-2", Moved(at: Noon.AddHours(-1))));
+        Assert.Equal([second.PublicId, first.PublicId], (await store.LinesAsync(campaign, JournalKinds.InboundReplyObserved)).Select(line => (string?)line.New!["contact_id"]));
+
+        Assert.Empty(await harness.ClaimAsync(Ct));
+
+        await using var check = harness.Open();
+        Assert.Equal((ApprovalStatus.Pending, "awaiting_judgement"), await check.Approvals.Select(approval => ValueTuple.Create(approval.Status, approval.Reason)).SingleAsync(Ct));
     }
 
     /// <summary>The case's contacts, made in their order and pinned with the identifier in that order or the other way round; the one it is to name.</summary>
