@@ -50,10 +50,12 @@ public sealed record MachineNames(
 /// taken, so a data directory inside home reads as its own mark, and home's default one, <c>~/.jason</c>, as <c>~</c> and
 /// a path. The executable's directory inside home reads as a path in home. A directory is also found as an address writes
 /// it, each part percent-encoded, the drive's colon as it is or encoded, and its escapes in either case:
-/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and the account's name percent-encoded is
-/// a name of its own, <c>?user=Ada%20Quist</c>. Paths and names are compared composed, as the text is. A name is found as
-/// a whole token in any case; one under three characters, or one that is a word Jason's own output needs, is found only
-/// inside a path, so an account called <c>jason</c> does not erase every command.
+/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and as JSON writes it, in the spellings a
+/// contact's name is found in (<see cref="FeedbackMasking.JsonWriters"/>), <c>C:\\Users\\Zo\u00EB</c>. The account's
+/// name percent-encoded or as JSON writes it is a name of its own, <c>?user=Ada%20Quist</c>, <c>"user":"Zo\u00EB"</c>.
+/// Paths and names are compared composed, as the text is. A name is found as a whole token in any case; one under three
+/// characters, or one that is a word Jason's own output needs, is found only inside a path, so an account called
+/// <c>jason</c> does not erase every command.
 /// </summary>
 internal sealed class MachineNameFinder
 {
@@ -204,10 +206,12 @@ internal sealed class MachineNameFinder
         _paths.Add((parts, rooted, mark, false));
 
         // Encoded, a part compares in any case: an escape's hexadecimal digits are written either way. A directory the
-        // system named decomposed is encoded as it was given too, since an address of it keeps its bytes.
-        var spellings = new[] { parts, Parts(path) }
+        // system named decomposed is encoded as it was given too, since an address of it, and JSON of it, keep its bytes.
+        var forms = new[] { parts, Parts(path) };
+        var spellings = forms
             .Select(form => form.Select(Uri.EscapeDataString).ToArray())
-            .SelectMany(encoded => new[] { encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal)).ToArray(), encoded });
+            .SelectMany(encoded => new[] { encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal)).ToArray(), encoded })
+            .Concat(forms.SelectMany(form => FeedbackMasking.JsonWriters.Select(write => form.Select(write).ToArray())));
         foreach (var spelling in spellings.DistinctBy(spelling => string.Join('/', spelling)))
         {
             if (!spelling.SequenceEqual(parts, StringComparer.Ordinal))
@@ -224,7 +228,15 @@ internal sealed class MachineNameFinder
             return;
         }
 
-        _names.AddAnyCase(FeedbackMasking.Composed(name), mark);
+        var composed = FeedbackMasking.Composed(name);
+        _names.AddAnyCase(composed, mark);
+        foreach (var escaped in new[] { composed, name }.SelectMany(form => FeedbackMasking.JsonWriters.Select(write => write(form))).Distinct(StringComparer.Ordinal))
+        {
+            if (escaped != composed)
+            {
+                _names.AddAnyCase(escaped, mark);
+            }
+        }
     }
 
     private bool SamePath(string path, string? other) =>

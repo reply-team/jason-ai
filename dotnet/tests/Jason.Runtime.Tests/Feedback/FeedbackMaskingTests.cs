@@ -741,7 +741,10 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Company-1", Mask(quoted, "The \"Best\" Co"));
     }
 
-    /// <summary>Catches a path that names the person reaching the team, on any system, through JSON and percent-encoded in an address.</summary>
+    /// <summary>
+    /// Catches a path that names the person reaching the team, on any system, through JSON, escaped as JSON writes what is
+    /// outside ASCII, and percent-encoded in an address; and the account's name alone in those spellings.
+    /// </summary>
     [Fact]
     public void The_home_directory_reads_as_a_tilde_wherever_it_stands()
     {
@@ -767,6 +770,20 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("open file:~/notes.txt", MaskedAndClean(accented, "open file:///home/zo%c3%ab/notes.txt"));
         var decomposed = new FeedbackMasking(new MachineNames("/Users/zoe\u0308", "/Users/zoe\u0308/.jason", null, null, "zoe\u0308", "desk", null), []);
         Assert.Equal("wrote ~/notes.txt", MaskedAndClean(decomposed, "wrote /Users/zoe\u0308/notes.txt"));
+
+        // As Jason's JSON and its logs write a path and a name outside ASCII, or with a quote, an escape's digits in either
+        // case: a log line pasted from Windows reads as the same line with plain letters does.
+        var plain = new FeedbackMasking(new MachineNames(@"C:\Users\Zoe", @"C:\Users\Zoe\.jason", null, null, "Zoe", "desk", null), []);
+        var json = MaskedAndClean(plain, @"{""path"":""C:\\Users\\Zoe\\.jason\\logs"",""user"":""Zoe""}");
+        Assert.Equal(@"{""path"":""~\\.jason\\logs"",""user"":""<user>""}", json);
+        var escaped = new FeedbackMasking(new MachineNames(@"C:\Users\Zoë", @"C:\Users\Zoë\.jason", null, null, "Zoë", "desk", null), []);
+        foreach (var text in new[] { @"{""path"":""C:\\Users\\Zo\u00EB\\.jason\\logs"",""user"":""Zo\u00EB""}", @"{""path"":""C:\\Users\\Zo\u00eb\\.jason\\logs"",""user"":""Zo\u00eb""}" })
+        {
+            Assert.Equal(json, MaskedAndClean(escaped, text));
+        }
+
+        var quote = new FeedbackMasking(new MachineNames(@"C:\Users\o'brien", @"C:\Users\o'brien\.jason", null, null, "o'brien", "desk", null), []);
+        Assert.Equal(@"""~\\x"" by <user>", MaskedAndClean(quote, @"""C:\\Users\\o\u0027brien\\x"" by o\u0027brien"));
     }
 
     /// <summary>
@@ -848,7 +865,10 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("wrote [email]/notes.txt", MaskedAndClean(addressedHome, "wrote /home/john@contoso.example/notes.txt"));
     }
 
-    /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
+    /// <summary>
+    /// Catches a folder the person chose — the data directory, the harness root, the executable's — naming them, as it is
+    /// written and as JSON escapes it.
+    /// </summary>
     [Fact]
     public void A_directory_of_the_installation_reads_as_its_own_mark()
     {
@@ -858,6 +878,13 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("<harness_root>/campaigns/spring and ~/notes", Mask(new FeedbackMasking(Linux with { HarnessRoot = "/home/rilo/Jason" }, []), "/home/rilo/Jason/campaigns/spring and /home/rilo/notes"));
         Assert.Equal("<install_dir>/jason runs", Mask(new FeedbackMasking(Linux with { InstallDirectory = "/opt/rilo-tools/jason" }, []), "/opt/rilo-tools/jason/jason runs"));
         Assert.Equal("~/.local/share/jason/jason runs", Mask(new FeedbackMasking(Linux with { InstallDirectory = "/home/rilo/.local/share/jason" }, []), "/home/rilo/.local/share/jason/jason runs"));
+
+        // As JSON writes a folder outside ASCII, an escape's digits in either case.
+        var chosen = new FeedbackMasking(new MachineNames(@"C:\Users\Zoë", @"D:\Zoë data", @"C:\Users\Zoë\Jason", null, "Zoë", "desk", null), []);
+        foreach (var text in new[] { @"D:\\Zo\u00EB data\\runtime.db and C:\\Users\\Zo\u00EB\\Jason\\campaigns", @"D:\\Zo\u00eb data\\runtime.db and C:\\Users\\Zo\u00eb\\Jason\\campaigns" })
+        {
+            Assert.Equal(@"<data>\\runtime.db and <harness_root>\\campaigns", MaskedAndClean(chosen, text));
+        }
 
         // The account root: its name is inside the harness root's mark, which the check must not read again.
         var root = new FeedbackMasking(new MachineNames("/root", "/root/.jason", "/root/Jason", null, "root", "box", null), []);

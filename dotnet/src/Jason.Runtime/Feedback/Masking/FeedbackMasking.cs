@@ -131,6 +131,14 @@ public sealed partial class FeedbackMasking
 
     private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>
+    /// The ways JSON writes a text that reaches an item: as the runtime's output escapes it, everything outside ASCII and
+    /// the characters HTML minds, <c>'</c> and <c>+</c> among them; and with only what JSON requires and everything above
+    /// <c>~</c> escaped, as <c>jason logs</c> writes it. The two write an escape's digits in either case. A contact's names
+    /// and the machine's are found in each.
+    /// </summary>
+    internal static readonly Func<string, string>[] JsonWriters = [JsonEscapes.Encode, AsciiEscaped];
+
     private readonly MachineNameFinder _machine;
 
     /// <summary>The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand.</summary>
@@ -568,7 +576,7 @@ public sealed partial class FeedbackMasking
         var variants = asSpelled ? spellings : new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal);
         foreach (var variant in variants)
         {
-            foreach (var escaped in new[] { JsonEscapes.Encode(variant), AsciiEscaped(variant) }.Distinct(StringComparer.Ordinal))
+            foreach (var escaped in JsonWriters.Select(write => write(variant)).Distinct(StringComparer.Ordinal))
             {
                 if (escaped != variant)
                 {
