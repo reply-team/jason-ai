@@ -224,7 +224,7 @@ public partial class RoleSkillTests
             "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value \"marta@example.com\"", skill, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -314,7 +314,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "jason suppression add --channel email --value marta@example.com --reason \"replied asking to be taken off the list\"",
+            "jason suppression add --channel email --value \"marta@example.com\" --reason \"replied asking to be taken off the list\"",
             SkillPack.PrintedCommands(SkillPack.Find("responder").File));
         Assert.Contains(RegisterReach, skill, StringComparison.Ordinal);
         Assert.Contains(
@@ -339,7 +339,7 @@ public partial class RoleSkillTests
 
         Assert.Contains("**One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id: one whole line for each contact.", skill, StringComparison.Ordinal);
         Assert.Contains("This is the one case in which a reply gets more than one line of yours:", skill, StringComparison.Ordinal);
-        Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value \"marta@example.com\"", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -374,7 +374,7 @@ public partial class RoleSkillTests
         Assert.True(recorded >= 0 && shape > recorded && lookUp > shape, $"the first verdict ({recorded}), the shape ({shape}), then the look-up ({lookUp})");
 
         // The person's own words travel in the provider's half, and people write apostrophes.
-        Assert.Contains("Write an apostrophe in it as `\\u0027`: `\"statement\":\"please don\\u0027t write to me again\"`.", skill, StringComparison.Ordinal);
+        Assert.Contains("Write every apostrophe in it as `\\u0027`, a curly one as `\\u2019`: `\"statement\":\"please don\\u0027t write to me again\"`.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -416,7 +416,7 @@ public partial class RoleSkillTests
             "Look them up in Jason by the address the latest inbound message came `from`, never by the read's `contact`, which carries the provider's own identifier and a name: the name only says who wrote.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("jason contact list --query marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --query \"marta@example.com\"", skill, StringComparison.Ordinal);
         Assert.Contains(
             "A person found counts only when their value on the thread's channel equals that address exactly: `--query` matches any part of a name, a company, a title, a channel value or a custom field's value (never the provider's record), so a result can be somebody else, and a `from` that is a display name rather than an address matches nobody.",
             skill,

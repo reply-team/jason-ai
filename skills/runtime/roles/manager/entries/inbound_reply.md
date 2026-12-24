@@ -159,7 +159,7 @@ reply's verdict says which. Read the latest `reply_classified` line for the thre
   channel of theirs, which you name in your line.
 
 ```
-jason contact list --channel email --value marta@example.com
+jason contact list --channel email --value "marta@example.com"
 jason campaign finish-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "they replied (jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRD): the line ends and the conversation goes on"
 jason campaign continue-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "an out-of-office notice, back on 2026-09-25"
 jason workitem update wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRF --not-before 2026-09-25T09:00:00Z --reason "the person is away until 2026-09-25"

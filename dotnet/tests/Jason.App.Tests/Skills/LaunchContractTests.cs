@@ -226,7 +226,7 @@ public partial class LaunchContractTests
         var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
 
         Assert.Contains(
-            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an apostrophe is safe.",
+            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an apostrophe is safe;",
             contract,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -244,6 +244,47 @@ public partial class LaunchContractTests
         }
 
         Assert.Equal("don't", JsonNode.Parse("\"don\\u0027t\"")!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// What a person wrote is a stranger's text, and a command that begins with <c>jason</c> is one the host runs. In double
+    /// quotes a shell runs what stands in <c>$(…)</c> or between backticks, so nobody's words go there: they travel in JSON
+    /// inside single quotes, where every sign is text as long as each apostrophe is escaped. PowerShell reads a curly
+    /// apostrophe as a quote too. The printed commands keep the rule, since a role copies the shape it is shown.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a skill pack teaches what was not decided")]
+    public void No_role_is_taught_to_put_a_persons_words_where_a_shell_reads_them()
+    {
+        var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
+
+        Assert.Contains(
+            "- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote: those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\\u2019`, since one missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do not paste theirs;",
+            contract,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds any is not typed at all, and your answer says so.",
+            contract,
+            StringComparison.Ordinal);
+
+        var files = SkillPack.All().Where(skill => skill.IsRole).Select(skill => skill.File).Concat(SkillPack.AllEntries().Select(entry => entry.File)).ToList();
+        var texts = 0;
+        foreach (var file in files)
+        {
+            foreach (var line in SkillPack.PrintedCommands(file))
+            {
+                // The JSON in single quotes is text to every shell; what is left is what a shell reads.
+                foreach (Match text in DoubleQuoted().Matches(SingleQuotedJson().Replace(line, "''")))
+                {
+                    texts++;
+                    Assert.False(text.Value.AsSpan().ContainsAny('$', '`'), $"'{file}' prints a text in double quotes that a shell reads: {line}");
+                }
+
+                Assert.False(BareAddress().IsMatch(line), $"'{file}' prints an address outside double quotes: {line}");
+            }
+        }
+
+        Assert.True(texts > 40, $"Only {texts} texts in double quotes were read, so this guard holds little.");
     }
 
     /// <summary>
@@ -269,6 +310,15 @@ public partial class LaunchContractTests
     }
 
     private static string Flattened(string text) => Whitespace().Replace(text, " ");
+
+    [GeneratedRegex("'[{\\[][^']*'")]
+    private static partial Regex SingleQuotedJson();
+
+    [GeneratedRegex("\"[^\"]*\"")]
+    private static partial Regex DoubleQuoted();
+
+    [GeneratedRegex("--(?:value|query) [^\" ]*@")]
+    private static partial Regex BareAddress();
 
     [GeneratedRegex("--reason '[^']*'[a-z]")]
     private static partial Regex ReasonBrokenByAnApostrophe();

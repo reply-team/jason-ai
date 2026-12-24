@@ -78,10 +78,17 @@ refused**, so do not build one:
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
-- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
+- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as
   `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
   JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
-  apostrophe is safe.
+  apostrophe is safe;
+- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of
+  them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote:
+  those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\u2019`, since one
+  missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do
+  not paste theirs;
+- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds
+  any is not typed at all, and your answer says so.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an

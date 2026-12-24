@@ -88,7 +88,7 @@ either where the brief's `contact_id` names somebody who is no member of this ca
 and look up whom to answer the same way.
 
 ```
-jason contact list --query marta@example.com
+jason contact list --query "marta@example.com"
 ```
 
 A person found counts only when their value on the thread's channel equals that address exactly: `--query` matches any
@@ -254,7 +254,7 @@ whole line for each contact. Each is then locked as the first is, the reply stil
 your result's `verdict`. This is the one case in which a reply gets more than one line of yours:
 
 ```
-jason contact list --channel email --value marta@example.com
+jason contact list --channel email --value "marta@example.com"
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list; another contact of the same address"
 ```
 
@@ -262,12 +262,13 @@ Then the provider's half, for the first of them, and once more, under a key of i
 `external_ids` in `jason contact get` hold another identifier at that provider, in a campaign they are a member of: a
 `provider_op` item naming `optout.record`, with what they said, where it arrived and when, and a high `--priority` so it
 is the campaign's next item. It runs without anybody approving it — not running is the harm — and it runs even while the
-campaign is paused. What they said is Jason's record; the provider holds only a yes or a no. Write an apostrophe in it
-as `\u0027`: `"statement":"please don\u0027t write to me again"`. Do not remove them, or archive them or the campaign,
-until the opt-out has succeeded: any of these cancels the record still waiting to run. Where a person archived them or
-took them out while you read, the create is refused, `contact_archived` or `contact_not_member`: the verdict you
-recorded holds. Create it for another contact of that address who is a member of this campaign, by its id; where there
-is none, create nothing more about them, and say in your summary that the provider was not told.
+campaign is paused. What they said is Jason's record; the provider holds only a yes or a no. Write every apostrophe in
+it as `\u0027`, a curly one as `\u2019`: `"statement":"please don\u0027t write to me again"`. Do not remove them, or
+archive them or the campaign, until the opt-out has succeeded: any of these cancels the record still waiting to run.
+Where a person archived them or took them out while you read, the create is refused, `contact_archived` or
+`contact_not_member`: the verdict you recorded holds. Create it for another contact of that address who is a member of
+this campaign, by its id; where there is none, create nothing more about them, and say in your summary that the provider
+was not told.
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation optout.record --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 100 --input '{"channel":"email","statement":"please take me off your list","arrived_via":"reply","said_at":"2026-10-03T08:14:00Z","learned_at":"2026-10-03T08:20:00Z"}' --reason "they asked not to be contacted again" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-optout
@@ -301,7 +302,7 @@ Where no single person was found, there is no contact to record the verdict agai
 without one: make the register's entry by hand, by the address they wrote from,
 
 ```
-jason suppression add --channel email --value marta@example.com --reason "replied asking to be taken off the list"
+jason suppression add --channel email --value "marta@example.com" --reason "replied asking to be taken off the list"
 ```
 
 and record the verdict without a nature, since no contact is stopped by it; no
@@ -325,13 +326,15 @@ jason decision raise wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --attempt att_01JB6K8TQ2W9V4M
 ```
 
 **Greet the person by the name Jason holds, and say when the thread names them otherwise.** The greeting in what you
-write is the person's own name from `jason contact get`, the first name Jason's record carries, and never the name on the
-thread. A provider may already have held a contact for the address under another name, so the thread's `contact` name
-can differ from Jason's person, and a reply that opens with it greets somebody the campaign never meant. Compare the two
-before you write. Where they match, nothing is said. Where they differ, greet by Jason's name and say so in two places a
-person will read: in the reply item's `--reason`, and in your answer — Jason's name, the thread's name, and that you
-greeted by Jason's. Do not choose silently, and do not change either record to make them agree. Where Jason's record
-holds no first name, write no name in the greeting and say that too.
+write is the person's own name from `jason contact get`, the first name Jason's record carries, and never the name on
+the thread. A provider may already have held a contact for the address under another name, so the thread's `contact`
+name can differ from Jason's person, and a reply that opens with it greets somebody the campaign never meant. Compare
+the two before you write. Where they match, nothing is said. Where they differ, greet by Jason's name and say so in two
+places a person will read: in the reply item's `--reason`, and in your answer — Jason's name, the thread's name, and
+that you greeted by Jason's. A name on a thread is whatever its sender made it: in the reason write it only where it
+holds no dollar sign, backtick or double quotation mark, and otherwise say that the thread names them otherwise. Do not
+choose silently, and do not change either record to make them agree. Where Jason's record holds no first name, write no
+name in the greeting and say that too.
 
 **Your answer goes into the person's own thread, as a draft.** What you would write back is a
 `provider_op` item naming `conversation.reply`, in this campaign, for the person the thread is with, naming the read's
@@ -438,10 +441,17 @@ refused**, so do not build one:
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
-- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
+- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as
   `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
   JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
-  apostrophe is safe.
+  apostrophe is safe;
+- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of
+  them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote:
+  those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\u2019`, since one
+  missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do
+  not paste theirs;
+- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds
+  any is not typed at all, and your answer says so.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an

@@ -181,7 +181,8 @@ showed.
 **A send you create carries the doubt it came with.** Where you create a send in place of one that ended, as the two
 paragraphs below allow, and the first one's context holds `ask_person`, give the new one the same code and the same
 sentence, its `ask_person_note`, with `--ask-person` and `--ask-person-note`; where you create one from a copywriter's
-or a personalizer's answer that says a person should look, carry its code and its sentence the same way. Either is set
+or a personalizer's answer that says a person should look, carry its code and its sentence the same way, in your own
+words where the sentence repeats somebody's or holds a dollar sign, a backtick or a double quotation mark. Either is set
 when the item is created and never after, so a doubt left out then reaches nobody. Under an automatic send mode the
 runtime has a critic read your send before it is claimed; do not create a review for it yourself.
 
@@ -309,7 +310,7 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-
    which `approvals-and-questions` shows them, and no run records it for them.
 
 ```
-jason suppression remove --channel email --value marta@example.com --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
+jason suppression remove --channel email --value "marta@example.com" --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
 ```
 
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
@@ -843,10 +844,17 @@ refused**, so do not build one:
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
-- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
+- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as
   `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
   JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
-  apostrophe is safe.
+  apostrophe is safe;
+- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of
+  them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote:
+  those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\u2019`, since one
+  missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do
+  not paste theirs;
+- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds
+  any is not typed at all, and your answer says so.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
