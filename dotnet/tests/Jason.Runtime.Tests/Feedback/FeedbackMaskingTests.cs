@@ -108,10 +108,10 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
-    /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, in a number or an address, a contact's address
-    /// then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or Recruiter, or its short
-    /// address.
+    /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or
+    /// because of how an address or JSON writes them: a plus sign as <c>\u002B</c>, in a number or an address, a
+    /// contact's address then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
+    /// Recruiter, a company's page, or its short address; and two addresses that touch leaving one of them out.
     /// </summary>
     [Fact]
     public void Anybody_else_s_address_number_and_linkedin_page_and_a_key_go_by_their_shape()
@@ -123,6 +123,10 @@ public sealed class FeedbackMaskingTests
             MaskedAndClean(masking, "mail bob@acme.example or +1 (415) 555-0101, key sk" + "-abcdefghijklmnopqrstuv, token: abcdef0123456789xyz, https://linkedin.com/in/someone-else"));
         Assert.Equal("see [linkedin]", Mask("see linkedin.com/in/someone-else"));
         Assert.Equal("see [linkedin]", Mask("see www.linkedin.com/company/acme"));
+        Assert.Equal(
+            "see [linkedin] and [Contact-1 linkedin]",
+            MaskedAndClean(Masking(new MaskedContact("Juno", "Dale", null, [new("linkedin", "https://www.linkedin.com/company/dale-pottery")])), "see linkedin.com/company/acme-labs and https://www.linkedin.com/company/dale-pottery"));
+        Assert.Equal("mail [email] today", MaskedAndClean(masking, "mail bob@acme.example-ines@brightline.example today"));
         Assert.Equal("call [phone]", Mask("call 415-555-0101"));
         Assert.Equal("call [phone]", Mask("call 415 555 0101"));
         Assert.Equal("call [phone]", Mask("call +1\u00A0415\u00A0555\u00A00101"));
@@ -817,8 +821,9 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches the account's or the machine's name passing as a word, words that only begin like them being eaten, an
-    /// address that holds the account's, the machine's or the domain's name cut by that name's mark, the rest of it sent,
-    /// and such a name that crosses an address's edge sent in part beside the address's mark.
+    /// address that holds the account's, the machine's or the domain's name cut by that name's mark, the rest of it
+    /// sent, and such a name that crosses an address's edge sent in part beside the address's mark; a contact's handle
+    /// or site cut the same way, and the machine's mark lost where it holds the contact's value whole.
     /// </summary>
     [Fact]
     public void The_account_s_and_the_machine_s_names_are_found_as_whole_words_in_any_case()
@@ -892,6 +897,34 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("mail [email]", MaskedAndClean(new FeedbackMasking(Linux with { Machine = "example-desk" }, []), "mail bob@mail.example-desk"));
         var addressedHome = new FeedbackMasking(new MachineNames("/home/john@contoso.example", "/home/john@contoso.example/.jason", null, null, "john@contoso.example", "desk-0423", null), []);
         Assert.Equal("wrote [email]/notes.txt", MaskedAndClean(addressedHome, "wrote /home/john@contoso.example/notes.txt"));
+
+        // A contact's other way to be reached, a handle or a site, is taken whole by the contact's mark where a name or a
+        // directory of the machine lies in it or crosses its edge, in any case, as an address is; the name outside it
+        // keeps its own mark. Cut by the name's mark, the rest of the handle would be sent while the preview looked masked.
+        var sam = new FeedbackMasking(
+            new MachineNames("/home/sam", "/home/sam/.jason", null, null, "sam", "desk-0423", "CONTOSO"),
+            [new MaskedContact("Ines", "Okafor", null, [new("twitter", "@sam_doe_acme"), new("website", "events.contoso.example/ines")])]);
+        foreach (var (text, masked) in new[]
+        {
+            ("ping @sam_doe_acme", "ping [Contact-1 twitter]"),
+            ("ping @Sam_Doe_Acme", "ping [Contact-1 twitter]"),
+            ("see events.contoso.example/ines today", "see [Contact-1 website] today"),
+            ("sam pinged @sam_doe_acme from ~/x", "<user> pinged [Contact-1 twitter] from ~/x"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(sam, text));
+        }
+
+        var crossed = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), [new MaskedContact("Juno", "Dale", null, [new("twitter", "Quist_Studio")])]);
+        Assert.Equal("ping [Contact-1 twitter] now", MaskedAndClean(crossed, "ping Ada Quist_Studio now"));
+        var deskSite = new FeedbackMasking(Linux with { Machine = "example-desk" }, [new MaskedContact("Juno", "Dale", null, [new("website", "bob.example")])]);
+        Assert.Equal("see [Contact-1 website]", MaskedAndClean(deskSite, "see bob.example-desk"));
+
+        // Where the machine's name or directory holds the contact's value whole, the machine's mark stays.
+        var same = new FeedbackMasking(new MachineNames("/home/samdoe", "/home/samdoe/.jason", null, null, "samdoe", "desk", null), [new MaskedContact("Juno", "Dale", null, [new("twitter", "samdoe")])]);
+        Assert.Equal("ping <user> at ~/x", MaskedAndClean(same, "ping samdoe at /home/samdoe/x"));
+        var studio = new FeedbackMasking(Linux with { DataDirectory = "/srv/acme-studio" }, [new MaskedContact("Juno", "Dale", null, [new("website", "acme-studio")])]);
+        Assert.Equal("db at <data>/runtime.db", MaskedAndClean(studio, "db at /srv/acme-studio/runtime.db"));
     }
 
     /// <summary>
