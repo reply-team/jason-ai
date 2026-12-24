@@ -628,7 +628,7 @@ The manager's own boundary is this, and nothing outside it:
 ```
 jason workitem update wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 10 --reason "the reply is two days old"
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role researcher --context '{"account":"Analytical Engines","question":"which of the two sites is the target"}' --reason "the brief names neither site" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-research-sites
-jason workitem cancel wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "superseded by the person's answer to the question"
+jason workitem cancel wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "superseded by the answer to the question"
 jason campaign update-context cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --set '{"daily_cap":20}' --reason "the warm-up plan"
 ```
 
@@ -844,9 +844,10 @@ refused**, so do not build one:
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
 - no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason`
+  is not JSON: word it without one.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has

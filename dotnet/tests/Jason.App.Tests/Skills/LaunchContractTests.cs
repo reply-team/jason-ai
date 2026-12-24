@@ -213,20 +213,34 @@ public partial class LaunchContractTests
 
     /// <summary>
     /// A role's result and its reasons travel inside the command, in single quotes, and an apostrophe ends those quotes: the
-    /// line is broken, the host refuses it, and the run ends without its item. The one form both shells a role may have pass
-    /// on is JSON's own escape: Bash's way of leaving the quotes is no PowerShell, and PowerShell's doubled quote loses the
-    /// apostrophe in Bash.
+    /// line is broken, the host refuses it, and a role that takes the refusal for the end leaves its item undone. The one form
+    /// both shells a role may have pass on is JSON's own escape: Bash's way of leaving the quotes is no PowerShell, and
+    /// PowerShell's doubled quote loses the apostrophe in Bash.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill pack teaches what was not decided")]
-    public void The_launch_contract_says_how_an_apostrophe_is_written_inside_single_quotes()
+    public void The_launch_contract_says_how_an_apostrophe_is_written_and_what_a_refusal_means()
     {
         var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
 
         Assert.Contains(
-            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.",
+            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason` is not JSON: word it without one.",
             contract,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.",
+            contract,
+            StringComparison.Ordinal);
+
+        // And no role is shown the line it is told not to type.
+        foreach (var role in SkillPack.All().Where(skill => skill.IsRole))
+        {
+            foreach (var line in SkillPack.PrintedCommands(role.File))
+            {
+                Assert.False(ReasonWithAnApostrophe().IsMatch(line), $"'{role.Name}' prints a reason with an apostrophe in it: {line}");
+            }
+        }
+
         Assert.Equal("don't", JsonNode.Parse("\"don\\u0027t\"")!.GetValue<string>());
     }
 
@@ -253,6 +267,9 @@ public partial class LaunchContractTests
     }
 
     private static string Flattened(string text) => Whitespace().Replace(text, " ");
+
+    [GeneratedRegex("--reason (?:\"[^\"]*'|'[^']*'[a-z])")]
+    private static partial Regex ReasonWithAnApostrophe();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();

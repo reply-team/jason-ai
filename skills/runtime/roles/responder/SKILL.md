@@ -355,7 +355,7 @@ a code it names, takes the next number.
 <!-- send-key:end -->
 
 ```
-jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.reply --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","thread":{"external_id":"501"},"body":"Thursday at 10 works. I will send an invitation."}' --context '{"reply_verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "an answer to Marta Alvarez's reply" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-conversation.reply-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.reply --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --input '{"channel":"email","thread":{"external_id":"501"},"body":"Thursday at 10 works. I will send an invitation."}' --context '{"reply_verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "an answer to the reply of Marta Alvarez" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-conversation.reply-cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-email-1
 ```
 
 Whether it goes out now or waits for a person is the runtime's to decide, never yours. A person may have set a standing
@@ -437,9 +437,10 @@ refused**, so do not build one:
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
 - no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason`
+  is not JSON: word it without one.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has

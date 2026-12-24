@@ -79,9 +79,10 @@ refused**, so do not build one:
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
 - no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write it as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one.
+  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell alike, or word the text without one. A `--reason`
+  is not JSON: word it without one.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A refused command is typed again, once more, plainly:** the refusal is about its shape, not the work. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has
