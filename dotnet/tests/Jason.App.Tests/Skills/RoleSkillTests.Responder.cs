@@ -327,6 +327,23 @@ public partial class RoleSkillTests
     }
 
     /// <summary>
+    /// One person may be two contacts here, and the brief names one of them: the stop is recorded for every contact that
+    /// holds the address, as the same verdict of the same message, so none is written to on any channel and the reply still
+    /// counts once. Where the person was put away meanwhile, the verdict holds and nothing more is made about them.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
+    public void The_responder_records_a_stop_for_every_contact_of_the_address()
+    {
+        var skill = Flattened("responder");
+
+        Assert.Contains("**One person may be here as more than one contact.** Ask who holds their address, and record the same verdict, of the same message, once more for each other contact it answers, under that contact's id.", skill, StringComparison.Ordinal);
+        Assert.Contains("This is the one case in which a reply gets more than one line of yours:", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("the create is refused, `contact_archived` or `contact_not_member`: the verdict you recorded holds, so create nothing more about them", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A line that named no person brings an item that names nobody. The responder looks the person up by the address
     /// they wrote from, and a match counts only on that exact address; exactly one is an answer, none or several is a
     /// question for a person, never a guess, and the reply's own check is what stands behind a wrong one.

@@ -81,10 +81,10 @@ or the last message's `direction` is `unknown`, the read does not show you the l
 so in your answer, so that a person can be asked.
 
 **Where your item names nobody, find the person through the thread.** An item carries no contact where the provider's
-identifier names nobody here: no contact is pinned with it, or several are who are not one person. It carries none
-either where the brief's `contact_id` names somebody who is no member of this campaign: record the verdict against them.
-For an answer, look them up in Jason by the address the latest inbound message came `from`, never by the read's
-`contact`, which carries the provider's own identifier and a name: the name only says who wrote.
+identifier names nobody here: no contact is pinned with it, or several are who are not one person. Look them up in Jason
+by the address the latest inbound message came `from`, never by the read's `contact`, which carries the provider's own
+identifier and a name: the name only says who wrote. An item carries none either where the brief's `contact_id` names
+somebody who is no member of this campaign: record the verdict against them, and look up whom to answer the same way.
 
 ```
 jason contact list --query marta@example.com
