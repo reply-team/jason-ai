@@ -228,14 +228,14 @@ public partial class SendModeSkillTests
         foreach (var skill in new[] { RoleSkillTests.Flattened("planner"), InteractiveSkillTests.Flattened("planner-in-session") })
         {
             Assert.Contains(
-                "Where a copywriter's or a personalizer's answer says a person should look, carry its code and its sentence onto the send you create from it, as `--ask-person` and `--ask-person-note`, as they wrote them: a doubt left in an answer reaches nobody.",
+                "Where a copywriter's or a personalizer's answer says a person should look, carry its code and its sentence onto the send you create from it, as `--ask-person` and `--ask-person-note`, as they wrote them, or in your own words where the sentence repeats somebody's or holds a dollar sign, a backtick, a backslash or a double quotation mark: a doubt left in an answer reaches nobody.",
                 skill,
                 StringComparison.Ordinal);
         }
 
         var manager = RoleSkillTests.Flattened("manager");
         Assert.Contains("**A send you create carries the doubt it came with.**", manager, StringComparison.Ordinal);
-        Assert.Contains("where you create one from a copywriter's or a personalizer's answer that says a person should look, carry its code and its sentence the same way", manager, StringComparison.Ordinal);
+        Assert.Contains("where you create one from a copywriter's or a personalizer's answer that says a person should look, carry its code and its sentence the same way, in your own words where the sentence repeats somebody's or holds a dollar sign, a backtick, a backslash or a double quotation mark.", manager, StringComparison.Ordinal);
         Assert.True(
             manager.IndexOf("**A send you create carries the doubt it came with.**", StringComparison.Ordinal)
             < manager.IndexOf("**A send for a later moment.**", StringComparison.Ordinal),

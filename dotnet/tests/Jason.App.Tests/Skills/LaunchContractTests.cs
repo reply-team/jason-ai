@@ -212,6 +212,89 @@ public partial class LaunchContractTests
     }
 
     /// <summary>
+    /// A role's result and its reasons travel inside the command, in single quotes, and an apostrophe ends those quotes: the
+    /// line is broken, the host refuses it, and a role that takes the refusal for the end leaves its item undone. The one form
+    /// both shells a role may have pass on is JSON's own escape: Bash's way of leaving the quotes is no PowerShell, and
+    /// PowerShell's doubled quote loses the apostrophe in Bash. A text that is not JSON goes in double quotes, where every
+    /// shell leaves an apostrophe alone. And a host's refusal is told apart from Jason's own: the one is about the command's
+    /// shape, the other is an answer to be read.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a skill pack teaches what was not decided")]
+    public void The_launch_contract_says_how_an_apostrophe_is_written_and_what_a_refusal_means()
+    {
+        var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
+
+        Assert.Contains(
+            "**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.",
+            contract,
+            StringComparison.Ordinal);
+
+        // And no role is shown the line it is told not to type.
+        foreach (var role in SkillPack.All().Where(skill => skill.IsRole))
+        {
+            foreach (var line in SkillPack.PrintedCommands(role.File))
+            {
+                Assert.False(ReasonBrokenByAnApostrophe().IsMatch(line), $"'{role.Name}' prints a reason in single quotes with an apostrophe in it: {line}");
+            }
+        }
+
+        Assert.Equal("don't", JsonNode.Parse("\"don\\u0027t\"")!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A role names a reply by the moment it came, and types a value plainly or not at all. Said in the block every role
+    /// carries, and kept by every command the roles and their entries print, since a role copies the shape it is shown.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a skill pack teaches what was not decided")]
+    public void A_role_names_a_reply_by_its_moment_and_types_a_value_plainly_or_not_at_all()
+    {
+        var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
+
+        foreach (var rule in new[]
+        {
+            "- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a straight one `\\u0027`, as in `don\\u0027t`, a curly one `\\u2018` or `\\u2019`. One missed ends the quotes. What somebody else wrote travels only there;",
+            "- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and apostrophes; otherwise write \"the contact\";",
+            "- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its place, and where it says nothing, raise a question that says what could not be recorded.",
+        })
+        {
+            Assert.Contains(rule, contract, StringComparison.Ordinal);
+        }
+
+        var files = SkillPack.All().Where(skill => skill.IsRole).Select(skill => skill.File).Concat(SkillPack.AllEntries().Select(entry => entry.File)).ToList();
+        var (texts, replies, addresses) = (0, 0, 0);
+        foreach (var file in files)
+        {
+            foreach (var line in SkillPack.PrintedCommands(file))
+            {
+                foreach (Match text in DoubleQuoted().Matches(SingleQuotedJson().Replace(line, "''")))
+                {
+                    texts++;
+                    Assert.False(text.Value.AsSpan().ContainsAny("$`\\\u201C\u201D"), $"'{file}' prints a text of the role's own with a sign it may not hold: {line}");
+                }
+
+                if (Message().Match(line) is { Success: true } message)
+                {
+                    replies++;
+                    Assert.True(
+                        line.Contains($" --message at-{message.Groups["at"].Value} --message-at {message.Groups["at"].Value} ", StringComparison.Ordinal),
+                        $"'{file}' names a reply by something else than its moment: {line}");
+                    Assert.True(PlainThread().IsMatch(line), $"'{file}' prints a thread that is not plain and in single quotes: {line}");
+                }
+
+                foreach (Match address in Address().Matches(line))
+                {
+                    addresses++;
+                    Assert.True(PlainAddress().IsMatch(address.Value), $"'{file}' prints an address that is not plain and in single quotes: {line}");
+                }
+            }
+        }
+
+        Assert.True(texts > 40 && replies == 6 && addresses == 5, $"The guard read {texts} texts, {replies} replies and {addresses} addresses.");
+    }
+
+    /// <summary>
     /// And one block per file. Two blocks in one file would leave the second unread by every guard here, which
     /// is the quiet way a correction lands in a file and changes nothing.
     /// </summary>
@@ -234,6 +317,27 @@ public partial class LaunchContractTests
     }
 
     private static string Flattened(string text) => Whitespace().Replace(text, " ");
+
+    [GeneratedRegex("'[{\\[][^']*'")]
+    private static partial Regex SingleQuotedJson();
+
+    [GeneratedRegex("\"[^\"]*\"")]
+    private static partial Regex DoubleQuoted();
+
+    [GeneratedRegex(" --message .* --message-at (?<at>[^ ]+)")]
+    private static partial Regex Message();
+
+    [GeneratedRegex(" --thread '[A-Za-z0-9._+@-]+' ")]
+    private static partial Regex PlainThread();
+
+    [GeneratedRegex("--(?:value|query) [^ ]*@[^ ]*")]
+    private static partial Regex Address();
+
+    [GeneratedRegex("^--(?:value|query) '[A-Za-z0-9._+@-]+'$")]
+    private static partial Regex PlainAddress();
+
+    [GeneratedRegex("--reason '[^']*'[a-z]")]
+    private static partial Regex ReasonBrokenByAnApostrophe();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();

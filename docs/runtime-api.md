@@ -544,7 +544,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 
 - `reply.record`: a role's verdict on one reply of a campaign, written as the journal line `reply_classified` and
   answered with that line. The reply is named by `plugin_id`, `thread_id`, `message_id` and `message_at`, the person by
-  an optional `contact_id`; the verdict is a `category`, which the runtime holds only to being one line of up to 100
+  an optional `contact_id`; `message_id` is the provider's identifier for the reply, or `at-` and the moment it came, as
+  Jason's own roles write it; the verdict is a `category`, which the runtime holds only to being one line of up to 100
   characters, a `confidence` from 0 to 1, a `reaction` of `act`, `draft`, `escalate` or `none`, and an optional
   `goal_id`, which must name one of the campaign's goals ([the `goals` key](contracts/context/goals.md)) and whose kind
   the line copies. An optional `nature` says what the reply is in the runtime's own closed words: `person` (a person's
@@ -556,7 +557,7 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   then names its work item and attempt. The line names the reply as `plugin`, `thread`, `message_id` and `message_at`,
   the chronicle's names, the moment to the millisecond. A `reason` is the actor's reason for the verdict, never the
   reply's words. Each call writes a line of its own, under a key that hashes the plugin, thread and message rather than
-  the provider's bare message id; readers find a verdict by its payload, and the latest for a reply stands. Where the
+  the bare `message_id`; readers find a verdict by its payload, and the latest for a reply stands. Where the
   category is a person's answer to a question about the reply, an optional `decision_id` names that question, the `dec_`
   decision, and the runtime checks it at the call: a decision of the same campaign (`decision_not_found`, as for an id
   that names none), answered (`decision_not_answered`), by a person who gave their name (`decision_not_human`), whose

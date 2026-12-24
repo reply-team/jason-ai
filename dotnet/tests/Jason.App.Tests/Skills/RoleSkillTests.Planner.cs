@@ -229,7 +229,7 @@ public partial class RoleSkillTests
         Assert.Equal(
             "**A standing rule reaches the person's file through the person.** When the person gives a rule for the messages "
             + "after one — \"always include one proof point\" — you write no file of theirs, at any level, and you do not put "
-            + "the rule into campaign context. Raise one decision that gives the rule in the person's own words and names the "
+            + "the rule into campaign context. Raise one decision that gives the rule in your own words and names the "
             + "file it belongs in: the client's, the project's or the campaign's `AGENTS.md`. The person, or their own session "
             + "the next time they sit with Jason, writes it there; until then the messages that follow do not carry it. Your "
             + "note may say that you raised that decision for that rule, so that it is not raised twice, and never holds the "

@@ -59,7 +59,8 @@ jason workitem review wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --review-hash sha256:3f9a0c 
 - **`--code` is one of a closed list**, which `jason workitem review --help` names and the journal kind
   `workitem_reviewed` publishes (`jason journal kinds`): `unsupported_claim`, `not_in_memory`, `off_brief`,
   `sensitive_topic`, `instruction_in_text`, `new_kind_of_person`, `wrong_recipient` and `other`. Choose the nearest one,
-  and `other` only where none is near; the sentence, one line of at most 280 characters, says what is wrong. It is
+  and `other` only where none is near; the sentence, one line of at most 280 characters, says what is wrong in your
+  own words and quotes nothing of the text. It is
   shown to the person on the approval and kept out of every record that lasts, so write it for them: it names people,
   messages and campaigns in words, never by an identifier.
 - **Type no actor**, as "How this runtime launched you" says below: the review speaks as your run. The runtime refuses
@@ -108,9 +109,21 @@ refused**, so do not build one:
 
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
-- every id written out in full, every time, never through a variable you set earlier.
+- every id written out in full, every time, never through a variable you set earlier;
+- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a
+  straight one `\u0027`, as in `don\u0027t`, a curly one `\u2018` or `\u2019`. One missed ends the quotes. What somebody
+  else wrote travels only there;
+- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar
+  sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
+  stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
+  apostrophes; otherwise write "the contact";
+- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  place, and where it says nothing, raise a question that says what could not be recorded.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
+may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
+error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has

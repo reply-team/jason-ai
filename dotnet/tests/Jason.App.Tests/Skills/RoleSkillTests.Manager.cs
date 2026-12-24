@@ -221,10 +221,10 @@ public partial class RoleSkillTests
         var skill = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains(
-            "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign.",
+            "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and `. _ - + @`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, and compare the whole address yourself.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("jason contact list --channel email --value marta@example.com", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value 'marta@example.com'", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -578,6 +578,9 @@ public partial class RoleSkillTests
         Assert.Contains("raises a question whose options are the category ids, and drafts nothing; acting on the answer is yours, at the answered question's line, and is exactly this and nothing more", skill, StringComparison.Ordinal);
         Assert.Contains("Record the person's category as a second verdict for the same reply, which supersedes the first.", skill, StringComparison.Ordinal);
         Assert.Contains("`plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line, never from the question, so that the line which now stands loses none of them", skill, StringComparison.Ordinal);
+
+        // The question is matched by the reply the first line names, so the line's own value is typed again.
+        Assert.Contains("`--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment. An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary.", skill, StringComparison.Ordinal);
 
         var printed = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason reply record ", StringComparison.Ordinal) && line.Contains("--category interested ", StringComparison.Ordinal));
         foreach (var option in new[] { "--plugin", "--thread", "--message", "--message-at", "--contact", "--category", "--confidence", "--reaction", "--goal", "--decision" })
