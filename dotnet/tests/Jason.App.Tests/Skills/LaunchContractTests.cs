@@ -226,10 +226,6 @@ public partial class LaunchContractTests
         var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
 
         Assert.Contains(
-            "- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as `\\u0027`, as in `don\\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an apostrophe is safe;",
-            contract,
-            StringComparison.Ordinal);
-        Assert.Contains(
             "**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.",
             contract,
             StringComparison.Ordinal);
@@ -247,44 +243,55 @@ public partial class LaunchContractTests
     }
 
     /// <summary>
-    /// What a person wrote is a stranger's text, and a command that begins with <c>jason</c> is one the host runs. In double
-    /// quotes a shell runs what stands in <c>$(…)</c> or between backticks, so nobody's words go there: they travel in JSON
-    /// inside single quotes, where every sign is text as long as each apostrophe is escaped. PowerShell reads a curly
-    /// apostrophe as a quote too. The printed commands keep the rule, since a role copies the shape it is shown.
+    /// A role names a reply by the moment it came, and types a value plainly or not at all. Said in the block every role
+    /// carries, and kept by every command the roles and their entries print, since a role copies the shape it is shown.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill pack teaches what was not decided")]
-    public void No_role_is_taught_to_put_a_persons_words_where_a_shell_reads_them()
+    public void A_role_names_a_reply_by_its_moment_and_types_a_value_plainly_or_not_at_all()
     {
         var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
 
-        Assert.Contains(
-            "- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote: those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\\u2019`, since one missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do not paste theirs;",
-            contract,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds any is not typed at all, and your answer says so.",
-            contract,
-            StringComparison.Ordinal);
+        foreach (var rule in new[]
+        {
+            "- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a straight one `\\u0027`, as in `don\\u0027t`, a curly one `\\u2018` or `\\u2019`. One missed ends the quotes. What somebody else wrote travels only there;",
+            "- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and apostrophes; otherwise write \"the contact\";",
+            "- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its place, and where it says nothing, raise a question that says what could not be recorded.",
+        })
+        {
+            Assert.Contains(rule, contract, StringComparison.Ordinal);
+        }
 
         var files = SkillPack.All().Where(skill => skill.IsRole).Select(skill => skill.File).Concat(SkillPack.AllEntries().Select(entry => entry.File)).ToList();
-        var texts = 0;
+        var (texts, replies, addresses) = (0, 0, 0);
         foreach (var file in files)
         {
             foreach (var line in SkillPack.PrintedCommands(file))
             {
-                // The JSON in single quotes is text to every shell; what is left is what a shell reads.
                 foreach (Match text in DoubleQuoted().Matches(SingleQuotedJson().Replace(line, "''")))
                 {
                     texts++;
-                    Assert.False(text.Value.AsSpan().ContainsAny('$', '`'), $"'{file}' prints a text in double quotes that a shell reads: {line}");
+                    Assert.False(text.Value.AsSpan().ContainsAny("$`\\\u201C\u201D"), $"'{file}' prints a text of the role's own with a sign it may not hold: {line}");
                 }
 
-                Assert.False(BareAddress().IsMatch(line), $"'{file}' prints an address outside double quotes: {line}");
+                if (Message().Match(line) is { Success: true } message)
+                {
+                    replies++;
+                    Assert.True(
+                        line.Contains($" --message at-{message.Groups["at"].Value} --message-at {message.Groups["at"].Value} ", StringComparison.Ordinal),
+                        $"'{file}' names a reply by something else than its moment: {line}");
+                    Assert.True(PlainThread().IsMatch(line), $"'{file}' prints a thread that is not plain and in single quotes: {line}");
+                }
+
+                foreach (Match address in Address().Matches(line))
+                {
+                    addresses++;
+                    Assert.True(PlainAddress().IsMatch(address.Value), $"'{file}' prints an address that is not plain and in single quotes: {line}");
+                }
             }
         }
 
-        Assert.True(texts > 40, $"Only {texts} texts in double quotes were read, so this guard holds little.");
+        Assert.True(texts > 40 && replies == 6 && addresses == 5, $"The guard read {texts} texts, {replies} replies and {addresses} addresses.");
     }
 
     /// <summary>
@@ -317,8 +324,17 @@ public partial class LaunchContractTests
     [GeneratedRegex("\"[^\"]*\"")]
     private static partial Regex DoubleQuoted();
 
-    [GeneratedRegex("--(?:value|query) [^\" ]*@")]
-    private static partial Regex BareAddress();
+    [GeneratedRegex(" --message .* --message-at (?<at>[^ ]+)")]
+    private static partial Regex Message();
+
+    [GeneratedRegex(" --thread '[A-Za-z0-9._+@-]+' ")]
+    private static partial Regex PlainThread();
+
+    [GeneratedRegex("--(?:value|query) [^ ]*@[^ ]*")]
+    private static partial Regex Address();
+
+    [GeneratedRegex("^--(?:value|query) '[A-Za-z0-9._+@-]+'$")]
+    private static partial Regex PlainAddress();
 
     [GeneratedRegex("--reason '[^']*'[a-z]")]
     private static partial Regex ReasonBrokenByAnApostrophe();

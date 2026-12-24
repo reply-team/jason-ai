@@ -182,8 +182,8 @@ showed.
 paragraphs below allow, and the first one's context holds `ask_person`, give the new one the same code and the same
 sentence, its `ask_person_note`, with `--ask-person` and `--ask-person-note`; where you create one from a copywriter's
 or a personalizer's answer that says a person should look, carry its code and its sentence the same way, in your own
-words where the sentence repeats somebody's or holds a dollar sign, a backtick or a double quotation mark. Either is set
-when the item is created and never after, so a doubt left out then reaches nobody. Under an automatic send mode the
+words where the sentence repeats somebody's or holds a dollar sign, a backtick, a backslash or a double quotation mark. Either
+is set when the item is created and never after, so a doubt left out then reaches nobody. Under an automatic send mode the
 runtime has a critic read your send before it is claimed; do not create a review for it yourself.
 
 **A send for a later moment.** Where a `message.send` or a `social_invitation.send` that names a moment in
@@ -270,7 +270,10 @@ nothing; acting on the answer is yours, at the answered question's line, and is 
 1. Record the person's category as a second verdict for the same reply, which supersedes the first. Take the reply's
    `plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line,
    never from the question, so that the line which now stands loses none of them, with the reaction that category's row in
-   `categories.json` gives. A person's word is no guess, so its confidence is 1. Name the answered question with
+   `categories.json` gives. `--message` is the line's own `message_id`, typed as it stands where it is `at-` and a moment.
+   An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it
+   may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary. A person's
+   word is no guess, so its confidence is 1. Name the answered question with
    `--decision`, so that the line carries the person's answer: the runtime refuses it unless the question is the
    campaign's, answered by a named person, the option they chose is the category you record, word for word, and the
    question was raised by the run that recorded the verdict on this reply. State `--nature` from what the person's
@@ -285,14 +288,14 @@ nothing; acting on the answer is yours, at the answered question's line, and is 
    run with a nature other than `opt_out`, does:
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-1042 --message msg-77 --message-at 2026-05-04T09:30:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 1 --reaction draft --nature person --goal demo --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose interested"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-04T09:30:00.000Z --message-at 2026-05-04T09:30:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 1 --reaction draft --nature person --goal demo --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose interested"
 ```
 
    Where the person chose `opt_out` after a guess that was not, your line is the opt-out: with `--nature opt_out` and the
    contact, the runtime puts every address and profile they hold on the register in the same act, and locks them.
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-1042 --message msg-77 --message-at 2026-05-04T09:30:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 1 --reaction act --nature opt_out --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose opt_out"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-04T09:30:00.000Z --message-at 2026-05-04T09:30:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 1 --reaction act --nature opt_out --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose opt_out"
 ```
 
    A person who picks `other` chose one of the ids: record `--category other` with `--decision`, and it passes. Where
@@ -310,7 +313,7 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-
    which `approvals-and-questions` shows them, and no run records it for them.
 
 ```
-jason suppression remove --channel email --value "marta@example.com" --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
+jason suppression remove --channel email --value 'marta@example.com' --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
 ```
 
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
@@ -844,17 +847,16 @@ refused**, so do not build one:
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
-- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
-  JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
-  apostrophe is safe;
-- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of
-  them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote:
-  those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\u2019`, since one
-  missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do
-  not paste theirs;
-- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds
-  any is not typed at all, and your answer says so.
+- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a
+  straight one `\u0027`, as in `don\u0027t`, a curly one `\u2018` or `\u2019`. One missed ends the quotes. What somebody
+  else wrote travels only there;
+- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar
+  sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
+  stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
+  apostrophes; otherwise write "the contact";
+- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  place, and where it says nothing, raise a question that says what could not be recorded.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an

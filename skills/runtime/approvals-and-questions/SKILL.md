@@ -194,7 +194,7 @@ for themselves, `automatic` for a notice a machine sent, `bounce` for a failed d
 
 ```
 jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classified
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-1042 --message msg-77 --message-at 2026-05-04T09:30:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 1 --reaction draft --nature person --actor human:ada --reason 'not a request to stop, in their own words: they want to hear more'
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message 'at-2026-05-04T09:30:00.000Z' --message-at 2026-05-04T09:30:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 1 --reaction draft --nature person --actor human:ada --reason 'not a request to stop, in their own words: they want to hear more'
 ```
 
 `--actor human:<their id>` is what makes it theirs: a verdict with no name, a role's, or one typed inside a launched run

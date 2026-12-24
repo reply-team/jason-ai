@@ -88,22 +88,23 @@ either where the brief's `contact_id` names somebody who is no member of this ca
 and look up whom to answer the same way.
 
 ```
-jason contact list --query "marta@example.com"
+jason contact list --query 'marta@example.com'
 ```
 
 A person found counts only when their value on the thread's channel equals that address exactly: `--query` matches any
 part of a name, a company, a title, a channel value or a custom field's value (never the provider's record), so a result
-can be somebody else, and a `from` that is a display name rather than an address matches nobody. Exactly one such
-person: the reply names them with `--contact`. Of several, answer the one who is a member of this campaign, where
-exactly one is: the same look-up with `--campaign` lists its members alone. Otherwise create no reply, and say in your
-answer who wrote, from which address, and why nothing was drafted as an item, so that a person can be asked. A reply
-that names the wrong person anyway is refused by the reply's own check, below, with nothing sent.
+can be somebody else, and a `from` that is a display name rather than an address matches nobody. An address that is not
+plain is not typed: look it up by a piece of it, as the stop's section below says. Exactly one such person: the reply
+names them with `--contact`. Of several, answer the one who is a member of this campaign, where exactly one is: the same
+look-up with `--campaign` lists its members alone. Otherwise create no reply, and say in your answer who wrote, from
+which address, and why nothing was drafted as an item, so that a person can be asked. A reply that names the wrong
+person anyway is refused by the reply's own check, below, with nothing sent.
 
 **One verdict per reply, one draft per verdict.** Before you classify, read the thread's work and the verdicts on it:
 this person's items in this campaign that are open or have succeeded, the verdicts already recorded on the campaign's
 replies, and the questions still waiting on a person. A listing carries no context, so read each `conversation.reply` it
 shows with `jason workitem get` for its `context.reply_verdict`, and match that `jrn_` id to a `reply_classified` line
-by the line's `plugin`, `thread` and `message_id`.
+by the line's `plugin`, `thread` and `message_at`.
 
 ```
 jason workitem list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --status created --status awaiting_approval --status scheduled --status processing --status waiting --status succeeded
@@ -112,10 +113,9 @@ jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classi
 jason decision list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 ```
 
-The reply you are about is the latest inbound message of the read, by its identifier and moment. A verdict already
-standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_id` — is the
-verdict, whoever recorded it: record nothing, and react as that line's reaction word says. Where none stands, classify
-it, as below.
+The reply you are about is the latest inbound message of the read, by its moment. A verdict already standing on this
+message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever
+recorded it: record nothing, and react as that line's reaction word says. Where none stands, classify it, as below.
 
 - `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its
   draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an
@@ -187,16 +187,18 @@ the campaign's goals do not carry.
 **Record the verdict first, from your own attempt.**
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.9 --reaction draft --nature person --goal demo --reason "interested by the base table; a draft toward the demo"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501' --message at-2026-10-03T08:14:00.000Z --message-at 2026-10-03T08:14:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.9 --reaction draft --nature person --goal demo --reason "interested by the base table; a draft toward the demo"
 ```
 
 Type no actor: under your attempt the command records the verdict as this attempt's, and that is what lets a standing
-approval cover the draft you create from the same work. `--plugin` and `--thread` are your brief's; `--message` and
-`--message-at` are the latest inbound message's identifier and moment from the read. `--reaction` is the word your
-category's reaction opens with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you write a reply,
-whether or not a standing approval exists; below `question_below` it is `escalate`. The reason names the rule you
-applied and never quotes or paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your result's
-`verdict`.
+approval cover the draft you create from the same work. `--plugin` and `--thread` are your brief's; `--message-at` is
+the latest inbound message's moment from the read. `--message` is never the provider's identifier. It is `at-` and the
+moment you give `--message-at`, exactly as the read gives it: `--message at-2026-10-03T08:14:00.000Z`. Every run that
+reads this reply then types the same. Where the read gives no moment, take the last of the brief's `moves`. `--reaction`
+is the word your category's reaction opens with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you
+write a reply, whether or not a standing approval exists; below `question_below` it is `escalate`. The reason names the
+rule you applied and never quotes or paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your
+result's `verdict`.
 
 **State `--nature` on every verdict you record.** It is the one word of a verdict the runtime itself reads, and it is
 read from what the reply is, never from your category or your reaction: `person` where a person wrote it themselves (it
@@ -240,7 +242,7 @@ verb where there is no contact to record against, as below, where the person was
 is.
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501' --message at-2026-10-03T08:14:00.000Z --message-at 2026-10-03T08:14:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list"
 ```
 
 **Type each of these commands whole, one command in one call, on one line that begins with `jason`.** Nothing goes
@@ -248,14 +250,20 @@ before it: no variable, no `C=cmp_…` line above it. Every id is written out. *
 again, once more, plainly:** the refusal is about its shape, not the work. An error `code` is Jason's own answer: read
 it. A run that has read a stop does not end with no verdict recorded before the plain command was tried.
 
+Where the address holds anything but letters, digits and `. _ - + @`, do not type it. Look the person up by the longest
+plain piece of it, as `jason contact list --query 'brien@example.com'`, compare the whole address yourself, and go on by
+the contact's id: the verdict puts the address on the list without your typing it. Where nobody here holds it, record
+the verdict without a nature, and raise a question on your own item that says a person asked to stop from an address you
+could not type, and that the person has to add it to the do-not-contact list.
+
 **One person may be here as more than one contact.** Once that verdict is recorded, ask who holds their address, and
 record the same verdict, of the same message, once more for each other contact it answers, under that contact's id: one
 whole line for each contact. Each is then locked as the first is, the reply still counts once, and the first line stays
 your result's `verdict`. This is the one case in which a reply gets more than one line of yours:
 
 ```
-jason contact list --channel email --value "marta@example.com"
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 501 --message msg-77 --message-at 2026-10-03T08:14:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list; another contact of the same address"
+jason contact list --channel email --value 'marta@example.com'
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread '501' --message at-2026-10-03T08:14:00.000Z --message-at 2026-10-03T08:14:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "replied asking to be taken off the list; another contact of the same address"
 ```
 
 Then the provider's half, for the first of them, and once more, under a key of its own, for each other contact whose
@@ -299,10 +307,11 @@ account-wide. The register stops Jason's reach at once either way; if no such ca
 waits, and say so in your answer.
 
 Where no single person was found, there is no contact to record the verdict against, and `--nature opt_out` is refused
-without one: make the register's entry by hand, by the address they wrote from,
+without one: make the register's entry by hand, by the address they wrote from where it is plain, and by the question
+above where it is not,
 
 ```
-jason suppression add --channel email --value "marta@example.com" --reason "replied asking to be taken off the list"
+jason suppression add --channel email --value 'marta@example.com' --reason "replied asking to be taken off the list"
 ```
 
 and record the verdict without a nature, since no contact is stopped by it; no
@@ -331,10 +340,9 @@ the thread. A provider may already have held a contact for the address under ano
 name can differ from Jason's person, and a reply that opens with it greets somebody the campaign never meant. Compare
 the two before you write. Where they match, nothing is said. Where they differ, greet by Jason's name and say so in two
 places a person will read: in the reply item's `--reason`, and in your answer — Jason's name, the thread's name, and
-that you greeted by Jason's. A name on a thread is whatever its sender made it: in the reason write it only where it
-holds no dollar sign, backtick or double quotation mark, and otherwise say that the thread names them otherwise. Do not
-choose silently, and do not change either record to make them agree. Where Jason's record holds no first name, write no
-name in the greeting and say that too.
+that you greeted by Jason's. The thread's name goes into the reason only where it is letters, spaces, hyphens, dots and
+apostrophes; otherwise say that the thread names them otherwise. Do not choose silently, and do not change either record
+to make them agree. Where Jason's record holds no first name, write no name in the greeting and say that too.
 
 **Your answer goes into the person's own thread, as a draft.** What you would write back is a
 `provider_op` item naming `conversation.reply`, in this campaign, for the person the thread is with, naming the read's
@@ -441,17 +449,16 @@ refused**, so do not build one:
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
 - every id written out in full, every time, never through a variable you set earlier;
-- no bare apostrophe inside a text in single quotes: it ends the quotes and breaks the line. In JSON write every one as
-  `\u0027`, as in `don\u0027t`, which works in Bash and in PowerShell 7 alike, or word the text without one. What is not
-  JSON (a `--reason`, a `--question`, an `--option`, a note for a person, an address) goes in double quotes, where an
-  apostrophe is safe;
-- a text in double quotes has no dollar sign, no backtick and no double quotation mark in it: the shell reads each of
-  them, and may run what stands there. It is never a person's own words, nor anything copied from what somebody wrote:
-  those travel only in JSON inside single quotes, with **every** apostrophe escaped, a curly one as `\u2019`, since one
-  missed opens the quotes. Where a verb takes no JSON (a reason, a question, an option), say it in your own words and do
-  not paste theirs;
-- a name or an address is theirs too, and goes in double quotes only when it holds none of those signs. One that holds
-  any is not typed at all, and your answer says so.
+- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a
+  straight one `\u0027`, as in `don\u0027t`, a curly one `\u2018` or `\u2019`. One missed ends the quotes. What somebody
+  else wrote travels only there;
+- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar
+  sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
+  stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
+  apostrophes; otherwise write "the contact";
+- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  place, and where it says nothing, raise a question that says what could not be recorded.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
