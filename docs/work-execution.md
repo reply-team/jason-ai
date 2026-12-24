@@ -869,8 +869,9 @@ manager, and the deep review accounts for every person paused.
 anything else it does with it: whether or not `Responder:OnReply` is on, and whatever skip passes the line over. An
 `enrolled` member of the campaign becomes `paused`, and one reserved line says it, `contacts_paused`, as
 `system:dispatcher`, naming the person and the reply line by their ids. A member whose line is already paused, ended or
-removed is left as they are, and a line that names no contact — the thread's person is pinned to none, or to more than
-one — holds nobody. A thread moves when Jason writes into it too, so a line that does not know who moved the thread —
+removed is left as they are, and a line that names no contact holds nobody; where two contacts are one person, it holds
+the one it names and not the other ([docs/events.md](events.md) §3, "Whom an identifier names"). A thread moves when
+Jason writes into it too, so a line that does not know who moved the thread —
 one the inbound read wrote, or one the events store wrote from a `thread_moved` event that names no side — and may be
 Jason's own move holds nobody either: one whose `last_activity_at` is not later than the latest moment any succeeded
 letter of Jason's own went into the thread — a touch of the person in the campaign, at its `accepted_for` where its

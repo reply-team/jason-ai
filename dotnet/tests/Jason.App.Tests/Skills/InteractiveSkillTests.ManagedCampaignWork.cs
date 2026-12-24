@@ -683,7 +683,7 @@ public partial class InteractiveSkillTests
         {
             "or a `provider_event_observed` line of kind `reply_detected`",
             "**A line that names no person is read by its thread.**",
-            "Its `contact_id` is null when no contact, or more than one, is pinned at that plugin",
+            "Its `contact_id` is null when no contact is pinned at that plugin with the identifier the provider gave, or several are that do not share one address",
             "Read it with a `conversation.get` work item in the line's campaign, which needs only the thread.",
             "find them with `jason contact list --query`, or have the person name them, and create the reply in that same campaign",
             "refuse with `no_route` when no current route reaches the plugin that learned the person's identifier",

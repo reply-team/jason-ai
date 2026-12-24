@@ -272,8 +272,9 @@ For each thread on the page that moved at or after the read's `since`, one line:
 | `new` | the fields [the kind's document](contracts/journal/inbound_reply_observed.json) requires |
 
 `unread` and `has_meeting_intent` are the provider's own flags, said as it said them. `contact_id` names the person the
-thread belongs to: the one contact pinned at that plugin with the identifier the provider gave, and `null` when no
-contact is or more than one is. A value kept only as a divergence beside a pin is not a pin.
+thread belongs to: the contact the provider's identifier names at that plugin, by the rule an event's person is named by
+([events](events.md) §3, "Whom an identifier names"), and `null` when it names nobody. A value kept only as a divergence
+beside a pin is not a pin.
 
 **Said once.** A campaign says each move of a thread once, however often a read lists it, and the database refuses a
 second line under a key the campaign already holds. A thread that moves again is a new moment, and a new line: the
