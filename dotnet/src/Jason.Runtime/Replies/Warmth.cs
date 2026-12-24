@@ -72,9 +72,10 @@ public enum WarmthState
 /// reply may be a request to stop, so it is judged before anything else is sent. A provider event's <c>reply_detected</c>
 /// line is not a reply that waits. A line that names nobody makes wait only a contact a standing verdict names on its
 /// thread, and a line that names another contact makes that contact wait too: two contacts may be one person, and the line
-/// names one of them (<see cref="ContactPinRule"/>); it is not asked whether these two are. Only a responder that names the
-/// contact judges such a line for them: the one created for it is about nobody, or about the other, and clears nothing here,
-/// so the contact waits for a verdict about a message at or after the move, or for a later responder that names them.
+/// names one of them (<see cref="ContactPinRule"/>); it is not asked whether these two are. The responder's arm judges such
+/// a line for them where the responder is about them or about the contact the line names: either read the whole thread. One
+/// about nobody, which is what a line that names nobody, or no member of the campaign, makes, clears nothing here, so the
+/// contact waits for a verdict about a message at or after the move, or for a later responder about one of the two.
 /// </para>
 /// <para>
 /// Every read is written SQL that names its index, and a test pins each plan and the columns each search is bounded by,
@@ -123,7 +124,9 @@ public static class Warmth
     /// <remarks>
     /// The lines that do not name the contact are reached from the contact's own standing verdicts, through the thread each
     /// names, never from the campaign's lines: inbound sync writes one for every thread of the account that moved, so a
-    /// campaign may hold thousands, and only those on a thread the contact's verdicts name are read.
+    /// campaign may hold thousands, and only those on a thread the contact's verdicts name are read. They are gathered first
+    /// and each is judged once, however many of the contact's verdicts name its thread: the claim asks this inside its write
+    /// transaction, and a judgement a verdict and a line together would cost their product.
     /// </remarks>
     internal static IQueryable<int> Awaiting(JasonDbContext db, int campaignId, int contactId) =>
         db.Database.SqlQuery<int>(FormattableStringFactory.Create(
@@ -135,18 +138,20 @@ public static class Warmth
                   AND {{Own("o")}}
                   AND NOT {{Judged("o", "IS NOT NULL", "o.contact_id")}}
                 UNION ALL
-                SELECT CASE WHEN {{Judged("u", "IS NULL", "{0}")}} THEN {{WaitsForNature}} ELSE {{WaitsForJudgement}} END AS w
-                FROM journal AS n INDEXED BY ix_journal_contact_id_public_id
-                CROSS JOIN journal AS u INDEXED BY ix_journal_campaign_thread
-                WHERE n.contact_id = {0} AND n.campaign_id = {1} AND n.kind = 'reply_classified'
-                  AND json_extract(n.new_json, '$.contact_id') = (SELECT public_id FROM contacts WHERE id = {0})
-                  AND {{Stands("n", "nl")}}
-                  AND u.campaign_id = n.campaign_id AND u.kind = 'inbound_reply_observed'
-                  AND json_extract(u.new_json, '$.thread') = json_extract(n.new_json, '$.thread')
-                  AND json_extract(u.new_json, '$.plugin') = json_extract(n.new_json, '$.plugin')
-                  AND u.contact_id IS NOT {0}
-                  AND {{Own("u")}}
-                  AND NOT {{Judged("u", "IS NOT NULL", "{0}")}})
+                SELECT CASE WHEN {{Judged("m", "IS NULL", "{0}, m.contact_id")}} THEN {{WaitsForNature}} ELSE {{WaitsForJudgement}} END AS w
+                FROM journal AS m NOT INDEXED
+                WHERE m.id IN (
+                    SELECT u.id FROM journal AS n INDEXED BY ix_journal_contact_id_public_id
+                    CROSS JOIN journal AS u INDEXED BY ix_journal_campaign_thread
+                    WHERE n.contact_id = {0} AND n.campaign_id = {1} AND n.kind = 'reply_classified'
+                      AND json_extract(n.new_json, '$.contact_id') = (SELECT public_id FROM contacts WHERE id = {0})
+                      AND {{Stands("n", "nl")}}
+                      AND u.campaign_id = n.campaign_id AND u.kind = 'inbound_reply_observed'
+                      AND json_extract(u.new_json, '$.thread') = json_extract(n.new_json, '$.thread')
+                      AND json_extract(u.new_json, '$.plugin') = json_extract(n.new_json, '$.plugin')
+                      AND u.contact_id IS NOT {0}
+                      AND {{Own("u")}})
+                  AND NOT {{Judged("m", "IS NOT NULL", "{0}, m.contact_id")}})
             """,
             contactId,
             campaignId));
@@ -197,26 +202,35 @@ public static class Warmth
     /// read succeeded, and the responder that waited on it ran after it succeeded and succeeded itself. Neither the
     /// responder nor the read may carry a patch of its context by anyone but the system; the dispatcher's own patch of a
     /// further move is the system's and counts for nothing against it. Correlated with the line <paramref name="line"/>
-    /// alone and the contact the responder is about, <paramref name="contact"/>, an expression. The verdicts are read by
-    /// the line's thread, through the verdicts' thread index.
+    /// alone and the contacts the responder may be about, <paramref name="contacts"/>, a list of expressions. The verdicts are
+    /// read by the line's thread, through the verdicts' thread index. The arm asks that a verdict of the nature stands, and
+    /// of no one verdict anything more, so it is asked beside the verdicts and never once for each of them.
     /// </summary>
-    private static string Judged(string line, string nature, string contact) => $"""
-        EXISTS (SELECT 1 FROM journal AS v INDEXED BY ix_journal_campaign_verdict_thread
-            WHERE v.kind = 'reply_classified' AND v.campaign_id = {line}.campaign_id
-              AND json_extract(v.new_json, '$.thread') = json_extract({line}.new_json, '$.thread')
-              AND json_extract(v.new_json, '$.plugin') = json_extract({line}.new_json, '$.plugin')
-              AND json_extract(v.new_json, '$.nature') {nature}
-              AND {Stands("v", "later")}
-              AND (julianday(json_extract(v.new_json, '$.message_at')) >= julianday(json_extract({line}.new_json, '$.last_activity_at'))
-                OR EXISTS (SELECT 1 FROM work_items AS r INDEXED BY ix_work_items_campaign_id_contact_id
-                    WHERE r.campaign_id = {line}.campaign_id AND r.contact_id = {contact}
-                      AND r.role = 'responder' AND r.created_by_type = 'system' AND r.status = 'succeeded'
-                      AND json_extract(r.context_json, '$.inbound_reply.plugin') = json_extract({line}.new_json, '$.plugin')
-                      AND json_extract(r.context_json, '$.inbound_reply.thread') = json_extract({line}.new_json, '$.thread')
-                      AND EXISTS (SELECT 1 FROM journal AS c INDEXED BY ix_journal_work_item_id_public_id
-                          WHERE c.work_item_id = r.public_id AND c.kind = 'workitem_created' AND c.id > {line}.id)
-                      AND {PatchedOnlyBySystem("r", "rt")}
-                      AND {Read("r", line)})))
+    private static string Judged(string line, string nature, string contacts) => $"""
+        ({Verdict(line, nature, "v", "later", $" AND julianday(json_extract(v.new_json, '$.message_at')) >= julianday(json_extract({line}.new_json, '$.last_activity_at'))")}
+          OR ({Verdict(line, nature, "s", "newer", string.Empty)}
+            AND EXISTS (SELECT 1 FROM work_items AS r INDEXED BY ix_work_items_campaign_id_contact_id
+                WHERE r.campaign_id = {line}.campaign_id AND r.contact_id IN ({contacts})
+                  AND r.role = 'responder' AND r.created_by_type = 'system' AND r.status = 'succeeded'
+                  AND json_extract(r.context_json, '$.inbound_reply.plugin') = json_extract({line}.new_json, '$.plugin')
+                  AND json_extract(r.context_json, '$.inbound_reply.thread') = json_extract({line}.new_json, '$.thread')
+                  AND EXISTS (SELECT 1 FROM journal AS c INDEXED BY ix_journal_work_item_id_public_id
+                      WHERE c.work_item_id = r.public_id AND c.kind = 'workitem_created' AND c.id > {line}.id)
+                  AND {PatchedOnlyBySystem("r", "rt")}
+                  AND {Read("r", line)})))
+        """;
+
+    /// <summary>
+    /// Whether a verdict that stands on the line's thread, at the line's plugin, passes the nature and, where
+    /// <paramref name="about"/> adds one, a condition of its own.
+    /// </summary>
+    private static string Verdict(string line, string nature, string verdict, string later, string about) => $"""
+        EXISTS (SELECT 1 FROM journal AS {verdict} INDEXED BY ix_journal_campaign_verdict_thread
+            WHERE {verdict}.kind = 'reply_classified' AND {verdict}.campaign_id = {line}.campaign_id
+              AND json_extract({verdict}.new_json, '$.thread') = json_extract({line}.new_json, '$.thread')
+              AND json_extract({verdict}.new_json, '$.plugin') = json_extract({line}.new_json, '$.plugin')
+              AND json_extract({verdict}.new_json, '$.nature') {nature}{about}
+              AND {Stands(verdict, later)})
         """;
 
     /// <summary>
