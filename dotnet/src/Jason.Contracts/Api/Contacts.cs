@@ -94,7 +94,7 @@ public sealed record ContactThreadResponse(string PluginId, JsonObject Thread, J
 /// the count's own definition, removed people too under <c>removed</c>; it lists people by where they stand, so it is
 /// refused beside <c>channel</c> or <c>value</c>.
 /// <c>read</c> stands in place of <c>channel</c> and <c>value</c>: it is the <c>wi_</c> id of a <c>conversation.get</c>
-/// that succeeded, of any campaign, and keeps the people who hold the address its latest inbound message came from. So it
+/// that succeeded, of any campaign, and keeps the people who hold the address its last inbound message came from. So it
 /// is refused beside either of them, beside <c>query</c>, and beside <c>summary</c> as they are.
 /// </summary>
 public sealed record ContactListRequest(

@@ -132,8 +132,8 @@ public static class CliErrors
     public const string ImportUnwritable = "import_unwritable";
 
     /// <summary>
-    /// The runtime that is running is older than the channel in the request: it would ignore the channel and act on the
-    /// operation's own route, so nothing was sent.
+    /// The runtime that is running is older than what the command names, a route's channel or a contact list's read: it
+    /// would ignore it, and act on the operation's own route or answer with everybody, so the request was not sent.
     /// </summary>
     public const string RuntimeTooOld = "runtime_too_old";
 

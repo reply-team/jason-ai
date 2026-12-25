@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Cli;
+using Jason.Cli.Tests.Folders;
 using Jason.Contracts.Api;
 using Jason.Contracts.Json;
 
@@ -158,18 +160,66 @@ public class ContactCommandsTests
         cli.AssertPosted(Operations.ContactList, "{\"summary\":\"waiting\",\"order\":\"activity\",\"limit\":200}");
     }
 
-    /// <summary>A read names the channel and the address itself, so the list is sent with the read, and with what narrows it further.</summary>
+    /// <summary>What a runtime that takes a read answers a blank one: the refusal at <c>read</c> that shows it knows the member.</summary>
+    private const string RefusesABlankRead =
+        """{"error":{"code":"validation_failed","message":"Validation failed: read: invalid.","retryable":false,"details":[{"field":"read","code":"invalid","message":"read is an id."}]}}""";
+
+    /// <summary>
+    /// A read names the channel and the address itself, so the list is sent with the read, and with what narrows it further,
+    /// once the running runtime has shown that it knows the member, by refusing a blank one.
+    /// </summary>
     [Fact]
     public async Task List_by_a_read_sends_the_read_and_what_narrows_the_list()
     {
-        using var cli = new CliRun();
+        using var run = new FolderRun(null, (_, body) => (string?)body["read"] is "" ? (HttpStatusCode.BadRequest, RefusesABlankRead) : (HttpStatusCode.OK, """{"items":[],"next_cursor":null}"""));
 
-        var exit = await cli.RunAsync("contact", "list", "--read", "wi_A", "--campaign", "cmp_A", "--order", "activity", "--include-archived", "--limit", "5", "--cursor", "Y250X0E");
+        var exit = await run.RunAsync("contact", "list", "--read", "wi_A", "--campaign", "cmp_A", "--order", "activity", "--include-archived", "--limit", "5", "--cursor", "Y250X0E");
 
         Assert.Equal(ExitCodes.Success, exit);
-        cli.AssertPosted(
-            Operations.ContactList,
-            "{\"read\":\"wi_A\",\"campaign_id\":\"cmp_A\",\"order\":\"activity\",\"include_archived\":true,\"limit\":5,\"cursor\":\"Y250X0E\"}");
+        Assert.Equal([Operations.ContactList, Operations.ContactList], run.Operations);
+        run.AssertSent(0, """{"read":"","limit":1}""");
+        run.AssertSent(1, """{"read":"wi_A","campaign_id":"cmp_A","order":"activity","include_archived":true,"limit":5,"cursor":"Y250X0E"}""");
+        Assert.Equal("""{"items":[],"next_cursor":null}""", run.Text.Trim());
+    }
+
+    /// <summary>
+    /// A runtime updated and not yet restarted, or older, does not know the member: it would skip it and answer with
+    /// everybody, who would be read as the people who hold the address. So the list is not asked of a runtime that answers a
+    /// blank read, nor of one whose answer does not say that it refuses it: exit 1, with what to do about it.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"items":[{"id":"cnt_A"}],"next_cursor":null}""")]
+    [InlineData(HttpStatusCode.OK, "{}")]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"validation_failed","message":"no","retryable":false,"details":[{"field":"limit","code":"invalid","message":"no"}]}}""")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"internal_error","message":"no","retryable":true}}""")]
+    [InlineData(HttpStatusCode.BadGateway, "no")]
+    public async Task A_list_by_a_read_is_not_asked_of_a_runtime_that_does_not_know_it(HttpStatusCode status, string answer)
+    {
+        using var run = new FolderRun(null, (_, _) => (status, answer));
+
+        var exit = await run.RunAsync("contact", "list", "--read", "wi_A");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        run.AssertSent(0, """{"read":"","limit":1}""");
+        Assert.Single(run.Operations);
+        var error = JsonSerializer.Deserialize<ErrorResponse>(run.Text, JasonJson.Options)!.Error;
+        Assert.Equal(("runtime_too_old", false), (error.Code, error.Retryable));
+        Assert.Contains("Restart the runtime if it was updated without a restart, or update Jason.", error.Message, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, run.Error.ToString());
+    }
+
+    /// <summary>A list that names no read is the one request it always was, and a runtime that is not there is said as every verb says it.</summary>
+    [Fact]
+    public async Task Only_a_list_by_a_read_asks_first_and_no_runtime_is_no_older_one()
+    {
+        using var plain = new CliRun();
+        using var nobody = new CliRun(descriptor: false);
+
+        Assert.Equal(ExitCodes.Success, await plain.RunAsync("contact", "list", "--channel", "email", "--value", "ada@example.com"));
+        Assert.Equal(ExitCodes.RuntimeUnavailable, await nobody.RunAsync("contact", "list", "--read", "wi_A"));
+
+        Assert.Equal((1, 0), (plain.Requests, nobody.Requests));
+        Assert.DoesNotContain("runtime_too_old", nobody.Text, StringComparison.Ordinal);
     }
 
     [Theory]

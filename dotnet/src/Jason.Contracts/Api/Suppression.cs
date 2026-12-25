@@ -6,7 +6,8 @@ public sealed record SuppressionDto(string Id, string Channel, string Value, str
 /// <summary>
 /// What to stop: one value of one channel, or, by <c>Read</c>, the address a reply came from. <c>Read</c> is the <c>wi_</c>
 /// id of a <c>conversation.get</c> that succeeded, of any campaign, and it names the pair alone: the runtime takes the
-/// channel and the address from the latest inbound message of that read, so <c>Channel</c> and <c>Value</c> are left out.
+/// channel from that read's thread and the address from its last inbound message, so <c>Channel</c> and <c>Value</c> are
+/// left out.
 /// </summary>
 public sealed record SuppressionAddRequest(string? Channel, string? Value, ActorRef? Actor, string? Reason, string? Read = null);
 

@@ -354,7 +354,7 @@ public class ReadReplyTests
         Assert.Equal(("thr-1042", null), (reply.Thread, reply.Address));
     }
 
-    /// <summary>The reply of a read whose thread is on this channel and whose latest message is from this writer.</summary>
+    /// <summary>The reply of a read whose thread is on this channel and whose last message is from this writer.</summary>
     private static async Task<ReadReply> FromAsync(string channel, string? from)
     {
         using var database = new TestDatabase();

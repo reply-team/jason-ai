@@ -28,7 +28,7 @@ public static class SuppressionCommands
         var command = new Command("add", "Suppress a channel value. One entry stops one value of one channel: one email address, one phone number, one profile. A whole domain is not something the register holds. Suppressing one that is already suppressed returns the existing entry.");
         var read = new Option<string?>("--read")
         {
-            Description = "The read Jason made of a conversation, a conversation.get work item that succeeded, as wi_.... The runtime takes the channel and the value from the latest inbound message of it, which is the address that reply came from, so --channel and --value are left out.",
+            Description = "The read Jason made of a conversation, a conversation.get work item that succeeded, as wi_.... The runtime takes the channel from its thread and the value, the address the reply came from, from its last inbound message, so --channel and --value are left out.",
         };
         var channel = Channel("The channel the value belongs to: email, phone, whatsapp or linkedin, or one that a contact here has. Any other is refused, unless the register already holds this very entry. Required without --read.");
         var value = Value("The channel value to suppress, such as an email address; the runtime normalizes it. Required without --read.");

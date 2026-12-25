@@ -123,6 +123,27 @@ public class AddressByReadApiTests
     }
 
     /// <summary>
+    /// A blank read or entry is refused on the command line too, and never taken for one left out, which would list
+    /// everybody as the people who hold the address.
+    /// </summary>
+    [Fact]
+    public async Task A_blank_read_or_entry_typed_on_the_command_line_is_refused()
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Noon));
+        await api.PostOkAsync<ContactDto>(Operations.ContactCreate, new { first_name = "Marta" }, Ct);
+
+        foreach (var (field, typed) in ((string, string[])[])
+            [("read", ["contact", "list", "--read", ""]), ("read", ["suppression", "add", "--read", " "]), ("entry_id", ["suppression", "remove", "--entry", "", "--reason", "asked again", "--actor", "human:ada"])])
+        {
+            var (exit, output) = await CliAsync(api, typed);
+
+            Assert.Equal(ExitCodes.ApiError, exit);
+            var detail = Assert.Single(JsonNode.Parse(output)!["error"]!["details"]!.AsArray())!;
+            Assert.Equal((field, "invalid"), ((string?)detail["field"], (string?)detail["code"]));
+        }
+    }
+
+    /// <summary>
     /// The way a role walks it: who holds the address the reply came from, then the stop, said twice, then its lift by the
     /// entry's id. Each answer is the one the channel and the value give, and the log says which operations ran and nothing
     /// of the address.

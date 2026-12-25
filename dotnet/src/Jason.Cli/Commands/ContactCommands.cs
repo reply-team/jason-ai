@@ -1,7 +1,9 @@
 using System.CommandLine;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Cli.Human;
 using Jason.Contracts.Api;
+using Jason.Contracts.Json;
 
 namespace Jason.Cli.Commands;
 
@@ -82,7 +84,7 @@ public static class ContactCommands
         var channel = new Option<string?>("--channel") { Description = "Only contacts having this channel, for example email." };
         var value = new Option<string?>("--value") { Description = "Only contacts whose channel value is this one; needs --channel." };
         var query = new Option<string?>("--query") { Description = "Only people whose name, company, title, any channel value or the value of any custom field contains this text; a custom field is found by its value, never its name, and the provider's record kept beside the fields is not searched; case and accents do not matter, a phone number matches however it is spaced, and a pasted LinkedIn link finds its profile." };
-        var read = new Option<string?>("--read") { Description = "Only the people who hold the address a reply came from: the read Jason made of its conversation, a conversation.get work item that succeeded, as wi_.... The runtime takes the channel and the value from the latest inbound message of it, so --channel, --value and --query are left out." };
+        var read = new Option<string?>("--read") { Description = "Only the people who hold the address a reply came from: the read Jason made of its conversation, a conversation.get work item that succeeded, as wi_.... The runtime takes the channel from its thread and the value from its last inbound message, so --channel, --value and --query are left out." };
         var campaign = new Option<string?>("--campaign") { Description = "Only people on this campaign, as cmp_...; excluded members are left out, except under --summary removed." };
         var summary = Choice<CampaignSummaryFilter>.Only(new Option<string?>("--summary")
         {
@@ -107,7 +109,7 @@ public static class ContactCommands
         command.Options.Add(human);
         VerbOptions.NamesAlone(command, read, "--read names the channel and the value itself: give it, or --channel, --value and --query, not both.", [channel, value, query]);
 
-        command.SetAction((parseResult, cancellationToken) =>
+        command.SetAction(async (parseResult, cancellationToken) =>
         {
             ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment());
             var body = RequestBody.Empty()
@@ -126,10 +128,64 @@ public static class ContactCommands
                 body.Set("include_archived", true);
             }
 
-            return OperationRunner.RunAsync(env, Operations.ContactList, body, new RunOptions(parseResult.GetValue(human), ContactRenderers.ContactList), cancellationToken);
+            if (await RefusedForAnOlderRuntimeAsync(env, parseResult.GetValue(read), parseResult.GetValue(human), cancellationToken).ConfigureAwait(false) is { } refused)
+            {
+                return refused;
+            }
+
+            return await OperationRunner
+                .RunAsync(env, Operations.ContactList, body, new RunOptions(parseResult.GetValue(human), ContactRenderers.ContactList), cancellationToken)
+                .ConfigureAwait(false);
         });
 
         return command;
+    }
+
+    /// <summary>
+    /// A list by a read, asked of a runtime that does not know the member: it ignores it and answers with everybody, who
+    /// would be read as the people who hold the address. So the running runtime is asked first, by a blank read: one that
+    /// knows the member refuses it at <c>read</c>, an older one answers. Where it does not refuse it so, the list is not
+    /// asked on a guess: the command is refused as <c>runtime_too_old</c>, exit 1, as one that names a route's channel is
+    /// (<see cref="RouteCommands.RefusedForAnOlderRuntimeAsync"/>), and the person is told to restart or update the runtime.
+    /// A runtime that cannot be reached at all is reported as every verb reports it. A list by no read asks nothing first.
+    /// Null is clear to send.
+    /// </summary>
+    private static async Task<int?> RefusedForAnOlderRuntimeAsync(CliEnvironment env, string? read, bool human, CancellationToken cancellationToken)
+    {
+        if (read is null)
+        {
+            return null;
+        }
+
+        var blank = RequestBody.Empty().Set("read", string.Empty).Set("limit", 1);
+        var (exit, response) = await OperationRunner.SendAsync(env, Operations.ContactList, blank, human, cancellationToken).ConfigureAwait(false);
+        if (response is null)
+        {
+            return exit;
+        }
+
+        if (!response.IsSuccess && RefusesTheRead(response.Body))
+        {
+            return null;
+        }
+
+        CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(
+            CliErrors.RuntimeTooOld,
+            "The runtime that is running does not know --read, so it would ignore it and answer with everybody instead. Nothing was listed. Restart the runtime if it was updated without a restart, or update Jason.",
+            retryable: false));
+        return ExitCodes.ApiError;
+    }
+
+    private static bool RefusesTheRead(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ErrorResponse>(body, JasonJson.Options)?.Error?.Details?.Any(detail => detail.Field == "read") == true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static Command Update(CliEnvironment env, Option<string?> actor)

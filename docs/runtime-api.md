@@ -392,7 +392,9 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   `summary` is refused beside it as beside a channel. A read that names no reply is refused with the code `reply.record`
   refuses it with. One whose reply came from no address of its channel is a 400 `read_names_no_address`: the provider
   gives the writer by a display name or not at all, or the thread is on a channel Jason has no rule for. No refusal
-  repeats anything of the letter. `jason contact list --read` sends it.
+  repeats anything of the letter. `jason contact list --read` sends it once the running runtime has shown that it knows
+  the member: one that was updated and not restarted yet, or is older, would skip it and answer with everybody, so there
+  the command is refused as `runtime_too_old`, exit 1.
 - `contact.update`: Jason's own record of the person; the provider's contact is a `provider_op` work item.
 - `contact.archive`: nothing reaches out to the person any more. Their open work in every campaign is cancelled, but for
   the read and the responder the runtime made for a reply of theirs, which reach nobody
