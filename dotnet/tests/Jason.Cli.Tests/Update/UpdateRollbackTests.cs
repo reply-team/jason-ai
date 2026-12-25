@@ -160,6 +160,31 @@ public class UpdateRollbackTests
     }
 
     /// <summary>
+    /// An update whose first start migrated nothing, and only brought stored email addresses to the form the new version
+    /// keeps them in, leaves a copy of the database beside a migration's backups, under a name of its own. The version
+    /// before starts on that database, so the copy is not read as a migration's: whatever has been recorded since, nothing is
+    /// restored and nothing refused, the version put back runs, and the work done under the new version is there.
+    /// </summary>
+    [Fact]
+    [Critical(Family.P2, "a copy that is no migration's never stands in a rollback's way")]
+    public async Task A_copy_taken_before_stored_addresses_were_keyed_is_no_migration_s_backup_to_a_rollback()
+    {
+        using var installation = await UpdatedAsync();
+        var copy = installation.WriteBackup(installation.Ledger()!.StoppedAt!.Value, "email-keys");
+        installation.WriteDatabase("work done under the new version");
+        installation.Chronicle = "jrn_01LATERLATERLATERLATERLATER";
+        var rollback = installation.Rollback();
+
+        var back = await rollback.RollBackAsync(Ct);
+
+        Assert.Equal((installation.From, installation.From.ToString()), (back.ToVersion, installation.Installed()));
+        Assert.True(installation.Running, "the version put back is not running");
+        Assert.Contains("the database was not migrated by this update, so it is left as it is", rollback.Steps);
+        Assert.Equal("work done under the new version", File.ReadAllText(installation.Paths.DatabaseFile));
+        Assert.True(File.Exists(copy), "the copy is gone");
+    }
+
+    /// <summary>
     /// The same refusal where the start that did not answer said no envelope of its own: the version put back still does
     /// not start on that database, so the step names putting the database back, never another start.
     /// </summary>

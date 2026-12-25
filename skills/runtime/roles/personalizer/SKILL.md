@@ -1,6 +1,6 @@
 ---
 name: personalizer
-description: Use when Jason launches you as the personalizer role on an ai_role work item — adapt the campaign's messaging to the one person the item is about, using what this runtime knows about them, and answer in the shape the item asks for.
+description: Use first, before any other tool, whenever Jason launches you as the personalizer role on an ai_role work item, on its first run and on every later one — adapt the campaign's messaging to the one person the item is about, using what this runtime knows about them, and answer in the shape the item asks for.
 metadata:
   status: draft
 ---
@@ -103,9 +103,21 @@ refused**, so do not build one:
 
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
-- every id written out in full, every time, never through a variable you set earlier.
+- every id written out in full, every time, never through a variable you set earlier;
+- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a
+  straight one `\u0027`, as in `don\u0027t`, a curly one `\u2018` or `\u2019`. One missed ends the quotes. What somebody
+  else wrote travels only there;
+- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar
+  sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
+  stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
+  apostrophes; otherwise write "the contact";
+- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  place, and where it says nothing, raise a question that says what could not be recorded.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
+may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
+error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has
@@ -122,6 +134,29 @@ chain; naming somebody yourself breaks it.
 
 Send a heartbeat while you work, so the runtime knows you are alive rather than stopped. Recording progress
 does it too, and leaves something behind if the run is cut short.
+
+### When this run is not the item's first
+
+`earlier_work` is what the earlier runs of this same work item created, the newest first, and it is null on a first
+run. Where it is not null, read it before you create anything:
+
+- **What it lists is made.** Do not create it again, whatever its key and however you would word it now. A read may be
+  made again, under a key of its own.
+- **Which listed item is a person's letter.** A `message.send`, a `social_invitation.send` or a `conversation.reply`
+  listed for a person is that letter: do not write it again in other words, for it would reach them twice. An `ai_role`
+  item about a person is not a letter to them: where no send to them is listed, the letter the brief asks for is still
+  to be made. Where more than one letter to a person is asked for, the key's operation, channel and number say which is
+  made; where they do not, read the item with `jason workitem get`.
+- **What the brief asks for and it does not list is yours to do.** An earlier run may have been cut short after three
+  items of ten, or have ended by waiting for its first step: make what is missing, and go on.
+- **What it lists as ended is not yours to make again.** An item that is `failed`, `expired` or `cancelled` has ended,
+  and `last_error_code` says why one failed. A `failed` letter may be a person's no (`approval_rejected`) or may have gone
+  out all the same: do not make it again, unless this skill names its code and says to. For anything else that ended,
+  where this skill says what follows, do that; where it says nothing, do not make it again, and say in your answer that
+  it ended.
+
+`omitted` counts the older items that did not fit: read the campaign's work with `jason workitem list` before you create
+what may be among them. Where the envelope has no `earlier_work` at all, an older runtime launched you: read that list too.
 
 ### Read what the person has said, in one order
 
@@ -226,7 +261,8 @@ When the wait is over, the runtime launches you again, as a new attempt, and the
 runtime allows ran out, or `resumed_by_actor` when a person ended the wait early. Its `items` are the items you
 waited for, in the order you named them, each with its status, the code it failed with if it failed, and its result.
 A result marked `result_omitted` did not fit: read it with `jason workitem get`. An item that failed or was
-cancelled has ended like any other; what that means for the work is yours to decide.
+cancelled has ended like any other; what that means for the work is yours to decide, but a letter that ended is not
+made again, as "When this run is not the item's first" says.
 
 ### The file beside this one
 

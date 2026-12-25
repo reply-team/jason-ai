@@ -252,6 +252,12 @@ public sealed class Claimer(
                 ? await Resumptions.ForClaimAsync(db, item, attempt, ct).ConfigureAwait(false)
                 : null;
 
+            // And a run that is not the item's first is told what the earlier ones created, so one that follows a run cut
+            // short does not create it again.
+            var earlierWork = item.Status == WorkItemStatus.Scheduled
+                ? await EarlierWorks.ForClaimAsync(db, item, attempt, ct).ConfigureAwait(false)
+                : null;
+
             if (!await SaveAsync(db, item, ct).ConfigureAwait(false))
             {
                 continue;
@@ -288,7 +294,8 @@ public sealed class Claimer(
                         AgentLaunchDecision.Legacy legacy => legacy.ProjectPublicId,
                         _ => null,
                     },
-                    resumption));
+                    resumption,
+                    earlierWork));
 
                 if (agent is AgentLaunchDecision.Ready { Plan.Unreadable: { Count: > 0 } levels })
                 {
@@ -1232,8 +1239,8 @@ public sealed class Claimer(
 
     /// <summary>
     /// The one question the register is asked, and only where the operation names a channel to ask about and
-    /// declares that the register applies to it — a read whose answer nothing uses is not made. Both a stored
-    /// channel value and a suppression are already normalized, so they are compared as they stand.
+    /// declares that the register applies to it — a read whose answer nothing uses is not made. The stored value is
+    /// handed over as it stands: the register keys it itself.
     /// </summary>
     private async Task<bool> SuppressedAsync(JasonDbContext db, OperationContract contract, WorkItem item, Contact contact, CancellationToken ct) =>
         contract.Preflight.Suppression == SuppressionCheck.Checked

@@ -511,11 +511,14 @@ public class ContractsShapeTests
                     new ResumedItem("wi_R", WorkItemKind.AiRole, "researcher", null, WorkItemStatus.Succeeded, DateTimeOffset.UnixEpoch, null, new JsonObject { ["found"] = 3 }, false),
                     new ResumedItem("wi_S", WorkItemKind.ProviderOp, null, "message.send", WorkItemStatus.Failed, DateTimeOffset.UnixEpoch, "provider_unavailable", null, true),
                 ]),
-            new LaunchEntry("start", StartText));
+            new LaunchEntry("start", StartText),
+            new EarlierWork(
+                [new EarlierWorkItem("wi_T", WorkItemKind.ProviderOp, null, "message.send", "cnt_T", WorkItemStatus.Failed, "approval_rejected", "wi_A-message.send-cnt_T-email-1", DateTimeOffset.UnixEpoch)],
+                2));
 
         var json = JsonSerializer.Serialize(envelope, JasonJson.Options);
 
-        Assert.Contains("\"envelope_version\":6", json, StringComparison.Ordinal);
+        Assert.Contains("\"envelope_version\":7", json, StringComparison.Ordinal);
 
         // The entry the item was created with, by its name and the text of its file, whole.
         Assert.Contains("\"entry\":{\"name\":\"start\",\"text\":\"# Start\\n\\nRead the brief first.\\n\"}", json, StringComparison.Ordinal);
@@ -549,6 +552,14 @@ public class ContractsShapeTests
             json,
             StringComparison.Ordinal);
 
+        // What the item's earlier runs created: identifiers and the state each stands in, never a word of what it says.
+        Assert.Contains(
+            "\"earlier_work\":{\"items\":[{\"work_item_id\":\"wi_T\",\"kind\":\"provider_op\",\"role\":null,\"operation\":\"message.send\","
+            + "\"contact_id\":\"cnt_T\",\"status\":\"failed\",\"last_error_code\":\"approval_rejected\",\"idempotency_key\":\"wi_A-message.send-cnt_T-email-1\","
+            + "\"created_at\":\"1970-01-01T00:00:00.000Z\"}],\"omitted\":2}",
+            json,
+            StringComparison.Ordinal);
+
         var back = JsonSerializer.Deserialize<LaunchEnvelope>(json, JasonJson.Options)!;
         Assert.Equal(LaunchEnvelope.CurrentVersion, back.EnvelopeVersion);
         Assert.Equal("att_A", back.AttemptId);
@@ -563,6 +574,8 @@ public class ContractsShapeTests
         Assert.Equal(["wi_R", "wi_S"], back.Resumption.Items.Select(i => i.WorkItemId));
         Assert.Equal(3, (int?)back.Resumption.Items[0].Result!["found"]);
         Assert.Equal(new LaunchEntry("start", StartText), back.Entry);
+        Assert.Equal(envelope.EarlierWork!.Items, back.EarlierWork!.Items);
+        Assert.Equal(2, back.EarlierWork.Omitted);
     }
 
     [Fact]
@@ -578,6 +591,29 @@ public class ContractsShapeTests
 
         // And an item created with no entry is told of none, by name: the member is there and null.
         Assert.Contains("\"entry\":null", json, StringComparison.Ordinal);
+
+        // A first run is told of no earlier work the same way.
+        Assert.Contains("\"earlier_work\":null", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_envelope_written_before_earlier_work_existed_still_reads()
+    {
+        // Version 6, as this runtime wrote it before a later run was told what the earlier ones created.
+        const string version6 = """
+            {"envelope_version":6,"attempt_id":"att_A","attempt_number":2,"work_item_id":"wi_A","campaign_id":"cmp_A",
+             "contact_id":null,"kind":"ai_role","role":"planner","execution_profile":null,"context":{},
+             "result_format":null,"timeout_seconds":3600,"heartbeat_seconds":120,"lock_until":"1970-01-01T00:00:00.000Z",
+             "work_dir":"/work/wi_A/att_A","runtime":{"descriptor_file":"/run/runtime.json","api_version":"v1","cli_command":"jason"},
+             "role_memory":{"campaign_id":"cmp_A","role":"planner","project_id":"prj_A"},
+             "memory_files":{"client":null,"project":null,"campaign":null},"resumption":null,"entry":null}
+            """;
+
+        var envelope = JsonSerializer.Deserialize<LaunchEnvelope>(version6, JasonJson.Options)!;
+
+        Assert.Equal(6, envelope.EnvelopeVersion);
+        Assert.Equal(2, envelope.AttemptNumber);
+        Assert.Null(envelope.EarlierWork);
     }
 
     [Fact]

@@ -13,7 +13,8 @@ namespace Jason.Runtime.Events;
 /// (<see cref="CampaignOwnThreads"/> is asked first). Read once per page, for the people the page's replies name, inside
 /// the page's transaction, beside the members the contact rule reads; each campaign that wrote is answered with the first
 /// moment it wrote, and each reply is compared with its own moment. Decided then, carried by the line, and never worked
-/// out again at a read.
+/// out again at a read. The contact-pin rule asks the same of several contacts that share an identifier, to name the one a
+/// reply would be marked for (<see cref="ContactPinRule"/>).
 /// </summary>
 /// <remarks>
 /// <para>

@@ -26,7 +26,7 @@
           "event_id": { "type": "string", "pattern": "^evt_", "description": "The stored provider event." },
           "occurred_at": { "type": "string", "format": "date-time", "description": "When the message was sent, as the provider stamps it." },
           "channel": { "type": "string", "enum": ["email", "linkedin", "other"], "description": "The channel the message was sent on." },
-          "contact_id": { "type": ["null", "string"], "pattern": "^cnt_", "description": "The contact the provider's person is pinned to, or null where none is." },
+          "contact_id": { "type": ["null", "string"], "pattern": "^cnt_", "description": "The contact the provider's identifier for the person names, a member of the campaign or not; null where it names nobody: no contact is pinned with it, or several are who are not one person." },
           "attributed_by": { "type": "string", "enum": ["campaign_pin"], "description": "Which rule found that the send concerns the campaign: the campaign's own pinned identifier for the provider campaign, the only rule a send is found by." },
           "thread": { "type": ["null", "string"], "minLength": 1, "description": "The provider's thread the message landed on, or null where it names none." },
           "message": { "type": ["null", "string"], "minLength": 1, "description": "The provider's identifier for the message, or null where it gives none." }

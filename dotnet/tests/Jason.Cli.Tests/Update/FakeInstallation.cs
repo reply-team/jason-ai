@@ -372,12 +372,13 @@ public sealed class FakeInstallation : HttpMessageHandler
 
     /// <summary>
     /// A backup as the migrator writes one: the name carries whole seconds, which is the point of the test that
-    /// uses this — a backup written inside the same second as the stop still belongs to this update.
+    /// uses this — a backup written inside the same second as the stop still belongs to this update. The copy a start
+    /// takes for another reason than a migration has <paramref name="named"/> after the seconds.
     /// </summary>
-    public string WriteBackup(DateTimeOffset stamp)
+    public string WriteBackup(DateTimeOffset stamp, string named = "before-20260920000000_Next")
     {
         Directory.CreateDirectory(Paths.BackupsDirectory);
-        var name = $"jason-{stamp.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}-before-20260920000000_Next.db";
+        var name = $"jason-{stamp.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}-{named}.db";
         var path = Path.Combine(Paths.BackupsDirectory, name);
         File.WriteAllText(path, BackupContent);
         return path;

@@ -53,7 +53,13 @@ public sealed record ClaimedWork(
     /// For a role's run that follows a wait, what the wait ended with, composed at the claim inside the claim's own
     /// transaction; null for every other run, provider work included.
     /// </summary>
-    Resumption? Resumption = null);
+    Resumption? Resumption = null,
+
+    /// <summary>
+    /// For a role's run that is not its item's first, what the earlier ones created, composed at the claim inside the
+    /// claim's own transaction; null for every first run and for provider work.
+    /// </summary>
+    EarlierWork? EarlierWork = null);
 
 /// <summary>The per-item half of an agent launch, as the claim resolved it.</summary>
 /// <param name="Allow">What the host allows through the work directory; empty for a host whose allow rules travel on its command line.</param>

@@ -95,10 +95,10 @@ jason role list --human
 
 A role is a name that matches `^[a-z][a-z0-9-]{0,63}$`. `role add` registers it. Then make its folder under the role
 skills folder, named exactly like the role, with a `SKILL.md` whose front matter names the same: `name`, a
-`description` that says when Jason launches it, and `metadata.status`. The file is what teaches it its job; write it
-the way the shipped roles' files are written. Ask the person before registering one, and say why: its description and
-entry command cannot be changed after `role add`, and it cannot be removed; its profile is the one thing
-`jason role set-profile` changes later.
+`description` that says when Jason launches it, and to read it first on every run, and `metadata.status`. The file is
+what teaches it its job; write it the way the shipped roles' files are written. Ask the person before registering one,
+and say why: its description and entry command cannot be changed after `role add`, and it cannot be removed; its profile
+is the one thing `jason role set-profile` changes later.
 
 How the role runs is its profile or its entry command. A role with neither fails its work with `role_not_launchable`;
 `jason role set-profile <name> --execution-profile <profile>` names a profile that exists (`jason profile list`), and

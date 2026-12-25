@@ -2,7 +2,7 @@
   "kind": "contacts_removed",
   "version": 1,
   "since": "0.1.0",
-  "summary": "One request removed people from a campaign, which cancels their open work there: the line counts what happened to its items and names the people it removed.",
+  "summary": "One request removed people from a campaign, which cancels their open work there, but for the read and the responder the runtime made for a reply of theirs: the line counts what happened to its items and names the people it removed.",
   "subscribable": true,
   "entities": {
     "campaign": { "at": "/campaign_id", "presence": "always" },

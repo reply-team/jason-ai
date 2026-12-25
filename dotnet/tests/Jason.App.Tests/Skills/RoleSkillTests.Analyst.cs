@@ -46,7 +46,7 @@ public partial class RoleSkillTests
         var skill = Flattened("analyst");
 
         Assert.Contains("**Replies by category are the responder's reading, and you count them from the chronicle.**", skill, StringComparison.Ordinal);
-        Assert.Contains("a `reply_classified` line whose `new` names the reply (`plugin`, `thread`, `message_id`) and its `category`", skill, StringComparison.Ordinal);
+        Assert.Contains("a `reply_classified` line whose `new` names the reply (`plugin`, `thread`, `message_at`) and its `category`", skill, StringComparison.Ordinal);
         Assert.Contains("drop any whose `ts` falls after its end, because the list takes a start and no end", skill, StringComparison.Ordinal);
         Assert.Contains("keep the latest line of each reply, because a reply can be recorded again and the latest stands", skill, StringComparison.Ordinal);
         Assert.Contains("the replies the responder gave a verdict, by the category it gave, and never the provider's own count of replies", skill, StringComparison.Ordinal);

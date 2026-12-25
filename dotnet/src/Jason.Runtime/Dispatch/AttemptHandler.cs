@@ -454,5 +454,6 @@ public static class AttemptHandler
         work.Resumption,
         work.Agent?.Host,
         work.Agent?.Allow,
-        item.Entry);
+        item.Entry,
+        work.EarlierWork);
 }

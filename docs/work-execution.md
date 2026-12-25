@@ -82,8 +82,10 @@ never came back, and sending it again would create the work twice. So `workitem.
 - **The same request again** answers 200 with the item the first one made, as it is now, and writes
   nothing: no second item and no second `workitem_created` line.
 - **A different request under the same key** is refused with `idempotency_key_reused`, a 409 with
-  `retryable: false`, whose message names the item the key already belongs to. Sending it again cannot
-  make the two requests one; a different request needs a key of its own.
+  `retryable: false`, whose message names the item the key already made and the status it is in. Sending it again cannot
+  make the two requests one. What the key stands for exists: a letter written again in other words under its own key is
+  still that letter, so read the item named first. An item that has ended is not reopened; a key of its own is for work
+  that is truly different, or that a person still wants after that end. For a campaign the message names the campaign alone.
 - **No key, no change.** A create without one behaves exactly as it always has.
 
 **"The same request" is what it asks for, not how it was spelled.** The actor, the reason and the key are
@@ -109,6 +111,14 @@ and no half of a surrogate pair; anything else is refused as `validation_failed`
 `--idempotency-key` is given: a key the caller did not choose is one its own retry could not repeat. The
 practice is to give each create a key that could be repeated, and after a timeout or a lost answer to send
 the same command with the same key.
+
+**A role's key has to come out the same in every run.** A role that is cut short is run again and writes its creates anew,
+so a key it words as it goes is another key the second time and makes a second item. The skills of the roles that create a
+send to a person — the planner, the manager and the responder — give its key one form, made of identifiers alone: the
+role's own work item, the operation, the contact, the channel and a number, 1 for the first such item its work item makes
+for that person there. The runtime neither builds that key nor checks it. A key holds for one work item's runs: the next
+review of a campaign is another work item, with keys of its own. What a later run is told beside it is `earlier_work`
+([The launch envelope](#the-launch-envelope)).
 
 **Three keys, kept apart.** This one is a caller's key for a create. A provider operation's invocation
 carries a key of its own — the work item's id, the same on every attempt — which the runtime composes into
@@ -761,10 +771,12 @@ person through that plugin before the reply ([events](events.md) §4).
   reply of it at once. In practice this heals at the thread's next move.
 - A responder or a read whose context anyone but the runtime changed judges nothing, since `workitem.update` may rewrite
   any key of an open item's context.
-- A move on a thread that names no contact makes wait only a contact a standing verdict names on that thread, and only a
-  responder that names that contact judges it: the responder made for the unnamed move is about nobody and clears
-  nothing, so the contact waits for a verdict about a message at or after the move, or for a later responder that names
-  them.
+- A move on a thread makes wait, beside the contact it names, every contact a standing verdict names on that thread:
+  where it names nobody, and where it names another contact, whether the two are one person ([events](events.md) §3) or
+  not. A responder judges the move for them where it is about them or about the contact the move names, since it read the
+  whole thread. One about nobody, made where the move names nobody or a contact who is no member of the campaign, clears
+  nothing: the contact waits for a verdict about a message at or after the move, or for a later responder about one of
+  the two.
 - A contact whose last reply was judged by a verdict recorded before 0.42.0 waits for its nature, since such a verdict
   states none, until a verdict with a nature is recorded on that thread.
 - A send of the campaign's own into a thread that has a reply moves the thread, so the contact waits until the
@@ -778,7 +790,8 @@ person through that plugin before the reply ([events](events.md) §4).
 still go:
 
 - A reply the provider could not tie to one of the campaign's contacts, on a thread no verdict that stands names
-  anybody on: until a verdict names the person, nothing holds a first message to them.
+  anybody on: until a verdict names the person, nothing holds a first message to them. Where two contacts are one
+  person, the same goes for the one a reply does not name.
 - A reply the campaign heard of only through the contact's pin and whose line does not say `campaign_own`, because when
   it was written the thread was not already the campaign's own, and either another campaign the reply was found in held
   it, or the reply named a provider campaign, or this campaign was not the only one, of those not archived, that had
@@ -854,8 +867,9 @@ whose open wait names it (§Provider blocks).
 ## A person's line in a campaign
 
 A membership's `state` is where the line with that person in that campaign stands. `enrolled` is a line that goes on.
-`excluded` is a person removed (`campaign.remove_contacts`), with every piece of their open work there cancelled and
-what the provider holds for them there taken back (below).
+`excluded` is a person removed (`campaign.remove_contacts`), with their open work there cancelled, but for the read and the
+responder the runtime made for a reply of theirs ([docs/inbound-sync.md](inbound-sync.md) §1), and what the provider holds
+for them there taken back (below).
 `finished` is a line that was ended: the claim refuses every touch to the person in that campaign, `line_finished`
 (below), while a reply in a thread the person opened, a take-back of a send and every read go on, and the line stays
 ended until it is reopened. `paused` is a line a reply paused, and while it is paused the claim takes none of
@@ -869,8 +883,9 @@ manager, and the deep review accounts for every person paused.
 anything else it does with it: whether or not `Responder:OnReply` is on, and whatever skip passes the line over. An
 `enrolled` member of the campaign becomes `paused`, and one reserved line says it, `contacts_paused`, as
 `system:dispatcher`, naming the person and the reply line by their ids. A member whose line is already paused, ended or
-removed is left as they are, and a line that names no contact — the thread's person is pinned to none, or to more than
-one — holds nobody. A thread moves when Jason writes into it too, so a line that does not know who moved the thread —
+removed is left as they are, and a line that names no contact holds nobody; where two contacts are one person, it holds
+the one it names and not the other ([docs/events.md](events.md) §3, "Whom an identifier names"). A thread moves when
+Jason writes into it too, so a line that does not know who moved the thread —
 one the inbound read wrote, or one the events store wrote from a `thread_moved` event that names no side — and may be
 Jason's own move holds nobody either: one whose `last_activity_at` is not later than the latest moment any succeeded
 letter of Jason's own went into the thread — a touch of the person in the campaign, at its `accepted_for` where its
@@ -1034,9 +1049,10 @@ and no other, each count by its own definition. An audience is one campaign's, s
 one nobody landed under answers zeros, and a number the campaign holds none under is refused, `audience_unknown`. A
 member added any other way is in no audience.
 `--exclude-archived-contacts` (`exclude_archived_contacts`) on the same four leaves out the people whose own record is
-archived: archiving a person cancels their open work and keeps their memberships, so without it an archived member is
-counted and listed as before. With it on every read, a count and the list it opens still agree, now and in a period,
-and one campaign's list holds the people `contact.list` lists for that campaign without `--include-archived`.
+archived: archiving a person cancels their open work, but for what reads a reply of theirs, and keeps their memberships,
+so without it an archived member is counted and listed as before. With it on every read, a count and the list it opens
+still agree, now and in a period, and one campaign's list holds the people `contact.list` lists for that campaign without
+`--include-archived`.
 
 Now:
 
@@ -1104,7 +1120,8 @@ In a period, removed people included, so a past period does not change when some
   for a bounce. It is read from the journal, so an entry lifted since still counts; an entry the runtime wrote for a
   bounce (`system:bounce`) says the address is dead, not that the person asked to be left alone, and never counts. An
   opt-out of an address a bounce already stopped writes no entry of its own and is not counted; the claim's opt-out
-  lock still holds the person.
+  lock still holds the person. The journal keeps an address as it was written: an opt-out of one that a version up to
+  0.53.0 stored with invisible characters is not counted for the days before the update that took them out.
 - `removed` — They were taken out of the campaign in the period, whether added back since or not.
 
 The same counts over time: `jason campaign activity-by-period` (`campaign.activity_by_period`) takes the campaigns named
@@ -1239,9 +1256,9 @@ One JSON object is written to the child's standard input, which is then closed:
 
 ```json
 {
-  "envelope_version": 6,
+  "envelope_version": 7,
   "attempt_id": "att_…",
-  "attempt_number": 1,
+  "attempt_number": 2,
   "work_item_id": "wi_…",
   "campaign_id": "cmp_…",
   "contact_id": "cnt_…",
@@ -1280,7 +1297,23 @@ One JSON object is written to the child's standard input, which is then closed:
       }
     ]
   },
-  "entry": { "name": "start", "text": "the role's entries/start.md, whole" }
+  "entry": { "name": "start", "text": "the role's entries/start.md, whole" },
+  "earlier_work": {
+    "items": [
+      {
+        "work_item_id": "wi_…",
+        "kind": "provider_op",
+        "role": null,
+        "operation": "message.send",
+        "contact_id": "cnt_…",
+        "status": "awaiting_approval",
+        "last_error_code": null,
+        "idempotency_key": "wi_…-message.send-cnt_…-email-1",
+        "created_at": "2026-09-14T11:58:00.000Z"
+      }
+    ],
+    "omitted": 0
+  }
 }
 ```
 
@@ -1360,6 +1393,29 @@ of the chronicle asked for a review, and then `trigger` and `cause` name it; and
 with `campaign.review`, which names no trigger and no cause. The value and the entry are both the runtime's, and they
 are written together when the check-in is created ([docs/campaign-manager.md](campaign-manager.md) §5).
 
+`earlier_work` is what the earlier runs of this work item created, so that a run which follows one cut short does not
+create it again. It is null on an item's first run. On every later one, after a failure and after a wait alike, it is
+there: `items` names the work items created, the newest first and at most 100, and `omitted` counts the older ones left
+out; both say nothing was created by an empty list and 0. Each item is told by its identifiers, the key it was created
+with, and the status it stood in **at the claim**, never by its input, its context or its result: `workitem.get` reads
+those. `last_error_code` is the code of the item's last error, `approval_rejected` where a person rejected it, and null
+where it has none; the error's message, which may be a person's words, is left out. The list is composed at the claim
+from the items' own creators: an item is listed where its `created_by` is an attempt of this work item, which is what
+the `jason` command writes inside a run by itself. So it lists what this item's own runs created **and nothing deeper**:
+what those items' runs created in their turn is theirs. An item a run created in another campaign is listed like the
+rest, and the list does not say which campaign: `workitem.get` does. And it does not see everything:
+
+- an item created under another actor than the attempt, one named with `--actor` say, is not listed. A send to a person is
+  refused inside a run under any other actor; other work is not;
+- an item created by a process that lost `JASON_ATTEMPT_ID` is a person's as far as its row says, and is not listed;
+- a question an earlier run raised is no work item, and is not listed: `decision.list` reads those;
+- a new item somebody creates in place of one that failed for good is another item, and its first run is told of nothing
+  the failed one's runs created: whoever plans it reads that work first.
+
+A create of the ended run that reaches the runtime after the next claim is not listed either: its key is what holds it.
+The runtime reads no meaning into the list and refuses nothing for it: what is still to be done is the brief's to say, and
+the role's skill says how the two are read together.
+
 A role reads `resumption` the way it reads the rest of the envelope, because it is part of it: no new
 channel, no second message. The command that runs `ai_role` work writes the whole envelope to the
 child's standard input and composes no prompt from its parts, on every host. On a host that reads its
@@ -1372,7 +1428,7 @@ that stream, by its own framing, and nothing else is written: the host's section
 
 Every change to this envelope is additive — `cli_command` took it to version 2, `role_memory` to
 version 3, `memory_files`, with `role_memory`'s `project_id`, to version 4, `resumption` to
-version 5, and `entry` to version 6 — so a host written against an earlier version keeps working: it reads the fields
+version 5, `entry` to version 6, and `earlier_work` to version 7 — so a host written against an earlier version keeps working: it reads the fields
 it knows and ignores the rest.
 
 ### Finding the API
@@ -1490,7 +1546,7 @@ settings at all and are never refused for this reason.
 | `stale_attempt` | 409 | the attempt id is not the item's current running attempt |
 | `contact_not_member` | 409 | the contact is not an active member of the campaign |
 | `campaign_archived` | 409 | an archived campaign takes no new work, but a search's stop |
-| `idempotency_key_reused` | 409 | a different request already created something under this key; it is final, and the message names what the key belongs to |
+| `idempotency_key_reused` | 409 | a different request already created something under this key; it is final, and the message names what the key made, which is to be read first |
 | `result_too_large` | 400 | the result exceeds 1 MiB |
 | `result_invalid` | 400 | the result does not satisfy the `result_format` the item declared |
 | `role_exists` | 409 | a role of that name already exists |

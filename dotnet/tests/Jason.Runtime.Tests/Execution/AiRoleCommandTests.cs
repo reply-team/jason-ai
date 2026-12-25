@@ -286,7 +286,7 @@ public class AiRoleCommandTests
         await RunAsync(directory.Paths, workDir, FakeAgentHost.EntryCommand("echo-envelope"), projectId: "prj_one");
 
         var echoed = await File.ReadAllTextAsync(Path.Combine(workDir, "stdout.log"), Ct);
-        Assert.Contains("\"envelope_version\":6", echoed, StringComparison.Ordinal);
+        Assert.Contains("\"envelope_version\":7", echoed, StringComparison.Ordinal);
         Assert.Contains("\"work_dir\":", echoed, StringComparison.Ordinal);
 
         var envelope = JsonSerializer.Deserialize<LaunchEnvelope>(echoed, JasonJson.Options)!;
@@ -317,6 +317,27 @@ public class AiRoleCommandTests
         // And an item that carries no entry is told of none, by name.
         Assert.Contains("\"entry\":null", echoed, StringComparison.Ordinal);
         Assert.Null(envelope.Entry);
+
+        // Nor is one told of earlier work the claim composed none of.
+        Assert.Contains("\"earlier_work\":null", echoed, StringComparison.Ordinal);
+    }
+
+    /// <summary>What the claim read of the earlier runs' creates reaches the child whole, in the one document it reads.</summary>
+    [Fact]
+    [Critical(Family.W7, "the earlier work in the launch envelope")]
+    public async Task The_envelope_carries_the_earlier_work_the_claim_composed()
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+        var letter = new EarlierWorkItem(
+            "wi_01J0000000000000000000000S", WorkItemKind.ProviderOp, null, "message.send", "cnt_one", WorkItemStatus.Failed, "approval_rejected",
+            $"{WorkItemId}-message.send-cnt_one-email-1", new DateTimeOffset(2026, 9, 14, 9, 0, 0, TimeSpan.Zero));
+
+        await RunAsync(directory.Paths, workDir, FakeAgentHost.EntryCommand("echo-envelope"), earlierWork: new EarlierWork([letter], 4));
+
+        var told = Envelope(workDir).EarlierWork!;
+        Assert.Equal([letter], told.Items);
+        Assert.Equal(4, told.Omitted);
     }
 
     /// <summary>
@@ -633,7 +654,7 @@ public class AiRoleCommandTests
         using var document = JsonDocument.Parse(line);
         Assert.Equal("user", document.RootElement.GetProperty("event").GetString());
         var content = document.RootElement.GetProperty("message").GetProperty("content").GetString()!;
-        Assert.Contains("\"envelope_version\":6", content, StringComparison.Ordinal);
+        Assert.Contains("\"envelope_version\":7", content, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -809,6 +830,7 @@ public class AiRoleCommandTests
         string? projectId = null,
         MemoryFileLocations? memoryFiles = null,
         Resumption? resumption = null,
+        EarlierWork? earlierWork = null,
         IAgentHost? host = null,
         IReadOnlyList<string>? allow = null,
         PluginRegistry? plugins = null,
@@ -845,7 +867,8 @@ public class AiRoleCommandTests
             Resumption: resumption,
             Host: host?.Kind,
             Allow: allow,
-            Entry: entry);
+            Entry: entry,
+            EarlierWork: earlierWork);
 
         return command.RunAsync(context, Ct);
     }

@@ -77,9 +77,6 @@ public sealed class InboundSync(
     /// <summary>The kind of pin that links a campaign at a plugin.</summary>
     private const string CampaignPin = "campaign";
 
-    /// <summary>The kind of pin that names a person at a plugin.</summary>
-    private const string ContactPin = "contact";
-
     private static readonly Action<ILogger, string, string, Exception?> Skipped = LoggerMessage.Define<string, string>(
         LogLevel.Information,
         new EventId(1, nameof(Skipped)),
@@ -235,7 +232,7 @@ public sealed class InboundSync(
             return 0;
         }
 
-        var threads = Observed(page!, since, pluginId);
+        var threads = Observed(page!, since, pluginId, campaign.Id);
 
         // What the campaign has said is read inside the transaction that writes: it takes the writer as it begins, as the
         // events store's does, so a move the store says meanwhile is either seen here or waits for this to commit, and the
@@ -243,10 +240,10 @@ public sealed class InboundSync(
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var said = await SaidAsync(db, campaign.Id, threads.Select(thread => thread.Key).ToList(), ct).ConfigureAwait(false);
         var fresh = threads.Where(thread => !said.Contains(thread.Key)).ToList();
-        var people = await PeopleAsync(db, pluginId, fresh, ct).ConfigureAwait(false);
+        var people = await ContactPinRule.NamedAsync(db, pluginId, fresh.Select(thread => thread.Person).OfType<ProviderPerson>(), ct).ConfigureAwait(false);
         foreach (var thread in fresh)
         {
-            var person = thread.Person is { } value && people.TryGetValue(value, out var found) ? found : null;
+            var person = thread.Person is { } named ? people.GetValueOrDefault(named) : null;
             journal.Append(
                 db,
                 Actors.Dispatcher,
@@ -261,11 +258,11 @@ public sealed class InboundSync(
                     ["last_activity_at"] = thread.Moment,
                     ["unread"] = thread.Unread,
                     ["has_meeting_intent"] = thread.HasMeetingIntent,
-                    ["contact_id"] = person?.PublicId,
+                    ["contact_id"] = person?.ContactPublicId,
                 },
                 workItem: item,
                 attempt: attempt,
-                contactId: person?.Id);
+                contactId: person?.ContactId);
         }
 
         // The provider holds more: the next page is asked for now, from where this one ended and with the same start, so
@@ -387,9 +384,10 @@ public sealed class InboundSync(
     /// <summary>
     /// The threads of a page that moved at or after the read's start, each once, in the page's order and with its key:
     /// the plugin, the thread and the moment, hashed. A thread listed twice on one page is one move; a thread whose last
-    /// move is before the start is history, even if the provider listed it.
+    /// move is before the start is history, even if the provider listed it. The page is one campaign's own threads, so the
+    /// person of each is asked about as one its sequence reaches.
     /// </summary>
-    private static List<Observation> Observed(InboundPage page, DateTime since, string pluginId)
+    private static List<Observation> Observed(InboundPage page, DateTime since, string pluginId, int campaignId)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var threads = new List<Observation>();
@@ -404,7 +402,8 @@ public sealed class InboundSync(
             var key = ObservationKey(pluginId, id, moment);
             if (seen.Add(key))
             {
-                threads.Add(new Observation(key, id, thread.Channel, moment, thread.Unread, thread.HasMeetingIntent, thread.Contact?.ExternalId));
+                ProviderPerson? person = thread.Contact?.ExternalId is { } identifier ? new ProviderPerson(identifier, thread.Channel, moved.UtcDateTime, campaignId, id) : null;
+                threads.Add(new Observation(key, id, thread.Channel, moment, thread.Unread, thread.HasMeetingIntent, person));
             }
         }
 
@@ -426,34 +425,6 @@ public sealed class InboundSync(
             .ToListAsync(ct)
             .ConfigureAwait(false);
         return new HashSet<string>(said, StringComparer.Ordinal);
-    }
-
-    /// <summary>
-    /// The contact each person is, by the identifier the provider gave: the one contact pinned at this plugin with it, and
-    /// nobody when none is or more than one is. A value recorded only beside a pin, as a divergence, is not a pin.
-    /// </summary>
-    private static async Task<Dictionary<string, Person>> PeopleAsync(
-        JasonDbContext db,
-        string pluginId,
-        List<Observation> threads,
-        CancellationToken ct)
-    {
-        var values = threads.Select(thread => thread.Person).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        if (values.Count == 0)
-        {
-            return new Dictionary<string, Person>(StringComparer.Ordinal);
-        }
-
-        var pins = await db.ExternalIds
-            .AsNoTracking()
-            .Where(pin => pin.PluginId == pluginId && pin.Kind == ContactPin && pin.ContactId != null && values.Contains(pin.Value))
-            .Select(pin => new { pin.Value, Contact = new Person(pin.Contact!.Id, pin.Contact.PublicId) })
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-        return pins
-            .GroupBy(pin => pin.Value, StringComparer.Ordinal)
-            .Where(group => group.Count() == 1)
-            .ToDictionary(group => group.Key, group => group.Single().Contact, StringComparer.Ordinal);
     }
 
     /// <summary>Which page the read asked for, as its own context says: the offset of its first thread.</summary>
@@ -504,7 +475,7 @@ public sealed class InboundSync(
         string Moment,
         bool? Unread,
         bool? HasMeetingIntent,
-        string? Person);
+        ProviderPerson? Person);
 
     /// <summary>
     /// Starts a read, or skips the campaign by the first reason it cannot be read, in a fixed order: nothing routes the
@@ -713,9 +684,6 @@ public sealed class InboundSync(
 
     /// <summary>A campaign this step will consider, and where its read stands as this step read it.</summary>
     private sealed record Live(int Id, string PublicId, DateTime? Watermark, DateTime? SyncedAt, int? ItemId, int Offset, int Failures);
-
-    /// <summary>The person a thread belongs to, by key for the line's column and by public id for what it says.</summary>
-    private sealed record Person(int Id, string PublicId);
 }
 
 /// <summary>Why a campaign was not read, one code per reason, in the order they are asked.</summary>

@@ -538,6 +538,16 @@ public sealed class Responder(
     private static readonly Func<WorkItem, bool> OwnResponder = IsOwnResponder.Compile();
 
     /// <summary>
+    /// These items without the two this step makes for a reply: its responder (<see cref="IsOwnResponder"/>) and the read of
+    /// the thread, a <see cref="ReadOperation"/> the runtime itself created, which no other step of it creates. They are told
+    /// by who made the row and what it does, so a responder or a read a person or a role made is among the items answered.
+    /// What putting a person away cancels is read through this: neither of the two reaches anybody, and the reply they are
+    /// for may ask to stop.
+    /// </summary>
+    public static IQueryable<WorkItem> WithoutItsOwn(IQueryable<WorkItem> items) =>
+        items.Where(item => !(item.CreatedByType == ActorType.System && (item.Role == Role || item.Operation == ReadOperation)));
+
+    /// <summary>
     /// The thread the runtime woke its own responder for, and vouches for: the plugin and the thread its reserved key
     /// records, both text, while nobody but the runtime has patched that key. None for any other item; none where the key
     /// does not hold both; and none once a person, a role or an attempt has patched it, since <c>workitem.update</c> may

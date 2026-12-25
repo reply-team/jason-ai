@@ -285,8 +285,9 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   each `{mode, source}`, the source `campaign`, `preference` or `default`; `campaign.update` takes no mode.
 - `campaign.add_contacts`: the people Jason's campaign is about; enrolling them at the provider is a `provider_op`
   work item.
-- `campaign.remove_contacts`: the person's open work in the campaign is cancelled, and what the provider still holds for
-  them there for a later moment is taken back, one cancel a letter, made by the dispatcher.
+- `campaign.remove_contacts`: the person's open work in the campaign is cancelled, but for the read and the responder the
+  runtime made for a reply of theirs, and what the provider still holds for them there for a later moment is taken back,
+  one cancel a letter, made by the dispatcher.
 - `campaign.finish_contacts`: ends the line with each person named, at most 1000: an `enrolled` or `paused` member
   becomes `finished`, and their open touches in the campaign, the provider operations whose document says
   `touch: true`, are cancelled in the same save, and what the provider holds for them there is taken back, as at a
@@ -355,7 +356,22 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
 
 - `contact.create`: a `first_name` or `last_name` holding a control character is refused as a campaign's name is, here,
   by `contact.update` and in a row of `campaign.add_contacts`. A name, a company or a title of nothing but characters
-  that do not show is left out, as a blank one is.
+  that do not show is left out, as a blank one is. An `email` value is kept in lower case and without the invisible
+  characters pasted along with it, a zero-width space or a variation selector say, so it is the same address to a match
+  and to the do-not-contact list as one typed by hand. One kind is kept: a zero-width joiner or non-joiner between two
+  characters outside ASCII, since some scripts spell words with it, so an address with it there and one without it are
+  two addresses. An address a version up to 0.53.0 stored with such characters is brought to this form when the runtime
+  starts, on the do-not-contact list and at the contacts together, before anything is answered or claimed. Nothing is
+  merged or deleted: a contact stored with them and one stored without them hold one address from then on, and
+  `contact.list` with `channel` and `value` answers both. Where each is linked to a provider's record of its own (its
+  `external_ids`), leave both: a reply to either is matched. Otherwise archive one, and keep the linked one where only
+  one is. Once both are linked to one record, an email reply from that person is given to one of them alone, by the order
+  [docs/events.md](events.md) §3 states ("Whom an identifier names"), never to an archived one before one that is not, and
+  only that one's line pauses; a reply on LinkedIn is given to neither. An import matched by email refuses a row for such
+  an address as `ambiguous_match` while neither is archived. A contact that held an address in both forms keeps both, the
+  one without them the primary where either was, and its channels sent back as read are refused as `duplicate` until one is
+  taken off; so is a new contact or an imported row that gives one address in both forms. A text that is no address once
+  they are gone stands as it stood.
 - `contact.get`: the person with each campaign they are a member of and the newest journal line about them. Each
   membership carries `standing`: the counts of `campaign.summary` that count the person in that campaign now, read from
   the same definitions ([docs/work-execution.md](work-execution.md), "A campaign's people, counted"); `contact.list` and
@@ -367,7 +383,9 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   least one campaign not archived, or in the one `campaign_id` names, and composes with `query`, `order`,
   `include_archived` and the paging; with `channel` or `value` it is refused as `validation_failed`.
 - `contact.update`: Jason's own record of the person; the provider's contact is a `provider_op` work item.
-- `contact.archive`
+- `contact.archive`: nothing reaches out to the person any more. Their open work in every campaign is cancelled, but for
+  the read and the responder the runtime made for a reply of theirs, which reach nobody
+  ([docs/inbound-sync.md](inbound-sync.md) §1).
 - `contact.threads`: a person's threads, read from the provider when a person asks, outside any work item.
 - `contact.thread`: one thread, read the same way.
 
@@ -526,7 +544,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 
 - `reply.record`: a role's verdict on one reply of a campaign, written as the journal line `reply_classified` and
   answered with that line. The reply is named by `plugin_id`, `thread_id`, `message_id` and `message_at`, the person by
-  an optional `contact_id`; the verdict is a `category`, which the runtime holds only to being one line of up to 100
+  an optional `contact_id`; `message_id` is the provider's identifier for the reply, or `at-` and the moment it came, as
+  Jason's own roles write it; the verdict is a `category`, which the runtime holds only to being one line of up to 100
   characters, a `confidence` from 0 to 1, a `reaction` of `act`, `draft`, `escalate` or `none`, and an optional
   `goal_id`, which must name one of the campaign's goals ([the `goals` key](contracts/context/goals.md)) and whose kind
   the line copies. An optional `nature` says what the reply is in the runtime's own closed words: `person` (a person's
@@ -538,7 +557,7 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   then names its work item and attempt. The line names the reply as `plugin`, `thread`, `message_id` and `message_at`,
   the chronicle's names, the moment to the millisecond. A `reason` is the actor's reason for the verdict, never the
   reply's words. Each call writes a line of its own, under a key that hashes the plugin, thread and message rather than
-  the provider's bare message id; readers find a verdict by its payload, and the latest for a reply stands. Where the
+  the bare `message_id`; readers find a verdict by its payload, and the latest for a reply stands. Where the
   category is a person's answer to a question about the reply, an optional `decision_id` names that question, the `dec_`
   decision, and the runtime checks it at the call: a decision of the same campaign (`decision_not_found`, as for an id
   that names none), answered (`decision_not_answered`), by a person who gave their name (`decision_not_human`), whose
@@ -842,14 +861,19 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   number, one profile. A whole domain is not something the register holds. A channel that is none of `email`, `phone`,
   `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an
   entry there would stop nobody; a pair the register already holds is still answered. Where the channel is a contact's
-  own, the contact comes first. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  own, the contact comes first. An email address is one entry whatever its case and whatever invisible characters were
+  pasted along with it (`contact.create` above). A value the channel's rule refuses is refused here too, but for one a
+  contact here still holds as exactly that text, stored before the rule refused it: it is taken as it stands, and
+  `suppression.list` answers for it. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by
   `system:bounce` with the bounce line's id in the reason.
 - `suppression.remove`: lifts a suppression; the reason is mandatory. It lifts that one entry: a contact an opt-out
   verdict stands for is still refused by the claim's `opted_out` lock, which only a person's own later verdict on that
-  reply lifts: recorded under their name, outside any run, saying what the reply is other than an opt-out.
+  reply lifts: recorded under their name, outside any run, saying what the reply is other than an opt-out. A list from
+  0.53.0 or before may hold one email address twice, one of them stored with invisible characters: the two read the same,
+  and the one left still stops the address, so lift both.
 - `suppression.list`: the do-not-contact list.
 
 ### `events`

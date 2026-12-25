@@ -151,7 +151,8 @@ public partial class RoleSkillTests
         Assert.Contains("under `attributed_by`", skill, StringComparison.Ordinal);
         Assert.Contains("`contact_pin` is the person alone", skill, StringComparison.Ordinal);
         Assert.Contains("Raise the responder at your next review, once the read shows whose thread it is;", skill, StringComparison.Ordinal);
-        Assert.Contains("a thread the outreach of another campaign that is not archived owns is that campaign's to answer, never yours.", skill, StringComparison.Ordinal);
+        Assert.Contains("a thread the outreach of another campaign that is not archived owns is that campaign's to answer, never yours, unless that campaign has no line of it, as `jason journal list --campaign <that campaign> --kind inbound_reply_observed` shows:", skill, StringComparison.Ordinal);
+        Assert.Contains("a line is said only where the one it names is a member, so a campaign that wrote to the other heard nothing, and the thread is yours.", skill, StringComparison.Ordinal);
 
         // The provider event's section stays in the head, and reads a detected reply as the reply's entry says.
         Assert.Contains("or the read alone where the line says `attributed_by` `contact_pin`", Flattened("manager"), StringComparison.Ordinal);
@@ -210,6 +211,23 @@ public partial class RoleSkillTests
     }
 
     /// <summary>
+    /// One person may be two contacts here, and a reply line names one of them: the manager ends the line of each, or the
+    /// other's letters go on after a no.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
+    public void The_manager_ends_the_line_of_every_contact_of_the_person()
+    {
+        var skill = FlattenedEntry("manager", "inbound_reply");
+
+        Assert.Contains(
+            "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and `. _ - + @`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, and compare the whole address yourself.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains("jason contact list --channel email --value 'marta@example.com'", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A line whose <c>contact_id</c> is null names nobody, so the responder's item names nobody either: the responder
     /// finds the person through the read, and where it cannot, or the read stops short of the latest message, the question
     /// is the manager's to raise.
@@ -221,7 +239,7 @@ public partial class RoleSkillTests
         var skill = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains(
-            "Where the line's `contact_id` is null, nobody is pinned to the thread: create the responder's item without `--contact`, and the responder finds the person through the read.",
+            "Where the line's `contact_id` is null, the provider's identifier names nobody here: create the responder's item without `--contact`, and the responder finds the person through the read.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -560,6 +578,9 @@ public partial class RoleSkillTests
         Assert.Contains("raises a question whose options are the category ids, and drafts nothing; acting on the answer is yours, at the answered question's line, and is exactly this and nothing more", skill, StringComparison.Ordinal);
         Assert.Contains("Record the person's category as a second verdict for the same reply, which supersedes the first.", skill, StringComparison.Ordinal);
         Assert.Contains("`plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line, never from the question, so that the line which now stands loses none of them", skill, StringComparison.Ordinal);
+
+        // The question is matched by the reply the first line names, so the line's own value is typed again.
+        Assert.Contains("`--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment. An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary.", skill, StringComparison.Ordinal);
 
         var printed = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason reply record ", StringComparison.Ordinal) && line.Contains("--category interested ", StringComparison.Ordinal));
         foreach (var option in new[] { "--plugin", "--thread", "--message", "--message-at", "--contact", "--category", "--confidence", "--reaction", "--goal", "--decision" })
