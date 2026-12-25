@@ -89,7 +89,8 @@ public class ReplyRecordByReadTests
     /// </summary>
     [Theory]
     [InlineData(true)]
-    [InlineData(false)]
+    // Critical: the automatic mode reads the verdict that stands: one by the read replaces one by hand, and one by hand that one.
+    [InlineData(false, Traits = ["Category", "Critical", "CriticalFamily", nameof(Family.S2)])]
     public async Task The_later_verdict_stands_whichever_way_each_names_the_reply(bool readFirst)
     {
         using var database = new TestDatabase();
@@ -344,6 +345,20 @@ public class ReplyRecordByReadTests
 
         Assert.Equal(["read/conflict"], Codes(refused));
         Assert.Equal(0, await VerdictsAsync(database));
+    }
+
+    /// <summary>The read's id is taken without the spaces around it, as the other identifiers of a verdict are.</summary>
+    [Fact]
+    public async Task A_read_s_id_is_taken_without_the_spaces_around_it()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var seed = await SeedAsync(db);
+        var read = await SucceededAsync(db, seed.Campaign);
+
+        var entry = await RecordAsync(database, ByRead(seed, read) with { Read = $"  {read.PublicId} " });
+
+        Assert.Equal("at-" + SentAt, (string?)entry.New!["message_id"]);
     }
 
     [Fact]
