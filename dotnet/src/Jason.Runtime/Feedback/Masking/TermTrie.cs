@@ -8,18 +8,15 @@ namespace Jason.Runtime.Feedback.Masking;
 /// A set of terms found in a text by one walk from each place a term may begin, leftmost first and longest there, never
 /// two that overlap. Terms are added to be found in any case and with or without accents, in any case, or only as they
 /// are spelled; a space in a term stands for any run of white space in the text, so <c>Mateo Ruiz</c> is found across a
-/// line break. A set that reads escapes reads one that JSON writes, <c>\u00E9</c>, as the character it stands for, and one
-/// that JSON inside JSON writes with its backslash doubled, <c>\\u00E9</c>, as the same character: a name quoted in a log
-/// line of JSON is the name. A walk is bounded by the longest term, so the cost is the text's length times that, however
-/// many terms there are: thousands of contacts' names are one set, not one pattern each.
+/// line break. A set that reads escapes reads one in the text and in a term alike (<see cref="JsonEscape"/>): a name
+/// quoted in a log line of JSON is the name, and so is one listed with an escape in it, as a JSON export pasted into a
+/// list leaves it. A walk is bounded by the longest term, so the cost is the text's length times that, however many
+/// terms there are: thousands of contacts' names are one set, not one pattern each.
 /// </summary>
 /// <typeparam name="T">What a term stands for.</typeparam>
 internal sealed class TermTrie<T>
     where T : class
 {
-    /// <summary>The most backslashes before an escape's <c>u</c>: JSON nested four deep.</summary>
-    private const int EscapeBackslashes = 8;
-
     private readonly Node _folded = new();
     private readonly Node _anyCase = new();
     private readonly Node _asSpelled = new();
@@ -43,13 +40,13 @@ internal sealed class TermTrie<T>
     /// Adds a term found in any case and with or without accents, the term and the text folded alike by
     /// <see cref="LetterFold"/>. The first value given for a spelling is kept.
     /// </summary>
-    public void AddFolded(string term, T value) => Add(_folded, term, value, Folding.Letters);
+    public void AddFolded(string term, T value) => Add(_folded, AsRead(term), value, Folding.Letters);
 
     /// <summary>Adds a term found in any case, with the accents it has. The first value given for a spelling is kept.</summary>
-    public void AddAnyCase(string term, T value) => Add(_anyCase, term, value, Folding.Case);
+    public void AddAnyCase(string term, T value) => Add(_anyCase, AsRead(term), value, Folding.Case);
 
     /// <summary>Adds a term found only as it is spelled here. The first value given for a spelling is kept.</summary>
-    public void AddAsSpelled(string term, T value) => Add(_asSpelled, term, value, Folding.None);
+    public void AddAsSpelled(string term, T value) => Add(_asSpelled, AsRead(term), value, Folding.None);
 
     /// <summary>Every term in the text: leftmost first, the longest of those that begin at one place, none overlapping.</summary>
     public IEnumerable<(int Start, int Length, T Value)> Find(string text)
@@ -141,33 +138,26 @@ internal sealed class TermTrie<T>
         }
     }
 
-    /// <summary>The character at this index of the text, an escape read as the one it stands for, and how many characters spell it.</summary>
-    private (char Character, int Width) Read(string text, int at)
+    /// <summary>The character at this index of the text, in a set that reads escapes an escape read as the one it stands for, and how many characters spell it.</summary>
+    private (char Character, int Width) Read(string text, int at) => _readsEscapes ? JsonEscape.Read(text, at) : (text[at], 1);
+
+    /// <summary>A term as the walk reads the text, so the two meet however each holds an escape.</summary>
+    private string AsRead(string term)
     {
-        if (!_readsEscapes || text[at] != '\\')
+        if (!_readsEscapes || !term.Contains('\\', StringComparison.Ordinal))
         {
-            return (text[at], 1);
+            return term;
         }
 
-        var u = at + 1;
-        while (u < text.Length && u - at < EscapeBackslashes && text[u] == '\\')
+        var read = new StringBuilder(term.Length);
+        for (var at = 0; at < term.Length;)
         {
-            u++;
+            var (character, width) = JsonEscape.Read(term, at);
+            read.Append(character);
+            at += width;
         }
 
-        var before = 0;
-        while (before < at && before < EscapeBackslashes && text[at - before - 1] == '\\')
-        {
-            before++;
-        }
-
-        // An escape in JSON nested n deep is 2^(n-1) backslashes, and a backslash JSON wrote before it 2^n, so the
-        // backslashes before an escape's own in a run are a multiple of them: \\\u00C9 is a backslash and É, never a
-        // backslash's second half and an escape nested once.
-        var run = u - at;
-        return BitOperations.IsPow2(run) && before % run == 0 && u + 4 < text.Length && text[u] == 'u' && ushort.TryParse(text.AsSpan(u + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
-            ? ((char)code, u + 5 - at)
-            : (text[at], 1);
+        return read.ToString();
     }
 
     private static void Add(Node root, string term, T value, Folding folding)
@@ -259,6 +249,45 @@ internal sealed class TermTrie<T>
 
             return child;
         }
+    }
+}
+
+/// <summary>
+/// An escape as JSON writes it, <c>\u00E9</c>, and as JSON inside JSON writes it with its backslash doubled,
+/// <c>\\u00E9</c>: the character it stands for, however deep the JSON is nested, up to four.
+/// </summary>
+internal static class JsonEscape
+{
+    /// <summary>The most backslashes before an escape's <c>u</c>: JSON nested four deep.</summary>
+    public const int Backslashes = 8;
+
+    /// <summary>The character at this index of the text, an escape read as the one it stands for, and how many characters spell it.</summary>
+    public static (char Character, int Width) Read(string text, int at)
+    {
+        if (text[at] != '\\')
+        {
+            return (text[at], 1);
+        }
+
+        var u = at + 1;
+        while (u < text.Length && u - at < Backslashes && text[u] == '\\')
+        {
+            u++;
+        }
+
+        var before = 0;
+        while (before < at && before < Backslashes && text[at - before - 1] == '\\')
+        {
+            before++;
+        }
+
+        // An escape in JSON nested n deep is 2^(n-1) backslashes, and a backslash JSON wrote before it 2^n, so the
+        // backslashes before an escape's own in a run are a multiple of them: \\\u00C9 is a backslash and É, never a
+        // backslash's second half and an escape nested once.
+        var run = u - at;
+        return BitOperations.IsPow2(run) && before % run == 0 && u + 4 < text.Length && text[u] == 'u' && ushort.TryParse(text.AsSpan(u + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
+            ? ((char)code, u + 5 - at)
+            : (text[at], 1);
     }
 }
 

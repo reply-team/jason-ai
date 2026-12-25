@@ -46,7 +46,10 @@ public sealed class FeedbackMaskingTests
         return masked;
     }
 
-    /// <summary>Catches a contact's name, company or way to be reached reaching the team, and a person numbered twice.</summary>
+    /// <summary>
+    /// Catches a contact's name, company or way to be reached reaching the team, a way to be reached that holds what JSON
+    /// would read as an escape among them, and a person numbered twice.
+    /// </summary>
     [Fact]
     public void A_contact_s_name_company_and_ways_to_reach_them_are_numbered_in_reading_order()
     {
@@ -57,6 +60,14 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Add Contact-1 ([Contact-1 email], [Contact-1 phone]) from Company-1; see [Contact-1 linkedin]. Then Contact-2 at Company-2.", masked);
         Assert.Equal("Contact-1 said hi to Contact-1", Mask("Mateo said hi to Mateo"));
         Assert.Equal("[Contact-1 email] wrote before Contact-2 and Contact-1", Mask("ines@brightline.example wrote before Mateo and Ines"));
+
+        // A value listed with what JSON would read as an escape, as a JSON export pasted into the list leaves it, is found as
+        // it is typed and as JSON writes it.
+        var typed = Masking(new MaskedContact("Juno", "Dale", null, [new("skype", @"CORP\ubeef"), new("twitter", @"@x\u00e9_y")]));
+        var text = @"ping CORP\ubeef or @x\u00e9_y now";
+        var reached = "ping [Contact-1 skype] or [Contact-1 twitter] now";
+        Assert.Equal(reached, MaskedAndClean(typed, text));
+        Assert.Equal(JsonSerializer.Serialize(new { text = reached }), MaskedAndClean(typed, JsonSerializer.Serialize(new { text })));
     }
 
     /// <summary>Catches the numbers restarting between an item's title, text and quote, so one person reads as two.</summary>
@@ -834,6 +845,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(
             JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, Contact-1" }) }),
             MaskedAndClean(plain, JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, José García" }) })));
+
+        // A name listed with what JSON would read as an escape is found as it is typed and as JSON writes it.
+        var typed = Masking(Person("Anna", @"M\u00FCller"));
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(typed, @"Anna M\u00FCller wrote"));
+        Assert.Equal(JsonSerializer.Serialize(new { body = "Contact-1 wrote" }), MaskedAndClean(typed, JsonSerializer.Serialize(new { body = @"Anna M\u00FCller wrote" })));
 
         // A backslash JSON wrote just before an escape is the text's own, as deep as the JSON is nested: a folder named
         // for a contact keeps its separators.
