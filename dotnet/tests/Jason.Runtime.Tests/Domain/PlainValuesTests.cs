@@ -11,8 +11,9 @@ namespace Jason.Runtime.Tests.Domain;
 
 /// <summary>
 /// The form a run is answered a message, an address and a name in, one table for each: a message is named by its moment,
-/// an address stands where it is ASCII letters, digits and <c>. _ - + @</c> alone, a name where it is letters, spaces,
-/// hyphens and dots alone. What is given in is left as it was, and what comes out satisfies the contract it was read under.
+/// an address stands where it is ASCII letters, digits and <c>. _ - + @</c> alone and begins with neither <c>@</c> nor
+/// <c>-</c>, a name, composed, where it is letters, spaces, hyphens and dots alone. What is given in is left as it was, and
+/// what comes out satisfies the contract it was read under.
 /// </summary>
 public class PlainValuesTests
 {
@@ -27,8 +28,9 @@ public class PlainValuesTests
     [InlineData("", null)]
     [InlineData("yesterday", null)]
     [InlineData("2026-10-03T08:14:00Z and later", null)]
+    [InlineData("2026-10-03 08:14:00Z", null)]
     public void A_message_is_named_by_its_moment_exactly_as_it_is_stored(string? sentAt, string? name) =>
-        Assert.Equal(name, PlainValues.MessageAt(sentAt));
+        Assert.Equal(name, MessageName.Of(sentAt));
 
     [Theory]
     [InlineData("marta@example.com")]
@@ -70,11 +72,16 @@ public class PlainValuesTests
         "Marta Alvarez",
         "Marta Alvarez <marta@example.com>",
         "\uD83D\uDE80@example.com",
+        "@marta",
+        "@marta@example.com",
+        "-marta@example.com",
+        "-",
+        "@",
     ];
 
     [Theory]
     [MemberData(nameof(OtherAddresses))]
-    public void An_address_with_any_other_sign_is_not_given(string address) =>
+    public void An_address_with_any_other_sign_or_another_beginning_is_not_given(string address) =>
         Assert.Null(PlainValues.Address(address));
 
     [Theory]
@@ -84,7 +91,6 @@ public class PlainValuesTests
     [InlineData("J. R. Okafor")]
     [InlineData("Dr. Ada Lovelace-Byron")]
     [InlineData("Jos\u00E9 \u00C1ngel N\u00FA\u00F1ez")]
-    [InlineData("Jose\u0301 Nun\u0303ez")]
     [InlineData("\u0141ukasz \u017B\u00F3\u0142\u0107")]
     [InlineData("Nguy\u1EC5n V\u0103n An")]
     [InlineData("\u041E\u043B\u0435\u043D\u0430 \u0407\u0436\u0430\u043A")]
@@ -93,10 +99,14 @@ public class PlainValuesTests
     [InlineData("\u10DC\u10D8\u10DC\u10DD")]
     [InlineData("\u05E9\u05E8\u05D4 \u05DB\u05D4\u05DF")]
     [InlineData("\u0645\u062D\u0645\u062F \u0639\u0644\u064A")]
+    [InlineData("\u05D9\u05E2\u05E7\u05D1 \u05DC\u05D5\u05D9")]
+    [InlineData("Tr\u1EA7n Th\u1ECB Ng\u1ECDc \u00C1nh")]
     [InlineData("\u0905\u0928\u093F\u0924\u093E \u0936\u0930\u094D\u092E\u093E")]
+    [InlineData("\u092A\u094D\u0930\u093F\u092F\u0902\u0915\u093E")]
     [InlineData("\u09B0\u09AC\u09C0\u09A8\u09CD\u09A6\u09CD\u09B0")]
     [InlineData("\u0BAE\u0BC0\u0BA9\u0BBE")]
     [InlineData("\u0E2A\u0E21\u0E0A\u0E32\u0E22 \u0E43\u0E08\u0E14\u0E35")]
+    [InlineData("\u0E01\u0E34\u0E48\u0E07\u0E41\u0E01\u0E49\u0E27")]
     [InlineData("\u674E\u5C0F\u9F8D")]
     [InlineData("\u4F50\u3005\u6728 \u592A\u90CE")]
     [InlineData("\u30B1\u30EA\u30FC")]
@@ -106,6 +116,18 @@ public class PlainValuesTests
     [InlineData("")]
     public void A_name_of_letters_spaces_hyphens_and_dots_is_given_as_it_is_in_any_script(string name) =>
         Assert.Equal(name, PlainValues.Name(name));
+
+    /// <summary>A letter and the marks written after it are answered as the one letter they are, where there is one.</summary>
+    [Theory]
+    [InlineData("Jose\u0301 Nun\u0303ez", "Jos\u00E9 Nu\u00F1ez")]
+    [InlineData("Nguye\u0302\u0303n Va\u0306n An", "Nguy\u1EC5n V\u0103n An")]
+    [InlineData("Tra\u0302\u0300n Thi\u0323", "Tr\u1EA7n Th\u1ECB")]
+    [InlineData("\u0418\u0306\u043E\u0432\u0430\u043D", "\u0419\u043E\u0432\u0430\u043D")]
+    [InlineData("\u095B\u093E\u0915\u093F\u0930", "\u091C\u093C\u093E\u0915\u093F\u0930")]
+    [InlineData("\uFB2A\u05E8\u05D4", "\u05E9\u05C1\u05E8\u05D4")]
+    [InlineData("\u1112\u1161\u11AB", "\uD55C")]
+    public void A_name_is_given_composed(string name, string composed) =>
+        Assert.Equal(composed, PlainValues.Name(name));
 
     [Theory]
     [InlineData("Siobhan O'Brien")]
@@ -158,6 +180,21 @@ public class PlainValuesTests
     [InlineData("Marta\u20DD")]
     [InlineData("\uD83D\uDE80 Marta")]
     [InlineData("Marta\uD800")]
+    [InlineData("-Marta")]
+    [InlineData("M\u0302arta")]
+    [InlineData("Mart\u0300")]
+    [InlineData("Jose\u0301\u0301")]
+    [InlineData("\u0915\u0301")]
+    [InlineData("\u01C0Marta")]
+    [InlineData("Mar\u01C1ta")]
+    [InlineData("\u01C2Marta")]
+    [InlineData("Marta\u01C3")]
+    [InlineData("\u1E9Aba")]
+    [InlineData("\u03B1\u0374")]
+    [InlineData("\u07CA\u07F4")]
+    [InlineData("\u07CA\u07F5")]
+    [InlineData("Mar\uA788ta")]
+    [InlineData("Mar\uA78Bta")]
     public void A_name_with_any_other_sign_is_not_given(string name) =>
         Assert.Null(PlainValues.Name(name));
 
@@ -174,11 +211,26 @@ public class PlainValuesTests
     [InlineData(ChannelRules.LinkedIn, "https://www.linkedin.com/in/marta-alvarez", "https://www.linkedin.com/in/marta-alvarez")]
     [InlineData(ChannelRules.LinkedIn, "https://www.linkedin.com/in/jos\u00E9-\u00E1ngel", "not_shown")]
     [InlineData(ChannelRules.LinkedIn, "https://www.linkedin.com/in/marta?trk=a&b=c", "not_shown")]
-    [InlineData("signal", "@marta_a.01", "@marta_a.01")]
+    [InlineData("signal", "marta_a.01", "marta_a.01")]
+    [InlineData("signal", "@marta_a.01", "not_shown")]
+    [InlineData(ChannelRules.Email, "-marta@example.com", "not_shown")]
     [InlineData("signal", "marta alvarez", "not_shown")]
     [InlineData("signal", "https://signal.example/marta", "not_shown")]
     public void A_value_of_the_register_stands_where_it_is_plain_on_its_channel_and_is_one_word_otherwise(string channel, string value, string shown) =>
         Assert.Equal(shown, PlainValues.Registered(channel, value));
+
+    /// <summary>A LinkedIn profile takes two signs an address does not, and no other: one row for each that an address of the web may hold.</summary>
+    public static TheoryData<string> OtherProfiles =>
+    [
+        .. "!\"#$%&'()*,;<=>?[\\]^`{|}~ ".Select(sign => $"https://www.linkedin.com/in/marta{sign}alvarez"),
+        "-https://www.linkedin.com/in/marta",
+        "@marta",
+    ];
+
+    [Theory]
+    [MemberData(nameof(OtherProfiles))]
+    public void A_profile_with_any_other_sign_or_another_beginning_is_not_shown(string profile) =>
+        Assert.Equal("not_shown", PlainValues.Registered(ChannelRules.LinkedIn, profile));
 
     /// <summary>
     /// A thread as a provider may answer it, value by value: the messages are named by their moments, the addresses and the
@@ -210,6 +262,29 @@ public class PlainValuesTests
         var read = Thread("Marta Alvarez", Message("1", "2026-09-29T08:00:00.000Z", "marta@example.com", null, null, null));
 
         Assert.Equal("Marta Alvarez", (string?)PlainValues.Result("conversation.get", read)!["thread"]!["contact"]!["name"]);
+    }
+
+    /// <summary>The person's identifier is the provider's word for them, an address at some: it stands where it is plain as an address is.</summary>
+    [Theory]
+    [InlineData("48211", "48211")]
+    [InlineData("marta@example.com", "marta@example.com")]
+    [InlineData("siobhan.o'brien@example.com", null)]
+    [InlineData("@marta", null)]
+    [InlineData(null, null)]
+    public void The_person_s_identifier_stands_where_it_is_plain_and_the_thread_s_as_it_is(string? person, string? shown)
+    {
+        const string InThread = "<root;1@mail.example.com>";
+        var (read, listed) = (Thread("Marta Alvarez"), Threads("Marta Alvarez"));
+        foreach (var thread in new[] { read["thread"]!, listed["items"]![0]! })
+        {
+            thread["external_id"] = InThread;
+            thread["contact"]!["external_id"] = person;
+        }
+
+        foreach (var (operation, thread) in new[] { ("conversation.get", PlainValues.Result("conversation.get", read)!["thread"]!), ("conversation.list", PlainValues.Result("conversation.list", listed)!["items"]![0]!) })
+        {
+            Assert.Equal((operation, InThread, shown), (operation, (string?)thread["external_id"], (string?)thread["contact"]!["external_id"]));
+        }
     }
 
     [Fact]
@@ -312,6 +387,8 @@ public class PlainValuesTests
     [InlineData("msg-\u0667\u0667", "at-2026-10-03T08:14:00.123Z")]
     [InlineData("at-2026-10-03T08:14:00Z&", "at-2026-10-03T08:14:00.123Z")]
     [InlineData("AT-2026-10-03T08:14:00Z", "at-2026-10-03T08:14:00.123Z")]
+    [InlineData("at-2026-10-03 08:14:00Z", "at-2026-10-03T08:14:00.123Z")]
+    [InlineData("-77310", "at-2026-10-03T08:14:00.123Z")]
     public void A_verdict_s_line_keeps_the_name_it_was_recorded_with_where_that_is_a_moment_or_plain(string messageId, string shown)
     {
         var (key, _, said) = Tests.Journal.DocumentedLines.Body(JournalKinds.ReplyClassified);
@@ -328,6 +405,42 @@ public class PlainValuesTests
         rest["message_id"] = messageId;
         Assert.Equal(before, rest.ToJsonString());
         AssertDocumented(answered);
+    }
+
+    [Fact]
+    public void A_verdict_s_line_with_no_moment_and_no_plain_name_says_there_is_one()
+    {
+        var line = Line(JournalKinds.ReplyClassified, "key", new JsonObject { ["message_id"] = "<CAG7y@mail.example.com>", ["message_at"] = null });
+
+        Assert.Equal("""{"message_id":"not_shown","message_at":null}""", PlainValues.Of(line).New!.ToJsonString());
+    }
+
+    /// <summary>
+    /// The line of an edit of a reply's arguments holds them as they were and as they are: the message they answer is named
+    /// where its identifier is plain, and nothing else in them changes.
+    /// </summary>
+    [Fact]
+    public void The_line_of_an_edited_reply_names_the_message_it_answers_where_that_is_plain()
+    {
+        static JsonObject Input(string body, string? message) => message is null
+            ? new() { ["body"] = body }
+            : new() { ["body"] = body, ["reply_to_message"] = new JsonObject { ["external_id"] = message } };
+        var line = Line(JournalKinds.WorkItemContextUpdated, "input", Input("Friday & Monday", "msg-77310")) with { Old = Input("Thursday", "<CAG7y@mail.example.com>") };
+        var before = line.Old!.ToJsonString();
+
+        var answered = PlainValues.Of(line);
+
+        Assert.Equal(Input("Thursday", "not_shown").ToJsonString(), answered.Old!.ToJsonString());
+        Assert.Equal(Input("Friday & Monday", "msg-77310").ToJsonString(), answered.New!.ToJsonString());
+        Assert.Equal(before, line.Old!.ToJsonString());
+
+        foreach (var other in new[] { line with { Key = "notes" }, line with { WorkItemOperation = "message.send" } })
+        {
+            Assert.Same(other, PlainValues.Of(other));
+        }
+
+        var never = line with { Old = null, New = Input("Thursday", null) };
+        Assert.Equal(never, PlainValues.Of(never));
     }
 
     [Fact]

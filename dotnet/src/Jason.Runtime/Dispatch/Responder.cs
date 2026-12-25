@@ -355,7 +355,7 @@ public sealed class Responder(
 
     private async Task<Acted> ActAsync(JasonDbContext db, Active campaign, Line line, Reply reply, ResponderOptions options, CancellationToken ct)
     {
-        var move = new JsonObject { ["line"] = line.PublicId, ["at"] = reply.LastActivityAtText };
+        var move = Move(line.PublicId, reply.LastActivityAtText);
         var open = await OpenResponderAsync(db, campaign.Id, reply, ct).ConfigureAwait(false);
         if (open is not null)
         {
@@ -403,21 +403,7 @@ public sealed class Responder(
                 options.TimeoutSeconds,
                 HeartbeatSeconds: null,
                 options.MaxAttempts,
-                new JsonObject
-                {
-                    ["trigger"] = JournalKinds.InboundReplyObserved,
-                    [InboundReplyKey] = new JsonObject
-                    {
-                        ["plugin"] = reply.Plugin,
-                        ["thread"] = reply.Thread,
-                        ["channel"] = reply.Channel,
-                        ["contact_id"] = reply.ContactId,
-                        ["read"] = read?.PublicId,
-                        ["last_activity_at"] = reply.LastActivityAtText,
-                        ["moves"] = new JsonArray(move),
-                        ["move_count"] = 1,
-                    },
-                },
+                Brief(reply.Plugin, reply.Thread, reply.Channel, reply.ContactId, read?.PublicId, reply.LastActivityAtText, move),
                 ResultFormat.DeepClone(),
                 Actor: null,
                 Reason: "a reply to answer"),
@@ -436,6 +422,26 @@ public sealed class Responder(
 
         return new Acted(LineOutcome.Woke, responder.PublicId);
     }
+
+    /// <summary>One move of a thread as a responder's brief holds it: the line that said it, and its moment.</summary>
+    internal static JsonObject Move(string line, string at) => new() { ["line"] = line, ["at"] = at };
+
+    /// <summary>The brief of a responder created for a reply: identifiers and moments, and nothing the conversation says.</summary>
+    internal static JsonObject Brief(string plugin, string thread, string? channel, string? contactId, string? read, string lastActivityAt, JsonObject move) => new()
+    {
+        ["trigger"] = JournalKinds.InboundReplyObserved,
+        [InboundReplyKey] = new JsonObject
+        {
+            ["plugin"] = plugin,
+            ["thread"] = thread,
+            ["channel"] = channel,
+            ["contact_id"] = contactId,
+            ["read"] = read,
+            ["last_activity_at"] = lastActivityAt,
+            ["moves"] = new JsonArray(move),
+            ["move_count"] = 1,
+        },
+    };
 
     /// <summary>
     /// The read of the thread, where the thread was seen: the plugin the line names, and by preference the account its read

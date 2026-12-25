@@ -59,6 +59,35 @@ public class RunReadsTests
         Assert.DoesNotContain(RunAnswersWorld.Mark, echoed, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// A child that calls the API itself, by the address and the token of the descriptor file, names its attempt in the
+    /// header the contract asks of it, and is answered a conversation read as a run is.
+    /// </summary>
+    [Fact]
+    public async Task A_child_that_calls_the_api_itself_and_names_its_attempt_is_answered_the_plain_form()
+    {
+        await using var host = await FakeHostRuntime.StartAsync(Ct, Dispatch.StartlessTriggers.Into(FakeHostRuntime.Settings));
+        var campaign = await host.CampaignAsync(Ct);
+        string read;
+        using (var scope = host.Fixture.Resolve<IServiceScopeFactory>().CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
+            var row = WorkItemFactory.NewProviderOp(await db.Campaigns.SingleAsync(c => c.PublicId == campaign, Ct), "conversation.get", FakeHostRuntime.Noon);
+            (row.Status, row.Result, row.FinishedAt) = (WorkItemStatus.Succeeded, RunAnswersWorld.Thread, FakeHostRuntime.Noon);
+            db.WorkItems.Add(row);
+            await db.SaveChangesAsync(Ct);
+            read = row.PublicId;
+        }
+
+        await host.RoleAsync("reader", Ct, "read", "--item", read);
+        var item = await host.CreateAsync(new { campaign_id = campaign, kind = "ai_role", role = "reader" }, Ct);
+        Assert.Equal(1, (await host.ScanAsync(Ct)).Claimed);
+        var ran = await host.WaitAsync(item.Id, w => w.Status == WorkItemStatus.Succeeded && w.Attempts!.Any(a => a.Launch?.ExitCode is not null), Ct, "the end of its attempt");
+
+        var printed = await File.ReadAllTextAsync(Path.Combine(host.Paths.AttemptWorkDirectory(item.Id, ran.Attempts!.Single().Id), "stdout.log"), Ct);
+        Assert.Equal(RunAnswersWorld.ThreadInARun.ToJsonString(), JsonNode.Parse(printed)!["result"]!.ToJsonString());
+    }
+
     /// <summary>The commands a role reads a conversation, the register and the journal with, typed in a run's environment and outside one.</summary>
     [Fact]
     [Critical(Family.R2, "the command line in a run's environment")]

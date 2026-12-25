@@ -1,8 +1,14 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
 using Jason.Contracts.Ids;
+using Jason.Contracts.Json;
+using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
+using Jason.Runtime.Approvals;
+using Jason.Runtime.Domain;
+using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Tests.Dispatch;
 using Microsoft.EntityFrameworkCore;
@@ -11,19 +17,32 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Jason.Runtime.Tests.Api;
 
 /// <summary>
-/// A runtime whose store holds a message's identifier, an address and a name in a form that is not plain in every place it
-/// keeps one: a conversation read, a list of conversations, a read whose answer its contract refused, the do-not-contact
-/// register, and the journal's lines about the register and about a verdict. Each such value carries <see cref="Mark"/>,
-/// and nothing else in the store does. Beside them stands what a request of any operation needs to be answered.
+/// A runtime whose store holds a message's identifier, an address and a name in a form that is not plain in every place
+/// <see cref="RunAnswerPlaces"/> lists for an answer. A value a run is answered plainly carries <see cref="Mark"/>: of a
+/// conversation read, a list of conversations, a read whose answer its contract refused and one that failed, a reply that
+/// names the message it answers with its approval and its edit, the do-not-contact register, and the journal's lines about
+/// the register and about a verdict. A value a run is answered as it is stored, by decision, carries <see cref="Kept"/>.
+/// Nothing else in the store carries either. Beside them stands what a request of any operation needs to be answered.
 /// </summary>
 internal sealed class RunAnswersWorld : IAsyncDisposable
 {
-    /// <summary>What every value that is not written plainly holds, and nothing else here.</summary>
+    /// <summary>What every value here holds that is not written plainly and takes the plain form in an answer to a run.</summary>
     public const string Mark = "zephyrine";
+
+    /// <summary>What every value here holds that is not written plainly and is answered to a run as it is stored.</summary>
+    public const string Kept = "quillfeather";
 
     public const string MarkedAddress = "zephyrine&co@example.com";
 
     public const string MarkedMessage = "<zephyrine-2@mail.example.com>";
+
+    /// <summary>The message a person's reply answers, by the provider's identifier.</summary>
+    public const string MarkedAnswered = "<zephyrine-3@mail.example.com>";
+
+    /// <summary>A thread the provider names by its first message.</summary>
+    public const string KeptThread = "<quillfeather-root@mail.example.com>";
+
+    private const string KeptAddress = "quillfeather&co@example.com";
 
     public static readonly DateTimeOffset Nine = new(2026, 10, 16, 9, 0, 0, TimeSpan.Zero);
 
@@ -51,6 +70,16 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
     public string Listed { get; private set; } = null!;
 
     public string Refused { get; private set; } = null!;
+
+    /// <summary>A read of <see cref="KeptThread"/>, whose person the provider names by an address, and one the provider answered with an error.</summary>
+    public string Rooted { get; private set; } = null!;
+
+    public string Failed { get; private set; } = null!;
+
+    /// <summary>A reply a person wrote to one message, edited once and tried once, and the approval it waited for.</summary>
+    public string Reply { get; private set; } = null!;
+
+    public string ReplyApproval { get; private set; } = null!;
 
     /// <summary>A role's work and its running attempt: the run a request of a run names. A second one, which ends by waiting.</summary>
     public string Running { get; private set; } = null!;
@@ -126,7 +155,27 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         }
         """)!.AsObject();
 
-    /// <summary>The same thread as a run is answered it.</summary>
+    /// <summary>Another thread: every text of it that a run is answered as it is stored is written in a form that is not plain.</summary>
+    public static JsonObject RootedThread
+    {
+        get
+        {
+            var thread = Thread;
+            var about = thread["thread"]!.AsObject();
+            about["external_id"] = KeptThread;
+            about["subject"] = "Re: quillfeather & co";
+            about["campaign_external_id"] = "quillfeather;7714";
+            about["contact"] = new JsonObject { ["external_id"] = MarkedAddress, ["name"] = "Ada" };
+            about["vendor"]!["category"] = new JsonObject { ["id"] = "quillfeather;3", ["name"] = "Quillfeather's" };
+            var came = thread["messages"]![1]!;
+            came["vendor"]!["status_code"] = "quillfeather;250";
+            came["subject"] = "Re: quillfeather & co";
+            came["body"] = "<p>Quillfeather & co, or me?</p>";
+            return thread;
+        }
+    }
+
+    /// <summary><see cref="Thread"/> as a run is answered it.</summary>
     public static JsonObject ThreadInARun
     {
         get
@@ -144,7 +193,10 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         }
     }
 
-    /// <summary>Two threads as the provider listed them: one names its person plainly, the other does not.</summary>
+    /// <summary>
+    /// Three threads as the provider listed them: the first names its person in a form that is not plain, the second plainly,
+    /// and the third by an address, beside the texts a run is answered as they are stored.
+    /// </summary>
     public static JsonObject Threads => JsonNode.Parse("""
         {
           "items": [
@@ -171,6 +223,18 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
               "campaign_external_id": "7714",
               "has_meeting_intent": null,
               "vendor": { "is_last_message_planned": false, "state": null, "category": null }
+            },
+            {
+              "external_id": "<quillfeather-root@mail.example.com>",
+              "channel": "email",
+              "subject": "Re: quillfeather & co",
+              "preview": "Quillfeather & co, or me?",
+              "last_activity_at": "2026-10-12T10:00:00.000Z",
+              "unread": false,
+              "contact": { "external_id": "zephyrine&co@example.com", "name": "Ada" },
+              "campaign_external_id": "quillfeather;7714",
+              "has_meeting_intent": null,
+              "vendor": { "is_last_message_planned": false, "state": null, "category": { "id": "quillfeather;3", "name": "Quillfeather's" } }
             }
           ],
           "has_more": false,
@@ -216,13 +280,17 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         Campaign = (await Api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Autumn outreach", actor = Ada }, Ct)).Id;
         Spare = (await Api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Spring outreach", actor = Ada }, Ct)).Id;
         await Api.PostOkAsync<CampaignDto>(Operations.CampaignStart, new { campaign_id = Campaign, actor = Ada }, Ct);
-        Ingrid = await PersonAsync("Ingrid", "ingrid@fjordline.example");
+        Ingrid = await PersonAsync("Ingrid", "ingrid&quillfeather@fjordline.example", "O'Quillfeather");
         Grace = await PersonAsync("Grace", "grace@navy.example");
         await Api.PostOkAsync<AddContactsResult>(Operations.CampaignAddContacts, new { campaign_id = Campaign, contacts = new[] { new { contact_id = Ingrid } }, actor = Ada }, Ct);
 
         Read = (await Api.PostOkAsync<WorkItemDto>(Operations.WorkItemCreate, ReadRequest, Ct)).Id;
         Listed = await WorkAsync("conversation.list", new { limit = 20, offset = 0, source = "inbound" });
         Refused = await WorkAsync("conversation.get", new { thread = new { external_id = "502" }, limit = 20, offset = 0 });
+        Rooted = await WorkAsync("conversation.get", new { thread = new { external_id = KeptThread }, limit = 20, offset = 0 });
+        Failed = await WorkAsync("conversation.get", new { thread = new { external_id = "503" }, limit = 20, offset = 0 });
+        Reply = await WorkAsync("conversation.reply", Replying("Thursday at 10 works."), Ingrid);
+        await Api.PostOkAsync<WorkItemDto>(Operations.WorkItemUpdate, new { work_item_id = Reply, set = new { input = Replying("Thursday at 11 works.") }, actor = Ada }, Ct);
         Send = await WorkAsync(
             "message.send",
             new
@@ -265,8 +333,12 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         actor = Ada,
     };
 
-    private async Task<string> PersonAsync(string firstName, string email) =>
-        (await Api.PostOkAsync<ContactDto>(Operations.ContactCreate, new { first_name = firstName, channels = new[] { new { channel = "email", value = email } }, actor = Ada }, Ct)).Id;
+    /// <summary>A reply in <see cref="KeptThread"/> that names the message it answers by the provider's identifier.</summary>
+    private static object Replying(string body) =>
+        new { channel = "email", thread = new { external_id = KeptThread }, body, reply_to_message = new { external_id = MarkedAnswered } };
+
+    private async Task<string> PersonAsync(string firstName, string email, string? lastName = null) =>
+        (await Api.PostOkAsync<ContactDto>(Operations.ContactCreate, new { first_name = firstName, last_name = lastName, channels = new[] { new { channel = "email", value = email } }, actor = Ada }, Ct)).Id;
 
     private async Task<string> WorkAsync(string operation, object input, string? contact = null) =>
         (await Api.PostOkAsync<WorkItemDto>(Operations.WorkItemCreate, new { campaign_id = Campaign, kind = "provider_op", operation, contact_id = contact, context = new { input }, actor = Ada }, Ct)).Id;
@@ -285,7 +357,18 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         var refused = Ended(items[Refused], AttemptStatus.Failed);
         refused.WorkItem!.LastError = new AttemptErrorDto("result_invalid", "The plugin's answer is not the shape 'conversation.get' publishes, so nothing can read it as a result.", false, Class: FailureClass.Ambiguous);
         refused.Error = refused.WorkItem.LastError with { Trace = Thread.ToJsonString() };
-        refused.Provenance = refused.Provenance! with { RejectedResult = Thread };
+        refused.Provenance = refused.Provenance! with { RejectedResult = Thread, ExternalIdsReturned = Returned() };
+
+        Ended(items[Rooted], AttemptStatus.Succeeded).WorkItem!.Result = RootedThread;
+        var failed = Ended(items[Failed], AttemptStatus.Failed);
+        failed.WorkItem!.LastError = new AttemptErrorDto("conversation_not_found", $"The provider holds no thread of {KeptAddress}.", false, Class: FailureClass.Permanent);
+        failed.Error = failed.WorkItem.LastError;
+        failed.Provenance = failed.Provenance! with { ExternalIdsReturned = Returned() };
+        Api.Resolve<JournalWriter>().Append(db, Actors.Dispatcher, JournalKinds.WorkItemFailed, campaign: null, key: failed.PublicId, updated: JsonSerializer.SerializeToNode(failed.Error, JasonJson.Options), workItem: failed.WorkItem, attempt: failed);
+
+        var tried = Ended(items[Reply], AttemptStatus.Failed);
+        tried.ContextSnapshot = tried.WorkItem!.Context.DeepClone().AsObject();
+        tried.Error = tried.WorkItem.LastError = new AttemptErrorDto("thread_closed", "The provider holds the thread as closed.", false, Class: FailureClass.Permanent);
 
         (Running, Attempt) = Run(db, campaign, now);
         (Waits, WaitsAttempt) = Run(db, campaign, now);
@@ -315,8 +398,75 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         Source = source.PublicId;
         await db.SaveChangesAsync(Ct);
 
+        await ReplyParkedAsync(db, campaign);
+        var line = await db.Journal.OrderBy(entry => entry.Id).FirstAsync(entry => entry.Kind == JournalKinds.WorkItemFailed, Ct);
+        db.SubscriptionRuns.Add(new SubscriptionRun
+        {
+            PublicId = PublicId.New("sbr"),
+            Kind = JournalKinds.WorkItemFailed,
+            LineId = line.Id,
+            LinePublicId = line.PublicId,
+            Status = SubscriptionRunStatus.Succeeded,
+            Envelope = new JsonObject { ["seen"] = new JsonObject { ["address"] = KeptAddress } },
+            StartedAt = now,
+            EndedAt = now,
+        });
+        await db.SaveChangesAsync(Ct);
+
         Approval = "apr_01K7QN0000000000000000000A";
         await RecordedExchangesTests.Seed.ApprovalAsync(Api, Approval, "Ada", "Lovelace", decided: false);
+    }
+
+    /// <summary>What a read's plugin named beside an answer that was refused, or beside its error.</summary>
+    private static Dictionary<string, string> Returned() => new() { ["message"] = "<zephyrine-1@mail.example.com>", ["contact"] = MarkedAddress };
+
+    /// <summary>The approval the reply was parked under, its preview composed as the claim composes it.</summary>
+    private async Task ReplyParkedAsync(JasonDbContext db, Campaign campaign)
+    {
+        var item = await db.WorkItems.SingleAsync(w => w.PublicId == Reply, Ct);
+        var contact = await db.Contacts.Include(c => c.Channels).SingleAsync(c => c.PublicId == Ingrid, Ct);
+        var document = new JsonObject
+        {
+            ["binding_identity"] = null,
+            ["input"] = new JsonObject
+            {
+                ["args"] = item.Context["input"]!.DeepClone(),
+                ["contacts"] = new JsonArray(new JsonObject
+                {
+                    ["id"] = contact.PublicId,
+                    ["channels"] = new JsonArray(new JsonObject { ["channel"] = "email", ["value"] = contact.Channels.Single().Value, ["primary"] = true }),
+                    ["external_ids"] = new JsonObject(),
+                }),
+                ["idempotency_key"] = item.PublicId,
+            },
+            ["operation"] = "conversation.reply",
+            ["operation_version"] = 1,
+            ["plugin"] = "mailbox",
+            ["work_item"] = item.PublicId,
+        };
+        var subject = new ApprovalSubject(document, "sha256:" + new string('c', 64));
+        ReplyApproval = PublicId.New("apr");
+        db.Approvals.Add(new Approval
+        {
+            PublicId = ReplyApproval,
+            WorkItem = item,
+            CampaignId = campaign.Id,
+            Operation = "conversation.reply",
+            OperationVersion = 1,
+            Subject = subject.Document,
+            SubjectHash = subject.Hash,
+            Preview = ApprovalPreview.Of(OperationCatalog.Find("conversation.reply")!, subject, campaign, contact, "email"),
+            PluginId = "mailbox",
+            RouteScope = RouteScope.GlobalDefault,
+            PluginSnapshotId = "snp_01K7QN00000000000000000001",
+            RoutingSnapshotId = "rts_01K7QN00000000000000000001",
+            Reason = ApprovalGate.ApprovalRequired,
+            RequestedAt = Nine.UtcDateTime,
+            Status = ApprovalStatus.Approved,
+            DecidedAt = Nine.UtcDateTime,
+            DecidedByType = ActorType.Human,
+            DecidedById = "ada",
+        });
     }
 
     private static Attempt Ended(WorkItem item, AttemptStatus status)

@@ -1,11 +1,16 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
 using Jason.Contracts.Operations;
 using Jason.Runtime.Api;
+using Jason.Runtime.Approvals;
+using Jason.Runtime.Dispatch;
 using Jason.Runtime.Domain;
+using Jason.Runtime.Journal;
 using Jason.Runtime.Tests.Journal;
 using Microsoft.AspNetCore.Routing;
 
@@ -13,16 +18,22 @@ namespace Jason.Runtime.Tests.Api;
 
 /// <summary>
 /// What the runtime comes to answer a run out of its store is answered in the plain form of a message, an address and a
-/// name (<see cref="PlainValues"/>). Held three ways: every operation the runtime maps is asked over one store that holds
-/// such values under a mark, and the mark is looked for in the answer; every canonical operation says whether its result
-/// takes the form; and so does every kind of journal line that carries a value.
+/// name (<see cref="PlainValues"/>), or is on the list of what is answered as it is stored, by decision
+/// (<see cref="RunAnswerPlaces"/>). Every operation the runtime maps is asked over one store that holds such values under
+/// two marks, and each place an answer holds one in is looked up in the two lists; every text the two conversation reads'
+/// contracts publish, and every text of a launched run's envelope, is on one of them; every canonical operation says whether
+/// its result takes the form; and so does every kind of journal line that carries a value.
 /// </summary>
 public class RunAnswersGuardTests
 {
     /// <summary>
-    /// One request of each operation a run may send, in the order they are sent, each over the world the ones before it
-    /// left: what it is asked with, and the code it is refused with where this world, which has no provider and no UI,
-    /// refuses it. The ones a run is refused altogether (<see cref="InsideARun.Refusing"/>) are not here.
+    /// The requests a run may send, at least one of each operation, in the order they are sent, each over the world the ones
+    /// before it left: what it is asked with, and the code it is refused with where this world, which has no provider and no
+    /// UI, refuses it. The ones a run is refused altogether (<see cref="InsideARun.Refusing"/>) are not here. A refusal says
+    /// nothing of the answer a provider would have given: what <c>contact.threads</c> and <c>contact.thread</c> read is
+    /// answered as it is stored, by decision, and stands on that list by the operation's name. The others that need a
+    /// provider answer about the account, its senders and an audience, and the rest hold no message, address or name of a
+    /// letter.
     /// </summary>
     private static readonly (string Operation, Func<RunAnswersWorld, object> Request, string? Refusal)[] Requests =
     [
@@ -30,6 +41,11 @@ public class RunAnswersGuardTests
 
         // The reads first, while the store is as it was seeded.
         (Operations.WorkItemGet, world => new { work_item_id = world.Read, include_snapshots = true }, null),
+        (Operations.WorkItemGet, world => new { work_item_id = world.Listed }, null),
+        (Operations.WorkItemGet, world => new { work_item_id = world.Refused, include_snapshots = true }, null),
+        (Operations.WorkItemGet, world => new { work_item_id = world.Rooted }, null),
+        (Operations.WorkItemGet, world => new { work_item_id = world.Failed, include_snapshots = true }, null),
+        (Operations.WorkItemGet, world => new { work_item_id = world.Reply, include_snapshots = true }, null),
         (Operations.WorkItemList, world => new { campaign_id = world.Campaign }, null),
         (Operations.WorkItemCount, world => new { campaign_id = world.Campaign }, null),
         (Operations.JournalList, _ => new { limit = 1000 }, null),
@@ -37,8 +53,11 @@ public class RunAnswersGuardTests
         (Operations.SuppressionList, _ => new { }, null),
         (Operations.ContactGet, world => new { contact_id = world.Ingrid }, null),
         (Operations.ContactList, _ => new { }, null),
+
+        // Refused here for want of a provider: what the next two read at one is answered as it is stored, by decision.
         (Operations.ContactThreads, world => new { contact_id = world.Ingrid }, "contact_not_linked"),
         (Operations.ContactThread, world => new { contact_id = world.Ingrid, thread_id = "501" }, "contact_not_linked"),
+
         (Operations.CampaignGet, world => new { campaign_id = world.Campaign }, null),
         (Operations.CampaignList, _ => new { }, null),
         (Operations.CampaignListContacts, world => new { campaign_id = world.Campaign }, null),
@@ -50,6 +69,7 @@ public class RunAnswersGuardTests
         (Operations.ProjectList, _ => new { }, null),
         (Operations.PreferenceList, _ => new { }, null),
         (Operations.ApprovalGet, world => new { approval_id = world.Approval }, null),
+        (Operations.ApprovalGet, world => new { approval_id = world.ReplyApproval }, null),
         (Operations.ApprovalList, _ => new { }, null),
         (Operations.ApprovalListStanding, world => new { campaign_id = world.Campaign }, null),
         (Operations.BlockGet, world => new { block_id = world.Block }, null),
@@ -72,7 +92,7 @@ public class RunAnswersGuardTests
         (Operations.OperationDescribe, world => new { campaign_id = world.Campaign, operation = "conversation.get" }, "no_route"),
         (Operations.EventsSources, _ => new { }, null),
         (Operations.SubscriptionList, _ => new { }, null),
-        (Operations.SubscriptionRuns, _ => new { kind = "suppression_added" }, null),
+        (Operations.SubscriptionRuns, _ => new { kind = "workitem_failed" }, null),
         (Operations.UiTokens, _ => new { }, null),
         (Operations.AudiencePreview, world => new { campaign_id = world.Campaign, definition = new { } }, "no_route"),
         (Operations.AudienceFilterValues, world => new { campaign_id = world.Campaign, filter = "industry", limit = 10 }, "no_route"),
@@ -126,6 +146,7 @@ public class RunAnswersGuardTests
     /// <summary>The operations whose answer, over this store, holds one of the values as it is stored where nobody's run asks.</summary>
     private static readonly string[] AnswerOne =
     [
+        Operations.ApprovalGet,
         Operations.CampaignListContacts,
         Operations.ContactGet,
         Operations.ContactList,
@@ -143,7 +164,9 @@ public class RunAnswersGuardTests
     /// over a store of its own, from outside one. An operation with no request here fails, naming itself. One whose answer
     /// to the run holds the mark fails, and says that answer. One that comes to answer the mark to everybody else fails
     /// until it is named above, and one named above that answers it to nobody fails too, so a request that no longer
-    /// reaches the store cannot pass for a plain answer.
+    /// reaches the store cannot pass for a plain answer. The two lists of places are held the same way, both ways round: a
+    /// place that answers everybody else the mark is on the plain list, one that answers a run the other mark is on the list
+    /// of what is answered as it is stored, and neither list names a place no answer here holds.
     /// </summary>
     [Fact]
     [Critical(Family.R2, "a new answer that hands a run a value as it is stored")]
@@ -165,6 +188,8 @@ public class RunAnswersGuardTests
         var asStored = new List<string>();
         var toEverybody = new List<string>();
         var unexpected = new List<string>();
+        var plain = new HashSet<string>(StringComparer.Ordinal);
+        var kept = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (operation, request, refusal) in Requests)
         {
             var (inside, answer) = await ofTheRun.AskAsync(operation, request(ofTheRun), insideARun: true);
@@ -185,12 +210,134 @@ public class RunAnswersGuardTests
             {
                 toEverybody.Add(operation);
             }
+
+            plain.UnionWith(RunAnswerPlaces.Holding(RunAnswersWorld.Mark, operation, JsonNode.Parse(whole)));
+            kept.UnionWith(RunAnswerPlaces.Holding(RunAnswersWorld.Kept, operation, JsonNode.Parse(answer)));
         }
 
         Assert.True(asStored.Count == 0, $"Answered to a run as it is stored, and not through PlainValues:\n{string.Join("\n", asStored)}");
         Assert.True(unexpected.Count == 0, $"Answered otherwise than written here:\n{string.Join("\n", unexpected)}");
-        Assert.Equal(AnswerOne, toEverybody.Order(StringComparer.Ordinal));
+        Assert.Equal(AnswerOne, toEverybody.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+
+        var refused = Requests.Where(request => request.Refusal is not null).Select(request => request.Operation).ToList();
+        Same("answered plainly", RunAnswerPlaces.Plain.Keys.Where(OfAnAnswer), plain);
+        Same("answered as it is stored", RunAnswerPlaces.Stored.Where(OfAnAnswer).Except(refused, StringComparer.Ordinal), kept);
+        Assert.Equal([Operations.ContactThread, Operations.ContactThreads], RunAnswerPlaces.Stored.Intersect(refused, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+
+        static bool OfAnAnswer(string place) => !place.StartsWith(RunAnswerPlaces.Envelope, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// How it knows: it walks the two contracts' output schemas. A text they publish, any string that is neither a moment nor
+    /// one of a closed set of words, is on one of the two lists, and no list names one they do not publish. What each list
+    /// says of it is held over the store, by the test above.
+    /// </summary>
+    [Theory]
+    [InlineData("conversation.get")]
+    [InlineData("conversation.list")]
+    [Critical(Family.R3, "a text a conversation read's contract gains says whether it takes the plain form")]
+    public void Every_text_a_conversation_read_publishes_says_whether_it_takes_the_plain_form(string operation) =>
+        Same(
+            "published by the contract",
+            OnEitherList($"{operation}: "),
+            Published(OperationCatalog.Find(operation)!.OutputSchema, string.Empty).Select(path => $"{operation}: {path}"));
+
+    /// <summary>
+    /// How it knows: it walks the envelope's own type, and in the place of its context the three briefs the runtime writes
+    /// itself, a responder's, the critic's of a send and a manager's, each asked of what composes it. The context of any other
+    /// work is its writer's.
+    /// </summary>
+    [Fact]
+    [Critical(Family.R3, "a text a run's envelope gains says whether it takes the plain form")]
+    public void Every_text_of_a_launched_run_s_envelope_says_whether_it_takes_the_plain_form()
+    {
+        const string Moved = "2026-10-15T07:41:09.000Z";
+        JsonObject[] briefs =
+        [
+            Responder.Brief("mailbox", "501", "email", "cnt_1", "wi_1", Moved, Responder.Move("jrn_1", Moved)),
+            SendReview.Context("wi_1", "message.send"),
+            ManagerCheckIn.Context(new ManagerCause(JournalKinds.WorkItemFailed, "jrn_1", "wi_1", "att_1", "dec_1", 1), requested: false),
+        ];
+
+        var texts = Written(typeof(LaunchEnvelope), string.Empty)
+            .Except(["context"], StringComparer.Ordinal)
+            .Concat(briefs.SelectMany(brief => Held(brief, "context")))
+            .Select(path => RunAnswerPlaces.Envelope + path);
+        Same("in the envelope", OnEitherList(RunAnswerPlaces.Envelope), texts);
+    }
+
+    private static IEnumerable<string> OnEitherList(string holder) =>
+        RunAnswerPlaces.Plain.Keys.Concat(RunAnswerPlaces.Stored).Where(place => place.StartsWith(holder, StringComparison.Ordinal));
+
+    /// <summary>Holds a list to what was found, and says what is missing on either side; no place is on the lists twice.</summary>
+    private static void Same(string what, IEnumerable<string> listed, IEnumerable<string> found)
+    {
+        var (said, seen) = (listed.ToList(), found.Distinct(StringComparer.Ordinal).ToList());
+        var (unsaid, unseen) = (seen.Except(said, StringComparer.Ordinal).ToList(), said.Except(seen, StringComparer.Ordinal).ToList());
+        Assert.True(
+            said.Distinct(StringComparer.Ordinal).Count() == said.Count && unsaid.Count == 0 && unseen.Count == 0,
+            $"What is {what}. Say in RunAnswerPlaces whether each of these takes the plain form:\n{string.Join("\n", unsaid)}\nListed there, and not so:\n{string.Join("\n", unseen)}");
+    }
+
+    /// <summary>The texts a schema publishes, by their paths. The two schemas are closed and hold no choice: a keyword this does not follow fails, and is read here first.</summary>
+    private static IEnumerable<string> Published(JsonObject schema, string path)
+    {
+        if (schema.ContainsKey("enum") || schema.ContainsKey("const"))
+        {
+            return [];
+        }
+
+        string[] unread = ["$ref", "anyOf", "oneOf", "allOf"];
+        Assert.False(unread.Any(schema.ContainsKey), $"The schema at '{path}' holds a keyword this walk does not follow.");
+        string[] types = schema["type"] switch
+        {
+            JsonArray several => [.. several.Select(type => (string)type!)],
+            JsonValue one => [(string)one!],
+            _ => [],
+        };
+        Assert.True(types.Length > 0, $"The schema at '{path}' says no type, so a text may stand there.");
+        Assert.True(!types.Contains("object") || schema["additionalProperties"]?.ToJsonString() == "false", $"The object at '{path}' takes members its contract does not name.");
+
+        string[] here = types.Contains("string") && (string?)schema["format"] != "date-time" ? [path] : [];
+        var members = (schema["properties"] as JsonObject ?? []).SelectMany(member => Published(member.Value!.AsObject(), Join(path, member.Key)));
+        var items = schema["items"] is JsonObject item ? Published(item, path + "[]") : [];
+        return here.Concat(members).Concat(items);
+    }
+
+    /// <summary>The texts, and the documents, a type of the envelope is written with, by their paths.</summary>
+    private static IEnumerable<string> Written(Type type, string path)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(string) || typeof(JsonNode).IsAssignableFrom(type))
+        {
+            return [path];
+        }
+
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+        {
+            return Written(type.GetGenericArguments()[0], path + "[]");
+        }
+
+        if (type.IsPrimitive || type.IsEnum || type == typeof(DateTimeOffset))
+        {
+            return [];
+        }
+
+        Assert.True(type.Assembly == typeof(LaunchEnvelope).Assembly, $"The envelope holds a {type.Name} at '{path}', which this walk does not follow.");
+        return type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .SelectMany(member => Written(member.PropertyType, Join(path, JsonNamingPolicy.SnakeCaseLower.ConvertName(member.Name))));
+    }
+
+    /// <summary>The texts of a brief, and the members it holds nothing in, by their paths.</summary>
+    private static IEnumerable<string> Held(JsonNode? brief, string path) => brief switch
+    {
+        JsonObject members => members.SelectMany(member => Held(member.Value, Join(path, member.Key))),
+        JsonArray items => items.SelectMany(item => Held(item, path + "[]")),
+        JsonValue value when value.GetValueKind() is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => [],
+        _ => [path],
+    };
+
+    private static string Join(string path, string member) => path.Length == 0 ? member : $"{path}.{member}";
 
     /// <summary>
     /// The canonical operations whose result is answered to a run as it is stored, each with what the texts in it are. The
@@ -254,7 +401,7 @@ public class RunAnswersGuardTests
         ["what a person or a role named or wrote here"] =
         [
             "campaign_created", "campaign_updated", "context_updated", "decision_answered", "external_effect_reported", "project_created", "project_linked", "project_updated",
-            "standing_approval_set", "standing_approval_unset", "approval_standing_applied", "workitem_context_updated", "workitem_updated",
+            "standing_approval_set", "standing_approval_unset", "approval_standing_applied", "workitem_updated",
         ],
         ["a setting of this installation, or what a channel of it said"] =
             ["feedback_sent", "global_routes_updated", "notification_sent", "notification_tested", "plugin_grants_updated", "routes_updated"],
@@ -273,14 +420,14 @@ public class RunAnswersGuardTests
     {
         var asStored = JournalKindInventoryTests.CarriesValues.Keys.Where(kind =>
         {
-            var line = new JournalEntryDto("jrn_1", DateTimeOffset.UnixEpoch, new ActorRef(ActorType.System, null), kind, null, null, null, null, null, new JsonObject(), null);
+            var line = new JournalEntryDto("jrn_1", DateTimeOffset.UnixEpoch, new ActorRef(ActorType.System, null), kind, null, null, null, "input", null, new JsonObject(), null);
             return ReferenceEquals(line, PlainValues.Of(line));
         });
         var said = LinesAsStored.Values.SelectMany(kinds => kinds).Order(StringComparer.Ordinal).ToList();
 
         Assert.Equal(said, asStored.Order(StringComparer.Ordinal));
         Assert.Equal(
-            ["reply_classified", "suppression_added", "suppression_removed"],
+            ["reply_classified", "suppression_added", "suppression_removed", "workitem_context_updated"],
             JournalKindInventoryTests.CarriesValues.Keys.Except(said, StringComparer.Ordinal).Order(StringComparer.Ordinal));
     }
 

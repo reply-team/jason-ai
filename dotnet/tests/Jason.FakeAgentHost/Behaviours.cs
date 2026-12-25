@@ -63,7 +63,7 @@ internal static class Behaviours
     /// <summary>The names this host answers to, so a caller can tell whether argv named one of them.</summary>
     public static bool Known(string behaviour) =>
         behaviour is "succeed" or "hang" or "mute" or "crash" or "silent" or "stale" or "leak" or "echo-envelope"
-            or "abandon" or "flood" or "researcher" or "manager" or "responder" or "say" or ChainPlanner.Name;
+            or "abandon" or "flood" or "researcher" or "manager" or "responder" or "say" or "read" or ChainPlanner.Name;
 
     /// <summary>
     /// The behaviour a launched host is told to perform through its brief rather than its arguments. A host
@@ -115,6 +115,8 @@ internal static class Behaviours
                 return await EchoEnvelopeAsync(rawEnvelope).ConfigureAwait(false);
             case "say":
                 return await SayAsync(options).ConfigureAwait(false);
+            case "read":
+                return await ReadAsync(options, envelope, api).ConfigureAwait(false);
             case ChainPlanner.Name:
                 return await ChainPlanner.RunAsync(envelope, rawEnvelope, api).ConfigureAwait(false);
             default:
@@ -286,6 +288,15 @@ internal static class Behaviours
     private static async Task<int> EchoEnvelopeAsync(string rawEnvelope)
     {
         await Console.Out.WriteLineAsync(rawEnvelope.Trim()).ConfigureAwait(false);
+        return Success;
+    }
+
+    /// <summary>A host that calls the API itself: it reads the work item <c>--item</c> names, prints the answer whole and ends its own work.</summary>
+    private static async Task<int> ReadAsync(IReadOnlyList<string> options, LaunchEnvelope envelope, RuntimeApi api)
+    {
+        var (status, body) = await api.CallAsync(Operations.WorkItemGet, new WorkItemGetRequest(Option(options, "--item"), IncludeSnapshots: null)).ConfigureAwait(false);
+        await Console.Out.WriteLineAsync(body).ConfigureAwait(false);
+        await CompleteAsync(envelope, api, new JsonObject { ["status"] = status }).ConfigureAwait(false);
         return Success;
     }
 

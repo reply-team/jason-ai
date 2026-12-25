@@ -59,6 +59,13 @@ public sealed partial class LaunchEnvelopeDocTests
         Assert.Contains("`last_error_code` is the code of the item's last error, `approval_rejected` where a person rejected it, and null where it has none", page, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_contract_asks_a_child_that_calls_the_api_itself_to_name_its_attempt() =>
+        Assert.Contains(
+            $"A child that calls the API itself names its attempt in the `{ExecutionEnvironment.AttemptHeader}` header on every request, as `jason` does, and is answered as a run is",
+            Whitespace().Replace(File.ReadAllText(Path.Combine(RepositoryTree.Root(), "docs", "work-execution.md")), " "),
+            StringComparison.Ordinal);
+
     /// <summary>A host's author reads here in what form a conversation read stands in the envelope, and that what is stored is whole.</summary>
     [Fact]
     public void The_contract_says_in_what_form_a_conversation_read_is_carried()
@@ -66,10 +73,14 @@ public sealed partial class LaunchEnvelopeDocTests
         var page = Whitespace().Replace(Section(), " ");
 
         Assert.Contains(
-            $"The result of a `conversation.get` or a `conversation.list` item is carried as a run is answered it: a message is named by its moment, `{PlainValues.MomentPrefix}` and its `sent_at`, and an address or a name is there where it is written plainly",
+            $"The result of a `conversation.get` or a `conversation.list` item is carried as a run is answered it: a message is named by its moment, `{MessageName.Prefix}` and its `sent_at`, and a message's addresses and the thread's person are there where they are written plainly",
             page,
             StringComparison.Ordinal);
         Assert.Contains("The bound counts what is carried, and the stored result is whole.", page, StringComparison.Ordinal);
+        Assert.Contains(
+            "The form of one member changed without a new version: from 0.53.2 a conversation read under `resumption` is carried as a run is answered it",
+            page,
+            StringComparison.Ordinal);
     }
 
     [Fact]

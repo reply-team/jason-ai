@@ -47,7 +47,7 @@ public sealed partial class InsideARunDocTests
     public void The_runtime_api_page_names_every_operation_that_changes_jason_and_refuses_the_header()
     {
         var section = Flat(Section(Page("runtime-api.md"), "## How a program authorises"));
-        var sentence = Regex.Match(section, @"Every operation reads past it but .*? before the body is read, and record nothing;").Value;
+        var sentence = Regex.Match(section, @"Beyond that every operation reads past the header, unless this page says otherwise of it, but .*? before the body is read, and record nothing;").Value;
         Assert.False(sentence.Length == 0, "The page no longer says which operations refuse the header.");
 
         var named = Regex.Matches(sentence, @"`(?<operation>[a-z]+\.[a-z_]+)`").Select(match => match.Groups["operation"].Value);
@@ -65,20 +65,24 @@ public sealed partial class InsideARunDocTests
     {
         var section = Flat(Section(Page("runtime-api.md"), "## How a program authorises"));
 
-        Assert.Contains("Inside a run a message is named by its moment, and an address or a name is answered where it is written plainly.", section, StringComparison.Ordinal);
-        Assert.Contains($"A message's `external_id` is `{PlainValues.MomentPrefix}` and its `sent_at`, and null where it has none.", section, StringComparison.Ordinal);
-        Assert.Contains("`from` is as it is where it is ASCII letters, digits and `. _ - + @` alone, and null otherwise; `to`, `cc` and `bcc` keep the entries that are.", section, StringComparison.Ordinal);
-        Assert.Contains("is as it is where it is letters of any script, spaces, hyphens and dots alone, and null otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains("A request that carries the header is answered a message's identifier, an address and a display name in a plain form in the four places below, whichever operation answers them and on the journal's stream too, and nowhere else. An address or an identifier is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning with neither `@` nor `-`.", section, StringComparison.Ordinal);
+        Assert.Contains($"A message's `external_id` is `{MessageName.Prefix}` and its `sent_at`, and null where it has none.", section, StringComparison.Ordinal);
+        Assert.Contains("`from` is as it is where it is written plainly, and null otherwise; `to`, `cc` and `bcc` keep the entries that are.", section, StringComparison.Ordinal);
+        Assert.Contains("where it is letters of any script, spaces, hyphens and dots alone, begins with no hyphen, and holds no mark of U+0300 to U+036F that is not composed with its letter; each is null otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains($"its `external_id` is as it is where it is written plainly, and the word `{PlainValues.NotShown}` otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains($"in the line `{JournalKinds.WorkItemContextUpdated}` of an edit of the reply's `input`", section, StringComparison.Ordinal);
         Assert.Contains($"and the word `{PlainValues.NotShown}` otherwise. Its `id` names the entry either way.", section, StringComparison.Ordinal);
         Assert.Contains($"`{JournalKinds.SuppressionAdded}` and `{JournalKinds.SuppressionRemoved}` show the value as the register does.", section, StringComparison.Ordinal);
-        Assert.Contains($"`{JournalKinds.ReplyClassified}` keeps the `message_id` its verdict was recorded with where that is `{PlainValues.MomentPrefix}` and a moment, or plain as an address is, and says `{PlainValues.MomentPrefix}` and the line's `message_at` otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains($"`{JournalKinds.ReplyClassified}` keeps the `message_id` its verdict was recorded with where that is `{MessageName.Prefix}` and a moment, or written plainly, and says `{MessageName.Prefix}` and the line's `message_at` otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains("Everything else is answered inside a run as it is stored. So are a contact's own record, wherever it stands; a thread's identifier; the identifier of a message the account sent, in the result of the work that sent it; what `contact.threads` and `contact.thread` read at the provider while the request waits; a provider's words in an error's `message`; and the record of a subscription's chain in `subscription.runs`.", section, StringComparison.Ordinal);
         Assert.Contains("What is stored stays whole, and any other request is answered with it as it is.", section, StringComparison.Ordinal);
 
         const string Signs = "._-+@";
         Assert.Equal(Signs, PlainValues.Address(Signs));
+        Assert.Equal("@-", string.Concat(Signs.Where(sign => PlainValues.Address(sign + "a") is null).Order().Reverse()));
         Assert.Equal(
             Signs,
-            string.Concat(Enumerable.Range(0x21, 0x5E).Select(code => ((char)code).ToString()).Where(sign => !char.IsAsciiLetterOrDigit(sign[0]) && PlainValues.Address(sign) is not null).OrderBy(sign => Signs.IndexOf(sign, StringComparison.Ordinal))));
+            string.Concat(Enumerable.Range(0x21, 0x5E).Select(code => ((char)code).ToString()).Where(sign => !char.IsAsciiLetterOrDigit(sign[0]) && PlainValues.Address("a" + sign) is not null).OrderBy(sign => Signs.IndexOf(sign, StringComparison.Ordinal))));
 
         foreach (var operation in (string[])[Contracts.Api.Operations.WorkItemGet, Contracts.Api.Operations.JournalList, Contracts.Api.Operations.SuppressionList])
         {

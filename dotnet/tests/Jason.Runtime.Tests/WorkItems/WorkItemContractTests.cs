@@ -137,12 +137,14 @@ public class WorkItemContractTests
 
     /// <summary>
     /// A reply may name the message it answers by the provider's identifier for it. The name Jason gives a message, `at-` and
-    /// its moment, is none, so a reply that answers one by it is refused where it is written and where it is patched, in a
+    /// its moment, is none, nor is the word that stands for an identifier that is not shown, so a reply that answers one by either is refused where it is written and where it is patched, in a
     /// sentence that says what to do instead; every other identifier is the provider's to know.
     /// </summary>
     [Theory]
     [InlineData("at-2026-10-03T08:14:00.000Z", true)]
-    [InlineData("at-noon", true)]
+    [InlineData("not_shown", true)]
+    [InlineData("at-noon", false)]
+    [InlineData("at-7781", false)]
     [InlineData("<CAG7y@mail.example.com>", false)]
     [InlineData("msg-77310", false)]
     [InlineData("AT-2026", false)]
@@ -175,7 +177,7 @@ public class WorkItemContractTests
             var detail = Assert.Single((await Assert.ThrowsAsync<ValidationException>(sent)).Details!);
             Assert.Equal(("context.input/reply_to_message/external_id", "invalid"), (detail.Field, detail.Code));
             Assert.Equal(
-                "a name that begins with `at-` is Jason's own for a message, by its moment, and the provider does not know it: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.",
+                "`at-` and a moment is Jason's own name for a message, and `not_shown` stands in an answer for an identifier that is not shown; the provider knows neither: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.",
                 detail.Message);
         }
     }

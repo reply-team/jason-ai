@@ -10,7 +10,7 @@ namespace Jason.Runtime.Api;
 /// <summary>
 /// How an answer is written: in the API's one dialect, and to a request from inside a run in that dialect with the plain
 /// form of a message, an address and a name (<see cref="PlainValues"/>). The form is given by the type of what is
-/// answered, as it is written: a work item, a line of the journal and an entry of the register take it wherever they stand
+/// answered, as it is written: a work item, an approval, a line of the journal and an entry of the register take it wherever they stand
 /// in an answer — alone, in a page, beside a person's record — so an operation that answers one, a new one included, need
 /// not know who asked, and no service does.
 /// </summary>
@@ -21,6 +21,7 @@ public static class RunAnswers
         Converters =
         {
             new Plainly<WorkItemDto>(PlainValues.Of),
+            new Plainly<ApprovalDto>(PlainValues.Of),
             new Plainly<JournalEntryDto>(PlainValues.Of),
             new Plainly<SuppressionDto>(PlainValues.Of),
             new Plainly<SuppressionRemovedDto>(PlainValues.Of),

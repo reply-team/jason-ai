@@ -415,8 +415,8 @@ internal static partial class WorkItemValidation
 
     /// <summary>
     /// A reply names the message it answers by the provider's identifier. The name Jason gives a message
-    /// (<see cref="PlainValues.MessageAt"/>), which is what a run is answered for one, is none: the provider would be asked for
-    /// a message it does not hold.
+    /// (<see cref="MessageName"/>) is none, and nor is the word that stands for an identifier that is not shown
+    /// (<see cref="PlainValues.NotShown"/>): with either the provider would be asked for a message it does not hold.
     /// </summary>
     private static void ValidateMessageAnswered(OperationContract contract, JsonNode? input, ValidationErrors errors)
     {
@@ -425,12 +425,12 @@ internal static partial class WorkItemValidation
             && arguments["reply_to_message"] is JsonObject message
             && message["external_id"] is JsonValue identifier
             && identifier.TryGetValue(out string? name)
-            && name.StartsWith(PlainValues.MomentPrefix, StringComparison.Ordinal))
+            && (MessageName.Is(name) || name == PlainValues.NotShown))
         {
             errors.Add(
                 InputField + "/reply_to_message/external_id",
                 "invalid",
-                $"a name that begins with `{PlainValues.MomentPrefix}` is Jason's own for a message, by its moment, and the provider does not know it: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.");
+                $"`{MessageName.Prefix}` and a moment is Jason's own name for a message, and `{PlainValues.NotShown}` stands in an answer for an identifier that is not shown; the provider knows neither: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.");
         }
     }
 

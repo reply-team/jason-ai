@@ -34,7 +34,7 @@ public sealed record LaunchEnvelope(
     /// <summary>
     /// 7 since <see cref="EarlierWork"/> was added, 6 since <see cref="Entry"/> was added, 5 since <see cref="Resumption"/> was added, 4 since <see cref="MemoryFiles"/> was added and
     /// <see cref="RoleMemory"/> named the campaign's project, 3 since <see cref="RoleMemory"/> was added, and 2 since
-    /// <see cref="RuntimeLocation.CliCommand"/> was. Every change here is additive, so a host written against version 1
+    /// <see cref="RuntimeLocation.CliCommand"/> was. Every version only added members, so a host written against version 1
     /// keeps working: it reads the fields it knows and ignores the rest.
     /// </summary>
     public const int CurrentVersion = 7;

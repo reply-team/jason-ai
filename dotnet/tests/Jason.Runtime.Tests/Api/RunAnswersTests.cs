@@ -16,8 +16,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Jason.Runtime.Tests.Api;
 
 /// <summary>
-/// What a request from inside a run is answered, through the runtime's own doors: a message by its moment, an address and
-/// a name where they are written plainly. The same request without the run's header is answered as the store holds it, byte
+/// What a request from inside a run is answered, through the runtime's own doors, in the places
+/// <see cref="RunAnswerPlaces"/> lists: a message by its moment, an address and a name where they are written plainly. The same request without the run's header is answered as the store holds it, byte
 /// for byte what the service hands to any caller, and asking changes nothing that is stored.
 /// </summary>
 public class RunAnswersTests
@@ -54,6 +54,7 @@ public class RunAnswersTests
 
         var plain = RunAnswersWorld.Threads;
         plain["items"]![0]!["contact"]!["name"] = null;
+        plain["items"]![2]!["contact"]!["external_id"] = null;
         Assert.Equal(plain.ToJsonString(), inside["result"]!.ToJsonString());
         Assert.Equal(RunAnswersWorld.Threads.ToJsonString(), outside["result"]!.ToJsonString());
     }
@@ -144,7 +145,7 @@ public class RunAnswersTests
 
     /// <summary>
     /// A read whose answer its contract refused ends with a code and a message, which a run is told, and keeps the answer
-    /// beside its record, whole and in its trace, which a run is not.
+    /// beside its record, whole and in its trace, and the identifiers returned with it, which a run is not.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -161,12 +162,50 @@ public class RunAnswersTests
         Assert.Equal((string?)outside["error"]!["message"], (string?)inside["error"]!["message"]);
         Assert.False(inside["error"]!.AsObject().ContainsKey("trace"), inside.ToJsonString());
         Assert.False(inside["provenance"]!.AsObject().ContainsKey("rejected_result"), inside.ToJsonString());
+        Assert.False(inside["provenance"]!.AsObject().ContainsKey("external_ids_returned"), inside.ToJsonString());
+        Assert.Equal(RunAnswersWorld.MarkedAddress, (string?)outside["provenance"]!["external_ids_returned"]!["contact"]);
         Assert.Equal(RunAnswersWorld.Thread.ToJsonString(), (string?)outside["error"]!["trace"]);
         Assert.Equal(snapshots ? RunAnswersWorld.Thread.ToJsonString() : null, outside["provenance"]!["rejected_result"]?.ToJsonString());
 
         outside["error"]!.AsObject().Remove("trace");
         outside["provenance"]!.AsObject().Remove("rejected_result");
+        outside["provenance"]!.AsObject().Remove("external_ids_returned");
         Assert.Equal(outside.ToJsonString(), inside.ToJsonString());
+    }
+
+    /// <summary>
+    /// A person's reply to one message, as a critic or a responder reads it: in the work item and in what its attempt was
+    /// handed, in the approval it waited for, and in the line of its edit the message is named where its identifier is
+    /// plain, and by one word otherwise. Everything else, the hash a review names among it, is the same inside a run and
+    /// outside one.
+    /// </summary>
+    [Fact]
+    [Critical(Family.R2, "a reply to one message as a run is answered it")]
+    public async Task The_message_a_person_s_reply_answers_is_shown_inside_a_run_where_it_is_plain()
+    {
+        await using var world = await RunAnswersWorld.StartAsync();
+        (string Operation, object Request, int Said)[] reads =
+        [
+            (Operations.WorkItemGet, new { work_item_id = world.Reply, include_snapshots = true }, 2),
+            (Operations.ApprovalGet, new { approval_id = world.ReplyApproval }, 3),
+            (Operations.JournalList, new { work_item_id = world.Reply, kind = JournalKinds.WorkItemContextUpdated }, 2),
+        ];
+
+        foreach (var (operation, request, said) in reads)
+        {
+            var (_, inside) = await world.AskAsync(operation, request, insideARun: true);
+            var (_, outside) = await world.AskAsync(operation, request, insideARun: false);
+            var stored = JsonSerializer.Serialize(RunAnswersWorld.MarkedAnswered, JasonJson.Options);
+
+            Assert.Equal((operation, said), (operation, outside.Split(stored).Length - 1));
+            Assert.Equal(outside.Replace(stored, "\"not_shown\"", StringComparison.Ordinal), inside);
+        }
+
+        const string Plain = "msg-77310";
+        var input = new { channel = "email", thread = new { external_id = "501" }, body = "Friday.", reply_to_message = new { external_id = Plain } };
+        var written = await AnswerAsync(world, Operations.WorkItemCreate, new { campaign_id = world.Campaign, kind = "provider_op", operation = "conversation.reply", contact_id = world.Ingrid, context = new { input }, actor = RunAnswersWorld.Ada }, insideARun: false);
+        var read = await AnswerAsync(world, Operations.WorkItemGet, new { work_item_id = (string?)written["id"] }, insideARun: true);
+        Assert.Equal(Plain, (string?)read["context"]!["input"]!["reply_to_message"]!["external_id"]);
     }
 
     /// <summary>
@@ -225,6 +264,19 @@ public class RunAnswersTests
                 continue;
             }
 
+            if ((string?)whole["kind"] == JournalKinds.WorkItemContextUpdated)
+            {
+                changed.Add(((string?)shown["kind"], (string?)shown["new"]!["reply_to_message"]!["external_id"]));
+                Assert.Equal((string?)shown["new"]!["reply_to_message"]!["external_id"], (string?)shown["old"]!["reply_to_message"]!["external_id"]);
+                foreach (var arguments in new[] { shown["old"], shown["new"], whole["old"], whole["new"] })
+                {
+                    arguments!["reply_to_message"] = null;
+                }
+
+                Assert.Equal(whole.ToJsonString(), shown.ToJsonString());
+                continue;
+            }
+
             var member = (string?)whole["kind"] == JournalKinds.ReplyClassified ? "message_id" : "value";
             changed.Add(((string?)shown["kind"], (string?)shown["new"]![member]));
             shown["new"]![member] = null;
@@ -238,6 +290,7 @@ public class RunAnswersTests
                 (JournalKinds.SuppressionRemoved, "not_shown"),
                 (JournalKinds.SuppressionAdded, "not_shown"),
                 (JournalKinds.SuppressionAdded, "not_shown"),
+                (JournalKinds.WorkItemContextUpdated, "not_shown"),
             ],
             changed);
     }
@@ -300,7 +353,7 @@ public class RunAnswersTests
         var frames = await FramesAsync(world, (string)listed[0]!["id"]!, listed.Count - 1, insideARun);
 
         Assert.Equal(listed.Skip(1).Select(line => line!.ToJsonString()), frames.Select(frame => JsonNode.Parse(frame)!.ToJsonString()));
-        Assert.Equal(insideARun ? 0 : 4, frames.Count(frame => frame.Contains(RunAnswersWorld.Mark, StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(insideARun ? 0 : 5, frames.Count(frame => frame.Contains(RunAnswersWorld.Mark, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>

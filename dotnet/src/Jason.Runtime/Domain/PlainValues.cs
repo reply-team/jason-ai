@@ -7,15 +7,18 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Channels;
 using Jason.Contracts.Json;
 using Jason.Runtime.Journal;
+using Jason.Runtime.WorkItems;
 
 namespace Jason.Runtime.Domain;
 
 /// <summary>
 /// The form a run is answered a message, an address and a name in, said here and nowhere else: a message is named by its
-/// moment, and an address or a name is given where it is written plainly. It holds for a work item's read of a
-/// conversation, for the do-not-contact register, and for the journal's lines about the register and about a verdict. An
-/// answer to a run takes this form as it is written (<see cref="Api.RunAnswers"/>), and a launched run's envelope as the
-/// claim composes it (<see cref="Dispatch.Resumptions"/>); everybody else is answered what is stored.
+/// moment (<see cref="MessageName"/>), and an address or a name is given where it is written plainly. It holds for a work
+/// item's read of a conversation, for the message a reply answers, in its work item and in its approval, for the
+/// do-not-contact register, and for the journal's lines about the register, a verdict and a reply's arguments. An answer to
+/// a run takes this form as it is written (<see cref="Api.RunAnswers"/>), and a launched run's envelope as the claim
+/// composes it (<see cref="Dispatch.Resumptions"/>). Everything else a run is answered as it is stored, a contact's own
+/// record and a thread's identifier among it, and everybody else is answered all of it so.
 /// </summary>
 /// <remarks>
 /// Every function is pure and answers with a value of its own: the result, the entry or the line it is given stays as it
@@ -25,15 +28,21 @@ namespace Jason.Runtime.Domain;
 /// </remarks>
 public static class PlainValues
 {
-    /// <summary>What a message's name begins with, before the moment it was sent. The name is Jason's own: no provider knows it.</summary>
-    public const string MomentPrefix = "at-";
-
-    /// <summary>What stands for a value of the register that is not written plainly, since an entry always has a value.</summary>
+    /// <summary>
+    /// What stands for a value that is not written plainly where there always is one: an entry's of the register, and the
+    /// identifier of the message a reply answers.
+    /// </summary>
     public const string NotShown = "not_shown";
 
     private const string ConversationGet = "conversation.get";
 
     private const string ConversationList = "conversation.list";
+
+    private const string ConversationReply = "conversation.reply";
+
+    private const string Arguments = "args";
+
+    private const string MessageAnswered = "reply_to_message";
 
     private const string LettersDigitsAndSigns = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-+@";
 
@@ -41,46 +50,47 @@ public static class PlainValues
 
     private static readonly SearchValues<char> InAProfile = SearchValues.Create(LettersDigitsAndSigns + ":/");
 
-    /// <summary>A message's name: <see cref="MomentPrefix"/> and the moment it was sent, exactly as it is stored; null where it has none.</summary>
-    public static string? MessageAt(string? moment) => IsoMoment.IsWritten(moment) ? MomentPrefix + moment : null;
-
-    /// <summary>Whether <paramref name="name"/> is a message's name as <see cref="MessageAt"/> makes one.</summary>
-    public static bool IsMessageAt(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        return name.StartsWith(MomentPrefix, StringComparison.Ordinal) && IsoMoment.IsWritten(name[MomentPrefix.Length..]);
-    }
-
-    /// <summary>An address as it is, where it is ASCII letters, digits and <c>. _ - + @</c> alone; null otherwise.</summary>
-    public static string? Address(string? value) => value.AsSpan().ContainsAnyExcept(InAnAddress) ? null : value;
+    /// <summary>
+    /// An address, or an identifier, as it is, where it is ASCII letters, digits and <c>. _ - + @</c> alone and begins with
+    /// neither <c>@</c> nor <c>-</c>; null otherwise.
+    /// </summary>
+    public static string? Address(string? value) => IsPlain(value, InAnAddress) ? value : null;
 
     /// <summary>
-    /// A name as it is, where it is letters of any script, spaces (U+0020), hyphens and dots alone; null otherwise. A
-    /// letter's own marks, an accent written after it or a vowel sign, are part of it. An apostrophe is neither a letter
-    /// nor one of the three signs, and nor is a letter drawn as one; a character nobody sees is none either.
+    /// A name, composed (Unicode's NFC), where it is letters of any script, spaces (U+0020), hyphens and dots alone and
+    /// begins with no hyphen; null otherwise. A letter's own marks, a vowel sign say, are part of it, but for one of U+0300
+    /// to U+036F that no letter composes with. An apostrophe is neither a letter nor one of the three signs, and nor are the
+    /// letters <see cref="IsDrawnAsASign"/> lists; a character nobody sees is none either.
     /// </summary>
     public static string? Name(string? value)
     {
-        if (value is null || HiddenText.SeenIn(value).Seen.Length != value.Length)
+        // Asked before the name is composed too: only text of whole characters can be.
+        if (value is null || value.StartsWith('-') || HiddenText.SeenIn(value).Seen.Length != value.Length || !IsLettered(value))
         {
             return null;
         }
 
+        var composed = value.Normalize(NormalizationForm.FormC);
+        return IsLettered(composed) && !composed.AsSpan().ContainsAnyInRange('\u0300', '\u036F') ? composed : null;
+    }
+
+    private static bool IsLettered(string value)
+    {
         var marked = false;
         foreach (var rune in value.EnumerateRunes())
         {
             var mark = Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
-            var letter = Rune.IsLetter(rune) && !IsDrawnAsAnApostrophe(rune);
+            var letter = Rune.IsLetter(rune) && !IsDrawnAsASign(rune);
             if (!(letter || (mark && marked) || rune.Value is ' ' or '-' or '.'))
             {
-                return null;
+                return false;
             }
 
             // What a mark may follow: a letter or another mark.
             marked = letter || mark;
         }
 
-        return value;
+        return true;
     }
 
     /// <summary>
@@ -90,8 +100,12 @@ public static class PlainValues
     public static string Registered(string? channel, string value)
     {
         var plain = string.Equals(channel, ChannelRules.LinkedIn, StringComparison.Ordinal) ? InAProfile : InAnAddress;
-        return value.AsSpan().ContainsAnyExcept(plain) ? NotShown : value;
+        return IsPlain(value, plain) ? value : NotShown;
     }
+
+    /// <summary>Whether a value is written with <paramref name="plain"/> alone and begins with neither <c>@</c> nor <c>-</c>; nothing at all is.</summary>
+    private static bool IsPlain(ReadOnlySpan<char> value, SearchValues<char> plain) =>
+        !value.ContainsAnyExcept(plain) && !value.StartsWith("@", StringComparison.Ordinal) && !value.StartsWith("-", StringComparison.Ordinal);
 
     /// <summary>
     /// The result of a work item of <paramref name="operation"/>: of <c>conversation.get</c> and <c>conversation.list</c> a
@@ -105,23 +119,51 @@ public static class PlainValues
     };
 
     /// <summary>
-    /// A work item, its result in the plain form. An attempt at a conversation read is told by its code and its message:
-    /// the answer its contract refused and the trace, either of which may hold what the provider answered, are left out.
-    /// Any other item is itself.
+    /// A work item: a conversation read's with its result in the plain form, and a reply's with the message it answers as
+    /// <see cref="Answered"/> names it, in its context and in what each attempt was handed. An attempt at a conversation
+    /// read is told by its code and its message: the answer its contract refused, the identifiers returned beside an answer
+    /// and the trace, any of which may hold what the provider answered, are left out. Any other item is itself.
     /// </summary>
     public static WorkItemDto Of(WorkItemDto item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.Operation is ConversationGet or ConversationList
-            ? item with { Result = Result(item.Operation, item.Result), Attempts = item.Attempts is { } attempts ? [.. attempts.Select(Of)] : null }
-            : item;
+        return item.Operation switch
+        {
+            ConversationGet or ConversationList => item with { Result = Result(item.Operation, item.Result), Attempts = Each(item.Attempts, OfARead) },
+            ConversationReply => item with { Context = Replying(item.Context), Attempts = Each(item.Attempts, OfAReply) },
+            _ => item,
+        };
     }
 
     /// <summary>
-    /// A line of the journal: one that puts a value on the register or takes it off shows the value as the register does,
-    /// and a verdict's keeps the name it was recorded with, by which the verdict is found, where that is a moment's
-    /// (<see cref="IsMessageAt"/>) or plain as an address is, and names its reply by the moment it came otherwise. Any other
-    /// line is itself.
+    /// An approval of a reply, the message it answers named as <see cref="Answered"/> does wherever the approval says it: in
+    /// its subject, in the subject its preview repeats, and among what the preview highlights. The subject's hash is the
+    /// stored one's. Any other approval is itself.
+    /// </summary>
+    public static ApprovalDto Of(ApprovalDto approval)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        if (approval.Operation != ConversationReply)
+        {
+            return approval;
+        }
+
+        var preview = approval.Preview.DeepClone().AsObject();
+        Subject(preview["subject"]);
+        Answered(preview["highlights"]?[$"/{Arguments}/{MessageAnswered}"]);
+        var subject = approval.Subject.DeepClone().AsObject();
+        Subject(subject);
+        return approval with { Subject = subject, Preview = preview };
+
+        static void Subject(JsonNode? said) => Answered(((said as JsonObject)?["input"] as JsonObject)?[Arguments] is JsonObject arguments ? arguments[MessageAnswered] : null);
+    }
+
+    /// <summary>
+    /// A line of the journal: one that puts a value on the register or takes it off shows the value as the register does;
+    /// a verdict's keeps the name it was recorded with, by which the verdict is found, where that is a message's name
+    /// (<see cref="MessageName"/>) or plain as an address is, and names its reply by the moment it came otherwise; and one of
+    /// an edit of a reply's arguments names the message the reply answers as <see cref="Answered"/> does. Any other line is
+    /// itself.
     /// </summary>
     public static JournalEntryDto Of(JournalEntryDto line)
     {
@@ -134,7 +176,12 @@ public static class PlainValues
             },
             JournalKinds.ReplyClassified => line with
             {
-                New = Copy(line.New, said => Put(said, "message_id", Text(said["message_id"]) is { } name && (IsMessageAt(name) || Address(name) is not null) ? name : MessageAt(Text(said["message_at"])) ?? NotShown)),
+                New = Copy(line.New, said => Put(said, "message_id", Text(said["message_id"]) is { } name && (MessageName.Is(name) || Address(name) is not null) ? name : MessageName.Of(Text(said["message_at"])) ?? NotShown)),
+            },
+            JournalKinds.WorkItemContextUpdated when line.Key == WorkItemService.InputKey && line.WorkItemOperation is null or ConversationReply => line with
+            {
+                Old = Edited(line.Old),
+                New = Edited(line.New),
             },
             _ => line,
         };
@@ -154,11 +201,50 @@ public static class PlainValues
         return removed with { Value = Registered(removed.Channel, removed.Value) };
     }
 
-    private static AttemptDto Of(AttemptDto attempt) => attempt with
+    private static List<AttemptDto>? Each(IReadOnlyList<AttemptDto>? attempts, Func<AttemptDto, AttemptDto> plain) =>
+        attempts is null ? null : [.. attempts.Select(plain)];
+
+    private static AttemptDto OfARead(AttemptDto attempt) => attempt with
     {
         Error = attempt.Error is { Trace: not null } error ? error with { Trace = null } : attempt.Error,
-        Provenance = attempt.Provenance is { RejectedResult: not null } provenance ? provenance with { RejectedResult = null } : attempt.Provenance,
+        Provenance = attempt.Provenance is { } provenance ? provenance with { RejectedResult = null, ExternalIdsReturned = null, ExternalIdOrigins = null } : null,
     };
+
+    private static AttemptDto OfAReply(AttemptDto attempt) =>
+        attempt.ContextSnapshot is { } handed ? attempt with { ContextSnapshot = Replying(handed) } : attempt;
+
+    /// <summary>A copy of a reply's context, the message its arguments answer named as <see cref="Answered"/> does.</summary>
+    private static JsonObject Replying(JsonObject context)
+    {
+        var copy = context.DeepClone().AsObject();
+        Answered((copy[WorkItemService.InputKey] as JsonObject)?[MessageAnswered]);
+        return copy;
+    }
+
+    /// <summary>A copy of a reply's arguments as a line holds them, or whatever else the line holds, the message they answer named as <see cref="Answered"/> does.</summary>
+    private static JsonNode? Edited(JsonNode? arguments)
+    {
+        if ((arguments as JsonObject)?[MessageAnswered] is null)
+        {
+            return arguments;
+        }
+
+        var copy = arguments!.DeepClone();
+        Answered(copy[MessageAnswered]);
+        return copy;
+    }
+
+    /// <summary>
+    /// The message a reply answers, written into the copy it stands in: its identifier as it is where it is plain as an
+    /// address is, and <see cref="NotShown"/> otherwise, since a reply that names a message always has one.
+    /// </summary>
+    private static void Answered(JsonNode? message)
+    {
+        if (message is JsonObject named)
+        {
+            Put(named, "external_id", Address(Text(named["external_id"])) ?? NotShown);
+        }
+    }
 
     private static void Thread(JsonObject read)
     {
@@ -169,7 +255,7 @@ public static class PlainValues
 
         foreach (var message in Entries(read, "messages"))
         {
-            Put(message, "external_id", MessageAt(Text(message["sent_at"])));
+            Put(message, "external_id", MessageName.Of(Text(message["sent_at"])));
             Put(message, "from", Address(Text(message["from"])));
             Addresses(message, "to");
             Addresses(message, "cc");
@@ -185,11 +271,15 @@ public static class PlainValues
         }
     }
 
-    /// <summary>The person on a thread: the name, where it is plain. The provider's identifier for them is as it is.</summary>
+    /// <summary>
+    /// The person on a thread: the name, and the provider's identifier for them, which may be an address, each where it is
+    /// plain. The thread's own identifier is as it is: every thread has one, and a role gives it back to name the thread.
+    /// </summary>
     private static void Person(JsonObject thread)
     {
         if (Child(thread, "contact") is { } person)
         {
+            Put(person, "external_id", Address(Text(person["external_id"])));
             Put(person, "name", Name(Text(person["name"])));
         }
     }
@@ -260,12 +350,14 @@ public static class PlainValues
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     /// <summary>
-    /// The letters by Unicode's filing that are drawn as an apostrophe, a prime or an accent standing by itself, or that
-    /// carry one beside them: the spacing modifier letters, their like among the Greek, Armenian, N'Ko and Latin letters,
-    /// the two saltillos, and the two letters with one.
+    /// The letters by Unicode's filing that a name is not given with: the spacing modifier letters, their like among the
+    /// Greek, Armenian, N'Ko and Latin letters, the two saltillos and the two letters that carry one beside them, most of
+    /// them drawn as an apostrophe, a prime or an accent standing by itself; and the four click letters, drawn as strokes
+    /// and an exclamation mark. It is a list and no measure of every script's letters.
     /// </summary>
-    private static bool IsDrawnAsAnApostrophe(Rune letter) => letter.Value is
-        (>= 0x02B0 and <= 0x02FF)
+    private static bool IsDrawnAsASign(Rune letter) => letter.Value is
+        (>= 0x01C0 and <= 0x01C3)
+        or (>= 0x02B0 and <= 0x02FF)
         or 0x0149 or 0x1E9A
         or 0x0374 or 0x0559
         or 0x07F4 or 0x07F5
