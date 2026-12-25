@@ -70,8 +70,8 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(reached, MaskedAndClean(typed, text));
         Assert.Equal(JsonSerializer.Serialize(new { text = reached }), MaskedAndClean(typed, JsonSerializer.Serialize(new { text })));
 
-        // Its length is the letters' it stands for: a way to be reached under four letters is found by no word alone, so
-        // a Skype name listed as \u00E9t\u00E9, été, is not every "été" of a text, as it is not listed in letters.
+        // Its length is that of the letters it stands for: a way to be reached under four letters is not looked for, so a
+        // Skype name listed as \u00E9t\u00E9, été, is not every "été" of a text, as it is not when listed in letters.
         foreach (var skype in new[] { "été", @"\u00E9t\u00E9" })
         {
             Assert.Equal("à l'été prochain", MaskedAndClean(Masking(new MaskedContact("Juno", "Dale", null, [new("skype", skype)])), "à l'été prochain"));
