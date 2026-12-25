@@ -72,8 +72,9 @@ One credential is narrower than the token, and never a person's: a **handler cap
 plugin's handler for a single invocation and hands it only to the plugin-host running that invocation, which makes
 every call itself ([docs/plugins.md](plugins.md), §6 and §10). It opens one operation set, the Runtime API families the
 person granted that plugin, and nothing else: any other operation is answered `403` with the code
-`operation_not_granted`. It lives for that one invocation and dies when the invocation ends, and a call through it
-speaks as the plugin, never as a person, so no operation that needs a named person is ever in its set.
+`operation_not_granted`. Without the `read` family among them, a request that gives `read`, a conversation's read, is
+answered `403` with the code `read_not_granted`. It lives for that one invocation and dies when the invocation ends, and
+a call through it speaks as the plugin, never as a person, so no operation that needs a named person is ever in its set.
 
 So a program keeps three rules:
 

@@ -798,6 +798,13 @@ public static class DomainErrors
             $"Read '{id}' shows a reply and no address it came from: its provider gives the writer by no address the channel's rule takes, but by a name, by another text or not at all, or Jason has no rule for the channel.");
 
     /// <summary>
+    /// A plugin's request gives a conversation's read and its api grant does not hold the <c>read</c> family. It is said
+    /// before the read is looked at, so it says nothing of what was named.
+    /// </summary>
+    public static ForbiddenException ReadNotGranted() =>
+        new("read_not_granted", "This request gives read, which a plugin may give only where its api grant holds the read family; this plugin's does not.");
+
+    /// <summary>
     /// A reopen records whose decision it was: the person who said so, or the run that carries their answer, named.
     /// </summary>
     public static InvalidRequestException ReopenActorRequired() =>
