@@ -392,8 +392,6 @@ internal static partial class WorkItemValidation
             return;
         }
 
-        ValidateMessageAnswered(contract, input, errors);
-
         // The contract's reading, not the bare schema's: the provider's slot is set aside and held to being an object.
         var problems = contract.CheckArguments(input, timing);
         foreach (var problem in SchemaValidator.Verdicts(problems))
@@ -406,6 +404,12 @@ internal static partial class WorkItemValidation
         foreach (var problem in problems.Where(problem => problem.Reason == SchemaValidator.PatternTimedOut))
         {
             errors.Unmeasured(InputField + problem.Pointer, problem.Message);
+        }
+
+        // Asked of arguments the contract takes, so what it reads is there to be read.
+        if (problems.Count == 0)
+        {
+            ValidateMessageAnswered(contract, input, errors);
         }
     }
 

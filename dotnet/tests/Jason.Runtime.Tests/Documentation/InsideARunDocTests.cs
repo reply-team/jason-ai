@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Jason.Contracts.Execution;
 using Jason.Runtime.Api;
 using Jason.Runtime.Domain;
+using Jason.Runtime.Journal;
 
 namespace Jason.Runtime.Tests.Documentation;
 
@@ -52,6 +53,39 @@ public sealed partial class InsideARunDocTests
         var named = Regex.Matches(sentence, @"`(?<operation>[a-z]+\.[a-z_]+)`").Select(match => match.Groups["operation"].Value);
         Assert.Equal(InsideARun.ChangesJason.Order(StringComparer.Ordinal), named.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.Equal(InsideARun.Refusing.Order(StringComparer.Ordinal), InsideARun.PersonsWord.Concat(named).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// How a run is answered a message, an address and a name, in the section that names the header: what the page says of
+    /// each is what the one place that gives the form does, the words that stand for a value it does not show and for a
+    /// message's name included, and each operation's own line leads there.
+    /// </summary>
+    [Fact]
+    public void The_runtime_api_page_says_in_what_form_a_run_is_answered_a_message_an_address_and_a_name()
+    {
+        var section = Flat(Section(Page("runtime-api.md"), "## How a program authorises"));
+
+        Assert.Contains("Inside a run a message is named by its moment, and an address or a name is answered where it is written plainly.", section, StringComparison.Ordinal);
+        Assert.Contains($"A message's `external_id` is `{PlainValues.MomentPrefix}` and its `sent_at`, and null where it has none.", section, StringComparison.Ordinal);
+        Assert.Contains("`from` is as it is where it is ASCII letters, digits and `. _ - + @` alone, and null otherwise; `to`, `cc` and `bcc` keep the entries that are.", section, StringComparison.Ordinal);
+        Assert.Contains("is as it is where it is letters of any script, spaces, hyphens and dots alone, and null otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains($"and the word `{PlainValues.NotShown}` otherwise. Its `id` names the entry either way.", section, StringComparison.Ordinal);
+        Assert.Contains($"`{JournalKinds.SuppressionAdded}` and `{JournalKinds.SuppressionRemoved}` show the value as the register does, and `{JournalKinds.ReplyClassified}` names its reply by a moment", section, StringComparison.Ordinal);
+        Assert.Contains("What is stored stays whole, and any other request is answered with it as it is.", section, StringComparison.Ordinal);
+
+        const string Signs = "._-+@";
+        Assert.Equal(Signs, PlainValues.Address(Signs));
+        Assert.Equal(
+            Signs,
+            string.Concat(Enumerable.Range(0x21, 0x5E).Select(code => ((char)code).ToString()).Where(sign => !char.IsAsciiLetterOrDigit(sign[0]) && PlainValues.Address(sign) is not null).OrderBy(sign => Signs.IndexOf(sign, StringComparison.Ordinal))));
+
+        foreach (var operation in (string[])[Contracts.Api.Operations.WorkItemGet, Contracts.Api.Operations.JournalList, Contracts.Api.Operations.SuppressionList])
+        {
+            var lines = Regex.Matches(Page("runtime-api.md"), $@"(?ms)^- `{Regex.Escape(operation)}`.*?(?=^- |^$)").Select(match => Flat(match.Value));
+            Assert.Contains(lines, line => line.Contains("rom inside a run", StringComparison.Ordinal)
+                && line.Contains("([above](#how-a-program-authorises))", StringComparison.Ordinal)
+                && Regex.IsMatch(line, "the stored (result|line|entry) is whole"));
+        }
     }
 
     /// <summary>

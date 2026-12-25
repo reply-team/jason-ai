@@ -124,6 +124,26 @@ and changes nothing. A program that is not running inside an
 attempt sends no `Jason-Attempt`, and is not affected. A value that is not all visible ASCII is not sent: `jason` says
 so in one line on stderr, naming the variable and never its value.
 
+Inside a run a message is named by its moment, and an address or a name is answered where it is written plainly. A
+request that carries the header is answered three things the runtime keeps in this form, whichever operation answers
+them, and on the journal's stream too:
+
+- **A conversation read**, the result of a work item that reads [a thread](contracts/operations/conversation.get.md) or
+  [a page of threads](contracts/operations/conversation.list.md) at the provider. A message's `external_id` is `at-` and
+  its `sent_at`, and null where it has none. `from` is as it is where it is ASCII letters, digits and `. _ - + @` alone,
+  and null otherwise; `to`, `cc` and `bcc` keep the entries that are. The `name` of a thread's `contact` is as it is
+  where it is letters of any script, spaces, hyphens and dots alone, and null otherwise. Subjects and texts are as they
+  are. An attempt at such a read says its error's `code` and `message`, and neither the `trace` nor the
+  `rejected_result`.
+- **An entry of the do-not-contact register**: its `value` is as it is where it is plain as an address is, a LinkedIn
+  profile's with its `:` and `/` besides, and the word `not_shown` otherwise. Its `id` names the entry either way.
+- **A line of the journal**: `suppression_added` and `suppression_removed` show the value as the register does, and
+  `reply_classified` names its reply by a moment, as its own `message_id` where that is `at-` and one, and as `at-` and
+  the line's `message_at` otherwise.
+
+What is stored stays whole, and any other request is answered with it as it is. A launched run's envelope carries a
+conversation read in the same form ([docs/work-execution.md](work-execution.md#the-launch-envelope)).
+
 ## The request form
 
 - **Every operation is `POST /v1/{noun}.{verb}`**, reads included, with a JSON body; an operation that needs nothing
@@ -426,7 +446,9 @@ journaled or pinned ([docs/routing.md](routing.md), "A read on request").
   run's own name: one that names a person, another attempt or nobody is refused `created_as_another_inside_a_run`
   (403), so a review can tell its author apart. The context key `send_review` is the runtime's, the brief of the
   critic it creates for a send under an automatic send mode: a create or a patch that names it is refused `not_allowed`
-  at that field, on every item, whoever sends it.
+  at that field, on every item, whoever sends it. [A reply in a thread](contracts/operations/conversation.reply.md) names
+  the message it answers, where it names one, by the provider's identifier: a create or a patch whose `reply_to_message`
+  begins with `at-`, Jason's own name for a message, is refused `invalid` there, since the provider does not know it.
 - `workitem.get` and `workitem.list`: each item says its `entry`, the named way into its role's job it was created with,
   and null for every item that has none. Only the runtime writes one, from a fixed vocabulary per role in which only the
   manager has names today; `workitem.create` and `workitem.update` take no such member, and one sent is ignored as any
@@ -434,6 +456,8 @@ journaled or pinned ([docs/routing.md](routing.md), "A read on request").
   names the entry it was launched with beside `role_skill`, as `{name, bytes}`, `bytes` being the size of the
   file the launch read (0 where the role's folder had no file for it), and leaves the member out where the item has no
   entry ([`docs/work-execution.md`](work-execution.md), "The launch envelope").
+- `workitem.get` from inside a run answers a conversation read with its messages named by their moments, and with an
+  address or a name where it is written plainly ([above](#how-a-program-authorises)); the stored result is whole.
 - `workitem.count`
 - `workitem.update`: a partial patch of what a caller owns: the window, the priority, the per-item limits, the execution
   profile, the result format and the context. A patch that changes the context's `input` of work awaiting approval
@@ -719,7 +743,9 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 ### `journal`
 
 - `journal.append`
-- `journal.list`
+- `journal.list`: the lines of the journal, newest first ([below](#what-a-program-can-read)). From inside a run a line
+  about the do-not-contact register shows its value where it is written plainly, and a verdict's names its reply by its
+  moment ([above](#how-a-program-authorises)); the stored line is whole.
 - `journal.kinds`: every kind the runtime reserves for its own lines, in kind order, each as its document says it.
 
 Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: the lines as they are written
@@ -874,7 +900,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   reply lifts: recorded under their name, outside any run, saying what the reply is other than an opt-out. A list from
   0.53.0 or before may hold one email address twice, one of them stored with invisible characters: the two read the same,
   and the one left still stops the address, so lift both.
-- `suppression.list`: the do-not-contact list.
+- `suppression.list`: the do-not-contact list. From inside a run an entry whose value is not written plainly says
+  `not_shown` in its place ([above](#how-a-program-authorises)), and its `id` names it; the stored entry is whole.
 
 ### `events`
 

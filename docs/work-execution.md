@@ -1372,7 +1372,11 @@ carries no `resumption`. `items` are the items
 the wait named, in the order it named them, each with its status and its result. The results travel
 within 1 MiB per wait: they are given in that order while the running size of their JSON fits, and from
 the first one that does not fit, every later result is left out and marked `result_omitted` — the id
-and the status are always there, and `workitem.get` reads a result left out. The first attempt the claim
+and the status are always there, and `workitem.get` reads a result left out. The result of a `conversation.get`
+or a `conversation.list` item is carried as a run is answered it: a message is named by its moment, `at-` and
+its `sent_at`, and an address or a name is there where it is written plainly, as
+[runtime-api.md](runtime-api.md#how-a-program-authorises) says of each. The bound counts what is carried, and
+the stored result is whole. The first attempt the claim
 hands out after a release is recorded on the wait as the one it resumed; an attempt that retries after
 it is told the same, because the wait it follows is still the last one.
 

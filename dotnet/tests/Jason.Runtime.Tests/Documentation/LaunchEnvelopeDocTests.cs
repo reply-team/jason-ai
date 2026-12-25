@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
+using Jason.Runtime.Domain;
 
 namespace Jason.Runtime.Tests.Documentation;
 
@@ -56,6 +57,19 @@ public sealed partial class LaunchEnvelopeDocTests
         Assert.Contains("a new item somebody creates in place of one that failed for good is another item, and its first run is told of nothing", page, StringComparison.Ordinal);
         Assert.Contains("An item a run created in another campaign is listed like the rest", page, StringComparison.Ordinal);
         Assert.Contains("`last_error_code` is the code of the item's last error, `approval_rejected` where a person rejected it, and null where it has none", page, StringComparison.Ordinal);
+    }
+
+    /// <summary>A host's author reads here in what form a conversation read stands in the envelope, and that what is stored is whole.</summary>
+    [Fact]
+    public void The_contract_says_in_what_form_a_conversation_read_is_carried()
+    {
+        var page = Whitespace().Replace(Section(), " ");
+
+        Assert.Contains(
+            $"The result of a `conversation.get` or a `conversation.list` item is carried as a run is answered it: a message is named by its moment, `{PlainValues.MomentPrefix}` and its `sent_at`, and an address or a name is there where it is written plainly",
+            page,
+            StringComparison.Ordinal);
+        Assert.Contains("The bound counts what is carried, and the stored result is whole.", page, StringComparison.Ordinal);
     }
 
     [Fact]

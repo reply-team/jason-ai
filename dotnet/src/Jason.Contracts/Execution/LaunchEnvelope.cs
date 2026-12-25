@@ -83,7 +83,10 @@ public sealed record LaunchEntry(string Name, string? Text);
 /// <param name="Role">The role, for agent work; null for a provider operation.</param>
 /// <param name="Operation">The canonical operation, for provider work; null for agent work.</param>
 /// <param name="LastErrorCode">The code its last attempt failed with, where it has one.</param>
-/// <param name="Result">Its result, unless <paramref name="ResultOmitted"/>; null where it has none.</param>
+/// <param name="Result">
+/// Its result, unless <paramref name="ResultOmitted"/>; null where it has none. A conversation read's names a message by its
+/// moment, and gives an address or a name where it is written plainly; the stored one is whole.
+/// </param>
 /// <param name="ResultOmitted">True where the result did not fit in <see cref="Resumption.MaxResultBytes"/>.</param>
 public sealed record ResumedItem(
     string WorkItemId,

@@ -12,10 +12,10 @@ using Microsoft.AspNetCore.Routing;
 namespace Jason.Runtime.Tests.Api;
 
 /// <summary>
-/// Whatever the runtime comes to answer a run, a message, an address and a name reach it in their plain form. Held three
-/// ways: every operation the runtime maps is asked over one store that holds such values under a mark, and the mark is
-/// looked for in the answer; every canonical operation says whether its result takes the form; and so does every kind of
-/// journal line that carries a value.
+/// What the runtime comes to answer a run out of its store is answered in the plain form of a message, an address and a
+/// name (<see cref="PlainValues"/>). Held three ways: every operation the runtime maps is asked over one store that holds
+/// such values under a mark, and the mark is looked for in the answer; every canonical operation says whether its result
+/// takes the form; and so does every kind of journal line that carries a value.
 /// </summary>
 public class RunAnswersGuardTests
 {
@@ -139,10 +139,11 @@ public class RunAnswersGuardTests
     ];
 
     /// <summary>
-    /// How it knows: it asks. Every operation the runtime maps is sent, from inside a run and, over a store of its own, from
-    /// outside one. An operation with no request here fails, naming itself; one whose answer to the run holds the mark fails;
-    /// and one that comes to answer the mark to everybody else fails until it is named above, so a store the request never
-    /// reached cannot pass for a plain answer. Whatever a run is answered, it is answered with the status anybody is.
+    /// How it knows: it asks. Every operation the runtime maps, but the ones a run is refused, is sent from inside a run and,
+    /// over a store of its own, from outside one. An operation with no request here fails, naming itself. One whose answer
+    /// to the run holds the mark fails, and says that answer. One that comes to answer the mark to everybody else fails
+    /// until it is named above, and one named above that answers it to nobody fails too, so a request that no longer
+    /// reaches the store cannot pass for a plain answer.
     /// </summary>
     [Fact]
     [Critical(Family.R2, "a new answer that hands a run a value as it is stored")]
@@ -186,8 +187,8 @@ public class RunAnswersGuardTests
             }
         }
 
-        Assert.True(unexpected.Count == 0, $"Answered otherwise than written here:\n{string.Join("\n", unexpected)}");
         Assert.True(asStored.Count == 0, $"Answered to a run as it is stored, and not through PlainValues:\n{string.Join("\n", asStored)}");
+        Assert.True(unexpected.Count == 0, $"Answered otherwise than written here:\n{string.Join("\n", unexpected)}");
         Assert.Equal(AnswerOne, toEverybody.Order(StringComparer.Ordinal));
     }
 

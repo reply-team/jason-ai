@@ -58,6 +58,17 @@ public class RunAnswersTests
         Assert.Equal(RunAnswersWorld.Threads.ToJsonString(), outside["result"]!.ToJsonString());
     }
 
+    /// <summary>One exchange of a run's, recorded for whoever writes a role or a host against the API.</summary>
+    [Fact]
+    public async Task A_conversation_read_asked_for_inside_a_run_is_recorded()
+    {
+        await using var world = await RunAnswersWorld.StartAsync();
+
+        var read = await world.Api.RecordAsync<WorkItemDto>(Operations.WorkItemGet, "inside-a-run", new { work_item_id = world.Read }, world.Inside, Ct);
+
+        Assert.Equal(RunAnswersWorld.ThreadInARun.ToJsonString(), read.Result!.ToJsonString());
+    }
+
     /// <summary>
     /// The answer outside a run is the service's own, in the one dialect, to the byte: nothing about the answer a run is
     /// given is anywhere on the way of anybody else's.
@@ -84,6 +95,33 @@ public class RunAnswersTests
             Assert.Equal(HttpStatusCode.OK, status);
             Assert.Equal(JsonSerializer.Serialize(handed, JasonJson.Options), body);
             Assert.Contains(RunAnswersWorld.Mark, body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>An answer that holds no message, no address and no name of a read, a line or an entry is one and the same, to the byte, whoever asks.</summary>
+    [Fact]
+    public async Task Any_other_answer_is_to_the_byte_the_same_inside_a_run()
+    {
+        await using var world = await RunAnswersWorld.StartAsync();
+        (string Operation, object Request)[] reads =
+        [
+            (Operations.WorkItemGet, new { work_item_id = world.Running, include_snapshots = true }),
+            (Operations.WorkItemGet, new { work_item_id = world.Send }),
+            (Operations.WorkItemList, new { campaign_id = world.Campaign }),
+            (Operations.CampaignGet, new { campaign_id = world.Campaign }),
+            (Operations.ApprovalGet, new { approval_id = world.Approval }),
+            (Operations.DecisionGet, new { decision_id = world.Decision }),
+            (Operations.ContactGet, new { contact_id = world.Grace }),
+            (Operations.JournalList, new { campaign_id = world.Campaign, kind = JournalKinds.WorkItemCreated }),
+            (Operations.JournalKinds, new { limit = 1000 }),
+            (Operations.SuppressionList, new { channel = "email", value = "marta@example.com" }),
+        ];
+
+        foreach (var (operation, request) in reads)
+        {
+            var (inside, outside) = (await world.AskAsync(operation, request, insideARun: true), await world.AskAsync(operation, request, insideARun: false));
+            Assert.Equal(HttpStatusCode.OK, outside.Status);
+            Assert.Equal(outside, inside);
         }
     }
 

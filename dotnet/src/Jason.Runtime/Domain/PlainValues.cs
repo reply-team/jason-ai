@@ -12,10 +12,10 @@ namespace Jason.Runtime.Domain;
 
 /// <summary>
 /// The form a run is answered a message, an address and a name in, said here and nowhere else: a message is named by its
-/// moment, and an address or a name is given where it is written plainly. It holds for what a conversation read found, for
-/// the do-not-contact register and for the journal's lines about either. An answer to a run takes this form as it is
-/// written (<see cref="Api.RunAnswers"/>), and a launched run's envelope as the claim composes it
-/// (<see cref="Dispatch.Resumptions"/>); everybody else is answered what is stored.
+/// moment, and an address or a name is given where it is written plainly. It holds for a work item's read of a
+/// conversation, for the do-not-contact register, and for the journal's lines about the register and about a verdict. An
+/// answer to a run takes this form as it is written (<see cref="Api.RunAnswers"/>), and a launched run's envelope as the
+/// claim composes it (<see cref="Dispatch.Resumptions"/>); everybody else is answered what is stored.
 /// </summary>
 /// <remarks>
 /// Every function is pure and answers with a value of its own: the result, the entry or the line it is given stays as it
