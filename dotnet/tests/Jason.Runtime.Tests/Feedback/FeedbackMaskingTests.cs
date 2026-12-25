@@ -124,7 +124,8 @@ public sealed class FeedbackMaskingTests
     /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, an apostrophe, an
     /// ampersand or a backtick in an address, as it stands or as JSON writes it, JSON inside JSON among them, a
     /// contact's address then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
-    /// Recruiter, a company's page, or its short address; and two addresses that touch leaving one of them out.
+    /// Recruiter, a company's page, or its short address; two addresses that touch leaving one of them out; and a quote
+    /// round an address, JSON inside JSON among them, taken into its mark.
     /// </summary>
     [Fact]
     public void Anybody_else_s_address_number_and_linkedin_page_and_a_key_go_by_their_shape()
@@ -183,7 +184,8 @@ public sealed class FeedbackMaskingTests
             Assert.Equal(masked, MaskedAndClean(masking, text));
         }
 
-        // The same in JSON inside JSON, which doubles the escape's backslash, an inner character ending the local part too.
+        // The same in JSON inside JSON, which doubles the escape's backslash, an inner character ending the local part too,
+        // and a quote round the address the text's own.
         Func<string, string>[] nested =
         [
             value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { to = value }) }),
@@ -195,6 +197,8 @@ public sealed class FeedbackMaskingTests
             {
                 Assert.Equal(deeper("mail [email]"), MaskedAndClean(masking, deeper($"mail {address}")));
             }
+
+            Assert.Equal(deeper("mail '[email]'"), MaskedAndClean(masking, deeper("mail 'jane@example.com'")));
         }
 
         var apostrophe = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jane.o'neil@example.com")]));
