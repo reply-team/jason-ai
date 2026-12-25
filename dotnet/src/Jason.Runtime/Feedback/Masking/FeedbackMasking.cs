@@ -568,7 +568,7 @@ public sealed partial class FeedbackMasking
                 numbers.Add((national, contact));
             }
         }
-        else if (value.Length >= 4)
+        else if (JsonEscape.Unescaped(value).Length >= 4)
         {
             var name = string.IsNullOrWhiteSpace(channel) ? "channel" : channel.Trim();
             AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), asSpelled: false);

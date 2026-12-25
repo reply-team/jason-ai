@@ -48,7 +48,8 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a contact's name, company or way to be reached reaching the team, a way to be reached that holds what JSON
-    /// would read as an escape among them, and a person numbered twice.
+    /// would read as an escape among them, such a way under four letters erasing a word wherever it stands, and a person
+    /// numbered twice.
     /// </summary>
     [Fact]
     public void A_contact_s_name_company_and_ways_to_reach_them_are_numbered_in_reading_order()
@@ -68,6 +69,13 @@ public sealed class FeedbackMaskingTests
         var reached = "ping [Contact-1 skype] or [Contact-1 twitter] now";
         Assert.Equal(reached, MaskedAndClean(typed, text));
         Assert.Equal(JsonSerializer.Serialize(new { text = reached }), MaskedAndClean(typed, JsonSerializer.Serialize(new { text })));
+
+        // Its length is the letters' it stands for: a way to be reached under four letters is found by no word alone, so
+        // a Skype name listed as \u00E9t\u00E9, été, is not every "été" of a text, as it is not listed in letters.
+        foreach (var skype in new[] { "été", @"\u00E9t\u00E9" })
+        {
+            Assert.Equal("à l'été prochain", MaskedAndClean(Masking(new MaskedContact("Juno", "Dale", null, [new("skype", skype)])), "à l'été prochain"));
+        }
     }
 
     /// <summary>Catches the numbers restarting between an item's title, text and quote, so one person reads as two.</summary>
