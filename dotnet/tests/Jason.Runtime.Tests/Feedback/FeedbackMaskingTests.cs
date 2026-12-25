@@ -791,7 +791,8 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a path that names the person reaching the team, on any system, through JSON, escaped as JSON writes what is
-    /// outside ASCII, and percent-encoded in an address; and the account's name alone in those spellings.
+    /// outside ASCII, a part that begins with an escape among them, and percent-encoded in an address; and the account's name
+    /// alone in those spellings.
     /// </summary>
     [Fact]
     public void The_home_directory_reads_as_a_tilde_wherever_it_stands()
@@ -832,6 +833,18 @@ public sealed class FeedbackMaskingTests
 
         var quote = new FeedbackMasking(new MachineNames(@"C:\Users\o'brien", @"C:\Users\o'brien\.jason", null, null, "o'brien", "desk", null), []);
         Assert.Equal(@"""~\\x"" by <user>", MaskedAndClean(quote, @"""C:\\Users\\o\u0027brien\\x"" by o\u0027brien"));
+
+        // A part that begins with an escape: the backslash that opens it stands right after the separators. A part that
+        // only begins with u and four hexadecimal digits is a plain part.
+        var initial = new FeedbackMasking(new MachineNames(@"C:\Users\Émile", @"C:\Users\Émile\.jason", null, null, "Émile", "desk", null), []);
+        var initialLinux = new FeedbackMasking(new MachineNames("/home/émile", "/home/émile/.jason", null, null, "émile", "desk", null), []);
+        foreach (var (capital, small) in new[] { ("C9", "E9"), ("c9", "e9") })
+        {
+            Assert.Equal(@"""~\\notes""", MaskedAndClean(initial, $@"""C:\\Users\\\u00{capital}mile\\notes"""));
+            Assert.Equal("~/x", MaskedAndClean(initialLinux, $@"/home/\u00{small}mile/x"));
+        }
+
+        Assert.Equal(@"""~\\notes""", MaskedAndClean(new FeedbackMasking(new MachineNames(@"C:\Users\ubeef", @"C:\Users\ubeef\.jason", null, null, "ubeef", "desk", null), []), @"""C:\\Users\\ubeef\\notes"""));
     }
 
     /// <summary>
@@ -976,7 +989,7 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a folder the person chose — the data directory, the harness root, the executable's — naming them, as it is
-    /// written and as JSON escapes it.
+    /// written and as JSON escapes it, a part that begins with an escape among them.
     /// </summary>
     [Fact]
     public void A_directory_of_the_installation_reads_as_its_own_mark()
@@ -994,6 +1007,15 @@ public sealed class FeedbackMaskingTests
         {
             Assert.Equal(@"<data>\\runtime.db and <harness_root>\\campaigns", MaskedAndClean(chosen, text));
         }
+
+        // A part that begins with an escape, after the separators JSON doubles.
+        var initial = new FeedbackMasking(new MachineNames(@"C:\Users\Zoë", @"D:\Équipe\data", @"D:\Équipe\Jason", null, "Zoë", "desk", null), []);
+        foreach (var hex in new[] { "C9", "c9" })
+        {
+            Assert.Equal(@"""<harness_root>\\campaigns and <data>\\runtime.db""", MaskedAndClean(initial, $@"""D:\\\u00{hex}quipe\\Jason\\campaigns and D:\\\u00{hex}quipe\\data\\runtime.db"""));
+        }
+
+        Assert.Equal(@"{""db"":""<data>/runtime.db""}", MaskedAndClean(new FeedbackMasking(Linux with { DataDirectory = "/équipe/jason" }, []), @"{""db"":""/\u00e9quipe/jason/runtime.db""}"));
 
         // The account root: its name is inside the harness root's mark, which the check must not read again.
         var root = new FeedbackMasking(new MachineNames("/root", "/root/.jason", "/root/Jason", null, "root", "box", null), []);

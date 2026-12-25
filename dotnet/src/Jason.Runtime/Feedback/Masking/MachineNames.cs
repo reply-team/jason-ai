@@ -151,18 +151,21 @@ internal sealed class MachineNameFinder
         foreach (var (parts, rooted, mark, encoded) in _paths)
         {
             var at = start;
-            if (rooted && !Separators(text, ref at))
-            {
-                continue;
-            }
-
             var matched = true;
             for (var index = 0; index < parts.Length && matched; index++)
             {
-                if (index > 0 && !Separators(text, ref at))
+                var separated = at;
+                if ((index > 0 || rooted) && !Separators(text, ref at))
                 {
                     matched = false;
                     break;
+                }
+
+                // JSON writes a part that begins outside ASCII with an escape, \u00C9mile, whose backslash the separators
+                // before it took: a part that begins with one takes it back.
+                if (parts[index][0] == '\\' && at - separated >= 2 && text[at - 1] == '\\')
+                {
+                    at--;
                 }
 
                 if (at + parts[index].Length > text.Length || !text.AsSpan(at, parts[index].Length).Equals(parts[index], encoded ? StringComparison.OrdinalIgnoreCase : _pathCase))
