@@ -6,6 +6,7 @@ using Jason.Runtime.Campaigns;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Replies;
 using Jason.Runtime.WorkItems;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,12 +48,24 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         var errors = new ValidationErrors();
         string? channel = null;
         string? value = null;
-        if (!string.IsNullOrWhiteSpace(request.Channel))
+        if (request.Read is not null)
+        {
+            // A blank one is refused, not left out: the list would be everybody, and read as the people who hold the address.
+            if (string.IsNullOrWhiteSpace(request.Read))
+            {
+                errors.Add("read", "invalid", "read is the wi_ id of the read Jason made of a conversation, or is left out.");
+            }
+            else if (request.Channel is not null || request.Value is not null || request.Query is not null)
+            {
+                errors.Add("read", "conflict", "read names the channel and the value itself: give it, or channel, value and query, not both.");
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(request.Channel))
         {
             channel = ChannelValidation.Name(request.Channel, "channel", errors);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Value))
+        if (request.Read is null && !string.IsNullOrWhiteSpace(request.Value))
         {
             if (string.IsNullOrWhiteSpace(request.Channel))
             {
@@ -69,6 +82,10 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         {
             errors.Add("summary", "invalid", "summary lists people by where they stand; send it without channel and value.");
         }
+        else if (request.Summary is not null && request.Read is not null)
+        {
+            errors.Add("summary", "invalid", "summary lists people by where they stand; send it without read.");
+        }
 
         var text = string.IsNullOrWhiteSpace(request.Query) ? null : request.Query.Trim();
         if (text is { Length: > ContactSearch.MaxLength })
@@ -79,6 +96,14 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         errors.ThrowIfAny();
         var limit = Paging.ResolveLimit(request.Limit);
         var after = Paging.DecodeCursor(request.Cursor);
+
+        if (request.Read is not null)
+        {
+            // Any campaign's read: people belong to none, and campaign_id says whom to keep, not where the reply was read.
+            var read = request.Read.Trim();
+            var reply = await ReadReply.OfAsync(db, read, campaignId: null, cancellationToken).ConfigureAwait(false);
+            (channel, value) = (reply.Channel, reply.Address ?? throw DomainErrors.ReadNamesNoAddress(read));
+        }
 
         var query = db.Contacts.AsQueryable();
         var campaign = string.IsNullOrWhiteSpace(request.CampaignId)

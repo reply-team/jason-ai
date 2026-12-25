@@ -158,6 +158,51 @@ public class ContactCommandsTests
         cli.AssertPosted(Operations.ContactList, "{\"summary\":\"waiting\",\"order\":\"activity\",\"limit\":200}");
     }
 
+    /// <summary>A read names the channel and the address itself, so the list is sent with the read, and with what narrows it further.</summary>
+    [Fact]
+    public async Task List_by_a_read_sends_the_read_and_what_narrows_the_list()
+    {
+        using var cli = new CliRun();
+
+        var exit = await cli.RunAsync("contact", "list", "--read", "wi_A", "--campaign", "cmp_A", "--order", "activity", "--include-archived", "--limit", "5", "--cursor", "Y250X0E");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        cli.AssertPosted(
+            Operations.ContactList,
+            "{\"read\":\"wi_A\",\"campaign_id\":\"cmp_A\",\"order\":\"activity\",\"include_archived\":true,\"limit\":5,\"cursor\":\"Y250X0E\"}");
+    }
+
+    [Theory]
+    [InlineData("--channel", "email")]
+    [InlineData("--value", "ada@example.com")]
+    [InlineData("--query", "ada@")]
+    public async Task A_read_beside_another_way_to_name_people_is_a_usage_error_and_nothing_is_sent(string option, string value)
+    {
+        using var cli = new CliRun();
+
+        var exit = await cli.RunAsync("contact", "list", "--read", "wi_A", option, value);
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Equal(
+            ["--read names the channel and the value itself: give it, or --channel, --value and --query, not both.", "Run 'jason --help' for usage."],
+            cli.Error.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(0, cli.Requests);
+    }
+
+    /// <summary>The help says what a read is and what it stands in place of, so nobody has to look for the address first.</summary>
+    [Fact]
+    public async Task The_help_of_list_says_what_a_read_finds()
+    {
+        using var cli = new CliRun();
+
+        Assert.Equal(ExitCodes.Success, await cli.RunAsync("contact", "list", "--help"));
+
+        var help = System.Text.RegularExpressions.Regex.Replace(cli.Text, @"\s+", " ");
+        Assert.Contains("--read <read> Only the people who hold the address a reply came from: the read Jason made of its conversation, a conversation.get work item that succeeded, as wi_....", help, StringComparison.Ordinal);
+        Assert.Contains("Not with --channel, --value or --read.", help, StringComparison.Ordinal);
+        Assert.DoesNotContain("(REQUIRED)", help, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task List_leaves_out_the_archive_flag_when_it_was_not_asked_for()
     {

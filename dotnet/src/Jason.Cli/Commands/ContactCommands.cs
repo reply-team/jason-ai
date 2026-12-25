@@ -82,11 +82,12 @@ public static class ContactCommands
         var channel = new Option<string?>("--channel") { Description = "Only contacts having this channel, for example email." };
         var value = new Option<string?>("--value") { Description = "Only contacts whose channel value is this one; needs --channel." };
         var query = new Option<string?>("--query") { Description = "Only people whose name, company, title, any channel value or the value of any custom field contains this text; a custom field is found by its value, never its name, and the provider's record kept beside the fields is not searched; case and accents do not matter, a phone number matches however it is spaced, and a pasted LinkedIn link finds its profile." };
+        var read = new Option<string?>("--read") { Description = "Only the people who hold the address a reply came from: the read Jason made of its conversation, a conversation.get work item that succeeded, as wi_.... The runtime takes the channel and the value from the latest inbound message of it, so --channel, --value and --query are left out." };
         var campaign = new Option<string?>("--campaign") { Description = "Only people on this campaign, as cmp_...; excluded members are left out, except under --summary removed." };
         var summary = Choice<CampaignSummaryFilter>.Only(new Option<string?>("--summary")
         {
             Description = "Only the people one count of campaign summary counts in at least one campaign not archived, or in the one --campaign names: "
-                + "waiting, failed, working, new, idle, sequence, out, paused, finished or removed. Not with --channel or --value.",
+                + "waiting, failed, working, new, idle, sequence, out, paused, finished or removed. Not with --channel, --value or --read.",
         });
         var order = Choice<ContactListOrder>.Only(new Option<string?>("--order") { Description = "created (the default, oldest first) or activity (the person something last happened to first; people with nothing yet come last)." });
         var includeArchived = new Option<bool>("--include-archived") { Description = "Include archived contacts, which are hidden by default." };
@@ -96,6 +97,7 @@ public static class ContactCommands
         command.Options.Add(channel);
         command.Options.Add(value);
         command.Options.Add(query);
+        command.Options.Add(read);
         command.Options.Add(campaign);
         command.Options.Add(summary);
         command.Options.Add(order);
@@ -103,6 +105,7 @@ public static class ContactCommands
         command.Options.Add(limit);
         command.Options.Add(cursor);
         command.Options.Add(human);
+        VerbOptions.NamesAlone(command, read, "--read names the channel and the value itself: give it, or --channel, --value and --query, not both.", [channel, value, query]);
 
         command.SetAction((parseResult, cancellationToken) =>
         {
@@ -111,6 +114,7 @@ public static class ContactCommands
                 .Set("channel", parseResult.GetValue(channel))
                 .Set("value", parseResult.GetValue(value))
                 .Set("query", parseResult.GetValue(query))
+                .Set("read", parseResult.GetValue(read))
                 .Set("campaign_id", parseResult.GetValue(campaign))
                 .Set("summary", parseResult.GetValue(summary))
                 .Set("order", parseResult.GetValue(order))

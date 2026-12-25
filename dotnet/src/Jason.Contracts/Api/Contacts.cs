@@ -93,6 +93,9 @@ public sealed record ContactThreadResponse(string PluginId, JsonObject Thread, J
 /// <c>campaign.summary</c> counts in at least one campaign not archived, or in the campaign <c>campaign_id</c> names, by
 /// the count's own definition, removed people too under <c>removed</c>; it lists people by where they stand, so it is
 /// refused beside <c>channel</c> or <c>value</c>.
+/// <c>read</c> stands in place of <c>channel</c> and <c>value</c>: it is the <c>wi_</c> id of a <c>conversation.get</c>
+/// that succeeded, of any campaign, and keeps the people who hold the address its latest inbound message came from. So it
+/// is refused beside either of them, beside <c>query</c>, and beside <c>summary</c> as they are.
 /// </summary>
 public sealed record ContactListRequest(
     string? Channel,
@@ -103,7 +106,8 @@ public sealed record ContactListRequest(
     string? Query = null,
     string? CampaignId = null,
     ContactListOrder? Order = null,
-    CampaignSummaryFilter? Summary = null);
+    CampaignSummaryFilter? Summary = null,
+    string? Read = null);
 
 /// <summary>
 /// A partial patch: absent fields stay as they are, an explicit null clears one. <c>channels</c> and <c>custom</c>

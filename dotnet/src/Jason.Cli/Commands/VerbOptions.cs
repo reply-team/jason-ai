@@ -99,6 +99,36 @@ internal static class VerbOptions
             : value;
     }
 
+    /// <summary>
+    /// An option that names alone what others name together: given beside any of <paramref name="inPlaceOf"/>, the command
+    /// line is refused with <paramref name="twice"/>. The <paramref name="otherwise"/> options are required where it is left
+    /// out, and only there.
+    /// </summary>
+    /// <remarks>
+    /// A command's validators run before the parser asks what is required, so a missing option is refused by the parser's own
+    /// rule, in its words and beside whatever else is missing. The help marks what every call needs, so it marks none of
+    /// these, and their own words say when each is.
+    /// </remarks>
+    public static void NamesAlone(Command command, Option alone, string twice, Option[] inPlaceOf, params Option[] otherwise)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        command.Validators.Add(result =>
+        {
+            var given = result.GetResult(alone) is not null;
+            var help = result.GetResult("--help") is not null;
+            foreach (var option in otherwise)
+            {
+                option.Required = !given && !help;
+            }
+
+            if (given && inPlaceOf.Any(option => result.GetResult(option) is not null))
+            {
+                result.AddError(twice);
+            }
+        });
+    }
+
     /// <summary>A repeatable option: users write it once per value.</summary>
     public static Option<string[]> Repeatable(string name, string description) => new(name)
     {

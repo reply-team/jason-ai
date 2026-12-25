@@ -84,19 +84,7 @@ public static class ReplyCommands
         command.Options.Add(reason);
         command.Options.Add(human);
 
-        // The four are required where no read names the reply. A command's validators run before the parser asks what is
-        // required, so a missing one is refused by the parser's own rule, in its words and beside whatever else is missing.
-        // The help marks what every call needs, so it marks none of the four, and their own words say when each is.
-        command.Validators.Add(result =>
-        {
-            var byRead = result.GetResult(read) is not null;
-            var help = result.GetResult("--help") is not null;
-            plugin.Required = thread.Required = message.Required = messageAt.Required = !byRead && !help;
-            if (byRead && (result.GetResult(plugin) ?? result.GetResult(thread) ?? result.GetResult(message)) is not null)
-            {
-                result.AddError(NamedTwice);
-            }
-        });
+        VerbOptions.NamesAlone(command, read, NamedTwice, [plugin, thread, message], plugin, thread, message, messageAt);
 
         command.SetAction((parseResult, cancellationToken) =>
         {
