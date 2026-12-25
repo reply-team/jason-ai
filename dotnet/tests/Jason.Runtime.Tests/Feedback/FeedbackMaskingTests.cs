@@ -155,7 +155,6 @@ public sealed class FeedbackMaskingTests
             "+\uFF14\uFF19\u3000\uFF13\uFF10\u3000\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17",
             "(415) 555\u20130101",
             "415\u2013555\u20130101",
-            "415/555/0101",
         })
         {
             Assert.Equal("call [phone] today", MaskedAndClean(masking, $"call {number} today"));
@@ -709,7 +708,7 @@ public sealed class FeedbackMaskingTests
             Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(Masking(Channel("phone", stored)), $"call {written} today"));
         }
 
-        foreach (var kept in new[] { "call 030/1234567 or 030 1234567 today", "call 0412 345 678 today" })
+        foreach (var kept in new[] { "call 030/1234567 or 030 1234567 today", "call 0412 345 678 today", "call 415/555/0101 today" })
         {
             Assert.Equal(kept, Mask(masking, kept));
         }
@@ -723,10 +722,15 @@ public sealed class FeedbackMaskingTests
         var inStored = others.Where(character => ContactShapes.WholePhone().IsMatch($"030{character}1234567")).ToList();
         Assert.Equal(inRuns.Where(character => character != '+'), inStored);
 
-        // Anybody else's number parts its groups by the same set: in international form all of it, in North American form
-        // all but the brackets, which there stand round the area code.
+        // Anybody else's number parts its groups by the same set: in international form all of it; in North American form
+        // written plainly all but the brackets, which stand round the area code, and the slash, which without a plus or
+        // brackets parts a path or sizes (/api/v1/123/456/7890, 640/480/1080) more often than a number; with the area code
+        // in brackets all but the brackets and any white space too, as before the set was widened, a tab or a line break.
         Assert.Equal(inStored, others.Where(character => ContactShapes.Phone().Match($"+4930{character}1234567").Value == $"+4930{character}1234567"));
-        Assert.Equal(inStored.Where(character => character is not ('(' or ')')), others.Where(character => ContactShapes.PlainPhone().Match($"415{character}555{character}0101").Value == $"415{character}555{character}0101"));
+        Assert.Equal(inStored.Where(character => character is not ('(' or ')' or '/')), others.Where(character => ContactShapes.PlainPhone().Match($"415{character}555{character}0101").Value == $"415{character}555{character}0101"));
+        Assert.Equal(
+            others.Where(character => (inStored.Contains(character) && character is not ('(' or ')')) || char.IsWhiteSpace(character)),
+            others.Where(character => ContactShapes.Phone().Match($"(415){character}555{character}0101").Value == $"(415){character}555{character}0101"));
         foreach (var separator in inStored)
         {
             Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(Masking(Channel("phone", $"+49 30{separator}1234567")), "call 030 1234567 today"));

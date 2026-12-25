@@ -269,16 +269,18 @@ internal static partial class ContactShapes
     /// An international number, or a North American one with its area code in brackets, in the digits a contact's number
     /// is found in and its groups parted as a contact's number's are (<see cref="PhoneRun"/>): <c>+44 20 7946–0958</c>,
     /// <c>+49 30/1234567</c>. Its plus sign may be written <c>\u002B</c>, as JSON's default encoder writes it; after the
-    /// brackets, white space, a dot, a slash or a dash parts the groups.
+    /// brackets, white space, a dot, a slash or a dash parts the groups, white space of any kind as before the set was
+    /// widened, so a number with a tab or a line break in it stays found.
     /// </summary>
     [GeneratedRegex(@"(?<![\w+])(?:\+|\\u002[Bb])\d[\d \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]{6,}\d(?!\w)|\(\d{3}\)[\s./\u2010-\u2015\u2212\uFF0D-]?\d{3}[\s./\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex Phone();
 
     /// <summary>
-    /// A North American number written plainly, its groups parted by any separator of a contact's number but a bracket:
-    /// <c>415-555-0101</c>, <c>415 555 0101</c>, <c>415–555–0101</c>.
+    /// A North American number written plainly, its groups parted by any separator of a contact's number but a bracket or
+    /// a slash: <c>415-555-0101</c>, <c>415 555 0101</c>, <c>415–555–0101</c>. Without a plus sign or brackets, three, three
+    /// and four digits parted by slashes are a path or sizes more often than a number.
     /// </summary>
-    [GeneratedRegex(@"\b\d{3}[ \u00A0\u202F\u3000./\u2010-\u2015\u2212\uFF0D-]\d{3}[ \u00A0\u202F\u3000./\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b\d{3}[ \u00A0\u202F\u3000.\u2010-\u2015\u2212\uFF0D-]\d{3}[ \u00A0\u202F\u3000.\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex PlainPhone();
 
     /// <summary>
@@ -294,7 +296,8 @@ internal static partial class ContactShapes
     /// <summary>
     /// A whole value that is a phone number's shape, in the digits and with the separators of <see cref="PhoneRun"/>. The
     /// separators are written in each pattern that takes them, <see cref="Phone"/> and <see cref="PlainPhone"/> too, since
-    /// the runtime's anchor guard reads only a literal; the test of a contact's number's spellings holds them to one set.
+    /// the runtime's anchor guard reads only a literal; the test of a contact's number's spellings holds each to this set,
+    /// and to where it differs.
     /// </summary>
     [GeneratedRegex(@"\A\+?\(?\d[\d \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]*\d\z", RegexOptions.CultureInvariant)]
     public static partial Regex WholePhone();
