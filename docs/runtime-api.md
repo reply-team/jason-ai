@@ -126,24 +126,27 @@ and changes nothing. A program that is not running inside an
 attempt sends no `Jason-Attempt`, and is not affected. A value that is not all visible ASCII is not sent: `jason` says
 so in one line on stderr, naming the variable and never its value.
 
-A request that carries the header is answered a message's identifier, an address and a display name in a plain form in the
-four places below, whichever operation answers them and on the journal's stream too, and nowhere else. An address or an
-identifier is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning with neither `@` nor `-`.
+A request that carries the header is answered a message's identifier and status code, an address and a display name in a
+plain form in the four places below, whichever operation answers them and on the journal's stream too, and nowhere else.
+An address, an identifier or a status code is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning
+with neither `@` nor `-`.
 
 - **A conversation read**, the result of a work item that reads [a thread](contracts/operations/conversation.get.md) or
   [a page of threads](contracts/operations/conversation.list.md) at the provider. A message's `external_id` is `at-` and
   its `sent_at`, and null where it has none. `from` is as it is where it is written plainly, and null otherwise; `to`,
   `cc` and `bcc` keep the entries that are. A thread's `contact` has its `external_id` where that is written plainly, and
   its `name`, composed (Unicode's NFC), where it is letters of any script, spaces, hyphens and dots alone, begins with no
-  hyphen, and holds no mark of U+0300 to U+036F that is not composed with its letter; each is null otherwise. The
-  thread's own `external_id`, which names it in every request, subjects and texts are as they are. An attempt at such a
-  read says its error's `code` and `message`, and leaves out the `trace`, the `rejected_result`, and the
-  `external_ids_returned` with their `external_id_origins`.
+  hyphen, and holds no mark of U+0300 to U+036F that is not composed with its letter; each is null otherwise. The modifier
+  letters, the click letters and a few more that are drawn as signs are no letters here. The `status_code` of
+  a message's `vendor` is there where it is written plainly, and null otherwise. The thread's own `external_id`, which
+  names it in every request, subjects and texts are as they are. An attempt at such a read says its error's `code` and `message`, and leaves out the `trace`, the `rejected_result`, and
+  the `external_ids_returned` with their `external_id_origins`.
 - **The message a reply answers**, the `reply_to_message` of [a reply in a
   thread](contracts/operations/conversation.reply.md): its `external_id` is as it is where it is written plainly, and the
   word `not_shown` otherwise. So it is in the work item's `context` and its attempts' snapshots, in an approval's
-  `subject` and `preview`, and in the line `workitem_context_updated` of an edit of the reply's `input`. The
-  `review_hash` and the `subject_hash` are the stored ones.
+  `subject` and `preview`, and in the line `workitem_context_updated` of an edit of the reply's `input`. An
+  attempt at such a reply leaves out what an attempt at a read does. The `review_hash` and the `subject_hash` are the
+  stored ones.
 - **An entry of the do-not-contact register**: its `value` is as it is where it is written plainly, a LinkedIn
   profile's with its `:` and `/` besides, and the word `not_shown` otherwise. Its `id` names the entry either way.
 - **A line of the journal**: `suppression_added` and `suppression_removed` show the value as the register does.

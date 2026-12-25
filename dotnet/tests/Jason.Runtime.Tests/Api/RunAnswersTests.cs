@@ -196,9 +196,18 @@ public class RunAnswersTests
             var (_, inside) = await world.AskAsync(operation, request, insideARun: true);
             var (_, outside) = await world.AskAsync(operation, request, insideARun: false);
             var stored = JsonSerializer.Serialize(RunAnswersWorld.MarkedAnswered, JasonJson.Options);
+            var expected = JsonNode.Parse(outside)!;
+            if (expected["attempts"]?[0] is { } attempt)
+            {
+                // What the reply's plugin answered at its attempt is left out, as it is of a read's.
+                Assert.True(attempt["error"]!.AsObject().Remove("trace"));
+                Assert.True(attempt["provenance"]!.AsObject().Remove("rejected_result"));
+                Assert.True(attempt["provenance"]!.AsObject().Remove("external_ids_returned"));
+            }
 
-            Assert.Equal((operation, said), (operation, outside.Split(stored).Length - 1));
-            Assert.Equal(outside.Replace(stored, "\"not_shown\"", StringComparison.Ordinal), inside);
+            var rest = expected.ToJsonString(JasonJson.Options);
+            Assert.Equal((operation, said), (operation, rest.Split(stored).Length - 1));
+            Assert.Equal(rest.Replace(stored, "\"not_shown\"", StringComparison.Ordinal), JsonNode.Parse(inside)!.ToJsonString(JasonJson.Options));
         }
 
         const string Plain = "msg-77310";

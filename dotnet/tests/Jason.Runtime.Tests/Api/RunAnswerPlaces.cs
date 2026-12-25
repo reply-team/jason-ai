@@ -6,8 +6,8 @@ namespace Jason.Runtime.Tests.Api;
 /// The two lists of what a run is answered: the places whose value takes the plain form
 /// (<see cref="Jason.Runtime.Domain.PlainValues"/>), each with that form, and the places answered as they are stored by
 /// decision, each under one clause that says what stands there. A place is named by what holds it and where in it the
-/// value stands: a conversation read by its operation, a work item, an approval, a line of the journal by its kind, an
-/// entry of the register, a contact, and a launched run's envelope. <see cref="RunAnswersGuardTests"/> holds both lists to
+/// value stands: a conversation read by its operation, a work item, an attempt by the operation it was made at, an
+/// approval, a line of the journal by its kind, an entry of the register, a contact, and a launched run's envelope. <see cref="RunAnswersGuardTests"/> holds both lists to
 /// the answers, to the two reads' published schemas and to the envelope, so a text that comes to stand in one of them is in
 /// neither list until somebody has said which.
 /// </summary>
@@ -31,13 +31,20 @@ internal static class RunAnswerPlaces
         ["conversation.get: messages[].to[]"] = PlainOnes,
         ["conversation.get: messages[].cc[]"] = PlainOnes,
         ["conversation.get: messages[].bcc[]"] = PlainOnes,
+        ["conversation.get: messages[].vendor.status_code"] = OrNull,
         ["conversation.list: items[].contact.external_id"] = OrNull,
         ["conversation.list: items[].contact.name"] = OrNull,
-        ["workitem: attempts[].error.trace"] = LeftOut,
-        ["workitem: attempts[].provenance.rejected_result"] = LeftOut,
-        ["workitem: attempts[].provenance.external_ids_returned"] = LeftOut,
+        ["attempt at conversation.get: error.trace"] = LeftOut,
+        ["attempt at conversation.get: provenance.rejected_result"] = LeftOut,
+        ["attempt at conversation.get: provenance.external_ids_returned"] = LeftOut,
+        ["attempt at conversation.list: error.trace"] = LeftOut,
+        ["attempt at conversation.list: provenance.rejected_result"] = LeftOut,
+        ["attempt at conversation.list: provenance.external_ids_returned"] = LeftOut,
+        ["attempt at conversation.reply: error.trace"] = LeftOut,
+        ["attempt at conversation.reply: provenance.rejected_result"] = LeftOut,
+        ["attempt at conversation.reply: provenance.external_ids_returned"] = LeftOut,
         ["workitem: context.input.reply_to_message.external_id"] = OrNotShown,
-        ["workitem: attempts[].context_snapshot.input.reply_to_message.external_id"] = OrNotShown,
+        ["attempt at conversation.reply: context_snapshot.input.reply_to_message.external_id"] = OrNotShown,
         ["approval: subject.input.args.reply_to_message.external_id"] = OrNotShown,
         ["approval: preview.subject.input.args.reply_to_message.external_id"] = OrNotShown,
         ["approval: preview.highlights./args/reply_to_message.external_id"] = OrNotShown,
@@ -70,7 +77,7 @@ internal static class RunAnswerPlaces
             "conversation.get: thread.external_id",
             "conversation.list: items[].external_id",
             "workitem: context.input.thread.external_id",
-            "workitem: attempts[].context_snapshot.input.thread.external_id",
+            "attempt at conversation.reply: context_snapshot.input.thread.external_id",
             "line workitem_context_updated: old.thread.external_id",
             "line workitem_context_updated: new.thread.external_id",
             "approval: subject.input.args.thread.external_id",
@@ -86,12 +93,11 @@ internal static class RunAnswerPlaces
             "conversation.list: items[].subject",
             "conversation.list: items[].preview",
         ],
-        ["the provider's own word for a campaign, a category or how a message went"] =
+        ["the provider's own word for a campaign or a category"] =
         [
             "conversation.get: thread.campaign_external_id",
             "conversation.get: thread.vendor.category.id",
             "conversation.get: thread.vendor.category.name",
-            "conversation.get: messages[].vendor.status_code",
             "conversation.list: items[].campaign_external_id",
             "conversation.list: items[].vendor.category.id",
             "conversation.list: items[].vendor.category.name",
@@ -99,7 +105,7 @@ internal static class RunAnswerPlaces
         ["a provider's sentence in an error"] =
         [
             "workitem: last_error.message",
-            "workitem: attempts[].error.message",
+            "attempt at conversation.get: error.message",
             "line workitem_failed: new.message",
         ],
         ["a subscription's record"] = ["subscription.runs: items[].envelope"],
@@ -190,6 +196,16 @@ internal static class RunAnswerPlaces
                         if (value?.ToJsonString().Contains(mark, StringComparison.OrdinalIgnoreCase) == true)
                         {
                             yield return place.ToString();
+                        }
+
+                        continue;
+                    }
+
+                    if (name == "attempts" && at.Holder == "workitem" && value is JsonArray attempts)
+                    {
+                        foreach (var found in attempts.SelectMany(attempt => Holding(mark, attempt, new Place($"attempt at {members["operation"]}", string.Empty))))
+                        {
+                            yield return found;
                         }
 
                         continue;

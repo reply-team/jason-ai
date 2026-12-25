@@ -287,6 +287,25 @@ public class PlainValuesTests
         }
     }
 
+    /// <summary>The provider's word for how a message went stands where it is plain as an address is.</summary>
+    [Theory]
+    [InlineData("250", "250")]
+    [InlineData("5.1.1", "5.1.1")]
+    [InlineData("550 no such user", null)]
+    [InlineData("<250>", null)]
+    [InlineData("-250", null)]
+    [InlineData(null, null)]
+    public void A_message_s_status_code_stands_where_it_is_plain(string? code, string? shown)
+    {
+        var read = Thread("Ada", Message("1", "2026-09-29T08:00:00.000Z", "marta@example.com", null, null, null));
+        read["messages"]![0]!["vendor"]!["status_code"] = code;
+
+        var answered = PlainValues.Result("conversation.get", read)!;
+
+        Assert.Equal(new JsonObject { ["state"] = "ok", ["status_code"] = shown, ["ai_sent_type"] = null }.ToJsonString(), answered["messages"]![0]!["vendor"]!.ToJsonString());
+        Assert.Empty(OutcomeContract.CheckResult(OperationCatalog.Find("conversation.get")!, answered));
+    }
+
     [Fact]
     public void A_list_of_conversations_keeps_the_plain_names_and_everything_else()
     {

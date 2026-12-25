@@ -51,7 +51,7 @@ public static class PlainValues
     private static readonly SearchValues<char> InAProfile = SearchValues.Create(LettersDigitsAndSigns + ":/");
 
     /// <summary>
-    /// An address, or an identifier, as it is, where it is ASCII letters, digits and <c>. _ - + @</c> alone and begins with
+    /// An address, an identifier or a message's status code, as it is, where it is ASCII letters, digits and <c>. _ - + @</c> alone and begins with
     /// neither <c>@</c> nor <c>-</c>; null otherwise.
     /// </summary>
     public static string? Address(string? value) => IsPlain(value, InAnAddress) ? value : null;
@@ -120,16 +120,16 @@ public static class PlainValues
 
     /// <summary>
     /// A work item: a conversation read's with its result in the plain form, and a reply's with the message it answers as
-    /// <see cref="Answered"/> names it, in its context and in what each attempt was handed. An attempt at a conversation
-    /// read is told by its code and its message: the answer its contract refused, the identifiers returned beside an answer
-    /// and the trace, any of which may hold what the provider answered, are left out. Any other item is itself.
+    /// <see cref="Answered"/> names it, in its context and in what each attempt was handed. An attempt at either is told
+    /// by its code and its message: the answer its contract refused, the identifiers returned beside an answer and the trace,
+    /// any of which may hold what the provider answered, are left out. Any other item is itself.
     /// </summary>
     public static WorkItemDto Of(WorkItemDto item)
     {
         ArgumentNullException.ThrowIfNull(item);
         return item.Operation switch
         {
-            ConversationGet or ConversationList => item with { Result = Result(item.Operation, item.Result), Attempts = Each(item.Attempts, OfARead) },
+            ConversationGet or ConversationList => item with { Result = Result(item.Operation, item.Result), Attempts = Each(item.Attempts, Told) },
             ConversationReply => item with { Context = Replying(item.Context), Attempts = Each(item.Attempts, OfAReply) },
             _ => item,
         };
@@ -204,14 +204,15 @@ public static class PlainValues
     private static List<AttemptDto>? Each(IReadOnlyList<AttemptDto>? attempts, Func<AttemptDto, AttemptDto> plain) =>
         attempts is null ? null : [.. attempts.Select(plain)];
 
-    private static AttemptDto OfARead(AttemptDto attempt) => attempt with
+    /// <summary>An attempt told by its error's code and message, with nothing beside them that its plugin answered.</summary>
+    private static AttemptDto Told(AttemptDto attempt) => attempt with
     {
         Error = attempt.Error is { Trace: not null } error ? error with { Trace = null } : attempt.Error,
         Provenance = attempt.Provenance is { } provenance ? provenance with { RejectedResult = null, ExternalIdsReturned = null, ExternalIdOrigins = null } : null,
     };
 
     private static AttemptDto OfAReply(AttemptDto attempt) =>
-        attempt.ContextSnapshot is { } handed ? attempt with { ContextSnapshot = Replying(handed) } : attempt;
+        Told(attempt) with { ContextSnapshot = attempt.ContextSnapshot is { } handed ? Replying(handed) : null };
 
     /// <summary>A copy of a reply's context, the message its arguments answer named as <see cref="Answered"/> does.</summary>
     private static JsonObject Replying(JsonObject context)
@@ -260,6 +261,10 @@ public static class PlainValues
             Addresses(message, "to");
             Addresses(message, "cc");
             Addresses(message, "bcc");
+            if (Child(message, "vendor") is { } vendor)
+            {
+                Put(vendor, "status_code", Address(Text(vendor["status_code"])));
+            }
         }
     }
 

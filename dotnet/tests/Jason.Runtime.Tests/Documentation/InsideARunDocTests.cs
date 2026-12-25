@@ -65,11 +65,14 @@ public sealed partial class InsideARunDocTests
     {
         var section = Flat(Section(Page("runtime-api.md"), "## How a program authorises"));
 
-        Assert.Contains("A request that carries the header is answered a message's identifier, an address and a display name in a plain form in the four places below, whichever operation answers them and on the journal's stream too, and nowhere else. An address or an identifier is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning with neither `@` nor `-`.", section, StringComparison.Ordinal);
+        Assert.Contains("A request that carries the header is answered a message's identifier and status code, an address and a display name in a plain form in the four places below, whichever operation answers them and on the journal's stream too, and nowhere else. An address, an identifier or a status code is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning with neither `@` nor `-`.", section, StringComparison.Ordinal);
         Assert.Contains($"A message's `external_id` is `{MessageName.Prefix}` and its `sent_at`, and null where it has none.", section, StringComparison.Ordinal);
         Assert.Contains("`from` is as it is where it is written plainly, and null otherwise; `to`, `cc` and `bcc` keep the entries that are.", section, StringComparison.Ordinal);
         Assert.Contains("where it is letters of any script, spaces, hyphens and dots alone, begins with no hyphen, and holds no mark of U+0300 to U+036F that is not composed with its letter; each is null otherwise.", section, StringComparison.Ordinal);
         Assert.Contains($"its `external_id` is as it is where it is written plainly, and the word `{PlainValues.NotShown}` otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains("The modifier letters, the click letters and a few more that are drawn as signs are no letters here. The `status_code` of a message's `vendor` is there where it is written plainly, and null otherwise.", section, StringComparison.Ordinal);
+        Assert.Contains("An attempt at such a read says its error's `code` and `message`, and leaves out the `trace`, the `rejected_result`, and the `external_ids_returned` with their `external_id_origins`.", section, StringComparison.Ordinal);
+        Assert.Contains("An attempt at such a reply leaves out what an attempt at a read does.", section, StringComparison.Ordinal);
         Assert.Contains($"in the line `{JournalKinds.WorkItemContextUpdated}` of an edit of the reply's `input`", section, StringComparison.Ordinal);
         Assert.Contains($"and the word `{PlainValues.NotShown}` otherwise. Its `id` names the entry either way.", section, StringComparison.Ordinal);
         Assert.Contains($"`{JournalKinds.SuppressionAdded}` and `{JournalKinds.SuppressionRemoved}` show the value as the register does.", section, StringComparison.Ordinal);

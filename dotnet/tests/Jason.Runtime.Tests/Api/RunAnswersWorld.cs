@@ -76,6 +76,9 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
 
     public string Failed { get; private set; } = null!;
 
+    /// <summary>A list of threads whose answer its contract refused.</summary>
+    public string ListRefused { get; private set; } = null!;
+
     /// <summary>A reply a person wrote to one message, edited once and tried once, and the approval it waited for.</summary>
     public string Reply { get; private set; } = null!;
 
@@ -168,7 +171,7 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
             about["contact"] = new JsonObject { ["external_id"] = MarkedAddress, ["name"] = "Ada" };
             about["vendor"]!["category"] = new JsonObject { ["id"] = "quillfeather;3", ["name"] = "Quillfeather's" };
             var came = thread["messages"]![1]!;
-            came["vendor"]!["status_code"] = "quillfeather;250";
+            came["vendor"]!["status_code"] = "zephyrine;250";
             came["subject"] = "Re: quillfeather & co";
             came["body"] = "<p>Quillfeather & co, or me?</p>";
             return thread;
@@ -289,6 +292,7 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         Refused = await WorkAsync("conversation.get", new { thread = new { external_id = "502" }, limit = 20, offset = 0 });
         Rooted = await WorkAsync("conversation.get", new { thread = new { external_id = KeptThread }, limit = 20, offset = 0 });
         Failed = await WorkAsync("conversation.get", new { thread = new { external_id = "503" }, limit = 20, offset = 0 });
+        ListRefused = await WorkAsync("conversation.list", new { limit = 20, offset = 20, source = "inbound" });
         Reply = await WorkAsync("conversation.reply", Replying("Thursday at 10 works."), Ingrid);
         await Api.PostOkAsync<WorkItemDto>(Operations.WorkItemUpdate, new { work_item_id = Reply, set = new { input = Replying("Thursday at 11 works.") }, actor = Ada }, Ct);
         Send = await WorkAsync(
@@ -354,10 +358,8 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
 
         Ended(items[Read], AttemptStatus.Succeeded).WorkItem!.Result = Thread;
         Ended(items[Listed], AttemptStatus.Succeeded).WorkItem!.Result = Threads;
-        var refused = Ended(items[Refused], AttemptStatus.Failed);
-        refused.WorkItem!.LastError = new AttemptErrorDto("result_invalid", "The plugin's answer is not the shape 'conversation.get' publishes, so nothing can read it as a result.", false, Class: FailureClass.Ambiguous);
-        refused.Error = refused.WorkItem.LastError with { Trace = Thread.ToJsonString() };
-        refused.Provenance = refused.Provenance! with { RejectedResult = Thread, ExternalIdsReturned = Returned() };
+        AnswerRefused(items[Refused], Thread);
+        AnswerRefused(items[ListRefused], Threads);
 
         Ended(items[Rooted], AttemptStatus.Succeeded).WorkItem!.Result = RootedThread;
         var failed = Ended(items[Failed], AttemptStatus.Failed);
@@ -366,9 +368,8 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         failed.Provenance = failed.Provenance! with { ExternalIdsReturned = Returned() };
         Api.Resolve<JournalWriter>().Append(db, Actors.Dispatcher, JournalKinds.WorkItemFailed, campaign: null, key: failed.PublicId, updated: JsonSerializer.SerializeToNode(failed.Error, JasonJson.Options), workItem: failed.WorkItem, attempt: failed);
 
-        var tried = Ended(items[Reply], AttemptStatus.Failed);
+        var tried = AnswerRefused(items[Reply], new JsonObject { ["answered"] = MarkedAnswered });
         tried.ContextSnapshot = tried.WorkItem!.Context.DeepClone().AsObject();
-        tried.Error = tried.WorkItem.LastError = new AttemptErrorDto("thread_closed", "The provider holds the thread as closed.", false, Class: FailureClass.Permanent);
 
         (Running, Attempt) = Run(db, campaign, now);
         (Waits, WaitsAttempt) = Run(db, campaign, now);
@@ -417,7 +418,17 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         await RecordedExchangesTests.Seed.ApprovalAsync(Api, Approval, "Ada", "Lovelace", decided: false);
     }
 
-    /// <summary>What a read's plugin named beside an answer that was refused, or beside its error.</summary>
+    /// <summary>The one attempt of an item whose plugin's answer its contract refused, the answer kept whole and in the trace.</summary>
+    private static Attempt AnswerRefused(WorkItem item, JsonObject answer)
+    {
+        var refused = Ended(item, AttemptStatus.Failed);
+        item.LastError = new AttemptErrorDto("result_invalid", $"The plugin's answer is not the shape '{item.Operation}' publishes, so nothing can read it as a result.", false, Class: FailureClass.Ambiguous);
+        refused.Error = item.LastError with { Trace = answer.ToJsonString() };
+        refused.Provenance = refused.Provenance! with { RejectedResult = answer, ExternalIdsReturned = Returned() };
+        return refused;
+    }
+
+    /// <summary>What a plugin named beside an answer that was refused, or beside its error.</summary>
     private static Dictionary<string, string> Returned() => new() { ["message"] = "<zephyrine-1@mail.example.com>", ["contact"] = MarkedAddress };
 
     /// <summary>The approval the reply was parked under, its preview composed as the claim composes it.</summary>

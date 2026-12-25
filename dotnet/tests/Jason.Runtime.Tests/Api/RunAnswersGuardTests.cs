@@ -43,6 +43,7 @@ public class RunAnswersGuardTests
         (Operations.WorkItemGet, world => new { work_item_id = world.Read, include_snapshots = true }, null),
         (Operations.WorkItemGet, world => new { work_item_id = world.Listed }, null),
         (Operations.WorkItemGet, world => new { work_item_id = world.Refused, include_snapshots = true }, null),
+        (Operations.WorkItemGet, world => new { work_item_id = world.ListRefused, include_snapshots = true }, null),
         (Operations.WorkItemGet, world => new { work_item_id = world.Rooted }, null),
         (Operations.WorkItemGet, world => new { work_item_id = world.Failed, include_snapshots = true }, null),
         (Operations.WorkItemGet, world => new { work_item_id = world.Reply, include_snapshots = true }, null),
@@ -244,17 +245,19 @@ public class RunAnswersGuardTests
 
     /// <summary>
     /// How it knows: it walks the envelope's own type, and in the place of its context the three briefs the runtime writes
-    /// itself, a responder's, the critic's of a send and a manager's, each asked of what composes it. The context of any other
-    /// work is its writer's.
+    /// itself, a responder's, the critic's of a send and a manager's, each asked of what composes it, the responder's as it
+    /// is created and as a further reply leaves it. The context of any other work is its writer's.
     /// </summary>
     [Fact]
     [Critical(Family.R3, "a text a run's envelope gains says whether it takes the plain form")]
     public void Every_text_of_a_launched_run_s_envelope_says_whether_it_takes_the_plain_form()
     {
         const string Moved = "2026-10-15T07:41:09.000Z";
+        var created = Responder.Brief("mailbox", "501", "email", "cnt_1", "wi_1", "jrn_1", Moved);
         JsonObject[] briefs =
         [
-            Responder.Brief("mailbox", "501", "email", "cnt_1", "wi_1", Moved, Responder.Move("jrn_1", Moved)),
+            created,
+            Responder.FurtherBrief(created, "jrn_2", Moved),
             SendReview.Context("wi_1", "message.send"),
             ManagerCheckIn.Context(new ManagerCause(JournalKinds.WorkItemFailed, "jrn_1", "wi_1", "att_1", "dec_1", 1), requested: false),
         ];
