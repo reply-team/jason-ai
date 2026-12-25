@@ -310,7 +310,8 @@ internal static class TermBounds
 /// so either may hold the accents. A letter is lowered and loses the accents it carries, <c>É</c> and <c>é</c> being
 /// <c>e</c>; a Latin letter of its own is spelled as a keyboard without it spells it, as the contact search's fold
 /// spells it: <c>ł</c>, <c>ø</c>, <c>đ</c>, <c>ð</c> and <c>ı</c> as <c>l</c>, <c>o</c>, <c>d</c>, <c>d</c> and <c>i</c>,
-/// <c>ß</c>, <c>þ</c>, <c>æ</c> and <c>œ</c> as <c>ss</c>, <c>th</c>, <c>ae</c> and <c>oe</c>; an accent no composed letter
+/// <c>ß</c>, <c>þ</c>, <c>æ</c> and <c>œ</c> as <c>ss</c>, <c>th</c>, <c>ae</c> and <c>oe</c>; Greek's final sigma,
+/// <c>ς</c>, as the <c>σ</c> its capital lowers to, so <c>ΠΑΠΑΔΟΠΟΥΛΟΣ</c> is Παπαδόπουλος; an accent no composed letter
 /// holds is nothing, so it goes with the letter it is on. An accent is a mark of Unicode's combining diacritical blocks,
 /// which Latin, Greek and Cyrillic letters carry, or one of the points Hebrew, Arabic and Syriac write or leave out, or
 /// the nukta of Devanagari and Gurmukhi, which ज़ and ਜ਼ carry and everyday Hindi and Punjabi often leave off; a vowel
@@ -351,6 +352,7 @@ internal static class LetterFold
             'þ' => "th",
             'æ' => "ae",
             'œ' => "oe",
+            'ς' => "σ",
             _ => null,
         };
         if (plain is null)

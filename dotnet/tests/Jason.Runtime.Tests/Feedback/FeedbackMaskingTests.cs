@@ -373,8 +373,9 @@ public sealed class FeedbackMaskingTests
     /// or without its accents, whichever the contact list holds, a letter of its own written plainly (ł, ø, đ, ð, ı, ß,
     /// þ, æ, œ) among them, with or without the points Hebrew, Arabic and Syriac write or leave out and the nukta of
     /// Devanagari and Gurmukhi, with another apostrophe, decomposed where the contact list holds it composed, with a
-    /// mark no letter composes with, and in a script written without spaces, joined in either order and touched by the
-    /// next word; and a fold taking what is no accent for one: Greek's final sigma, a letter written as two.
+    /// mark no letter composes with, Greek's final sigma, the lower case of its capital as the plain sigma is, and in a
+    /// script written without spaces, joined in either order and touched by the next word, or as JSON writes it; and a
+    /// fold taking what is no accent for one: a letter written as two.
     /// </summary>
     [Fact]
     public void A_name_or_a_company_is_found_in_any_case_and_across_white_space()
@@ -440,6 +441,8 @@ public sealed class FeedbackMaskingTests
             (Person("ܡܠܟܐ", "ܐܕܝ"), "ܡܰܠܟܳܐ ܐܰܕܰܝ"),
             (Person("ਖ਼ੁਸ਼ਵੀਰ", "ਜ਼ੀਰਾਵਾਲ"), "ਖੁਸਵੀਰ ਜੀਰਾਵਾਲ"),
             (Person("ਖੁਸਵੀਰ", "ਜੀਰਾਵਾਲ"), "ਖ਼ੁਸ਼ਵੀਰ ਜ਼ੀਰਾਵਾਲ"),
+            (Person("Αλκίνοος", "Παπαδόπουλος"), "ΠΑΠΑΔΟΠΟΥΛΟΣ"),
+            (Person("ΑΛΚΙΝΟΟΣ", "ΠΑΠΑΔΟΠΟΥΛΟΣ"), "Παπαδόπουλος"),
         })
         {
             Assert.Equal("told Contact-1, who never got it", MaskedAndClean(Masking(listed), $"told {text}, who never got it"));
@@ -458,10 +461,8 @@ public sealed class FeedbackMaskingTests
             }
         }
 
-        // Left as they are: Greek's final sigma is a letter of its own, no case of another, and ue for ü is a letter
-        // written as two, no accent.
-        var other = Masking(Person("Αλκίνοος", "Παπαδόπουλος"), Person("Ortrun", "Müller"));
-        Assert.Equal("ΠΑΠΑΔΟΠΟΥΛΟΣ and Mueller never got it", Mask(other, "ΠΑΠΑΔΟΠΟΥΛΟΣ and Mueller never got it"));
+        // Left as it is: ue for ü is a letter written as two, no accent.
+        Assert.Equal("Mueller never got it", Mask(Masking(Person("Ortrun", "Müller")), "Mueller never got it"));
 
         // A name whose every word is under three letters is found only as the list spells it, whole or a part: Tô folded is
         // every "to", and Tô Ân folded every "to an". A name with a longer word is folded whole, short words and all.
