@@ -146,17 +146,17 @@ public class FeedbackCommandsTests
     }
 
     /// <summary>
-    /// Catches help an agent cannot act on: a preview's that does not say it sends nothing, what it masks, that Jason's
-    /// own words stay except where they hold a secret or stand in a secret's place, to show the person the item, that
-    /// the hand-over's place is public, that whatever the person wrote goes on standard input, never on a command line
-    /// another process may read, that a preview may be refused with no mark, and which hosts --host takes; that files
-    /// go unmasked and are named to the person, how many and how large, that a path may be an option, and that a
-    /// refusal names no folder; a send's that does not say what becomes of files, that a request made is never made
-    /// again for one, what a changed file and a plugin that cannot add one answer, or that a send with files may take
-    /// minutes; a send's that does not say it waits for the person's word, what a repeat does, that an item whose
-    /// request may have been made goes no more by its mark and is not previewed again to be sent, since a new preview's
-    /// mark may make a second request, that a restart's new preview excepts it, and that its answer comes by email, or
-    /// that it is refused from inside a run.
+    /// Catches help an agent cannot act on: a preview's that does not say it sends nothing, what it masks, a stranger's
+    /// numbers only in the forms the masking finds, that Jason's own words stay except where they hold a secret or
+    /// stand in a secret's place, to show the person the item, that the hand-over's place is public, that whatever the
+    /// person wrote goes on standard input, never on a command line another process may read, that a preview may be
+    /// refused with no mark, and which hosts --host takes; that files go unmasked and are named to the person, how many
+    /// and how large, that a path may be an option, and that a refusal names no folder; a send's that does not say what
+    /// becomes of files, that a request made is never made again for one, what a changed file and a plugin that cannot
+    /// add one answer, or that a send with files may take minutes; a send's that does not say it waits for the person's
+    /// word, what a repeat does, that an item whose request may have been made goes no more by its mark and is not
+    /// previewed again to be sent, since a new preview's mark may make a second request, that a restart's new preview
+    /// excepts it, and that its answer comes by email, or that it is refused from inside a run.
     /// </summary>
     [Fact]
     public async Task Each_verb_s_help_says_what_it_does_and_what_it_never_does()
@@ -170,6 +170,7 @@ public class FeedbackCommandsTests
         foreach (var said in new[]
         {
             "Nothing is sent and nothing is recorded", "Contact-N and Company-N", "keys, tokens and passwords",
+            "anybody else's email and LinkedIn addresses, and phone numbers in international or North American form",
             "Jason's own ids, codes, commands and versions stay", "a value the installation keeps secret is masked inside them",
             "may be masked as a secret",
             "Show the person the title and the description whole",

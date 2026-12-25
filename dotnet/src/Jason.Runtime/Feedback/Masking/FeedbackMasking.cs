@@ -53,10 +53,11 @@ public enum MaskKind
 /// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark, and a name or a directory of the
 /// machine that an address holds or crosses goes into that mark whole, as it goes into a secret's: a name's mark inside an
 /// address would cut it and the rest of the address would be sent, and an address's mark that stopped inside a name
-/// would send the rest of the name. The machine's names then, so a home directory reads <c>~</c> even where a contact
-/// shares the account's name, unless the home holds an address; then contacts' numbers by their digits, other numbers by
-/// shape, and last the contacts' names and companies and any other way to reach them. What one step wrote is never read
-/// by the next: a mark is not text.
+/// would send the rest of the name. A contact's name, company or other way to be reached that holds or crosses a name or a
+/// directory of the machine goes the same way, whole by the contact's or the company's mark. The machine's names then, so a
+/// home directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address or runs
+/// into a contact's name; then contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
+/// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
 /// <para>
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
@@ -73,11 +74,16 @@ public enum MaskKind
 /// contact at Acme Labs, and is never that one part, so <c>the group said</c> stays beside a contact at Group Inc. The
 /// words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
-/// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
-/// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
-/// José García, <c>cafe rouge</c> for Café Rouge; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
-/// decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is found
-/// as JSON writes it and decomposed, but not without its accents.
+/// A name, a company's whole name among them, that has a word of three letters or more is found in any case and with or
+/// without accents, the name and the text folded alike by <see cref="LetterFold"/>, so either may hold them:
+/// <c>Jose Garcia</c> and José García, <c>LUKASZ</c> and Łukasz, <c>Strauss</c> and Strauß are one name; a name whose
+/// every word is under three letters, only with the accents it is listed with. It is also found, in the cases it is found
+/// in, as JSON writes it, the walk reading an escape as the letter it stands for: <c>In\u00e9s</c> for Inés, and
+/// <c>Jos\u00E9</c> for a contact listed as Jose; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
+/// decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is
+/// found as JSON writes it and decomposed, but only with its own accents. A name that is an everyday word or Jason,
+/// Claude or Reply only without its accents, Saïd or Jasón, is found only with them, and an everyday word's plain
+/// spelling only as the everyday word is: beside a contact Saïd, <c>Said</c> is the name and <c>said</c> a word.
 /// A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name first or
 /// last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled, glued
 /// into a file's name — is not found: no list holds every spelling.
@@ -127,10 +133,22 @@ public sealed partial class FeedbackMasking
 
     private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>
+    /// The ways JSON writes a text that reaches an item: as the runtime's output escapes it, everything outside ASCII and
+    /// the characters HTML minds, <c>'</c> and <c>+</c> among them; and with only what JSON requires and everything above
+    /// <c>~</c> escaped, as <c>jason logs</c> writes it. The two write an escape's digits in either case. The machine's
+    /// directories are found in each; a name is found in both because the walk reads an escape as the character it stands
+    /// for (<see cref="TermTrie{T}"/>).
+    /// </summary>
+    internal static readonly Func<string, string>[] JsonWriters = [JsonEscapes.Encode, AsciiEscaped];
+
     private readonly MachineNameFinder _machine;
 
-    /// <summary>The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand.</summary>
-    private readonly TermTrie<Mark> _secrets = new(TermBounds.Anywhere, TermBounds.Anywhere);
+    /// <summary>
+    /// The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand. The walk
+    /// reads no escape here, since a value's own backslash is a character of it.
+    /// </summary>
+    private readonly TermTrie<Mark> _secrets = new(TermBounds.Anywhere, TermBounds.Anywhere, readsEscapes: false);
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
 
     /// <summary>Names in a script written without spaces, joined, found wherever they stand: the next word touches them.</summary>
@@ -274,6 +292,7 @@ public sealed partial class FeedbackMasking
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
         pieces.Replace(piece => OverMachineNames(piece, ContactShapes.Emails(piece).Select(span => (span.Start, span.End, EmailMark(piece[span.Start..span.End])))));
         pieces.Replace(piece => OverMachineNames(piece, LinkedIns(piece)));
+        pieces.Replace(ContactsOverMachineNames);
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(ContactPhones);
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
@@ -359,8 +378,56 @@ public sealed partial class FeedbackMasking
         return grown.Select(span => (span.Start, span.End - span.Start, span.Mark));
     }
 
+    /// <summary>
+    /// A contact's name, company or other way to be reached, as the contacts' terms find it, that a name or a directory
+    /// of the machine lies in or crosses the edge of, each grown over it as an address is, and over every term it
+    /// overlaps of those the last step would find between the machine's names, looked for before the numbers: a longer
+    /// name that begins inside it would otherwise be cut, and the rest of it sent. So two people, or a person and a
+    /// company, whose names or ways to be reached overlap in the text read as the first one's mark where the machine's
+    /// name is in the first. Those the machine's names hold whole, and those no name overlaps, are left to the steps
+    /// that took them before: the machine's names, and the contacts' terms last.
+    /// </summary>
+    private IEnumerable<(int, int, Mark)> ContactsOverMachineNames(string piece)
+    {
+        if (_terms.IsEmpty)
+        {
+            return [];
+        }
+
+        var names = _machine.Find(piece).Select(name => (Start: name.Start, End: name.Start + name.Length)).ToList();
+        if (names.Count == 0)
+        {
+            return [];
+        }
+
+        var kept = _terms.Find(piece)
+            .Select(found => (Start: found.Start, End: found.Start + found.Length, Mark: found.Value))
+            .Where(span => names.Any(name => name.Start < span.End && name.End > span.Start)
+                && !names.Any(name => name.Start <= span.Start && name.End >= span.End))
+            .ToList();
+        if (kept.Count == 0)
+        {
+            return [];
+        }
+
+        var between = new List<(int Start, int End, Mark Mark)>();
+        var from = 0;
+        foreach (var name in names.OrderBy(name => name.Start).Append((Start: piece.Length, End: piece.Length)))
+        {
+            if (name.Start > from)
+            {
+                var start = from;
+                between.AddRange(_terms.Find(piece[start..name.Start]).Select(found => (start + found.Start, start + found.Start + found.Length, found.Value)));
+            }
+
+            from = Math.Max(from, name.End);
+        }
+
+        return OverMachineNames(piece, kept.Concat(between.Where(term => kept.Any(span => term.Start < span.End && term.End > span.Start))));
+    }
+
     private Mark EmailMark(string address) =>
-        _emails.TryGetValue(ContactShapes.WithAtSign(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
+        _emails.TryGetValue(ContactShapes.OneSpelling(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
 
     private IEnumerable<(int Start, int End, Mark Mark)> LinkedIns(string piece)
     {
@@ -375,13 +442,13 @@ public sealed partial class FeedbackMasking
     }
 
     /// <summary>
-    /// Each contact's number in a run of digits, found by its digits however it is spelled: every stretch of seven to fifteen
-    /// digits is tried from each digit in turn, so a run that holds two numbers gives both, and a number of ten digits or
-    /// more is also known by its last ten, so the national and the international spelling are one number. A stretch that
-    /// is whole groups of the run — it starts and ends where a space, a dash or the run's end parts the digits — is also a
-    /// contact's number written nationally where, with a leading 0 dropped, it has eight digits or more and the contact's
-    /// number ends with it, or it ends with the contact's: <c>0412 345 678</c> for <c>+61 412 345 678</c>, and the other
-    /// way round.
+    /// Each contact's number in a run of digits, found by its digits however it is spelled, a digit of another script read
+    /// as its value (<see cref="ContactShapes.PhoneRun"/>): every stretch of seven to fifteen digits is tried from each digit
+    /// in turn, so a run that holds two numbers gives both, and a number of ten digits or more is also known by its last
+    /// ten, so the national and the international spelling are one number. A stretch that is whole groups of the run — it
+    /// starts and ends where a separator or the run's end parts the digits — is also a contact's number written nationally
+    /// where, with a leading 0 dropped, it has eight digits or more and the contact's number ends with it, or it ends with
+    /// the contact's: <c>0412 345 678</c> for <c>+61 412 345 678</c>, and the other way round.
     /// </summary>
     private IEnumerable<(int, int, Mark)> ContactPhones(string piece)
     {
@@ -395,7 +462,7 @@ public sealed partial class FeedbackMasking
             var positions = new List<int>();
             for (var index = 0; index < run.Length; index++)
             {
-                if (char.IsAsciiDigit(run.Value[index]))
+                if (char.IsDigit(run.Value[index]))
                 {
                     positions.Add(index);
                 }
@@ -408,7 +475,7 @@ public sealed partial class FeedbackMasking
                 (int Last, int Contact)? hit = null;
                 for (var last = first; last < Math.Min(first + 15, positions.Count); last++)
                 {
-                    digits.Append(run.Value[positions[last]]);
+                    digits.Append(ContactShapes.AsciiDigit(run.Value[positions[last]]));
                     if (digits.Length < 7)
                     {
                         continue;
@@ -477,7 +544,7 @@ public sealed partial class FeedbackMasking
 
         if (ContactShapes.IsEmail(value))
         {
-            _emails.TryAdd(ContactShapes.WithAtSign(value), contact);
+            _emails.TryAdd(ContactShapes.OneSpelling(value), contact);
         }
         else if (ContactShapes.WholeLinkedIn().IsMatch(value))
         {
@@ -501,7 +568,7 @@ public sealed partial class FeedbackMasking
                 numbers.Add((national, contact));
             }
         }
-        else if (value.Length >= 4)
+        else if (JsonEscape.Unescaped(value).Length >= 4)
         {
             var name = string.IsNullOrWhiteSpace(channel) ? "channel" : channel.Trim();
             AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), asSpelled: false);
@@ -520,7 +587,8 @@ public sealed partial class FeedbackMasking
     /// <param name="term">What it is written as.</param>
     /// <param name="asSpelled">
     /// Whether it is found only as spelled here and capitalised, as a sentence's first word or a title writes it, in each
-    /// of its spellings; otherwise in any case.
+    /// of its spellings; otherwise in any case, and with or without accents where a word of it has three letters or more
+    /// and it is no everyday word or Jason, Claude or Reply once folded.
     /// </param>
     private void AddTerm(string text, Mark term, bool asSpelled)
     {
@@ -528,6 +596,20 @@ public sealed partial class FeedbackMasking
         {
             return;
         }
+
+        // A name that is an everyday word or Jason, Claude or Reply only once folded, Saïd or Jasón, is found with its
+        // accents and not folded, which would make it every "said" or every Jason; an everyday word's plain spelling,
+        // Said, is found as that word is, as spelled and capitalised.
+        var fold = LetterFold.Fold(text);
+        var foldsToWord = !asSpelled && !text.Contains(' ', StringComparison.Ordinal) && (EverydayWords.Contains(fold) || ProductNames.Contains(fold));
+        if (foldsToWord && EverydayWords.Contains(fold))
+        {
+            AddTerm(LetterFold.Plain(text), term, asSpelled: true);
+        }
+
+        // A name whose every word is under three letters keeps its accents: Tô folded is every "to", and Tô Ân every
+        // "to an".
+        var folded = !asSpelled && !foldsToWord && text.Split(' ').Any(word => word.Length >= 3);
 
         string[] spellings = asSpelled
             ? [.. new[] { text, char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant() }.Distinct(StringComparer.Ordinal)]
@@ -537,24 +619,13 @@ public sealed partial class FeedbackMasking
             Add(spelling);
         }
 
-        if (!NeedsEscape(text))
+        // JSON writes a quote and a backslash as \" and \\, which the walk reads as they stand; every other character it
+        // escapes, \u and four digits, the walk reads as the character.
+        if (text.AsSpan().IndexOfAny('"', '\\') >= 0)
         {
-            return;
-        }
-
-        // The same term as JSON writes it: Inés for Inés, \" for a quote. A term found in any case is folded to lower
-        // case where it is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits
-        // differ; one found only as spelled, by the escapes of its own spellings, the two encoders writing the digits in
-        // either case.
-        var variants = asSpelled ? spellings : new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal);
-        foreach (var variant in variants)
-        {
-            foreach (var escaped in new[] { JsonEscapes.Encode(variant), AsciiEscaped(variant) }.Distinct(StringComparer.Ordinal))
+            foreach (var spelling in spellings)
             {
-                if (escaped != variant)
-                {
-                    Add(escaped);
-                }
+                Add(spelling.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal));
             }
         }
 
@@ -564,28 +635,15 @@ public sealed partial class FeedbackMasking
             {
                 _terms.AddAsSpelled(spelling, term);
             }
+            else if (folded)
+            {
+                _terms.AddFolded(spelling, term);
+            }
             else
             {
                 _terms.AddAnyCase(spelling, term);
             }
         }
-    }
-
-    /// <summary>
-    /// Whether either encoder may write the text otherwise: anything but ASCII letters, digits, spaces and <c>.-_,</c>,
-    /// which neither escapes. Most names are only those, and every contact is read at every preview.
-    /// </summary>
-    private static bool NeedsEscape(string text)
-    {
-        foreach (var character in text)
-        {
-            if (!char.IsAsciiLetterOrDigit(character) && character is not (' ' or '.' or '-' or '_' or ','))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>A text as JSON writes it with only what JSON requires and everything outside ASCII escaped.</summary>
@@ -608,30 +666,11 @@ public sealed partial class FeedbackMasking
         return builder.ToString();
     }
 
-    /// <summary>
-    /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
-    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name whose
-    /// every word is under three letters is not folded: <c>Tô</c> without its accent is every "to", and <c>Tô Ân</c> every
-    /// "to an".
-    /// </summary>
-    private static IEnumerable<string> Spellings(string name)
-    {
-        var folded = name.Split(' ').All(word => word.Length < 3) ? name : WithoutAccents(name);
-        var spellings = new List<string> { name };
-        if (folded != name)
-        {
-            spellings.Add(folded);
-        }
-
-        if (name.IndexOfAny(Apostrophes) < 0)
-        {
-            return spellings;
-        }
-
-        return spellings
-            .SelectMany(spelling => Apostrophes.Select(apostrophe => string.Concat(spelling.Select(character => Apostrophes.Contains(character) ? apostrophe : character))))
-            .Distinct(StringComparer.Ordinal);
-    }
+    /// <summary>A name as the contact list spells it and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>.</summary>
+    private static IEnumerable<string> Spellings(string name) =>
+        name.IndexOfAny(Apostrophes) < 0
+            ? [name]
+            : Apostrophes.Select(apostrophe => string.Concat(name.Select(character => Apostrophes.Contains(character) ? apostrophe : character))).Distinct(StringComparer.Ordinal);
 
     /// <summary>A secret value as it is and as JSON writes it, escaped as the runtime writes it and with only what JSON requires.</summary>
     private static IEnumerable<string> SecretSpellings(string value)
@@ -651,39 +690,12 @@ public sealed partial class FeedbackMasking
     }
 
     /// <summary>
-    /// The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or
-    /// <c>ł</c>, stays. A text no normal form can hold, a lone surrogate in it, as it is.
-    /// </summary>
-    private static string WithoutAccents(string text)
-    {
-        string decomposed;
-        try
-        {
-            decomposed = text.Normalize(NormalizationForm.FormD);
-        }
-        catch (ArgumentException)
-        {
-            return text;
-        }
-
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-        {
-            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(character) != System.Globalization.UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(character);
-            }
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
-    }
-
-    /// <summary>
-    /// Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>, and composed
-    /// as a text is before it is masked.
+    /// A listed value as the walk reads a text, each escape the character it stands for, so a name a JSON export left in
+    /// the list as <c>M\u00FCller</c> is the name every rule here judges; trimmed, with every run of white space one
+    /// space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>; and composed as a text is before it is masked.
     /// </summary>
     private static string Squash(string? text) =>
-        Composed(string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        Composed(string.Join(' ', JsonEscape.Unescaped(text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 
     /// <summary>
     /// The text in its composed form, so a name a file listing wrote decomposed, an <c>e</c> and its accent apart, is the
