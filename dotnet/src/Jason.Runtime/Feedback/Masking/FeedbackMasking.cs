@@ -376,11 +376,11 @@ public sealed partial class FeedbackMasking
     /// <summary>
     /// A contact's name, company or other way to be reached, as the contacts' terms find it, that a name or a directory
     /// of the machine lies in or crosses the edge of, each grown over it as an address is, and over every term it
-    /// overlaps of those the last step would find between the machine's names: a longer name that begins inside it
-    /// would otherwise be cut, and the rest of it sent. So two people, or a person and a company, whose names overlap in
-    /// the text read as the first one's mark where the machine's name is in the first. Those the machine's names hold
-    /// whole, and those no name overlaps, are left to the steps that took them before: the machine's names, and the
-    /// contacts' terms last.
+    /// overlaps of those the last step would find between the machine's names, looked for before the numbers: a longer
+    /// name that begins inside it would otherwise be cut, and the rest of it sent. So two people, or a person and a
+    /// company, whose names or ways to be reached overlap in the text read as the first one's mark where the machine's
+    /// name is in the first. Those the machine's names hold whole, and those no name overlaps, are left to the steps
+    /// that took them before: the machine's names, and the contacts' terms last.
     /// </summary>
     private IEnumerable<(int, int, Mark)> ContactsOverMachineNames(string piece)
     {
