@@ -382,9 +382,9 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a name that is an everyday word, or of two letters, erasing the word wherever it stands, and the name
-    /// passing in the case it was stored in, or, where it is an everyday word only without its accents, with them or
-    /// capitalised without them.
+    /// Catches a name that is an everyday word, or of two letters, erasing the word wherever it stands, listed as JSON
+    /// writes it among them, and the name passing in the case it was stored in, or, where it is an everyday word only
+    /// without its accents, with them or capitalised without them.
     /// </summary>
     [Fact]
     public void A_name_that_is_an_everyday_word_or_of_two_letters_is_found_only_as_spelled_and_capitalised()
@@ -419,14 +419,16 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(0, Found(accented, "he said so"));
 
         // A name of two letters is every "to", "an", "do" or "so" too, and a company of two letters every "hp" a text
-        // holds. A name of several words is found whole in any case, as any name is.
-        var twoLetters = Masking(Person("To", "Nguyen"), Person("An", "Do"), Person("Mi", "So"), Person("Lena", "Holt", "HP"));
+        // holds, listed as JSON writes it too, T\u00F4 for Tô. A name of several words is found whole in any case, as any
+        // name is.
+        var twoLetters = Masking(Person("To", "Nguyen"), Person("An", "Do"), Person("Mi", "So"), Person("Lena", "Holt", "HP"), Person(@"T\u00F4", "Kiêm"));
         foreach (var kept in new[] { "how to export so it can do an import", "TO DO: an export", "the hp printer" })
         {
             Assert.Equal(kept, Mask(twoLetters, kept));
             Assert.Equal(0, Found(twoLetters, kept));
         }
 
+        Assert.Equal("Contact-1 replied", MaskedAndClean(twoLetters, "Tô replied"));
         Assert.Equal("Contact-1 said so; Contact-2 and Contact-3 replied", MaskedAndClean(twoLetters, "To said so; An Do and Mi So replied"));
         Assert.Equal("Contact-1 replied, then Contact-1", MaskedAndClean(twoLetters, "an do replied, then AN DO"));
         Assert.Equal("sold by Company-1", MaskedAndClean(twoLetters, "sold by HP"));
@@ -600,9 +602,10 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a contact, a company or a value of a contact's other channel that is Jason, Claude or Reply, in any
-    /// spelling, erasing the subject of an item; one that is Jason, Claude or Reply only without its accents passing;
-    /// such a contact passing under their full name, their other name or their ways to be reached; and a company
-    /// dropping its other words because one is Jason, Claude or Reply.
+    /// spelling, erasing the subject of an item; one that is Jason, Claude or Reply only without its accents passing, or,
+    /// listed with its accent as JSON writes it, erasing every Jason; such a contact passing under their full name, their
+    /// other name or their ways to be reached; and a company dropping its other words because one is Jason, Claude or
+    /// Reply.
     /// </summary>
     [Fact]
     public void Jason_claude_and_reply_are_never_masked_alone_and_a_contact_so_named_is_masked_by_the_full_name()
@@ -627,11 +630,14 @@ public sealed class FeedbackMaskingTests
                 MaskedAndClean(masking, "mail jason@pike.example, see https://www.linkedin.com/in/jason-pike-example, call +44 20 7946 0958"));
         }
 
-        // A name that is Jason, Claude or Reply only once its accents are dropped is a name of its own, found with them.
-        var accented = Masking(Person("Jasón", "Pike", "Réply"));
-        Assert.Equal(
-            "Contact-1 wrote to Company-1; Jason hangs, reply was empty",
-            MaskedAndClean(accented, "JASÓN wrote to Réply; Jason hangs, reply was empty"));
+        // A name that is Jason, Claude or Reply only once its accents are dropped is a name of its own, found with them,
+        // listed with its accent as a letter or as JSON writes it.
+        foreach (var accented in new[] { Masking(Person("Jasón", "Pike", "Réply")), Masking(Person(@"Jas\u00F3n", "Pike", @"R\u00E9ply")) })
+        {
+            Assert.Equal(
+                "Contact-1 wrote to Company-1; Jason hangs, reply was empty",
+                MaskedAndClean(accented, "JASÓN wrote to Réply; Jason hangs, reply was empty"));
+        }
 
         var company = Masking(Person("Ada", "Quist", "Reply Quarry"));
         Assert.Equal("Company-1 wrote; Reply stays, Company-1 does not", MaskedAndClean(company, "Reply Quarry wrote; Reply stays, Quarry does not"));
@@ -831,8 +837,9 @@ public sealed class FeedbackMaskingTests
     /// <summary>
     /// Catches a name outside ASCII, or with a quote in it, passing in the spelling JSON gives it, a name listed without
     /// its accents passing where JSON writes them as escapes, nested JSON among them, a name listed with what JSON would
-    /// read as an escape passing as it is typed or as JSON writes it, and a backslash that JSON wrote before an escape, a
-    /// path's, taken into the name's mark or left with a stray one.
+    /// read as an escape passing as it is typed or as JSON writes it, or judged as the escape's characters by a rule for
+    /// a name, and a backslash that JSON wrote before an escape, a path's, taken into the name's mark or left with a stray
+    /// one.
     /// </summary>
     [Fact]
     public void A_name_is_found_as_json_spells_it()
@@ -866,10 +873,15 @@ public sealed class FeedbackMaskingTests
             JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, Contact-1" }) }),
             MaskedAndClean(plain, JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, José García" }) })));
 
-        // A name listed with what JSON would read as an escape is found as it is typed and as JSON writes it.
+        // A name listed with what JSON would read as an escape is found as it is typed and as JSON writes it, and is the
+        // name every rule judges: an apostrophe of another spelling, a word of a company alone, a name written without
+        // spaces joined.
         var typed = Masking(Person("Anna", @"M\u00FCller"));
         Assert.Equal("Contact-1 wrote", MaskedAndClean(typed, @"Anna M\u00FCller wrote"));
         Assert.Equal(JsonSerializer.Serialize(new { body = "Contact-1 wrote" }), MaskedAndClean(typed, JsonSerializer.Serialize(new { body = @"Anna M\u00FCller wrote" })));
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(Masking(Person("Sean", @"O\u2019Brien")), "O'Brien wrote"));
+        Assert.Equal("Company-1 said", MaskedAndClean(Masking(Person("Ada", "Quist", @"Caf\u00E9 Rouge")), "Café said"));
+        Assert.Equal("Contact-1说", MaskedAndClean(Masking(Person(@"\u5C0F\u660E", @"\u738B")), "王小明说"));
 
         // A backslash JSON wrote just before an escape is the text's own, in JSON nested up to four deep: a folder named
         // for a contact keeps its separators.

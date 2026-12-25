@@ -8,10 +8,10 @@ namespace Jason.Runtime.Feedback.Masking;
 /// A set of terms found in a text by one walk from each place a term may begin, leftmost first and longest there, never
 /// two that overlap. Terms are added to be found in any case and with or without accents, in any case, or only as they
 /// are spelled; a space in a term stands for any run of white space in the text, so <c>Mateo Ruiz</c> is found across a
-/// line break. A set that reads escapes reads one in the text and in a term alike (<see cref="JsonEscape"/>): a name
-/// quoted in a log line of JSON is the name, and so is one listed with an escape in it, as a JSON export pasted into a
-/// list leaves it. A walk is bounded by the longest term, so the cost is the text's length times that, however many
-/// terms there are: thousands of contacts' names are one set, not one pattern each.
+/// line break. A set that reads escapes reads one in the text as the character it stands for (<see cref="JsonEscape"/>):
+/// a name quoted in a log line of JSON is the name. A term is given as the walk reads it, a listed value read once where
+/// it enters the masking. A walk is bounded by the longest term, so the cost is the text's length times that, however
+/// many terms there are: thousands of contacts' names are one set, not one pattern each.
 /// </summary>
 /// <typeparam name="T">What a term stands for.</typeparam>
 internal sealed class TermTrie<T>
@@ -40,13 +40,13 @@ internal sealed class TermTrie<T>
     /// Adds a term found in any case and with or without accents, the term and the text folded alike by
     /// <see cref="LetterFold"/>. The first value given for a spelling is kept.
     /// </summary>
-    public void AddFolded(string term, T value) => Add(_folded, AsRead(term), value, Folding.Letters);
+    public void AddFolded(string term, T value) => Add(_folded, term, value, Folding.Letters);
 
     /// <summary>Adds a term found in any case, with the accents it has. The first value given for a spelling is kept.</summary>
-    public void AddAnyCase(string term, T value) => Add(_anyCase, AsRead(term), value, Folding.Case);
+    public void AddAnyCase(string term, T value) => Add(_anyCase, term, value, Folding.Case);
 
     /// <summary>Adds a term found only as it is spelled here. The first value given for a spelling is kept.</summary>
-    public void AddAsSpelled(string term, T value) => Add(_asSpelled, AsRead(term), value, Folding.None);
+    public void AddAsSpelled(string term, T value) => Add(_asSpelled, term, value, Folding.None);
 
     /// <summary>Every term in the text: leftmost first, the longest of those that begin at one place, none overlapping.</summary>
     public IEnumerable<(int Start, int Length, T Value)> Find(string text)
@@ -140,25 +140,6 @@ internal sealed class TermTrie<T>
 
     /// <summary>The character at this index of the text, in a set that reads escapes an escape read as the one it stands for, and how many characters spell it.</summary>
     private (char Character, int Width) Read(string text, int at) => _readsEscapes ? JsonEscape.Read(text, at) : (text[at], 1);
-
-    /// <summary>A term as the walk reads the text, so the two meet however each holds an escape.</summary>
-    private string AsRead(string term)
-    {
-        if (!_readsEscapes || !term.Contains('\\', StringComparison.Ordinal))
-        {
-            return term;
-        }
-
-        var read = new StringBuilder(term.Length);
-        for (var at = 0; at < term.Length;)
-        {
-            var (character, width) = JsonEscape.Read(term, at);
-            read.Append(character);
-            at += width;
-        }
-
-        return read.ToString();
-    }
 
     private static void Add(Node root, string term, T value, Folding folding)
     {
@@ -288,6 +269,25 @@ internal static class JsonEscape
         return BitOperations.IsPow2(run) && before % run == 0 && u + 4 < text.Length && text[u] == 'u' && ushort.TryParse(text.AsSpan(u + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
             ? ((char)code, u + 5 - at)
             : (text[at], 1);
+    }
+
+    /// <summary>A whole text as the walk reads it, each escape the character it stands for.</summary>
+    public static string Unescaped(string text)
+    {
+        if (!text.Contains('\\', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var read = new StringBuilder(text.Length);
+        for (var at = 0; at < text.Length;)
+        {
+            var (character, width) = Read(text, at);
+            read.Append(character);
+            at += width;
+        }
+
+        return read.ToString();
     }
 }
 

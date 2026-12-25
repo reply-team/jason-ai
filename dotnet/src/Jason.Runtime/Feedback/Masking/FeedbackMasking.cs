@@ -690,11 +690,12 @@ public sealed partial class FeedbackMasking
     }
 
     /// <summary>
-    /// Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>, and composed
-    /// as a text is before it is masked.
+    /// A listed value as the walk reads a text, each escape the character it stands for, so a name a JSON export left in
+    /// the list as <c>M\u00FCller</c> is the name every rule here judges; trimmed, with every run of white space one
+    /// space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>; and composed as a text is before it is masked.
     /// </summary>
     private static string Squash(string? text) =>
-        Composed(string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        Composed(string.Join(' ', JsonEscape.Unescaped(text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 
     /// <summary>
     /// The text in its composed form, so a name a file listing wrote decomposed, an <c>e</c> and its accent apart, is the
