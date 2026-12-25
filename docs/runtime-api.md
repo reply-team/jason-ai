@@ -101,9 +101,11 @@ Jason-Attempt: att_...
 ```
 
 The header says where a request comes from; it is not a credential, it opens nothing, and it fences nothing: an
-operation an executor fences keeps its `attempt_id` in the body. Every operation reads past it but the ones that are a
-person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the ones that change
-Jason itself: the five that change what a plugin may use, what it is configured with and which plugins are in force,
+operation an executor fences keeps its `attempt_id` in the body. What a run is answered is written in the form given at
+the end of this section. Beyond that every operation reads past the header, unless this page says otherwise of it, but
+the ones that are a person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the
+ones that change Jason itself: the five that change what a plugin may use, what it is configured with and which plugins
+are in force,
 `plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config` and `plugin.reload`; the four that make,
 change, take out of service or put back an execution profile, which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
 `profile.enable`; the two that name the profile agent work runs on by default, `profile.set_default` and
@@ -124,22 +126,34 @@ and changes nothing. A program that is not running inside an
 attempt sends no `Jason-Attempt`, and is not affected. A value that is not all visible ASCII is not sent: `jason` says
 so in one line on stderr, naming the variable and never its value.
 
-Inside a run a message is named by its moment, and an address or a name is answered where it is written plainly. A
-request that carries the header is answered three things the runtime keeps in this form, whichever operation answers
-them, and on the journal's stream too:
+A request that carries the header is answered a message's identifier, an address and a display name in a plain form in the
+four places below, whichever operation answers them and on the journal's stream too, and nowhere else. An address or an
+identifier is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning with neither `@` nor `-`.
 
 - **A conversation read**, the result of a work item that reads [a thread](contracts/operations/conversation.get.md) or
   [a page of threads](contracts/operations/conversation.list.md) at the provider. A message's `external_id` is `at-` and
-  its `sent_at`, and null where it has none. `from` is as it is where it is ASCII letters, digits and `. _ - + @` alone,
-  and null otherwise; `to`, `cc` and `bcc` keep the entries that are. The `name` of a thread's `contact` is as it is
-  where it is letters of any script, spaces, hyphens and dots alone, and null otherwise. Subjects and texts are as they
-  are. An attempt at such a read says its error's `code` and `message`, and neither the `trace` nor the
-  `rejected_result`.
-- **An entry of the do-not-contact register**: its `value` is as it is where it is plain as an address is, a LinkedIn
+  its `sent_at`, and null where it has none. `from` is as it is where it is written plainly, and null otherwise; `to`,
+  `cc` and `bcc` keep the entries that are. A thread's `contact` has its `external_id` where that is written plainly, and
+  its `name`, composed (Unicode's NFC), where it is letters of any script, spaces, hyphens and dots alone, begins with no
+  hyphen, and holds no mark of U+0300 to U+036F that is not composed with its letter; each is null otherwise. The
+  thread's own `external_id`, which names it in every request, subjects and texts are as they are. An attempt at such a
+  read says its error's `code` and `message`, and leaves out the `trace`, the `rejected_result`, and the
+  `external_ids_returned` with their `external_id_origins`.
+- **The message a reply answers**, the `reply_to_message` of [a reply in a
+  thread](contracts/operations/conversation.reply.md): its `external_id` is as it is where it is written plainly, and the
+  word `not_shown` otherwise. So it is in the work item's `context` and its attempts' snapshots, in an approval's
+  `subject` and `preview`, and in the line `workitem_context_updated` of an edit of the reply's `input`. The
+  `review_hash` and the `subject_hash` are the stored ones.
+- **An entry of the do-not-contact register**: its `value` is as it is where it is written plainly, a LinkedIn
   profile's with its `:` and `/` besides, and the word `not_shown` otherwise. Its `id` names the entry either way.
 - **A line of the journal**: `suppression_added` and `suppression_removed` show the value as the register does.
-  `reply_classified` keeps the `message_id` its verdict was recorded with where that is `at-` and a moment, or plain as
-  an address is, and says `at-` and the line's `message_at` otherwise.
+  `reply_classified` keeps the `message_id` its verdict was recorded with where that is `at-` and a moment, or written
+  plainly, and says `at-` and the line's `message_at` otherwise.
+
+Everything else is answered inside a run as it is stored. So are a contact's own record, wherever it stands; a thread's
+identifier; the identifier of a message the account sent, in the result of the work that sent it; what `contact.threads`
+and `contact.thread` read at the provider while the request waits; a provider's words in an error's `message`; and the
+record of a subscription's chain in `subscription.runs`.
 
 What is stored stays whole, and any other request is answered with it as it is. A launched run's envelope carries a
 conversation read in the same form ([docs/work-execution.md](work-execution.md#the-launch-envelope)).
@@ -448,7 +462,8 @@ journaled or pinned ([docs/routing.md](routing.md), "A read on request").
   critic it creates for a send under an automatic send mode: a create or a patch that names it is refused `not_allowed`
   at that field, on every item, whoever sends it. [A reply in a thread](contracts/operations/conversation.reply.md) names
   the message it answers, where it names one, by the provider's identifier: a create or a patch whose `reply_to_message`
-  begins with `at-`, Jason's own name for a message, is refused `invalid` there, since the provider does not know it.
+  is `at-` and a moment, Jason's own name for a message, or the word `not_shown` is refused `invalid` there, since the
+  provider knows neither.
 - `workitem.get` and `workitem.list`: each item says its `entry`, the named way into its role's job it was created with,
   and null for every item that has none. Only the runtime writes one, from a fixed vocabulary per role in which only the
   manager has names today; `workitem.create` and `workitem.update` take no such member, and one sent is ignored as any
@@ -457,7 +472,8 @@ journaled or pinned ([docs/routing.md](routing.md), "A read on request").
   file the launch read (0 where the role's folder had no file for it), and leaves the member out where the item has no
   entry ([`docs/work-execution.md`](work-execution.md), "The launch envelope").
 - `workitem.get` from inside a run answers a conversation read with its messages named by their moments, and with an
-  address or a name where it is written plainly ([above](#how-a-program-authorises)); the stored result is whole.
+  address or a name where it is written plainly, and a reply with the message it answers by the same rule
+  ([above](#how-a-program-authorises)); the stored result is whole.
 - `workitem.count`
 - `workitem.update`: a partial patch of what a caller owns: the window, the priority, the per-item limits, the execution
   profile, the result format and the context. A patch that changes the context's `input` of work awaiting approval
@@ -767,8 +783,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 - `journal.append`
 - `journal.list`: the lines of the journal, newest first ([below](#what-a-program-can-read)). From inside a run a line
   about the do-not-contact register shows its value where it is written plainly, and a verdict's names its reply as it
-  was recorded where that name is plain and by its moment otherwise ([above](#how-a-program-authorises)); the stored
-  line is whole.
+  was recorded where that name is plain and by its moment otherwise, and one of an edit of a reply's `input` shows the message the reply
+  answers where its identifier is written plainly ([above](#how-a-program-authorises)); the stored line is whole.
 - `journal.kinds`: every kind the runtime reserves for its own lines, in kind order, each as its document says it.
 
 Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: the lines as they are written
