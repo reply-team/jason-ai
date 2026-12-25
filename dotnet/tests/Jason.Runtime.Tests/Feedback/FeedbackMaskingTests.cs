@@ -725,7 +725,7 @@ public sealed class FeedbackMaskingTests
         // Anybody else's number parts its groups by the same set: in international form all of it; in North American form
         // written plainly all but the brackets, which stand round the area code, and the slash, which without a plus or
         // brackets parts a path or sizes (/api/v1/123/456/7890, 640/480/1080) more often than a number; with the area code
-        // in brackets all but the brackets and any white space too, as before the set was widened, a tab or a line break.
+        // in brackets all but the brackets, and any white space too, a tab or a line break.
         Assert.Equal(inStored, others.Where(character => ContactShapes.Phone().Match($"+4930{character}1234567").Value == $"+4930{character}1234567"));
         Assert.Equal(inStored.Where(character => character is not ('(' or ')' or '/')), others.Where(character => ContactShapes.PlainPhone().Match($"415{character}555{character}0101").Value == $"415{character}555{character}0101"));
         Assert.Equal(
@@ -830,8 +830,9 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a name outside ASCII, or with a quote in it, passing in the spelling JSON gives it, a name listed without
-    /// its accents passing where JSON writes them as escapes, nested JSON among them, and a backslash that JSON wrote
-    /// before an escape, a path's, taken into the name's mark or left with a stray one.
+    /// its accents passing where JSON writes them as escapes, nested JSON among them, a name listed with what JSON would
+    /// read as an escape passing as it is typed or as JSON writes it, and a backslash that JSON wrote before an escape, a
+    /// path's, taken into the name's mark or left with a stray one.
     /// </summary>
     [Fact]
     public void A_name_is_found_as_json_spells_it()

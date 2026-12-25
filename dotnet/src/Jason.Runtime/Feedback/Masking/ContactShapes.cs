@@ -269,8 +269,7 @@ internal static partial class ContactShapes
     /// An international number, or a North American one with its area code in brackets, in the digits a contact's number
     /// is found in and its groups parted as a contact's number's are (<see cref="PhoneRun"/>): <c>+44 20 7946–0958</c>,
     /// <c>+49 30/1234567</c>. Its plus sign may be written <c>\u002B</c>, as JSON's default encoder writes it; after the
-    /// brackets, white space, a dot, a slash or a dash parts the groups, white space of any kind as before the set was
-    /// widened, so a number with a tab or a line break in it stays found.
+    /// brackets, white space of any kind, a tab or a line break too, a dot, a slash or a dash parts the groups.
     /// </summary>
     [GeneratedRegex(@"(?<![\w+])(?:\+|\\u002[Bb])\d[\d \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]{6,}\d(?!\w)|\(\d{3}\)[\s./\u2010-\u2015\u2212\uFF0D-]?\d{3}[\s./\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex Phone();
