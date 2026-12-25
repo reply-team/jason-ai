@@ -154,8 +154,8 @@ public class DoorApiTests
     }
 
     /// <summary>
-    /// A person grants reading by itself, so an operation takes a conversation's read only from a plugin that holds the
-    /// <c>read</c> family. Without it the answer is one and the same whatever the read names, a reply, an item of another
+    /// An operation takes a conversation's read only from a plugin that holds the <c>read</c> family beside the one that opens
+    /// the operation. Without it the answer is one and the same whatever the read names, a reply, an item of another
     /// operation, a read that has not ended or nothing at all, and nothing is written.
     /// </summary>
     [Fact]

@@ -9,7 +9,7 @@ namespace Jason.Cli.Commands;
 /// A command that names by one option what others name together, before a runtime older than the option: that runtime skips
 /// the member it does not know. A list it would answer with everybody, and a write it refuses, asking for what the option
 /// stands in place of. Either way the command ends as <c>runtime_too_old</c>, exit 1, so whoever reads the answer has one
-/// code to read and is not led to type what the option names.
+/// code to read.
 /// </summary>
 internal static class OlderRuntime
 {

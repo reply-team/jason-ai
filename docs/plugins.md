@@ -1826,9 +1826,9 @@ family, or in none:
 | `report` | `report.submit` |
 | `journal.append` | `journal.append` |
 
-A person grants reading by itself. So wherever an operation takes `read`, the id of a conversation's read, a handler may
-give it only where the grant holds the `read` family beside the one that opens the operation. Without it the call is
-refused `403 read_not_granted`, the same whatever the id names, and the operation's other arguments are open as ever.
+Wherever an operation takes `read`, a handler may give it only where the grant holds the `read` family beside the one
+that opens the operation. Without it the call is refused `403 read_not_granted`, the same whatever the id names, and the
+operation's other arguments are open as ever.
 
 No grant opens the rest: the installation's and the UI's own doors (every `system.` and `ui.` operation,
 `plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config`, `plugin.validate`, which

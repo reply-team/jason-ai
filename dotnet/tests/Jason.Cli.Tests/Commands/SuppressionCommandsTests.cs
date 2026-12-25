@@ -86,8 +86,8 @@ public class SuppressionCommandsTests
     /// <summary>
     /// A runtime that does not know a read or an entry's id skips it and asks for the channel and the value it stands in
     /// place of, which one that knows it never does. So the command ends with the code a list by a read ends with there, and
-    /// says what to do, and the two are not typed as the fix. Asked the same of a command that names neither, or refusing
-    /// something else, the runtime's own answer is printed.
+    /// says what to do. Asked the same of a command that names neither, or refusing something else, the runtime's own answer
+    /// is printed.
     /// </summary>
     [Theory]
     [InlineData("add --read wi_A", "channel value", "--read")]
