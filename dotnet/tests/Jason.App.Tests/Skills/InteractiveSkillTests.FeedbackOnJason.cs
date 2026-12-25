@@ -91,9 +91,9 @@ public partial class InteractiveSkillTests
         // sends the team a sentence the person never said, under their name.
         Assert.Contains("Never reword `words`, not to fix spelling, grammar or tone", skill, StringComparison.Ordinal);
 
-        // The masking finds a contact's name as the contact list spells it and without its accents, never by a nickname or a
-        // misspelling, and no list of patterns finds every number, address or key. Told to write contacts as they are and
-        // leave the rest to the masking, real sessions showed a contact's name the masking did not find whole and sent it.
+        // The masking finds no contact's name by a nickname or a misspelling, and no list of patterns finds every number,
+        // address or key. Told to write contacts as they are and leave the rest to the masking, real sessions showed a
+        // contact's name the masking did not find whole and sent it.
         // The session knows what it wrote: it reads the masked text before it shows the item, and what is still there goes
         // in other words, before the person reads anything.
         Assert.Contains("A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
