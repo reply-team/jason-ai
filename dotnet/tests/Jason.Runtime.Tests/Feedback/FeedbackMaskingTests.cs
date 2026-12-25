@@ -122,7 +122,7 @@ public sealed class FeedbackMaskingTests
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or
     /// because of how an address or JSON writes them: a number's groups parted otherwise than by a space, a hyphen or a
     /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, an apostrophe, an
-    /// ampersand or a backtick in an address, as it stands or as JSON writes it, a
+    /// ampersand or a backtick in an address, as it stands or as JSON writes it, JSON inside JSON among them, a
     /// contact's address then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
     /// Recruiter, a company's page, or its short address; and two addresses that touch leaving one of them out.
     /// </summary>
@@ -178,9 +178,24 @@ public sealed class FeedbackMaskingTests
             ("it's jane@example.com", "it's [email]"),
             ("see `jane@example.com`", "see `[email]`"),
             (JsonSerializer.Serialize(new { to = "'jane@example.com'" }), "{\"to\":\"\\u0027[email]\\u0027\"}"),
+            ("mail \\u0027@example.com", "mail [email]"),
         })
         {
             Assert.Equal(masked, MaskedAndClean(masking, text));
+        }
+
+        // The same in JSON inside JSON, which doubles the escape's backslash, an inner character ending the local part too.
+        Func<string, string>[] nested =
+        [
+            value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { to = value }) }),
+            value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { to = value }) }) }),
+        ];
+        foreach (var deeper in nested)
+        {
+            foreach (var address in new[] { "jane'@example.com", "jane.o'neil@example.com", "tom&@example.com" })
+            {
+                Assert.Equal(deeper("mail [email]"), MaskedAndClean(masking, deeper($"mail {address}")));
+            }
         }
 
         var apostrophe = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jane.o'neil@example.com")]));

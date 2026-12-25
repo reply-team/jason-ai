@@ -27,6 +27,9 @@ internal static partial class ContactShapes
     /// <summary>The inner characters as JSON's default encoder writes them, each standing for the one of <see cref="InnerCharacters"/> at its place.</summary>
     private static readonly string[] InnerEscapes = [@"\u0027", @"\u0026", @"\u0060"];
 
+    /// <summary>An escape's length: a backslash, <c>u</c> and four digits.</summary>
+    private const int EscapeLength = 6;
+
     /// <summary>Where a LinkedIn address picked up the end of a sentence.</summary>
     private const string Trailing = ".,;:!?";
 
@@ -36,13 +39,13 @@ internal static partial class ContactShapes
     /// are disjoint and the cost is linear in the text's length however long a run of letters without one is, and however
     /// many <c>%40</c> stand in a row, whose characters a local part may hold. An underscore before the local part is not
     /// part of it, so <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The
-    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it, and a plus sign in the local part written
-    /// <c>\u002B</c>, as JSON's default encoder writes it. An apostrophe, an ampersand or a backtick, as it stands or as
-    /// that encoder writes it, is part of a local part after its first character: <c>jane.o'neil@example.com</c> is one
-    /// address, and <c>'jane@example.com'</c> a quoted one. An address pasted with characters nobody sees reads as the
-    /// address, so it is found with them (<see cref="HiddenText"/>). The text is read as it stands too, since such a
-    /// character may be all that parts two addresses, which run into one without it; what the two readings find over one
-    /// another is one stretch, so neither leaves a part of an address behind.
+    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it, and a plus sign in the local part
+    /// written <c>\u002B</c>, as JSON's default encoder writes it. An apostrophe, an ampersand or a backtick, as it
+    /// stands or as that encoder writes it, JSON inside JSON too, is part of a local part after its first character:
+    /// <c>jane.o'neil@example.com</c> is one address, and <c>'jane@example.com'</c> a quoted one. An address pasted
+    /// with characters nobody sees reads as the address, so it is found with them (<see cref="HiddenText"/>). The text
+    /// is read as it stands too, since such a character may be all that parts two addresses, which run into one without
+    /// it; what the two readings find over one another is one stretch, so neither leaves a part of an address behind.
     /// </summary>
     public static IReadOnlyList<(int Start, int End)> Emails(string text)
     {
@@ -91,10 +94,12 @@ internal static partial class ContactShapes
                 || InnerCharacters.Contains(text[start - 1], StringComparison.Ordinal)
                 || (text[start - 1] == '\\' && (Spells(text, start - 1, EscapedPlus) || InnerEscapes.Any(escape => Spells(text, start - 1, escape))))))
             {
-                start--;
+                start = text[start - 1] == '\\' ? EscapeStart(text, floor, start - 1) : start - 1;
             }
 
-            while (start < at && Inner(text, start) is var inner and > 0)
+            // Taking the inner characters off an address's start stops before its at sign, so \u0027@example.com is
+            // still an address.
+            while (Inner(text, start) is var inner and > 0 && start + inner < at)
             {
                 start += inner;
             }
@@ -114,10 +119,30 @@ internal static partial class ContactShapes
         return spans;
     }
 
+    /// <summary>
+    /// Where the escape whose last backslash is at this index begins, with the backslashes JSON inside JSON doubled before
+    /// it, as the names' walk reads them (<see cref="JsonEscape"/>): <c>jane\\u0027</c> is one local part.
+    /// </summary>
+    private static int EscapeStart(string text, int floor, int last)
+    {
+        var first = last;
+        while (first > floor && last - first + 1 < JsonEscape.Backslashes && text[first - 1] == '\\')
+        {
+            first--;
+        }
+
+        while (first < last && JsonEscape.Read(text, first).Width != last - first + EscapeLength)
+        {
+            first++;
+        }
+
+        return first;
+    }
+
     /// <summary>How many characters at this index are an inner character (<see cref="InnerCharacters"/>), as it stands or escaped, or none.</summary>
     private static int Inner(string text, int index) =>
         InnerCharacters.Contains(text[index], StringComparison.Ordinal) ? 1
-        : text[index] == '\\' && InnerEscapes.Any(escape => Spells(text, index, escape)) ? InnerEscapes[0].Length
+        : JsonEscape.Read(text, index) is var (character, width) && width > 1 && InnerCharacters.Contains(character, StringComparison.Ordinal) ? width
         : 0;
 
     /// <summary>Whether the text holds this escape at this index, its hexadecimal digits in either case.</summary>
