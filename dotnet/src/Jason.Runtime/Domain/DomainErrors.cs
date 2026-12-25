@@ -789,13 +789,13 @@ public static class DomainErrors
 
     /// <summary>
     /// The read shows a reply, and a request that takes the address it came from finds none: the provider gives the writer
-    /// by a display name or not at all, or Jason has no rule that tells an address of the thread's channel. What it does give
-    /// is the letter's text, so it is not repeated.
+    /// by a display name, by a text the channel's rule refuses or not at all, or Jason has no rule that tells an address of
+    /// the thread's channel. What it does give is the letter's text, so it is not repeated.
     /// </summary>
     public static InvalidRequestException ReadNamesNoAddress(string id) =>
         new(
             "read_names_no_address",
-            $"Read '{id}' shows a reply and no address it came from: its provider gives the writer by a name or not at all, or Jason knows no addresses of its channel.");
+            $"Read '{id}' shows a reply and no address it came from: its provider gives the writer by no address the channel's rule takes, but by a name, by another text or not at all, or Jason has no rule for the channel.");
 
     /// <summary>
     /// A reopen records whose decision it was: the person who said so, or the run that carries their answer, named.

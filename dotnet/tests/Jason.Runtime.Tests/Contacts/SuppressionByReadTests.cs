@@ -72,8 +72,11 @@ public class SuppressionByReadTests
     [InlineData("email", " Marta@Example.TEST ", Address)]
     [InlineData("email", Marked, Address)]
     [InlineData("email", "O'Brien@example.test", "o'brien@example.test")]
+    [InlineData("email", "marta=ann@example.test", "marta=ann@example.test")]
     [InlineData("email", "r&&d@example.test", "r&&d@example.test")]
+    [InlineData("email", "{Marta}@example.test", "{marta}@example.test")]
     [InlineData("email", "a|b@example.test", "a|b@example.test")]
+    [InlineData("email", "marta~ann@example.test", "marta~ann@example.test")]
     [InlineData("email", "\"a;b\"@example.test", "\"a;b\"@example.test")]
     [InlineData("linkedin", "https://uk.linkedin.com/in/Marta-Example/?trk=feed", "https://www.linkedin.com/in/marta-example")]
     public async Task The_entry_is_kept_under_the_address_s_key(string channel, string from, string key)
@@ -168,9 +171,7 @@ public class SuppressionByReadTests
         using var database = new TestDatabase();
         await using var db = database.Open();
         Assert.Null(ChannelRules.NormalizeValue("email", held, out _));
-        var contact = new Contact { PublicId = PublicId.New("cnt"), CreatedAt = Noon, UpdatedAt = Noon, ArchivedAt = archived ? Noon : null };
-        contact.Channels.Add(new ContactChannel { Channel = "email", Value = held, IsPrimary = true });
-        db.Contacts.Add(contact);
+        db.Contacts.Add(Early("email", held, archived));
         var read = await SucceededAsync(db, await CampaignAsync(db), PageFrom("email", $" {held} "));
 
         var added = await AddAsync(database, ByRead(read));
@@ -214,6 +215,28 @@ public class SuppressionByReadTests
         {
             await RefusedAsync(database, (await SucceededAsync(db, campaign, PageFrom(channel, from))).PublicId, "read_names_no_address");
         }
+
+        await using var fresh = database.Open();
+        Assert.Equal((0, 0), (await fresh.Suppressions.CountAsync(Ct), await fresh.Journal.CountAsync(Ct)));
+    }
+
+    /// <summary>
+    /// By email alone is a text the rule refuses taken as it stands: on LinkedIn the writer may be given by a name, and a
+    /// contact of an early version may hold that very name, or an old link, as its value. An entry for it would stop whoever
+    /// holds the text and not whoever wrote, so the read is refused, whoever holds what.
+    /// </summary>
+    [Theory]
+    [InlineData("Marta Example")]
+    [InlineData("https://www.linkedin.com/pub/marta-example/1/2/3")]
+    public async Task On_linkedin_a_text_the_rule_refuses_is_no_address_though_a_contact_holds_it(string from)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        Assert.Null(ChannelRules.NormalizeValue("linkedin", from, out _));
+        db.Contacts.Add(Early("linkedin", from));
+        await OptOutRegisterTests.ContactAsync(db, "cnt_01K52JR000000000000000000B", ("linkedin", "https://www.linkedin.com/in/marta-example"));
+
+        await RefusedAsync(database, (await SucceededAsync(db, await CampaignAsync(db), PageFrom("linkedin", from))).PublicId, "read_names_no_address");
 
         await using var fresh = database.Open();
         Assert.Equal((0, 0), (await fresh.Suppressions.CountAsync(Ct), await fresh.Journal.CountAsync(Ct)));
@@ -399,6 +422,14 @@ public class SuppressionByReadTests
     private static SuppressionAddRequest ByHand() => new("email", Address, null, null);
 
     private static string IdOf(string letter) => "sup_01K52JR000000000000000000" + letter;
+
+    /// <summary>A contact stored before the channel's rule refused the text it holds.</summary>
+    private static Contact Early(string channel, string held, bool archived = false)
+    {
+        var contact = new Contact { PublicId = PublicId.New("cnt"), CreatedAt = Noon, UpdatedAt = Noon, ArchivedAt = archived ? Noon : null };
+        contact.Channels.Add(new ContactChannel { Channel = channel, Value = held, IsPrimary = true });
+        return contact;
+    }
 
     private static Suppression Entry(string letter, string channel, string value) =>
         new() { PublicId = IdOf(letter), Channel = channel, Value = value, Reason = "said stop", CreatedAt = Noon };

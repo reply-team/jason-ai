@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Jason.Cli;
+using Jason.Cli.Commands;
 using Jason.Contracts.Api;
 using Jason.Contracts.Json;
 using Jason.Runtime.Tests;
@@ -81,6 +82,48 @@ public class SuppressionCommandsTests
         Assert.Contains("--actor", unnamed.Error.ToString(), StringComparison.Ordinal);
         Assert.Equal(0, unnamed.Requests);
     }
+
+    /// <summary>
+    /// A runtime that does not know a read or an entry's id skips it and asks for the channel and the value it stands in
+    /// place of, which one that knows it never does. So the command ends with the code a list by a read ends with there, and
+    /// says what to do, and the two are not typed as the fix. Asked the same of a command that names neither, or refusing
+    /// something else, the runtime's own answer is printed.
+    /// </summary>
+    [Theory]
+    [InlineData("add --read wi_A", "channel value", "--read")]
+    [InlineData("add --read wi_A --reason stop", "channel value", "--read")]
+    [InlineData("remove --entry sup_A --reason again --actor human:ada", "channel value", "--entry")]
+    [InlineData("add --read wi_A", "read", null)]
+    [InlineData("remove --entry sup_A --reason again --actor human:ada", "reason", null)]
+    [InlineData("add --channel email --value ada@example.com", "channel value", null)]
+    [InlineData("remove --channel email --value ada@example.com --reason again --actor human:ada", "channel value", null)]
+    public async Task An_older_runtime_is_said_to_be_one_where_a_read_or_an_entry_is_named(string command, string asked, string? option)
+    {
+        var refusal = RefusalAsking(asked.Split(' '));
+        using var cli = new CliRun(refusal, status: System.Net.HttpStatusCode.BadRequest);
+
+        var exit = await cli.RunAsync(["suppression", .. command.Split(' ')]);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(option is null ? refusal : TooOldFor(option), cli.Text.Trim());
+        Assert.Equal(string.Empty, cli.Error.ToString());
+        Assert.Equal(1, cli.Requests);
+    }
+
+    /// <summary>What to do is said so that it holds inside a run too, where the restart is the person's.</summary>
+    [Fact]
+    public void What_to_do_about_an_older_runtime_holds_inside_a_run() =>
+        Assert.Equal("Restart Jason if it was updated without a restart, or update it. Inside a run, ask the person to do it.", OlderRuntime.WhatToDo);
+
+    /// <summary>The refusal of a runtime that finds these fields missing.</summary>
+    internal static string RefusalAsking(params string[] fields) =>
+        JsonSerializer.Serialize(
+            new ErrorResponse(new ErrorBody("validation_failed", "The request is not valid.", false, [.. fields.Select(field => new ErrorDetail(field, "required", $"{field} is required."))])),
+            JasonJson.Options);
+
+    /// <summary>What a write that names the option prints where the running runtime does not know it.</summary>
+    internal static string TooOldFor(string option) =>
+        CliErrors.Serialize("runtime_too_old", $"The runtime that is running does not know {option}: it asked for what {option} stands in place of, so nothing was written. {OlderRuntime.WhatToDo}", retryable: false);
 
     /// <summary>What names the same thing twice is refused before anything is sent, in one sentence that repeats no value.</summary>
     [Theory]

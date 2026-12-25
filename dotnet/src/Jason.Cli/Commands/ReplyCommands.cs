@@ -105,8 +105,9 @@ public static class ReplyCommands
                 .Set("reason", parseResult.GetValue(reason))
                 .SetActor(ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment()), env);
 
-            return OperationRunner.RunAsync(
-                env, Operations.ReplyRecord, body, new RunOptions(parseResult.GetValue(human), JournalRenderers.Entry), cancellationToken);
+            // By the plugin, never the moment: a runtime that knows the read asks for that where the read gives none.
+            var options = new RunOptions(parseResult.GetValue(human), JournalRenderers.Entry) { ErrorReadAs = OlderRuntime.Reading(read.Name, parseResult.GetValue(read), "plugin_id") };
+            return OperationRunner.RunAsync(env, Operations.ReplyRecord, body, options, cancellationToken);
         });
 
         return command;

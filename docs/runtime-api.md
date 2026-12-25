@@ -387,15 +387,18 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   whoever asked for it. The runtime takes the reply `reply.record` (below) would take from that read, and from it the
   channel, which is the thread's, and the value, which is the reply's writer as the channel's own rule keeps an address;
   the answer is the one that `channel` and that `value` give: nobody, one person, or everyone who holds the address.
-  `campaign_id` keeps its own members of them, whichever campaign the read is of, and `order`, `include_archived` and the
-  paging go with it as with any list. `read` beside `channel`, `value` or `query` is a 400 at `read` (`conflict`), and
-  `summary` is refused beside it as beside a channel. A read that names no reply is refused with the code `reply.record`
-  refuses it with, and so is one whose reply has a moment that makes no name, at `read` (`too_long`, `invalid`). One
-  whose reply came from no address of its channel is a 400 `read_names_no_address`: the provider gives the writer by a
-  display name or not at all, or the thread is on a channel Jason has no rule for. No refusal repeats anything of the
-  letter. `jason contact list --read` sends it once the running runtime has shown that it knows the member: one that was
-  updated and not restarted yet, or is older, would skip it and answer with everybody, so there the command is refused as
-  `runtime_too_old`, exit 1.
+  `campaign_id` keeps its own members of them, whichever campaign the read is of, and `order`, `include_archived` and
+  the paging go with it as with any list. `read` beside `channel`, `value` or `query` is a 400 at `read` (`conflict`),
+  and `summary` is refused beside it as beside a channel. A blank `read`, or an explicit null, is a 400 at `read` too
+  (`invalid`): only where the member is left out does the list hold everybody. A read that names no reply is refused
+  with the code `reply.record` refuses it with, and so is one whose reply has a moment that makes no name, at `read`
+  (`too_long`, `invalid`). One whose reply came from no address of its channel is a 400 `read_names_no_address`: the
+  provider gives the writer by no address the channel's rule takes, but by a name, by another text or not at all, or the
+  thread is on a channel Jason has no rule for. `suppression.add` may still take such a read by email (below), so where
+  somebody asked to stop, its own answer says whether the address can be stopped, and this one does not. No refusal
+  repeats anything of the letter. `jason contact list --read` sends it once the running runtime has shown that it knows
+  the member: one that was updated and not restarted yet, or is older, would skip it and answer with everybody, so there
+  the command is refused as `runtime_too_old`, exit 1.
 - `contact.update`: Jason's own record of the person; the provider's contact is a `provider_op` work item.
 - `contact.archive`: nothing reaches out to the person any more. Their open work in every campaign is cancelled, but for
   the read and the responder the runtime made for a reply of theirs, which reach nobody
@@ -603,7 +606,10 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   be on a later one: read on, and name the read that reaches the end; and `read_names_no_reply`, a page with no inbound
   message, or with a message after the last inbound one whose `direction` is `unknown`: where the reply is on an earlier
   page, name a read that starts earlier and still ends the thread.
-  The same id names the address the reply came from to `contact.list` (above) and to `suppression.add` (below).
+  The same id names the address the reply came from to `contact.list` (above) and to `suppression.add` (below). A runtime
+  older than the `read` of this verb or of `suppression.add`, or than the `entry_id` of `suppression.remove`, skips it and
+  asks for what it stands in place of; the command line then ends as `runtime_too_old`, exit 1, as `contact list --read`
+  does there, and says to restart or update Jason.
   **An `opt_out` stops the person, in the same act.** The one save that records the verdict also puts every channel
   value the contact has on the do-not-contact register (`suppression` below), each entry written by the runtime's
   reserved actor `system:opt_out` with the reason `Asked not to be written to: opt-out verdict jrn_... in campaign
@@ -902,11 +908,12 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   pasted along with it (`contact.create` above). A value the channel's rule refuses is refused here too, but for one a
   contact here still holds as exactly that text, stored before the rule refused it: it is taken as it stands, and
   `suppression.list` answers for it.
-  **`read` names the pair in place of `channel` and `value`**: the address a reply came from, by the `wi_` id of the read
-  of its conversation, as `contact.list` (above) takes it and refused with the same codes. The read may be of any
-  campaign, since the list is the installation's. From there on the add is the same: a pair already there is answered, and
-  a text the rule refuses is taken as it stands where a contact here holds exactly that. `read` beside `channel` or
-  `value` is a 400 at `read` (`conflict`). `jason suppression add --read` sends it.
+  **`read` names the pair in place of `channel` and `value`**: the address a reply came from, by the `wi_` id of the
+  read of its conversation, as `contact.list` (above) takes it and refused with the same codes. The read may be of any
+  campaign, since the list is the installation's. From there on the add is the same: a pair already there is answered,
+  and on `email` a text the rule refuses is taken as it stands where a contact here holds exactly that; on another
+  channel that text may be a name, so it is not. `read` beside `channel` or `value` is a 400 at `read` (`conflict`).
+  `jason suppression add --read` sends it.
   The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind

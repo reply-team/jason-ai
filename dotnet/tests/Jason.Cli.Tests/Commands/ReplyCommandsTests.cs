@@ -38,6 +38,27 @@ public class ReplyCommandsTests
             "{\"campaign_id\":\"cmp_A\",\"plugin_id\":\"mailbox\",\"thread_id\":\"thr-1042\",\"message_id\":\"msg-77\",\"message_at\":\"2026-09-14T09:30:00Z\",\"category\":\"interested\",\"confidence\":0.9,\"reaction\":\"draft\",\"contact_id\":\"cnt_A\",\"goal_id\":\"demo\",\"decision_id\":\"dec_A\",\"nature\":\"opt_out\",\"reason\":\"category rule matched; draft for approval\",\"actor\":{\"type\":\"attempt\",\"id\":\"att_A\"}}");
     }
 
+    /// <summary>
+    /// A runtime that does not know a read skips it and asks for the plugin, the thread, the message and its moment, and the
+    /// command says that it is an older one. The moment alone is asked for by a runtime that knows the read, where the read
+    /// gives none: that answer is printed, and so is any answer to a verdict that names no read.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "plugin_id thread_id message_id message_at", true)]
+    [InlineData(true, "message_at", false)]
+    [InlineData(false, "plugin_id thread_id message_id message_at", false)]
+    public async Task An_older_runtime_is_said_to_be_one_where_a_read_is_named(bool byRead, string asked, bool older)
+    {
+        var refusal = SuppressionCommandsTests.RefusalAsking(asked.Split(' '));
+        using var cli = new CliRun(refusal, status: HttpStatusCode.BadRequest);
+
+        var exit = await cli.RunAsync(byRead ? ByRead : Required);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(older ? SuppressionCommandsTests.TooOldFor("--read") : refusal, cli.Text.Trim());
+        Assert.Equal(string.Empty, cli.Error.ToString());
+    }
+
     [Fact]
     public async Task Record_sends_only_what_was_given()
     {

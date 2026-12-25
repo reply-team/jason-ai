@@ -96,7 +96,12 @@ public partial class RuntimeApiDocTests
 
         Assert.Contains($"One whose reply came from no address of its channel is a 400 `{DomainErrors.ReadNamesNoAddress("wi_1").Code}`", contacts, StringComparison.Ordinal);
         Assert.Contains("one whose reply has a moment that makes no name, at `read` (`too_long`, `invalid`)", contacts, StringComparison.Ordinal);
+        Assert.Contains("the provider gives the writer by no address the channel's rule takes, but by a name, by another text or not at all", contacts, StringComparison.Ordinal);
+        Assert.Contains("gives the writer by no address the channel's rule takes, but by a name, by another text or not at all", DomainErrors.ReadNamesNoAddress("wi_1").Message, StringComparison.Ordinal);
+        Assert.Contains("its own answer says whether the address can be stopped", contacts, StringComparison.Ordinal);
         Assert.Contains("`read` beside `channel`, `value` or `query` is a 400 at `read` (`conflict`)", contacts, StringComparison.Ordinal);
+        Assert.Contains("A blank `read`, or an explicit null, is a 400 at `read` too (`invalid`)", contacts, StringComparison.Ordinal);
+        Assert.Contains("on `email` a text the rule refuses is taken as it stands where a contact here holds exactly that", register, StringComparison.Ordinal);
         Assert.Contains("as `contact.list` (above) takes it and refused with the same codes", register, StringComparison.Ordinal);
         Assert.Contains("`read` beside `channel` or `value` is a 400 at `read` (`conflict`)", register, StringComparison.Ordinal);
         Assert.Contains($"An id no entry has is a 404 `{DomainErrors.SuppressionNotFound("sup_1").Code}`", register, StringComparison.Ordinal);

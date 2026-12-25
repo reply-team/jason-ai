@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Cli;
+using Jason.Cli.Commands;
 using Jason.Cli.Tests.Folders;
 using Jason.Contracts.Api;
 using Jason.Contracts.Json;
@@ -185,26 +186,52 @@ public class ContactCommandsTests
     /// <summary>
     /// A runtime updated and not yet restarted, or older, does not know the member: it would skip it and answer with
     /// everybody, who would be read as the people who hold the address. So the list is not asked of a runtime that answers a
-    /// blank read, nor of one whose answer does not say that it refuses it: exit 1, with what to do about it.
+    /// blank read, whatever read the command names, an empty one too: exit 1, with what to do about it.
     /// </summary>
     [Theory]
-    [InlineData(HttpStatusCode.OK, """{"items":[{"id":"cnt_A"}],"next_cursor":null}""")]
-    [InlineData(HttpStatusCode.OK, "{}")]
-    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"validation_failed","message":"no","retryable":false,"details":[{"field":"limit","code":"invalid","message":"no"}]}}""")]
-    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"internal_error","message":"no","retryable":true}}""")]
-    [InlineData(HttpStatusCode.BadGateway, "no")]
-    public async Task A_list_by_a_read_is_not_asked_of_a_runtime_that_does_not_know_it(HttpStatusCode status, string answer)
+    [InlineData("wi_A", """{"items":[{"id":"cnt_A"}],"next_cursor":null}""")]
+    [InlineData("wi_A", "{}")]
+    [InlineData("", """{"items":[{"id":"cnt_A"}],"next_cursor":null}""")]
+    public async Task A_list_by_a_read_is_not_asked_of_a_runtime_that_does_not_know_it(string read, string answer)
     {
-        using var run = new FolderRun(null, (_, _) => (status, answer));
+        using var run = new FolderRun(null, (_, _) => (HttpStatusCode.OK, answer));
 
-        var exit = await run.RunAsync("contact", "list", "--read", "wi_A");
+        var exit = await run.RunAsync("contact", "list", "--read", read);
 
         Assert.Equal(ExitCodes.ApiError, exit);
         run.AssertSent(0, """{"read":"","limit":1}""");
         Assert.Single(run.Operations);
         var error = JsonSerializer.Deserialize<ErrorResponse>(run.Text, JasonJson.Options)!.Error;
         Assert.Equal(("runtime_too_old", false), (error.Code, error.Retryable));
-        Assert.Contains("Restart the runtime if it was updated without a restart, or update Jason.", error.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "The runtime that is running does not know --read: it would ignore it and answer with everybody, so nothing was listed. " + OlderRuntime.WhatToDo,
+            error.Message);
+        Assert.Equal(string.Empty, run.Error.ToString());
+    }
+
+    /// <summary>
+    /// Only a list answered shows an older runtime. Any other answer to the first question is printed as every verb prints it,
+    /// with its own code and its own word on asking again, and nothing is listed.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"validation_failed","message":"no","retryable":false,"details":[{"field":"limit","code":"invalid","message":"no"}]}}""", "validation_failed", false)]
+    [InlineData(HttpStatusCode.NotFound, "no", "runtime_error", false)]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"internal_error","message":"no","retryable":true}}""", "internal_error", true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, """{"error":{"code":"store_busy","message":"no","retryable":true}}""", "store_busy", true)]
+    [InlineData(HttpStatusCode.BadGateway, "no", "runtime_error", true)]
+    public async Task Another_answer_to_the_first_question_is_said_as_every_verb_says_it(HttpStatusCode status, string answer, string code, bool retryable)
+    {
+        using var run = new FolderRun(null, (_, _) => (status, answer));
+        using var plain = new FolderRun(null, (_, _) => (status, answer));
+
+        var exit = await run.RunAsync("contact", "list", "--read", "wi_A");
+
+        Assert.Equal(await plain.RunAsync("contact", "list"), exit);
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(plain.Text, run.Text);
+        Assert.Single(run.Operations);
+        var error = JsonSerializer.Deserialize<ErrorResponse>(run.Text, JasonJson.Options)!.Error;
+        Assert.Equal((code, retryable), (error.Code, error.Retryable));
         Assert.Equal(string.Empty, run.Error.ToString());
     }
 

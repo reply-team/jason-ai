@@ -303,11 +303,11 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     }
 
     /// <summary>
-    /// The channel and the value a read names: the address its reply came from (<see cref="ReadReply.Address"/>), or the
-    /// writer's text as it stands where the rule refuses it and a contact holds exactly that, as for a value given by hand.
-    /// The read may be of any campaign, since the register is the installation's. A writer given by no address is refused,
-    /// on a channel without a rule too, where one given by hand is taken once a contact has the channel: what a read holds
-    /// there may as well be a name, and an entry for a name stops nobody and looks like one that does.
+    /// The channel and the value a read names: the address its reply came from (<see cref="ReadReply.Address"/>), or, by
+    /// email, the writer's text as it stands where the rule refuses it and a contact holds exactly that, as for a value given
+    /// by hand. The read may be of any campaign, since the register is the installation's. A writer given by no address is
+    /// refused, on every other channel whatever a contact holds, where a value given by hand may be taken: what a read holds
+    /// there may as well be a name, and an entry for a name does not stop whoever wrote and looks like one that does.
     /// </summary>
     private async Task<(string Channel, string Value)> OfTheReplyAsync(SuppressionAddRequest request, CancellationToken cancellationToken)
     {
@@ -325,7 +325,7 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
         var read = request.Read!.Trim();
         var reply = await ReadReply.OfAsync(db, read, campaignId: null, cancellationToken).ConfigureAwait(false);
         var value = reply.Address;
-        if (value is null && reply.ChannelHasRule)
+        if (value is null && reply.Channel == ChannelRules.Email)
         {
             value = await HeldAsItStandsAsync(reply.Channel!, reply.From, cancellationToken).ConfigureAwait(false);
         }

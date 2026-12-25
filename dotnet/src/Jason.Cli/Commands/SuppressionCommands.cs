@@ -50,7 +50,8 @@ public static class SuppressionCommands
                 .Set("reason", parseResult.GetValue(reason))
                 .SetActor(ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment()), env);
 
-            return OperationRunner.RunAsync(env, Operations.SuppressionAdd, body, new RunOptions(parseResult.GetValue(human), SuppressionRenderers.Suppression), cancellationToken);
+            var options = new RunOptions(parseResult.GetValue(human), SuppressionRenderers.Suppression) { ErrorReadAs = OlderRuntime.Reading(read.Name, parseResult.GetValue(read), "channel") };
+            return OperationRunner.RunAsync(env, Operations.SuppressionAdd, body, options, cancellationToken);
         });
 
         return command;
@@ -88,7 +89,8 @@ public static class SuppressionCommands
                 .SetActor(ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment()));
             ActorOption.Named(body, "suppression remove", "the CLI will not put this account's name on lifting a suppression by itself", $"name who does it, e.g. {ActorOption.Name} human:<Name>");
 
-            return OperationRunner.RunAsync(env, Operations.SuppressionRemove, body, new RunOptions(parseResult.GetValue(human), SuppressionRenderers.Removed), cancellationToken);
+            var options = new RunOptions(parseResult.GetValue(human), SuppressionRenderers.Removed) { ErrorReadAs = OlderRuntime.Reading(entry.Name, parseResult.GetValue(entry), "channel") };
+            return OperationRunner.RunAsync(env, Operations.SuppressionRemove, body, options, cancellationToken);
         });
 
         return command;

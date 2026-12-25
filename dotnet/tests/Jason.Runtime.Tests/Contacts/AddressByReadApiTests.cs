@@ -98,6 +98,9 @@ public class AddressByReadApiTests
             (Operations.ContactList, new { read, channel = "email" }, "read"),
             (Operations.ContactList, new { read, channel = "email", value = Address }, "read"),
             (Operations.ContactList, new { read, query = Writer }, "read"),
+            (Operations.ContactList, new { read, channel = string.Empty }, "read"),
+            (Operations.ContactList, new { read, value = string.Empty }, "read"),
+            (Operations.ContactList, new { read, query = string.Empty }, "read"),
             (Operations.SuppressionAdd, new { read, channel = "email" }, "read"),
             (Operations.SuppressionAdd, new { read, value = Address }, "read"),
             (Operations.SuppressionRemove, new { entry_id = entry, channel = "email", reason }, "entry_id"),
@@ -141,6 +144,26 @@ public class AddressByReadApiTests
             var detail = Assert.Single(JsonNode.Parse(output)!["error"]!["details"]!.AsArray())!;
             Assert.Equal((field, "invalid"), ((string?)detail["field"], (string?)detail["code"]));
         }
+    }
+
+    /// <summary>
+    /// Only a read left out leaves the list to everybody. One given as null, as a program passes on what holds no read, is
+    /// refused at its field as a blank one is, alone and beside what else a list takes.
+    /// </summary>
+    [Fact]
+    public async Task A_list_given_no_read_where_one_is_named_is_refused_and_not_answered_with_everybody()
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Noon));
+        await api.PostOkAsync<ContactDto>(Operations.ContactCreate, new { first_name = "Marta" }, Ct);
+
+        foreach (var body in (object[])[new { read = (string?)null }, new { read = string.Empty }, new { read = (string?)null, limit = 1 }, new { read = (string?)null, channel = "email" }])
+        {
+            var refused = await api.PostErrorAsync(Operations.ContactList, body, HttpStatusCode.BadRequest, Ct);
+            var detail = Assert.Single(refused.Details!);
+            Assert.Equal(("validation_failed", "read", "invalid"), (refused.Code, detail.Field, detail.Code));
+        }
+
+        Assert.Single((await api.PostOkAsync<Page<ContactDto>>(Operations.ContactList, new { limit = 1 }, Ct)).Items);
     }
 
     /// <summary>

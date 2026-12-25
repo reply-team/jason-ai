@@ -54,12 +54,9 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
     /// <summary>
     /// The address the reply came from: its writer as the channel's own rule keeps a value, which is the text a contact's
     /// channel and the do-not-contact register are compared by, whatever spelling the read holds. Null where the writer is
-    /// given by no address of the channel: by a display name or not at all, or on a channel without a rule.
+    /// given by no address the rule takes: by a display name, by another text or not at all, or on a channel without a rule.
     /// </summary>
-    public string? Address => ChannelHasRule ? ChannelRules.NormalizeValue(Channel!, From, out _) : null;
-
-    /// <summary>Whether Jason has a rule for the channel's addresses; without one, no text there is known to be an address.</summary>
-    public bool ChannelHasRule => Channel is { } channel && ChannelRules.IsKnown(channel);
+    public string? Address => Channel is { } channel && ChannelRules.IsKnown(channel) ? ChannelRules.NormalizeValue(channel, From, out _) : null;
 
     /// <summary>
     /// What a verdict calls a message by the moment it was sent: <c>at-</c> and the moment's text. A role that copies the

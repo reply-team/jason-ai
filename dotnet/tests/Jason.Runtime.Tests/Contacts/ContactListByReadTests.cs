@@ -63,8 +63,11 @@ public class ContactListByReadTests
     [InlineData("email", "marta" + StoredBefore.Mark + "@example.test", Address)]
     [InlineData("email", Address, "marta" + StoredBefore.Mark + "@example.test")]
     [InlineData("email", "o'brien@example.test", "O'Brien@example.test")]
+    [InlineData("email", "marta=ann@example.test", "marta=ann@example.test")]
     [InlineData("email", "r&&d@example.test", "r&&d@example.test")]
+    [InlineData("email", "{Marta}@example.test", "{marta}@example.test")]
     [InlineData("email", "a|b@example.test", "a|b@example.test")]
+    [InlineData("email", "marta~ann@example.test", "marta~ann@example.test")]
     [InlineData("email", "\"a;b\"@example.test", "\"a;b\"@example.test")]
     [InlineData("linkedin", "https://uk.linkedin.com/in/Marta-Example/?trk=feed", "https://www.linkedin.com/in/marta-example")]
     public async Task A_person_is_found_however_the_address_is_spelled(string channel, string from, string held)
@@ -166,7 +169,7 @@ public class ContactListByReadTests
             "query" => byRead with { Query = "marta" },
             "summary" => byRead with { Summary = CampaignSummaryFilter.Waiting },
             "query and summary" => byRead with { Query = "marta", Summary = CampaignSummaryFilter.Waiting },
-            _ => byRead with { Read = "  " },
+            _ => byRead with { Read = Optional<string?>.Of("  ") },
         };
 
         var refused = await Assert.ThrowsAsync<ValidationException>(() => ListAsync(database, request));
@@ -200,7 +203,7 @@ public class ContactListByReadTests
             database,
             (await SucceededAsync(db, campaign, Page(Message("inbound", SentAt), Message("unknown", "2026-09-14T11:35:00Z", from: "paul@example.test"), Message("outbound", "2026-09-14T11:45:00Z")))).PublicId,
             "read_names_no_reply");
-        foreach (var (channel, from) in ((string, string?)[])[("email", "Marta Example"), ("email", null), ("linkedin", "Marta Example"), ("other", "Marta Example"), ("other", Address)])
+        foreach (var (channel, from) in ((string, string?)[])[("email", "Marta Example"), ("email", "marta@localhost"), ("email", null), ("linkedin", "Marta Example"), ("other", "Marta Example"), ("other", Address)])
         {
             await RefusedAsync(database, (await SucceededAsync(db, campaign, PageFrom(channel, from))).PublicId, "read_names_no_address");
         }
@@ -225,12 +228,12 @@ public class ContactListByReadTests
 
     private static async Task RefusedAsync(TestDatabase database, string read, string code)
     {
-        var refused = await Assert.ThrowsAsync<InvalidRequestException>(() => ListAsync(database, new ContactListRequest(null, null, null, null, null, Read: read)));
+        var refused = await Assert.ThrowsAsync<InvalidRequestException>(() => ListAsync(database, new ContactListRequest(null, null, null, null, null, Read: Optional<string?>.Of(read))));
         Assert.Equal((code, 400), (refused.Code, refused.StatusCode));
         Assert.DoesNotContain("marta", refused.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static ContactListRequest ByRead(WorkItem read) => new(null, null, null, null, null, Read: $" {read.PublicId} ");
+    private static ContactListRequest ByRead(WorkItem read) => new(null, null, null, null, null, Read: Optional<string?>.Of($" {read.PublicId} "));
 
     private static readonly ContactListRequest ByHand = new("email", Address, null, null, null);
 

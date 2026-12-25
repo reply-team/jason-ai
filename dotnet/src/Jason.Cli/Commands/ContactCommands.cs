@@ -1,9 +1,7 @@
 using System.CommandLine;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Cli.Human;
 using Jason.Contracts.Api;
-using Jason.Contracts.Json;
 
 namespace Jason.Cli.Commands;
 
@@ -144,9 +142,9 @@ public static class ContactCommands
     /// <summary>
     /// A list by a read, asked of a runtime that does not know the member: it ignores it and answers with everybody, who
     /// would be read as the people who hold the address. So the running runtime is asked first, by a blank read: one that
-    /// knows the member refuses it at <c>read</c>, an older one answers. Where it does not refuse it so, the list is not
-    /// asked on a guess: the command is refused as <c>runtime_too_old</c>, exit 1, as one that names a route's channel is
-    /// (<see cref="RouteCommands.RefusedForAnOlderRuntimeAsync"/>), and the person is told to restart or update the runtime.
+    /// knows the member refuses it at <c>read</c>, and an older one answers with a list. Only that answer shows an older
+    /// runtime: the list is then not asked, and the command is refused as <c>runtime_too_old</c>, exit 1. Any other answer, a
+    /// failure of the server's own or of what stands between, says nothing of it and is printed as every verb prints it.
     /// A runtime that cannot be reached at all is reported as every verb reports it. A list by no read asks nothing first.
     /// Null is clear to send.
     /// </summary>
@@ -164,28 +162,15 @@ public static class ContactCommands
             return exit;
         }
 
-        if (!response.IsSuccess && RefusesTheRead(response.Body))
+        if (OlderRuntime.Refuses(response, "read"))
         {
             return null;
         }
 
-        CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(
-            CliErrors.RuntimeTooOld,
-            "The runtime that is running does not know --read, so it would ignore it and answer with everybody instead. Nothing was listed. Restart the runtime if it was updated without a restart, or update Jason.",
-            retryable: false));
+        CliErrors.Print(env.Out, human, ExitCodes.ApiError, response.IsSuccess
+            ? OlderRuntime.Refusal("--read", "it would ignore it and answer with everybody, so nothing was listed")
+            : OperationRunner.ErrorText(response));
         return ExitCodes.ApiError;
-    }
-
-    private static bool RefusesTheRead(string body)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<ErrorResponse>(body, JasonJson.Options)?.Error?.Details?.Any(detail => detail.Field == "read") == true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
     }
 
     private static Command Update(CliEnvironment env, Option<string?> actor)

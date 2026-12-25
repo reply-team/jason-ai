@@ -48,10 +48,11 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         var errors = new ValidationErrors();
         string? channel = null;
         string? value = null;
-        if (request.Read is not null)
+        if (request.Read.IsSet)
         {
-            // A blank one is refused, not left out: the list would be everybody, and read as the people who hold the address.
-            if (string.IsNullOrWhiteSpace(request.Read))
+            // A blank one is refused, and a null one, not left out: the list would be everybody, and read as the people who
+            // hold the address.
+            if (string.IsNullOrWhiteSpace(request.Read.Value))
             {
                 errors.Add("read", "invalid", "read is the wi_ id of the read Jason made of a conversation, or is left out.");
             }
@@ -65,7 +66,7 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
             channel = ChannelValidation.Name(request.Channel, "channel", errors);
         }
 
-        if (request.Read is null && !string.IsNullOrWhiteSpace(request.Value))
+        if (!request.Read.IsSet && !string.IsNullOrWhiteSpace(request.Value))
         {
             if (string.IsNullOrWhiteSpace(request.Channel))
             {
@@ -82,7 +83,7 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         {
             errors.Add("summary", "invalid", "summary lists people by where they stand; send it without channel and value.");
         }
-        else if (request.Summary is not null && request.Read is not null)
+        else if (request.Summary is not null && request.Read.IsSet)
         {
             errors.Add("summary", "invalid", "summary lists people by where they stand; send it without read.");
         }
@@ -97,10 +98,10 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         var limit = Paging.ResolveLimit(request.Limit);
         var after = Paging.DecodeCursor(request.Cursor);
 
-        if (request.Read is not null)
+        if (request.Read.Value is { } named)
         {
             // Any campaign's read: people belong to none, and campaign_id says whom to keep, not where the reply was read.
-            var read = request.Read.Trim();
+            var read = named.Trim();
             var reply = await ReadReply.OfAsync(db, read, campaignId: null, cancellationToken).ConfigureAwait(false);
             (channel, value) = (reply.Channel, reply.Address ?? throw DomainErrors.ReadNamesNoAddress(read));
         }
