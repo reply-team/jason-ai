@@ -543,12 +543,12 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 ### `reply`
 
 - `reply.record`: a role's verdict on one reply of a campaign, written as the journal line `reply_classified` and
-  answered with that line. The reply is named by `plugin_id`, `thread_id`, `message_id` and `message_at`, the person by
-  an optional `contact_id`; `message_id` is the provider's identifier for the reply, or `at-` and the moment it came, as
-  Jason's own roles write it; the verdict is a `category`, which the runtime holds only to being one line of up to 100
-  characters, a `confidence` from 0 to 1, a `reaction` of `act`, `draft`, `escalate` or `none`, and an optional
-  `goal_id`, which must name one of the campaign's goals ([the `goals` key](contracts/context/goals.md)) and whose kind
-  the line copies. An optional `nature` says what the reply is in the runtime's own closed words: `person` (a person's
+  answered with that line. The reply is named by `read`, the read Jason made of its conversation, or by `plugin_id`,
+  `thread_id`, `message_id` and `message_at`, each way as below, and the person by an optional `contact_id`. The
+  verdict is a `category`, which the runtime holds only to being one line of up to 100 characters, a `confidence` from
+  0 to 1, a `reaction` of `act`, `draft`, `escalate` or `none`, and an optional `goal_id`, which must name one of the
+  campaign's goals ([the `goals` key](contracts/context/goals.md)) and whose kind the line copies.
+  An optional `nature` says what the reply is in the runtime's own closed words: `person` (a person's
   answer), `automatic` (an automatic reply), `bounce` (a failed delivery) or `opt_out` (a person asking not to be
   written to). It is the one word of a verdict the runtime itself reads, never checked against the category or the
   reaction; the line carries it as `nature`, null where it is left out, and `opt_out` without a `contact_id` is a 400 at
@@ -568,6 +568,22 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   no verdict. Each refusal is a 400 and writes nothing. One decision may back repeated records on the same reply, which
   supersede each other as any verdicts do. The line then names the decision as `decision_id` and the person as
   `answered_by`, their actor; both are null where no decision is named.
+  **A reply is named by its read, or by hand.** `read` is the `wi_` id of the work item that read the conversation, a
+  [conversation.get](contracts/operations/conversation.get.md) of the same campaign that succeeded, whoever asked for
+  it. The runtime takes the reply from the result it holds: the latest message of the page whose `direction` is
+  `inbound`. The line's plugin is the one the read ran at, its thread the one the read asked for, its `message_id` is
+  `at-` and the message's `sent_at` exactly as the read holds it, and its `message_at` is that moment, so every run that
+  read the reply records the same one. Where there is no `read`, all four of the others are required, and `message_id` is
+  `at-` and the moment the reply came, as Jason's own roles write it, or the provider's identifier. A reply named by its
+  read, and one named by hand as `at-` and the same `sent_at`, are one reply, so a later verdict of either way replaces
+  an earlier one of the other. `read` beside `plugin_id`, `thread_id` or `message_id` is a 400 at `read` (`conflict`).
+  `message_at` beside `read` is needed only where the message carries no moment (a 400 at `message_at`, `required`): the
+  name is then `at-` and that moment as the runtime writes one, in UTC to the millisecond. Where the message carries one,
+  the same instant is accepted and another is a 400 at `message_at` (`conflict`). A read that names no reply is a 400
+  with a code of its own, writes nothing and repeats nothing of the letter: `read_not_a_conversation`, no such work item
+  of this campaign; `read_not_succeeded`, one still open or ended without a result; `read_not_whole`, a page whose
+  `has_more` is not false, so that the latest reply may be on a later one: read on, and name the read that reaches the
+  end; and `read_names_no_reply`, a page with no inbound message, or whose last message's `direction` is `unknown`.
   **An `opt_out` stops the person, in the same act.** The one save that records the verdict also puts every channel
   value the contact has on the do-not-contact register (`suppression` below), each entry written by the runtime's
   reserved actor `system:opt_out` with the reason `Asked not to be written to: opt-out verdict jrn_... in campaign
@@ -594,7 +610,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   run — one that carries `Jason-Attempt`, as `jason` sends from there — that names a `human` actor is recorded as that
   run's verdict: the line names the run's work item and attempt, the run is checked to be of work in the same campaign
   (a 400 at `actor` where it is not), and it lifts no lock.
-  `jason reply record` sends it, `--decision` names the question and `--nature` states the nature.
+  `jason reply record` sends it, `--read` names the reply by its read, `--decision` names the question and `--nature`
+  states the nature.
 - `reply.count`: how many replies roles have judged, by the category word each verdict names, for each campaign asked
   and in total. It counts verdicts, not replies as they arrive: a reply nobody has judged yet is not in it, and the
   category is the skills' word, which the runtime counts as written and never interprets. So its `replies` is not

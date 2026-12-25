@@ -7,10 +7,14 @@ namespace Jason.Cli.Commands;
 /// <summary>
 /// The <c>reply</c> verb group: a role's verdict on one reply it read, recorded as a line of the campaign's chronicle,
 /// and the verdicts counted by their category over a window.
-/// The verdict names the reply by the provider's identifiers and never carries a word of it.
+/// The verdict names the reply by the read Jason made of it, or by its plugin, thread, message and moment, and never
+/// carries a word of it.
 /// </summary>
 public static class ReplyCommands
 {
+    /// <summary>Said where the command line names the reply twice: a read gives the plugin, the thread and the message itself.</summary>
+    private const string NamedTwice = "--read names the reply alone: give it, or --plugin, --thread and --message, not both.";
+
     public static Command Build(CliEnvironment env, Option<string?> actor)
     {
         ArgumentNullException.ThrowIfNull(env);
@@ -28,13 +32,19 @@ public static class ReplyCommands
     {
         var command = new Command(
             "record",
-            "Record a verdict on one reply as the campaign's reply_classified line. The reply is named by its plugin, thread, message and moment; no word of it is sent.");
+            "Record a verdict on one reply as the campaign's reply_classified line. The reply is named by the read Jason made of it, or by its plugin, thread, message and moment; no word of it is sent.");
         var id = new Argument<string>("campaign-id") { Description = "The campaign the reply belongs to, as cmp_...." };
-        var plugin = new Option<string>("--plugin") { Description = "The plugin whose conversation the reply is in.", Required = true };
-        var thread = new Option<string>("--thread") { Description = "The provider's identifier of the thread.", Required = true };
-        var message = new Option<string>("--message") { Description = "The provider's identifier of the reply within the thread.", Required = true };
-        var messageAt = VerbOptions.Moment("--message-at", "When the reply arrived.");
-        messageAt.Required = true;
+        var read = new Option<string?>("--read")
+        {
+            Description = "The read Jason made of the conversation, a conversation.get work item of this campaign that succeeded, as wi_.... The runtime takes the plugin, the thread, the message and its moment from the latest inbound message of it, so --plugin, --thread and --message are left out.",
+        };
+        var plugin = new Option<string?>("--plugin") { Description = "The plugin whose conversation the reply is in. Required without --read." };
+        var thread = new Option<string?>("--thread") { Description = "The provider's identifier of the thread. Required without --read." };
+        var message = new Option<string?>("--message")
+        {
+            Description = "What names the reply within the thread: at- and the moment it came, as Jason's own roles write it, or the provider's identifier. Required without --read.",
+        };
+        var messageAt = VerbOptions.Moment("--message-at", "When the reply arrived. Required without --read; beside it, only where the read gives no moment for the reply.");
         var category = new Option<string>("--category")
         {
             Description = "What kind of reply this is, as a word of the skills' vocabulary — for example interested or not_now.",
@@ -59,6 +69,7 @@ public static class ReplyCommands
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();
         command.Arguments.Add(id);
+        command.Options.Add(read);
         command.Options.Add(plugin);
         command.Options.Add(thread);
         command.Options.Add(message);
@@ -73,10 +84,25 @@ public static class ReplyCommands
         command.Options.Add(reason);
         command.Options.Add(human);
 
+        // The four are required where no read names the reply. A command's validators run before the parser asks what is
+        // required, so a missing one is refused by the parser's own rule, in its words and beside whatever else is missing.
+        // The help marks what every call needs, so it marks none of the four, and their own words say when each is.
+        command.Validators.Add(result =>
+        {
+            var byRead = result.GetResult(read) is not null;
+            var help = result.GetResult("--help") is not null;
+            plugin.Required = thread.Required = message.Required = messageAt.Required = !byRead && !help;
+            if (byRead && (result.GetResult(plugin) ?? result.GetResult(thread) ?? result.GetResult(message)) is not null)
+            {
+                result.AddError(NamedTwice);
+            }
+        });
+
         command.SetAction((parseResult, cancellationToken) =>
         {
             var body = RequestBody.Empty()
                 .Set("campaign_id", parseResult.GetValue(id))
+                .Set("read", parseResult.GetValue(read))
                 .Set("plugin_id", parseResult.GetValue(plugin))
                 .Set("thread_id", parseResult.GetValue(thread))
                 .Set("message_id", parseResult.GetValue(message))

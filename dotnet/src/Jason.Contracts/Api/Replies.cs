@@ -1,16 +1,24 @@
 namespace Jason.Contracts.Api;
 
 /// <summary>
-/// A role's verdict on one reply in one campaign: which reply, by the provider's own identifiers and its moment; what
-/// kind of reply the role took it for, as a category word the skills own; how sure it is; what it decided to do; and
-/// which of the campaign's goals that steers towards, by the goal's id. It carries no word of the reply, which stays
-/// with the provider, and the runtime reads nothing into the category but that it is one. Where the category is a
-/// person's answer to a question about the reply, <c>DecisionId</c> names that question, by its <c>dec_</c> id. What the
-/// reply is, in the runtime's own words, is <c>Nature</c>: the one word of a verdict the runtime reads, null where the
-/// verdict does not say.
+/// A role's verdict on one reply in one campaign: which reply, by the read Jason made of its conversation, or by its
+/// plugin, thread, message and moment; what kind of reply the role took it for, as a category word the skills own; how
+/// sure it is; what it decided to do; and which of the campaign's goals that steers towards, by the goal's id. It carries
+/// no word of the reply, which stays with the provider, and the runtime reads nothing into the category but that it is
+/// one. Where the category is a person's answer to a question about the reply, <c>DecisionId</c> names that question, by
+/// its <c>dec_</c> id. What the reply is, in the runtime's own words, is <c>Nature</c>: the one word of a verdict the
+/// runtime reads, null where the verdict does not say.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <c>Read</c> is the <c>wi_</c> id of a <c>conversation.get</c> of the campaign that succeeded, and it names the reply
+/// alone: the runtime takes the plugin, the thread, the message and its moment from the latest inbound message of that
+/// read, so <c>PluginId</c>, <c>ThreadId</c> and <c>MessageId</c> are left out, and <c>MessageAt</c> is needed only where
+/// the read gives no moment for the message. Without it the four are required.
+/// </para>
+/// <para>
 /// Every field is nullable so that leaving one out is a refusal naming it rather than a default the caller never chose.
+/// </para>
 /// </remarks>
 public sealed record ReplyRecordRequest(
     string? CampaignId,
@@ -26,7 +34,8 @@ public sealed record ReplyRecordRequest(
     ActorRef? Actor = null,
     string? Reason = null,
     string? DecisionId = null,
-    ReplyNature? Nature = null);
+    ReplyNature? Nature = null,
+    string? Read = null);
 
 /// <summary>
 /// The campaigns as <see cref="CampaignActivityRequest"/> names them — named, archived ones included, or every campaign
