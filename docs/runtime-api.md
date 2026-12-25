@@ -594,12 +594,14 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   beside `plugin_id`, `thread_id` or `message_id` is a 400 at `read` (`conflict`). `message_at` beside `read` is needed
   only where the message carries no moment that can be read (a 400 at `message_at`, `required`): the name is then `at-`
   and that moment as the runtime writes one, in UTC to the millisecond. Where the message carries one, the same instant
-  is accepted and another is a 400 at `message_at` (`conflict`). A read that names no reply is a 400 with a code of its
-  own, writes nothing and repeats nothing of the letter: `read_not_a_conversation`, no such work item of this campaign;
-  `read_not_succeeded`, one still open or ended without a result; `read_not_whole`, a page whose `has_more` is not
-  false, so that the latest reply may be on a later one: read on, and name the read that reaches the end; and
-  `read_names_no_reply`, a page with no inbound message, or with a message after the last inbound one whose `direction`
-  is `unknown`: where the reply is on an earlier page, name a read that starts earlier and still ends the thread.
+  is accepted and another is a 400 at `message_at` (`conflict`). The name is held to the same length and form as a
+  `message_id` of a moment given by hand: at most 256 characters, `at-` and a moment written without spaces, or a 400 at
+  `read` (`too_long`, `invalid`). A read that names no reply is a 400 with a code of its own, writes nothing and repeats
+  nothing of the letter: `read_not_a_conversation`, no such work item of this campaign; `read_not_succeeded`, one still
+  open or ended without a result; `read_not_whole`, a page whose `has_more` is not false, so that the latest reply may
+  be on a later one: read on, and name the read that reaches the end; and `read_names_no_reply`, a page with no inbound
+  message, or with a message after the last inbound one whose `direction` is `unknown`: where the reply is on an earlier
+  page, name a read that starts earlier and still ends the thread.
   The same id names the address the reply came from to `contact.list` (above) and to `suppression.add` (below).
   **An `opt_out` stops the person, in the same act.** The one save that records the verdict also puts every channel
   value the contact has on the do-not-contact register (`suppression` below), each entry written by the runtime's
