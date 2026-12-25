@@ -18,13 +18,6 @@ internal static partial class ContactShapes
     /// <summary>A plus sign as JSON's default encoder writes it, which a local part may hold.</summary>
     private const string EscapedPlus = @"\u002B";
 
-    /// <summary>
-    /// What parts a number's groups besides its digits: spaces, the no-break ones and the ideographic one among them,
-    /// brackets, a dot, a slash, and every dash a keyboard, a word processor or a phone writes, the minus sign and the
-    /// full-width hyphen among them.
-    /// </summary>
-    private const string NumberSeparators = @" \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-";
-
     /// <summary>Where a LinkedIn address picked up the end of a sentence.</summary>
     private const string Trailing = ".,;:!?";
 
@@ -226,14 +219,19 @@ internal static partial class ContactShapes
 
     /// <summary>
     /// A run of digits with spaces and punctuation, in which a contact's number is looked for by its digits: a digit of any
-    /// script, full-width and Arabic-Indic among them, and its groups parted as <see cref="NumberSeparators"/> says, so
-    /// <c>030/1234567</c> and <c>030–1234567</c> are <c>030 1234567</c>. Letters, underscores and plus signs do not hide its
-    /// digits; another digit does.
+    /// script, full-width and Arabic-Indic among them, and its groups parted by spaces, the no-break ones and the
+    /// ideographic one among them, brackets, a dot, a slash, and every dash a keyboard, a word processor or a phone writes,
+    /// the minus sign and the full-width hyphen among them, so <c>030/1234567</c> and <c>030–1234567</c> are
+    /// <c>030 1234567</c>. Letters, underscores and plus signs do not hide its digits; another digit does.
     /// </summary>
-    [GeneratedRegex(@"(?<!\d)\+?\(?\d[\d+" + NumberSeparators + @"]{6,}\d(?!\d)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\d)\+?\(?\d[\d+ \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]{6,}\d(?!\d)", RegexOptions.CultureInvariant)]
     public static partial Regex PhoneRun();
 
-    /// <summary>A whole value that is a phone number's shape, in the digits and with the separators of <see cref="PhoneRun"/>.</summary>
-    [GeneratedRegex(@"\A\+?\(?\d[\d" + NumberSeparators + @"]*\d\z", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A whole value that is a phone number's shape, in the digits and with the separators of <see cref="PhoneRun"/>. The
+    /// separators are written in both patterns, since the runtime's anchor guard reads only a literal; the test of a
+    /// contact's number's spellings holds the two to one set.
+    /// </summary>
+    [GeneratedRegex(@"\A\+?\(?\d[\d \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]*\d\z", RegexOptions.CultureInvariant)]
     public static partial Regex WholePhone();
 }

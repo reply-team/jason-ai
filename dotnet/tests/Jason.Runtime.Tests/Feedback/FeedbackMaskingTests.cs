@@ -580,7 +580,8 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a contact's number passing under another spelling — written nationally, where the national number has
-    /// fewer than ten digits, with the trunk 0 or none, or grouped with no-break spaces — and other numbers taken for it.
+    /// fewer than ten digits, with the trunk 0 or none, or grouped with no-break spaces — and other numbers taken for it;
+    /// and a separator that a run of digits in the text takes and a stored number's shape does not, or the other way.
     /// </summary>
     [Fact]
     public void A_contact_s_number_is_found_by_its_digits_however_it_is_spelled()
@@ -641,6 +642,20 @@ public sealed class FeedbackMaskingTests
         foreach (var kept in new[] { "call 030/1234567 or 030 1234567 today", "call 0412 345 678 today" })
         {
             Assert.Equal(kept, Mask(masking, kept));
+        }
+
+        // A run of digits in the text and a stored number's shape are two patterns that part a number's groups by one set:
+        // each character one takes between two groups the other takes too, so a number stored with it and one written with
+        // it are the contact's. Only a plus sign is the run's alone, which in a text does not hide the digits after it.
+        var german = Masking(Channel("phone", "+49 30 1234567"));
+        var others = Enumerable.Range(0, char.MaxValue + 1).Select(code => (char)code).Where(character => !char.IsDigit(character)).ToList();
+        var inRuns = others.Where(character => ContactShapes.PhoneRun().Match($"030{character}1234567").Value == $"030{character}1234567").ToList();
+        var inStored = others.Where(character => ContactShapes.WholePhone().IsMatch($"030{character}1234567")).ToList();
+        Assert.Equal(inRuns.Where(character => character != '+'), inStored);
+        foreach (var separator in inStored)
+        {
+            Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(Masking(Channel("phone", $"+49 30{separator}1234567")), "call 030 1234567 today"));
+            Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(german, $"call 030{separator}1234567 today"));
         }
     }
 
