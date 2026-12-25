@@ -321,6 +321,37 @@ public class ReplyRecordByReadTests
         Assert.Equal(0, await VerdictsAsync(database));
     }
 
+    /// <summary>
+    /// The name a read makes is held to the length and the form of one given by hand: one at the length is taken, in either
+    /// case of its letters and with an offset; a longer one, and one written with a space, are refused at <c>read</c>. The
+    /// refusal repeats nothing of the moment, and nothing is written.
+    /// </summary>
+    [Theory]
+    [InlineData("2026-09-14t11:30:00.5z", 0, null)]
+    [InlineData("2026-09-14T13:30:00+02:00", 0, null)]
+    [InlineData("2026-09-14T11:30:00.", ReplyService.MaxIdentifierLength, null)]
+    [InlineData("2026-09-14T11:30:00.", ReplyService.MaxIdentifierLength + 1, "read/too_long")]
+    [InlineData("2026-09-14 11:30:00Z", 0, "read/invalid")]
+    public async Task The_name_a_read_makes_is_held_to_the_length_and_the_form_of_one_given_by_hand(string sentAt, int nameLength, string? refusedWith)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var seed = await SeedAsync(db);
+        var moment = nameLength == 0 ? sentAt : sentAt + new string('2', nameLength - "at-Z".Length - sentAt.Length) + "Z";
+        var read = await SucceededAsync(db, seed.Campaign, Page(Message("inbound", moment)), asStored: true);
+
+        if (refusedWith is null)
+        {
+            Assert.Equal("at-" + moment, (string?)(await RecordAsync(database, ByRead(seed, read))).New!["message_id"]);
+            return;
+        }
+
+        var refused = await Assert.ThrowsAsync<ValidationException>(() => RecordAsync(database, ByRead(seed, read)));
+        Assert.Equal([refusedWith], Codes(refused));
+        Assert.DoesNotContain("11:30", refused.Details![0].Message, StringComparison.Ordinal);
+        Assert.Equal(0, await VerdictsAsync(database));
+    }
+
     /// <summary>A read names the reply alone: beside anything else that names it, the verdict is refused at <c>read</c> and nothing is written.</summary>
     [Theory]
     [InlineData("plugin_id")]

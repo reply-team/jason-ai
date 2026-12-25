@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
 using Jason.Contracts.Json;
@@ -46,6 +47,9 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
 
     private const string Outbound = "outbound";
 
+    /// <summary>What a moment is written with beside its digits.</summary>
+    private const string MomentMarks = "-:.+TtZz";
+
     /// <summary>
     /// What a verdict calls a message by the moment it was sent: <c>at-</c> and the moment's text. A role that copies the
     /// text a read holds writes the same, so both are one reply.
@@ -60,6 +64,10 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
     /// <exception cref="InvalidRequestException">
     /// <c>read_not_a_conversation</c>, <c>read_not_succeeded</c>, <c>read_not_whole</c> or <c>read_names_no_reply</c>. None
     /// repeats what the page holds.
+    /// </exception>
+    /// <exception cref="ValidationException">
+    /// At <c>read</c>, where the name made of the message's moment is longer than <see cref="ReplyService.MaxIdentifierLength"/>
+    /// or the moment is written with a character outside a moment's own.
     /// </exception>
     public static async Task<ReadReply> OfAsync(JasonDbContext db, string read, int? campaignId, CancellationToken ct)
     {
@@ -95,7 +103,30 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
         var reply = messages[last];
         var sentAt = Text(reply, "sent_at");
         DateTimeOffset? moment = IsoMoment.TryRead(sentAt, out var at) ? at : null;
+        if (moment is not null)
+        {
+            HoldName(sentAt!);
+        }
+
         return new ReadReply(plugin, thread, Text(page["thread"] as JsonObject, "channel"), moment is null ? null : sentAt, moment, Text(reply, "from"));
+    }
+
+    /// <summary>
+    /// Holds the name made of a moment to the length a verdict's <c>message_id</c> is held to, and to the characters the
+    /// contract writes a moment in, in either case of its letters. Every answer a plugin gives passes; the reader of a
+    /// moment also takes a space between the date and the time, which the contract does not.
+    /// </summary>
+    private static void HoldName(string sentAt)
+    {
+        if (NameAt(sentAt).Length > ReplyService.MaxIdentifierLength)
+        {
+            throw new ValidationException([new ErrorDetail("read", "too_long", string.Create(CultureInfo.InvariantCulture, $"The read gives the reply a moment too long to name it by: at- and the moment are at most {ReplyService.MaxIdentifierLength} characters, as message_id is. Make another read of the conversation, and name that one."))]);
+        }
+
+        if (!sentAt.All(character => char.IsAsciiDigit(character) || MomentMarks.Contains(character, StringComparison.Ordinal)))
+        {
+            throw new ValidationException([new ErrorDetail("read", "invalid", "The read gives the reply a moment written in another form than a name takes: a date, a T and a time with its offset, without spaces. Make another read of the conversation, and name that one.")]);
+        }
     }
 
     /// <summary>The read by its id, of the campaign where one is given, with the attempt that succeeded: one row, or none.</summary>
