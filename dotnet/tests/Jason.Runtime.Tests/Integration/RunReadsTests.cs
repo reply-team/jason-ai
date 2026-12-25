@@ -88,6 +88,34 @@ public class RunReadsTests
         Assert.Equal(RunAnswersWorld.ThreadInARun.ToJsonString(), read["result"]!.ToJsonString());
     }
 
+    /// <summary>
+    /// A person's answer about a reply, on a verdict kept under a plain name, by the commands each of them types: a run
+    /// records its verdict and asks, the person chooses, and the next run records the answer on the reply as the journal
+    /// names it there. The runtime holds the answer to the reply its asker's verdict is kept under, so it is taken only where
+    /// the name the next run was shown is that one.
+    /// </summary>
+    [Fact]
+    public async Task A_person_s_answer_is_recorded_in_a_run_s_environment_on_a_verdict_kept_under_a_plain_name()
+    {
+        await using var world = await RunAnswersWorld.StartAsync();
+        await RecordAsync(world.Attempt, "mailbox", "501", "msg-77310", "2026-10-15T07:41:09Z", "--category", "not_now", "--confidence", "0.4", "--reaction", "escalate");
+        var question = await AnsweredAsync(["decision", "raise", world.Running, "--attempt", world.Attempt, "--question", "Which kind of reply is this?", "--option", "interested", "--option", "not_now"], world.Attempt);
+        await AnsweredAsync(["decision", "answer", (string)question["id"]!, "--answer", "They asked for times.", "--option", "interested", "--actor", "human:ada"], attempt: null);
+
+        var said = (await AnsweredAsync(["journal", "list", "--campaign", world.Campaign, "--kind", "reply_classified", "--limit", "1"], world.WaitsAttempt))["items"]![0]!["new"]!;
+        var answer = await RecordAsync(
+            world.WaitsAttempt, (string)said["plugin"]!, (string)said["thread"]!, (string)said["message_id"]!, (string)said["message_at"]!,
+            "--category", "interested", "--confidence", "1", "--reaction", "draft", "--decision", (string)question["id"]!);
+
+        Assert.Equal("msg-77310", (string?)answer["new"]!["message_id"]);
+        Assert.Equal(((string?)question["id"], "ada"), ((string?)answer["new"]!["decision_id"], (string?)answer["new"]!["answered_by"]!["id"]));
+
+        Task<JsonNode> RecordAsync(string attempt, string plugin, string thread, string message, string at, params string[] verdict) =>
+            AnsweredAsync(["reply", "record", world.Campaign, "--plugin", plugin, "--thread", thread, "--message", message, "--message-at", at, .. verdict], attempt);
+
+        async Task<JsonNode> AnsweredAsync(string[] command, string? attempt) => JsonNode.Parse(await TypedAsync(world, command, attempt))!;
+    }
+
     private static async Task<string> TypedAsync(RunAnswersWorld world, string[] command, string? attempt)
     {
         var (output, error) = (new StringWriter(), new StringWriter());

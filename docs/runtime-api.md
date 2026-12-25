@@ -137,9 +137,9 @@ them, and on the journal's stream too:
   `rejected_result`.
 - **An entry of the do-not-contact register**: its `value` is as it is where it is plain as an address is, a LinkedIn
   profile's with its `:` and `/` besides, and the word `not_shown` otherwise. Its `id` names the entry either way.
-- **A line of the journal**: `suppression_added` and `suppression_removed` show the value as the register does, and
-  `reply_classified` names its reply by a moment, as its own `message_id` where that is `at-` and one, and as `at-` and
-  the line's `message_at` otherwise.
+- **A line of the journal**: `suppression_added` and `suppression_removed` show the value as the register does.
+  `reply_classified` keeps the `message_id` its verdict was recorded with where that is `at-` and a moment, or plain as
+  an address is, and says `at-` and the line's `message_at` otherwise.
 
 What is stored stays whole, and any other request is answered with it as it is. A launched run's envelope carries a
 conversation read in the same form ([docs/work-execution.md](work-execution.md#the-launch-envelope)).
@@ -744,8 +744,9 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 
 - `journal.append`
 - `journal.list`: the lines of the journal, newest first ([below](#what-a-program-can-read)). From inside a run a line
-  about the do-not-contact register shows its value where it is written plainly, and a verdict's names its reply by its
-  moment ([above](#how-a-program-authorises)); the stored line is whole.
+  about the do-not-contact register shows its value where it is written plainly, and a verdict's names its reply as it
+  was recorded where that name is plain and by its moment otherwise ([above](#how-a-program-authorises)); the stored
+  line is whole.
 - `journal.kinds`: every kind the runtime reserves for its own lines, in kind order, each as its document says it.
 
 Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: the lines as they are written

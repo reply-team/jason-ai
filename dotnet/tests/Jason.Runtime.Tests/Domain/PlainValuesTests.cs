@@ -295,15 +295,24 @@ public class PlainValuesTests
         AssertDocumented(answered);
     }
 
+    /// <summary>
+    /// A verdict is kept under the name it was recorded with, a moment's or the provider's own, and is found by it: the line
+    /// says that name where it is a moment's or plain as an address is, and the moment the reply came otherwise.
+    /// </summary>
     [Theory]
     [InlineData("at-2026-10-03T08:14:00.000Z", "at-2026-10-03T08:14:00.000Z")]
     [InlineData("at-2026-10-03T08:14:00Z", "at-2026-10-03T08:14:00Z")]
+    [InlineData("msg-77310", "msg-77310")]
+    [InlineData("77310", "77310")]
+    [InlineData("CAG7y.77_1+2@mail.example.com", "CAG7y.77_1+2@mail.example.com")]
+    [InlineData("at-noon", "at-noon")]
     [InlineData("<CAG7y@mail.example.com>", "at-2026-10-03T08:14:00.123Z")]
-    [InlineData("msg-77310", "at-2026-10-03T08:14:00.123Z")]
-    [InlineData("at-noon", "at-2026-10-03T08:14:00.123Z")]
+    [InlineData("urn:message:77310", "at-2026-10-03T08:14:00.123Z")]
+    [InlineData("msg 77310", "at-2026-10-03T08:14:00.123Z")]
+    [InlineData("msg-\u0667\u0667", "at-2026-10-03T08:14:00.123Z")]
     [InlineData("at-2026-10-03T08:14:00Z&", "at-2026-10-03T08:14:00.123Z")]
     [InlineData("AT-2026-10-03T08:14:00Z", "at-2026-10-03T08:14:00.123Z")]
-    public void A_verdict_s_line_names_its_reply_by_a_moment(string messageId, string shown)
+    public void A_verdict_s_line_keeps_the_name_it_was_recorded_with_where_that_is_a_moment_or_plain(string messageId, string shown)
     {
         var (key, _, said) = Tests.Journal.DocumentedLines.Body(JournalKinds.ReplyClassified);
         said!["message_id"] = messageId;

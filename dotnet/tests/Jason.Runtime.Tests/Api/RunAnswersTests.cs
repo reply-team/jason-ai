@@ -203,7 +203,8 @@ public class RunAnswersTests
 
     /// <summary>
     /// The journal inside a run: a line about the register shows its value as the register does, a verdict's names its
-    /// reply by a moment, and every other line and member is as the line holds it.
+    /// reply by the moment it came where its own name for it is not plain, and every other line and member is as the line
+    /// holds it.
     /// </summary>
     [Fact]
     [Critical(Family.R2, "the journal's lines as a run is answered them")]
@@ -241,7 +242,7 @@ public class RunAnswersTests
             changed);
     }
 
-    /// <summary>A verdict a run records is answered as the line it wrote, which holds the name it was given; the answer names a moment.</summary>
+    /// <summary>A verdict a run records is answered as the line it wrote, which holds the name it was given; where that is not plain, the answer names a moment.</summary>
     [Fact]
     public async Task A_verdict_recorded_inside_a_run_is_answered_by_a_moment_and_kept_as_it_was_given()
     {
@@ -295,6 +296,46 @@ public class RunAnswersTests
     {
         await using var world = await RunAnswersWorld.StartAsync();
         var listed = (await AnswerAsync(world, Operations.JournalList, new { limit = 100 }, insideARun))["items"]!.AsArray().Reverse().ToList();
+
+        var frames = await FramesAsync(world, (string)listed[0]!["id"]!, listed.Count - 1, insideARun);
+
+        Assert.Equal(listed.Skip(1).Select(line => line!.ToJsonString()), frames.Select(frame => JsonNode.Parse(frame)!.ToJsonString()));
+        Assert.Equal(insideARun ? 0 : 4, frames.Count(frame => frame.Contains(RunAnswersWorld.Mark, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>
+    /// The name a verdict was recorded with, of each kind there is, on the list and on the stream: inside a run a moment's
+    /// and a plain one are the line's own, and any other is the moment the reply came; outside one each is the line's own.
+    /// </summary>
+    [Fact]
+    public async Task A_verdict_s_name_for_its_reply_is_the_line_s_own_inside_a_run_where_it_is_a_moment_or_plain()
+    {
+        await using var world = await RunAnswersWorld.StartAsync();
+        string[] recorded = ["at-2026-10-15T07:41:09Z", "msg-77310", "<zephyrine-9@mail.example.com>"];
+        string[] shown = ["at-2026-10-15T07:41:09Z", "msg-77310", "at-2026-10-15T07:41:09.000Z"];
+        var newest = (string)(await AnswerAsync(world, Operations.JournalList, new { limit = 1 }, insideARun: true))["items"]![0]!["id"]!;
+        foreach (var name in recorded)
+        {
+            await AnswerAsync(world, Operations.ReplyRecord, world.Verdict(name), insideARun: false);
+        }
+
+        Assert.Equal(shown, await ListedAsync(insideARun: true));
+        Assert.Equal(shown, await StreamedAsync(insideARun: true));
+        Assert.Equal(recorded, await ListedAsync(insideARun: false));
+        Assert.Equal(recorded, await StreamedAsync(insideARun: false));
+
+        async Task<IEnumerable<string?>> ListedAsync(bool insideARun) =>
+            (await AnswerAsync(world, Operations.JournalList, new { kind = JournalKinds.ReplyClassified, limit = recorded.Length }, insideARun))["items"]!.AsArray().Reverse().Select(Name);
+
+        async Task<IEnumerable<string?>> StreamedAsync(bool insideARun) =>
+            (await FramesAsync(world, newest, recorded.Length, insideARun)).Select(frame => Name(JsonNode.Parse(frame)));
+
+        static string? Name(JsonNode? line) => (string?)line!["new"]!["message_id"];
+    }
+
+    /// <summary>The first <paramref name="count"/> frames the journal's stream sends after a line, to a run or to anybody else.</summary>
+    private static async Task<List<string>> FramesAsync(RunAnswersWorld world, string after, int count, bool insideARun)
+    {
         using var socket = new ClientWebSocket();
         socket.Options.AddSubProtocol(Streams.JournalSubProtocol);
         socket.Options.SetRequestHeader("Authorization", $"Bearer {world.Api.Runtime.Token}");
@@ -303,18 +344,16 @@ public class RunAnswersTests
             socket.Options.SetRequestHeader(name, value);
         }
 
-        var address = string.Create(CultureInfo.InvariantCulture, $"ws://127.0.0.1:{world.Api.Runtime.BaseUrl.Port}{Streams.JournalRoute}?{Streams.AfterParameter}={(string)listed[0]!["id"]!}");
+        var address = string.Create(CultureInfo.InvariantCulture, $"ws://127.0.0.1:{world.Api.Runtime.BaseUrl.Port}{Streams.JournalRoute}?{Streams.AfterParameter}={after}");
         await socket.ConnectAsync(new Uri(address), Ct);
 
-        var marked = 0;
-        foreach (var line in listed.Skip(1))
+        var frames = new List<string>();
+        while (frames.Count < count)
         {
-            var frame = await FrameAsync(socket);
-            Assert.Equal(line!.ToJsonString(), JsonNode.Parse(frame)!.ToJsonString());
-            marked += frame.Contains(RunAnswersWorld.Mark, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            frames.Add(await FrameAsync(socket));
         }
 
-        Assert.Equal(insideARun ? 0 : 4, marked);
+        return frames;
     }
 
     private static async Task<string> FrameAsync(ClientWebSocket socket)

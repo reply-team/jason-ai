@@ -70,7 +70,8 @@ public sealed partial class InsideARunDocTests
         Assert.Contains("`from` is as it is where it is ASCII letters, digits and `. _ - + @` alone, and null otherwise; `to`, `cc` and `bcc` keep the entries that are.", section, StringComparison.Ordinal);
         Assert.Contains("is as it is where it is letters of any script, spaces, hyphens and dots alone, and null otherwise.", section, StringComparison.Ordinal);
         Assert.Contains($"and the word `{PlainValues.NotShown}` otherwise. Its `id` names the entry either way.", section, StringComparison.Ordinal);
-        Assert.Contains($"`{JournalKinds.SuppressionAdded}` and `{JournalKinds.SuppressionRemoved}` show the value as the register does, and `{JournalKinds.ReplyClassified}` names its reply by a moment", section, StringComparison.Ordinal);
+        Assert.Contains($"`{JournalKinds.SuppressionAdded}` and `{JournalKinds.SuppressionRemoved}` show the value as the register does.", section, StringComparison.Ordinal);
+        Assert.Contains($"`{JournalKinds.ReplyClassified}` keeps the `message_id` its verdict was recorded with where that is `{PlainValues.MomentPrefix}` and a moment, or plain as an address is, and says `{PlainValues.MomentPrefix}` and the line's `message_at` otherwise.", section, StringComparison.Ordinal);
         Assert.Contains("What is stored stays whole, and any other request is answered with it as it is.", section, StringComparison.Ordinal);
 
         const string Signs = "._-+@";

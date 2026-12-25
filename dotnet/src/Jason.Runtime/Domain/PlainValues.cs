@@ -119,8 +119,9 @@ public static class PlainValues
 
     /// <summary>
     /// A line of the journal: one that puts a value on the register or takes it off shows the value as the register does,
-    /// and a verdict's names its reply by a moment, its own name where that is one and the reply's moment otherwise. Any
-    /// other line is itself.
+    /// and a verdict's keeps the name it was recorded with, by which the verdict is found, where that is a moment's
+    /// (<see cref="IsMessageAt"/>) or plain as an address is, and names its reply by the moment it came otherwise. Any other
+    /// line is itself.
     /// </summary>
     public static JournalEntryDto Of(JournalEntryDto line)
     {
@@ -133,7 +134,7 @@ public static class PlainValues
             },
             JournalKinds.ReplyClassified => line with
             {
-                New = Copy(line.New, said => Put(said, "message_id", Text(said["message_id"]) is { } name && IsMessageAt(name) ? name : MessageAt(Text(said["message_at"])) ?? NotShown)),
+                New = Copy(line.New, said => Put(said, "message_id", Text(said["message_id"]) is { } name && (IsMessageAt(name) || Address(name) is not null) ? name : MessageAt(Text(said["message_at"])) ?? NotShown)),
             },
             _ => line,
         };
