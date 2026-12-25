@@ -90,6 +90,24 @@ public class SuppressionByReadTests
         Assert.True(await Service(fresh).IsSuppressedAsync(fresh, channel, key, Ct));
     }
 
+    /// <summary>The address is the reply's writer's: not that of whoever wrote before them in the thread, nor ours, who answered after.</summary>
+    [Fact]
+    public async Task The_address_is_that_of_the_last_who_wrote_to_us()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var page = Page(
+            Message("inbound", "2026-09-14T09:00:00Z", from: "paul@example.test"),
+            Message("outbound", "2026-09-14T10:00:00Z", from: "ada@example.test"),
+            Message("inbound", SentAt),
+            Message("outbound", "2026-09-14T11:45:00Z", from: "ada@example.test"));
+
+        await AddAsync(database, ByRead(await SucceededAsync(db, await CampaignAsync(db), page)));
+
+        await using var fresh = database.Open();
+        Assert.Equal(Address, (await fresh.Suppressions.AsNoTracking().SingleAsync(Ct)).Value);
+    }
+
     /// <summary>
     /// An address already on the register is answered by the entry there, with its own reason, and gets no second one and no
     /// line: put there by the same read before, by another read of the reply, by hand, or by the runtime for an opt-out.
@@ -187,6 +205,10 @@ public class SuppressionByReadTests
         await RefusedAsync(database, open.PublicId, "read_not_succeeded");
         await RefusedAsync(database, (await SucceededAsync(db, campaign, more)).PublicId, "read_not_whole");
         await RefusedAsync(database, (await SucceededAsync(db, campaign, Page(Message("outbound", SentAt)))).PublicId, "read_names_no_reply");
+        await RefusedAsync(
+            database,
+            (await SucceededAsync(db, campaign, Page(Message("inbound", SentAt), Message("unknown", "2026-09-14T11:35:00Z", from: "paul@example.test"), Message("outbound", "2026-09-14T11:45:00Z")))).PublicId,
+            "read_names_no_reply");
         foreach (var (channel, from) in ((string, string?)[])
             [("email", "Marta Example"), ("email", StoredBefore.Mark + "@example.test"), ("email", null), ("linkedin", "Marta Example"), ("other", "Marta Example"), ("other", Address)])
         {

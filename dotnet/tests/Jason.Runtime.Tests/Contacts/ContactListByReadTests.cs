@@ -196,6 +196,10 @@ public class ContactListByReadTests
         await RefusedAsync(database, open.PublicId, "read_not_succeeded");
         await RefusedAsync(database, (await SucceededAsync(db, campaign, more)).PublicId, "read_not_whole");
         await RefusedAsync(database, (await SucceededAsync(db, campaign, Page(Message("outbound", SentAt)))).PublicId, "read_names_no_reply");
+        await RefusedAsync(
+            database,
+            (await SucceededAsync(db, campaign, Page(Message("inbound", SentAt), Message("unknown", "2026-09-14T11:35:00Z", from: "paul@example.test"), Message("outbound", "2026-09-14T11:45:00Z")))).PublicId,
+            "read_names_no_reply");
         foreach (var (channel, from) in ((string, string?)[])[("email", "Marta Example"), ("email", null), ("linkedin", "Marta Example"), ("other", "Marta Example"), ("other", Address)])
         {
             await RefusedAsync(database, (await SucceededAsync(db, campaign, PageFrom(channel, from))).PublicId, "read_names_no_address");
