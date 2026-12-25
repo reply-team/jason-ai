@@ -219,6 +219,24 @@ public class SuppressionByReadTests
         Assert.Equal((0, 0), (await fresh.Suppressions.CountAsync(Ct), await fresh.Journal.CountAsync(Ct)));
     }
 
+    /// <summary>A read whose reply has a moment that makes no name is refused at <c>read</c>, as it is for a verdict, and nothing is written.</summary>
+    [Theory]
+    [InlineData("2026-09-14 11:30:00Z", 0, "read/invalid")]
+    [InlineData("2026-09-14T11:30:00.", 300, "read/too_long")]
+    public async Task A_read_whose_reply_has_a_moment_that_makes_no_name_is_refused_at_the_read(string sentAt, int digits, string problem)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var page = Page(Message("inbound", digits == 0 ? sentAt : sentAt + new string('2', digits) + "Z"));
+        var read = await SucceededAsync(db, await CampaignAsync(db), page, asStored: true);
+
+        var refused = await Assert.ThrowsAsync<ValidationException>(() => AddAsync(database, ByRead(read)));
+
+        Assert.Equal([problem], Problems(refused));
+        await using var fresh = database.Open();
+        Assert.Equal((0, 0), (await fresh.Suppressions.CountAsync(Ct), await fresh.Journal.CountAsync(Ct)));
+    }
+
     [Theory]
     [InlineData("channel", "read/conflict")]
     [InlineData("value", "read/conflict")]

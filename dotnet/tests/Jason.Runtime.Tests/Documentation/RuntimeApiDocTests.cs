@@ -95,6 +95,7 @@ public partial class RuntimeApiDocTests
         var register = Flat(Section(Page(), "### `suppression`"));
 
         Assert.Contains($"One whose reply came from no address of its channel is a 400 `{DomainErrors.ReadNamesNoAddress("wi_1").Code}`", contacts, StringComparison.Ordinal);
+        Assert.Contains("one whose reply has a moment that makes no name, at `read` (`too_long`, `invalid`)", contacts, StringComparison.Ordinal);
         Assert.Contains("`read` beside `channel`, `value` or `query` is a 400 at `read` (`conflict`)", contacts, StringComparison.Ordinal);
         Assert.Contains("as `contact.list` (above) takes it and refused with the same codes", register, StringComparison.Ordinal);
         Assert.Contains("`read` beside `channel` or `value` is a 400 at `read` (`conflict`)", register, StringComparison.Ordinal);
