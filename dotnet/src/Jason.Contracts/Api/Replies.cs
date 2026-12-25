@@ -12,9 +12,9 @@ namespace Jason.Contracts.Api;
 /// <remarks>
 /// <para>
 /// <c>Read</c> is the <c>wi_</c> id of a <c>conversation.get</c> of the campaign that succeeded, and it names the reply
-/// alone: the runtime takes the plugin, the thread, the message and its moment from the latest inbound message of that
-/// read, so <c>PluginId</c>, <c>ThreadId</c> and <c>MessageId</c> are left out, and <c>MessageAt</c> is needed only where
-/// the read gives no moment for the message. Without it the four are required.
+/// alone: the runtime takes the plugin and the thread from that read, and the message and its moment from the last inbound
+/// message of its page, so <c>PluginId</c>, <c>ThreadId</c> and <c>MessageId</c> are left out, and <c>MessageAt</c> is
+/// needed only where that message carries no moment that can be read. Without it the four are required.
 /// </para>
 /// <para>
 /// Every field is nullable so that leaving one out is a refusal naming it rather than a default the caller never chose.

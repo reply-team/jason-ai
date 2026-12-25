@@ -132,6 +132,22 @@ public class ReplyCommandsTests
         Assert.Equal(0, cli.Requests);
     }
 
+    /// <summary>
+    /// A read given empty is still a read given: it is sent, for the runtime to refuse at <c>read</c>, and never taken for a
+    /// command that names the reply by hand.
+    /// </summary>
+    [Fact]
+    public async Task An_empty_read_is_sent_as_it_is_given()
+    {
+        using var cli = new CliRun();
+
+        Assert.Equal(ExitCodes.Success, await cli.RunAsync([.. ByRead[..4], string.Empty, .. ByRead[5..]]));
+
+        cli.AssertPosted(
+            Operations.ReplyRecord,
+            "{\"campaign_id\":\"cmp_A\",\"read\":\"\",\"category\":\"interested\",\"confidence\":0.9,\"reaction\":\"draft\"}");
+    }
+
     /// <summary>Beside a read what it does not say is still required: the category, the confidence and the reaction.</summary>
     [Theory]
     [InlineData("--category")]
@@ -164,6 +180,7 @@ public class ReplyCommandsTests
 
         var help = System.Text.RegularExpressions.Regex.Replace(cli.Text, @"\s+", " ");
         Assert.Contains("--read <read> The read Jason made of the conversation, a conversation.get work item of this campaign that succeeded, as wi_....", help, StringComparison.Ordinal);
+        Assert.Contains("The runtime takes the plugin and the thread from that read, and the message and its moment from the last inbound message of its page, so --plugin, --thread and --message are left out.", help, StringComparison.Ordinal);
         Assert.Contains("--message <message> What names the reply within the thread: at- and the moment it came, as Jason's own roles write it, or the provider's identifier. Required without --read.", help, StringComparison.Ordinal);
         Assert.Equal(["--category", "--confidence", "--reaction"], System.Text.RegularExpressions.Regex.Matches(help, @"(--[a-z-]+) <[^>]+> \(REQUIRED\)").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal));
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(help, "Required without --read").Count);
