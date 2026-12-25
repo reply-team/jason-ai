@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jason.Runtime.Replies;
 
 /// <summary>
-/// The reply a finished read of a conversation shows: the latest message the other side wrote on the page a
+/// The reply a finished read of a conversation shows: the last message the other side wrote on the page a
 /// <c>conversation.get</c> work item succeeded with. The one rule that goes from a read's <c>wi_</c> id to the reply, so
 /// whatever takes a read in place of the reply's own name sees the same reply in it.
 /// </summary>
@@ -24,10 +24,11 @@ namespace Jason.Runtime.Replies;
 /// </para>
 /// <para>
 /// The page has to end its thread, and says so itself (<c>has_more</c> false): the contract orders messages oldest first,
-/// so a page that more follow may stop short of the latest reply. Where the last message's direction is one the provider
-/// does not say, that message may be a later reply than the last inbound one, so no reply is named. A page further on in
-/// the thread is held to the same: it holds the thread's end, so an inbound message on it is the thread's latest, and one
-/// that holds none shows no reply, though an earlier page may.
+/// so a page that more follow may stop short of the latest reply. Every message after the last inbound one has to be
+/// outbound: where the provider does not say whose one of them is, that message may be a later reply, so no reply is named.
+/// A page further on in the thread is held to the same: it holds the thread's end, so the last inbound message on it is the
+/// thread's last, and one that holds none shows no reply, though an earlier page may. The order is the provider's own, and
+/// the messages' moments are not compared.
 /// </para>
 /// </remarks>
 /// <param name="Plugin">The plugin the attempt that succeeded ran at.</param>
@@ -85,13 +86,13 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
         }
 
         var messages = (page["messages"] as JsonArray ?? []).Select(message => message as JsonObject).ToList();
-        var last = Text(messages.LastOrDefault(), "direction");
-        var reply = messages.LastOrDefault(message => Text(message, "direction") == Inbound);
-        if (reply is null || last is not (Inbound or Outbound))
+        var last = messages.FindLastIndex(message => Text(message, "direction") == Inbound);
+        if (last < 0 || messages.Skip(last + 1).Any(message => Text(message, "direction") != Outbound))
         {
             throw DomainErrors.ReadNamesNoReply(item.PublicId);
         }
 
+        var reply = messages[last];
         var sentAt = Text(reply, "sent_at");
         DateTimeOffset? moment = IsoMoment.TryRead(sentAt, out var at) ? at : null;
         return new ReadReply(plugin, thread, Text(page["thread"] as JsonObject, "channel"), moment is null ? null : sentAt, moment, Text(reply, "from"));

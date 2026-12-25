@@ -570,20 +570,23 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   `answered_by`, their actor; both are null where no decision is named.
   **A reply is named by its read, or by hand.** `read` is the `wi_` id of the work item that read the conversation, a
   [conversation.get](contracts/operations/conversation.get.md) of the same campaign that succeeded, whoever asked for
-  it. The runtime takes the reply from the result it holds: the latest message of the page whose `direction` is
-  `inbound`. The line's plugin is the one the read ran at, its thread the one the read asked for, its `message_id` is
-  `at-` and the message's `sent_at` exactly as the read holds it, and its `message_at` is that moment, so every run that
-  read the reply records the same one. Where there is no `read`, all four of the others are required, and `message_id` is
-  `at-` and the moment the reply came, as Jason's own roles write it, or the provider's identifier. A reply named by its
-  read, and one named by hand as `at-` and the same `sent_at`, are one reply, so a later verdict of either way replaces
-  an earlier one of the other. `read` beside `plugin_id`, `thread_id` or `message_id` is a 400 at `read` (`conflict`).
-  `message_at` beside `read` is needed only where the message carries no moment (a 400 at `message_at`, `required`): the
-  name is then `at-` and that moment as the runtime writes one, in UTC to the millisecond. Where the message carries one,
-  the same instant is accepted and another is a 400 at `message_at` (`conflict`). A read that names no reply is a 400
-  with a code of its own, writes nothing and repeats nothing of the letter: `read_not_a_conversation`, no such work item
-  of this campaign; `read_not_succeeded`, one still open or ended without a result; `read_not_whole`, a page whose
-  `has_more` is not false, so that the latest reply may be on a later one: read on, and name the read that reaches the
-  end; and `read_names_no_reply`, a page with no inbound message, or whose last message's `direction` is `unknown`.
+  it. The runtime takes the reply from the result it holds: the last message of the page, in the page's own order, whose
+  `direction` is `inbound`. The line's plugin is the one the read ran at, its thread the one the read asked for, its
+  `message_id` is `at-` and the message's `sent_at` exactly as the read holds it, and its `message_at` is that moment,
+  so every run that read the reply records the same one. Where there is no `read`, all four of the others are required,
+  and `message_id` is `at-` and the moment the reply came, as Jason's own roles write it, or the provider's identifier.
+  A reply named by its read, and one named by hand as `at-` and the same `sent_at`, are one reply, so a later verdict of
+  either way replaces an earlier one of the other. One named by the provider's identifier is another reply: a later
+  verdict on it names it again as its line does. Two messages of one thread with the same moment are one reply. `read`
+  beside `plugin_id`, `thread_id` or `message_id` is a 400 at `read` (`conflict`). `message_at` beside `read` is needed
+  only where the message carries no moment that can be read (a 400 at `message_at`, `required`): the name is then `at-`
+  and that moment as the runtime writes one, in UTC to the millisecond. Where the message carries one, the same instant
+  is accepted and another is a 400 at `message_at` (`conflict`). A read that names no reply is a 400 with a code of its
+  own, writes nothing and repeats nothing of the letter: `read_not_a_conversation`, no such work item of this campaign;
+  `read_not_succeeded`, one still open or ended without a result; `read_not_whole`, a page whose `has_more` is not
+  false, so that the latest reply may be on a later one: read on, and name the read that reaches the end; and
+  `read_names_no_reply`, a page with no inbound message, or with a message after the last inbound one whose `direction`
+  is `unknown`: where the reply is on an earlier page, name a read that starts earlier and still ends the thread.
   **An `opt_out` stops the person, in the same act.** The one save that records the verdict also puts every channel
   value the contact has on the do-not-contact register (`suppression` below), each entry written by the runtime's
   reserved actor `system:opt_out` with the reason `Asked not to be written to: opt-out verdict jrn_... in campaign

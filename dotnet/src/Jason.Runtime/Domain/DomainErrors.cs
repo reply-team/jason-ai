@@ -758,7 +758,7 @@ public static class DomainErrors
     public static InvalidRequestException ReadNotAConversation() =>
         new(
             "read_not_a_conversation",
-            "read names no conversation.get work item, or one of another campaign; give the wi_ id of the read whose result holds the reply.");
+            "read has to name a conversation.get work item, and one of the campaign where the request is about one; give the wi_ id of the read whose result holds the reply.");
 
     /// <summary>A read that is still open, or that ended without a result, shows no reply yet or at all.</summary>
     public static InvalidRequestException ReadNotSucceeded(string id, WorkItemStatus status) =>
@@ -777,12 +777,13 @@ public static class DomainErrors
 
     /// <summary>
     /// The page ends the thread and shows no reply that can be told to be the latest: none of its messages is inbound, or
-    /// the provider does not say whose the last one is.
+    /// the provider does not say whose a message after the last inbound one is. In a long thread the reply may be on an
+    /// earlier page, so the refusal says which read to name then.
     /// </summary>
     public static InvalidRequestException ReadNamesNoReply(string id) =>
         new(
             "read_names_no_reply",
-            $"Read '{id}' shows no latest reply: no message on its page is inbound, or its provider does not say whose the last one is.");
+            $"Read '{id}' shows no latest reply: no message on its page is inbound, or its provider does not say whose a message after the last inbound one is. Where the reply is on an earlier page, name a read that starts earlier and still ends the thread.");
 
     /// <summary>
     /// A reopen records whose decision it was: the person who said so, or the run that carries their answer, named.
