@@ -64,6 +64,26 @@ public partial class RuntimeApiDocTests
         Assert.Contains("A channel that is none of `email`, `phone`, `whatsapp` and `linkedin`, and that no contact here has, is refused at `channel` with the code `unknown`, since an entry there would stop nobody; a pair the register already holds is still answered.", section, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Every reason a read names no reply is on the page by the code the runtime refuses it with, so a caller who is refused
+    /// finds what to do about it there.
+    /// </summary>
+    [Fact]
+    public void The_page_names_each_code_a_read_that_names_no_reply_is_refused_with()
+    {
+        var section = Flat(Section(Page(), "### `reply`"));
+
+        string[] codes =
+        [
+            DomainErrors.ReadNotAConversation().Code,
+            DomainErrors.ReadNotSucceeded("wi_1", WorkItemStatus.Failed).Code,
+            DomainErrors.ReadNotWhole("wi_1").Code,
+            DomainErrors.ReadNamesNoReply("wi_1").Code,
+        ];
+        Assert.All(codes, code => Assert.Contains($"`{code}`,", section, StringComparison.Ordinal));
+        Assert.Contains("[conversation.get](contracts/operations/conversation.get.md)", section, StringComparison.Ordinal);
+    }
+
     [Fact]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
     public void Every_path_the_page_names_is_in_the_tree()
