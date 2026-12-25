@@ -433,6 +433,11 @@ public sealed class FeedbackMaskingTests
         }
 
         Assert.Equal("Contact-1 replied", MaskedAndClean(twoLetters, "Tô replied"));
+
+        // Listed as JSON writes it, a name is the letters it stands for, found by their rules alone: the escape written
+        // as typed is found capitalised and stays in lower case, as beside the name listed in letters.
+        Assert.Equal("Contact-1 wrote", MaskedAndClean(twoLetters, @"T\u00F4 wrote"));
+        Assert.Equal(@"t\u00f4 wrote", MaskedAndClean(twoLetters, @"t\u00f4 wrote"));
         Assert.Equal("Contact-1 said so; Contact-2 and Contact-3 replied", MaskedAndClean(twoLetters, "To said so; An Do and Mi So replied"));
         Assert.Equal("Contact-1 replied, then Contact-1", MaskedAndClean(twoLetters, "an do replied, then AN DO"));
         Assert.Equal("sold by Company-1", MaskedAndClean(twoLetters, "sold by HP"));
