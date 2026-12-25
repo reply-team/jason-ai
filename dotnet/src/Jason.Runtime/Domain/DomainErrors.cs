@@ -751,6 +751,40 @@ public static class DomainErrors
         new("decision_not_about_reply", $"Decision '{id}' was not raised by a run that recorded a verdict on this reply; a verdict carries the answer to the question asked about its own reply.");
 
     /// <summary>
+    /// A request may name a reply by the read Jason made of its conversation: a <c>conversation.get</c>, of the campaign the
+    /// request is about where it is about one. An item of another operation or another campaign, and an id nobody holds, are
+    /// refused alike; what was given is the caller's text, so it is not repeated.
+    /// </summary>
+    public static InvalidRequestException ReadNotAConversation() =>
+        new(
+            "read_not_a_conversation",
+            "read names no conversation.get work item, or one of another campaign; give the wi_ id of the read whose result holds the reply.");
+
+    /// <summary>A read that is still open, or that ended without a result, shows no reply yet or at all.</summary>
+    public static InvalidRequestException ReadNotSucceeded(string id, WorkItemStatus status) =>
+        new(
+            "read_not_succeeded",
+            $"Read '{id}' is {SnakeCaseEnumConverter<WorkItemStatus>.Format(status)}; only a read that succeeded names a reply. Wait for one that has not ended, and in place of one that ended without a result make another.");
+
+    /// <summary>
+    /// The latest reply is on the page that ends the thread, and the read's page does not say it is that one: more messages
+    /// follow it, or it says nothing of whether any do.
+    /// </summary>
+    public static InvalidRequestException ReadNotWhole(string id) =>
+        new(
+            "read_not_whole",
+            $"Read '{id}' does not say its page ends the thread, so the latest reply may be on a later one; read on from where the page ends, and name the read that reaches the thread's end.");
+
+    /// <summary>
+    /// The page ends the thread and shows no reply that can be told to be the latest: none of its messages is inbound, or
+    /// the provider does not say whose the last one is.
+    /// </summary>
+    public static InvalidRequestException ReadNamesNoReply(string id) =>
+        new(
+            "read_names_no_reply",
+            $"Read '{id}' shows no latest reply: no message on its page is inbound, or its provider does not say whose the last one is.");
+
+    /// <summary>
     /// A reopen records whose decision it was: the person who said so, or the run that carries their answer, named.
     /// </summary>
     public static InvalidRequestException ReopenActorRequired() =>
