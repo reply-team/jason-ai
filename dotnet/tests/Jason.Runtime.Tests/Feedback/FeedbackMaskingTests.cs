@@ -110,7 +110,8 @@ public sealed class FeedbackMaskingTests
     /// <summary>
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or
     /// because of how an address or JSON writes them: a number's groups parted otherwise than by a space, a hyphen or a
-    /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, a
+    /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, an apostrophe, an
+    /// ampersand or a backtick in an address, as it stands or as JSON writes it, a
     /// contact's address then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
     /// Recruiter, a company's page, or its short address; and two addresses that touch leaving one of them out.
     /// </summary>
@@ -152,6 +153,28 @@ public sealed class FeedbackMaskingTests
         var plus = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jdoe+crm@example.com")]));
         Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(plus, "mail bob\\u002Bx@acme.example or jdoe\\u002bcrm@example.com"));
         Assert.Equal("{\"to\":\"[Contact-1 email]\"}", MaskedAndClean(plus, JsonSerializer.Serialize(new { to = "jdoe+crm@example.com" })));
+
+        // An apostrophe, an ampersand or a backtick inside a local part, as it stands or as JSON's default encoder writes it;
+        // before the local part one is the text's own, a quote round the address or a code span.
+        foreach (var address in new[] { "jane.o'neil@example.com", "jane.o\\u0027neil@example.com", "tom&jerry@example.com", "tom\\u0026jerry@example.com", "jo`e@example.com", "jo\\u0060e@example.com" })
+        {
+            Assert.Equal("mail [email] today", MaskedAndClean(masking, $"mail {address} today"));
+        }
+
+        foreach (var (text, masked) in new[]
+        {
+            ("mail 'jane@example.com'", "mail '[email]'"),
+            ("it's jane@example.com", "it's [email]"),
+            ("see `jane@example.com`", "see `[email]`"),
+            (JsonSerializer.Serialize(new { to = "'jane@example.com'" }), "{\"to\":\"\\u0027[email]\\u0027\"}"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(masking, text));
+        }
+
+        var apostrophe = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jane.o'neil@example.com")]));
+        Assert.Equal("mail [Contact-1 email]", MaskedAndClean(apostrophe, "mail jane.o'neil@example.com"));
+        Assert.Equal("{\"to\":\"[Contact-1 email]\"}", MaskedAndClean(apostrophe, JsonSerializer.Serialize(new { to = "jane.o'neil@example.com" })));
         foreach (var page in new[]
         {
             "https://www.linkedin.com/sales/lead/ACwAAA1b2C3d4E5,NAME_SEARCH,x9Yz",

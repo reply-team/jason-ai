@@ -18,6 +18,15 @@ internal static partial class ContactShapes
     /// <summary>A plus sign as JSON's default encoder writes it, which a local part may hold.</summary>
     private const string EscapedPlus = @"\u002B";
 
+    /// <summary>
+    /// What a local part holds only between its other characters, and JSON's default encoder escapes: an apostrophe, an
+    /// ampersand and a backtick. Before an address's first character one is the text's own, a quote or a code span.
+    /// </summary>
+    private const string InnerCharacters = "'&`";
+
+    /// <summary>The inner characters as JSON's default encoder writes them, each standing for the one of <see cref="InnerCharacters"/> at its place.</summary>
+    private static readonly string[] InnerEscapes = [@"\u0027", @"\u0026", @"\u0060"];
+
     /// <summary>Where a LinkedIn address picked up the end of a sentence.</summary>
     private const string Trailing = ".,;:!?";
 
@@ -28,7 +37,9 @@ internal static partial class ContactShapes
     /// many <c>%40</c> stand in a row, whose characters a local part may hold. An underscore before the local part is not
     /// part of it, so <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The
     /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it, and a plus sign in the local part written
-    /// <c>\u002B</c>, as JSON's default encoder writes it. An address pasted with characters nobody sees reads as the
+    /// <c>\u002B</c>, as JSON's default encoder writes it. An apostrophe, an ampersand or a backtick, as it stands or as
+    /// that encoder writes it, is part of a local part after its first character: <c>jane.o'neil@example.com</c> is one
+    /// address, and <c>'jane@example.com'</c> a quoted one. An address pasted with characters nobody sees reads as the
     /// address, so it is found with them (<see cref="HiddenText"/>). The text is read as it stands too, since such a
     /// character may be all that parts two addresses, which run into one without it; what the two readings find over one
     /// another is one stretch, so neither leaves a part of an address behind.
@@ -77,9 +88,15 @@ internal static partial class ContactShapes
 
             var start = at;
             while (start > floor && (LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal)
-                || (text[start - 1] == '\\' && string.Compare(text, start - 1, EscapedPlus, 0, EscapedPlus.Length, StringComparison.OrdinalIgnoreCase) == 0)))
+                || InnerCharacters.Contains(text[start - 1], StringComparison.Ordinal)
+                || (text[start - 1] == '\\' && (Spells(text, start - 1, EscapedPlus) || InnerEscapes.Any(escape => Spells(text, start - 1, escape))))))
             {
                 start--;
+            }
+
+            while (start < at && Inner(text, start) is var inner and > 0)
+            {
+                start += inner;
             }
 
             var end = DomainEnd(text, at + width);
@@ -97,12 +114,30 @@ internal static partial class ContactShapes
         return spans;
     }
 
+    /// <summary>How many characters at this index are an inner character (<see cref="InnerCharacters"/>), as it stands or escaped, or none.</summary>
+    private static int Inner(string text, int index) =>
+        InnerCharacters.Contains(text[index], StringComparison.Ordinal) ? 1
+        : text[index] == '\\' && InnerEscapes.Any(escape => Spells(text, index, escape)) ? InnerEscapes[0].Length
+        : 0;
+
+    /// <summary>Whether the text holds this escape at this index, its hexadecimal digits in either case.</summary>
+    private static bool Spells(string text, int index, string escape) =>
+        string.Compare(text, index, escape, 0, escape.Length, StringComparison.OrdinalIgnoreCase) == 0;
+
     /// <summary>
-    /// An address in one spelling: <c>%40</c> read as <c>@</c>, <c>\u002B</c> as <c>+</c>, and without the characters nobody
-    /// sees, so every spelling is one address.
+    /// An address in one spelling: <c>%40</c> read as <c>@</c>, <c>\u002B</c> as <c>+</c>, each of the inner characters'
+    /// escapes as the character, and without the characters nobody sees, so every spelling is one address.
     /// </summary>
-    public static string OneSpelling(string address) =>
-        HiddenText.TakenOutOf(address).Replace(EncodedAt, "@", StringComparison.Ordinal).Replace(EscapedPlus, "+", StringComparison.OrdinalIgnoreCase);
+    public static string OneSpelling(string address)
+    {
+        var spelled = HiddenText.TakenOutOf(address).Replace(EncodedAt, "@", StringComparison.Ordinal).Replace(EscapedPlus, "+", StringComparison.OrdinalIgnoreCase);
+        for (var index = 0; index < InnerEscapes.Length; index++)
+        {
+            spelled = spelled.Replace(InnerEscapes[index], InnerCharacters[index].ToString(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        return spelled;
+    }
 
     /// <summary>Whether the whole value is one email address.</summary>
     public static bool IsEmail(string value) => Emails(value) is [var only] && only.Start == 0 && only.End == value.Length;
