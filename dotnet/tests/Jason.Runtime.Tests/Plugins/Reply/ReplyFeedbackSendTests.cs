@@ -221,7 +221,8 @@ public class ReplyFeedbackSendTests
 
     /// <summary>
     /// Catches an answer of Reply's read otherwise than the route publishes it — a refusal of the person read as one to
-    /// try again, a limit read without its wait, a request Reply could not confirm read as one it never made, a call still
+    /// try again, a limit read without its wait, a request Reply could not confirm read as one it never made, Reply's code
+    /// for a request it never made read so at a status other than the 500 it comes with, a call still
     /// running under the item's key read as a failure, a key Reply holds as unconfirmed read as one free to send again —, a
     /// wait Reply named that does not reach the runtime, and a sentence that says the item is not sent again, which the
     /// runtime does not keep: it keeps only the mark from going again, and says what a new preview may do. And catches a
@@ -244,6 +245,8 @@ public class ReplyFeedbackSendTests
     [InlineData(429, """{"status":429,"code":"jasonFeedback.throttled","retryAfterSeconds":30}""", "feedback_busy", 30)]
     [InlineData(429, "null", "feedback_busy", null)]
     [InlineData(500, """{"status":500,"code":"jasonFeedback.unknown"}""", "feedback_failed", null)]
+    [InlineData(503, """{"status":503,"code":"jasonFeedback.unknown"}""", "feedback_outcome_unknown", null)]
+    [InlineData(400, """{"status":400,"code":"jasonFeedback.unknown"}""", "feedback_invalid", null)]
     [InlineData(503, """{"status":503,"code":"jasonFeedback.unavailable"}""", "feedback_outcome_unknown", null)]
     [InlineData(502, "null", "feedback_outcome_unknown", null)]
     public async Task Each_answer_of_reply_s_ends_in_the_code_the_route_s_shape_gives_it(int status, string body, string code, int? wait)

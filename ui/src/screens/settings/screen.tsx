@@ -5,6 +5,7 @@ import { Painted } from '../../console/painted';
 import { escapeFromSettings, leaveSettings } from './way-out';
 import { t } from '../../platform/i18n';
 import { consoleShell, essentials } from '../../platform/console-shell';
+import { mode } from '../../platform/mode';
 import { setTheme, themeChoice, type ThemeChoice } from '../../platform/theme';
 import * as shell from '../../shell/shell';
 import { SendModesSettings } from '../send-modes/settings-section';
@@ -209,7 +210,7 @@ export function SettingsScreen() {
             <VoiceSection />
             <SendModesSettings />
             <NotificationsSection />
-            <FeedbackSection />
+            {mode.value !== 'demo' && <FeedbackSection />}
             {Added && <Added />}
             <UpdateSection />
         </div>

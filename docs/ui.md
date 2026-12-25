@@ -567,9 +567,9 @@ section, after Notifications, holds one switch, **Suggest feedback**, for the na
 agent reads as `suggest`, and off at `off`. A press writes the other level at once (`preference.set`, as
 `jason preference set feedback.level` does) in the paired person's name, and never unsets it; while it waits the switch
 is inert, and a refusal is said in the section with the switch where the runtime holds it. A level the page does not
-know is shown as it is, with no switch, and the Demo says the switch is set in Live and reads nothing. It also has an
-**Update** section, the last, which shows the desktop's version and its update item, and a quiet mark while the desktop
-knows of a version it has not installed ([desktop.md](desktop.md#updating)); the Demo draws none.
+know is shown as it is, with no switch; the Demo draws no Feedback section. It also has an **Update** section, the
+last, which shows the desktop's version and its update item, and a quiet mark while the desktop knows of a version it
+has not installed ([desktop.md](desktop.md#updating)); the Demo draws none.
 
 ## Accounts
 
