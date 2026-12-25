@@ -1,0 +1,18 @@
+{
+  "operation": "suppression.remove",
+  "case": "by-entry",
+  "request": {
+    "entry_id": "sup_1",
+    "reason": "Asked to hear from us again.",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "channel": "email",
+    "value": "marta@example.test",
+    "removed": true
+  }
+}
