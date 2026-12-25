@@ -866,7 +866,7 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Contact-1 wrote", MaskedAndClean(typed, @"Anna M\u00FCller wrote"));
         Assert.Equal(JsonSerializer.Serialize(new { body = "Contact-1 wrote" }), MaskedAndClean(typed, JsonSerializer.Serialize(new { body = @"Anna M\u00FCller wrote" })));
 
-        // A backslash JSON wrote just before an escape is the text's own, as deep as the JSON is nested: a folder named
+        // A backslash JSON wrote just before an escape is the text's own, in JSON nested up to four deep: a folder named
         // for a contact keeps its separators.
         var emile = Masking(Person("Émile", "Durand"));
         Func<object, string>[] depths =
@@ -874,6 +874,7 @@ public sealed class FeedbackMaskingTests
             value => JsonSerializer.Serialize(value),
             value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(value) }),
             value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(value) }) }),
+            value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(value) }) }) }),
         ];
         foreach (var nested in depths)
         {
