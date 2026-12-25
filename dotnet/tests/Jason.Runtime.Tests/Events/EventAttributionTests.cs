@@ -92,7 +92,7 @@ public class EventAttributionTests
         Assert.Empty(await store.LinesAsync(campaign, JournalKinds.ProviderEventObserved));
     }
 
-    /// <summary>The person a line names is the one contact pinned with the identifier the provider gave: two pinned with it, and nobody.</summary>
+    /// <summary>The person a line names is the one contact pinned with the identifier the provider gave: two pinned with it, no address making them one person, and nobody.</summary>
     [Fact]
     public async Task A_person_two_contacts_are_pinned_as_is_named_by_no_one()
     {

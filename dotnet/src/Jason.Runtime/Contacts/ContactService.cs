@@ -274,7 +274,8 @@ public sealed class ContactService(JasonDbContext db, JournalWriter journal, Tim
         journal.Append(db, actor, JournalKinds.ContactArchived, campaign: null, key: contact.PublicId, reason: request.Reason, contact: contact);
 
         // Archiving somebody means nothing may reach out to them any more, so work still open about them stops
-        // wherever it lives rather than running one last time.
+        // wherever it lives rather than running one last time. What reads a reply of theirs goes on: it reaches nobody, and
+        // the reply may ask to stop.
         await canceller.CancelOpenForContactAsync(db, contact.Id, actor, "contact archived", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         canceller.StopCancelled();

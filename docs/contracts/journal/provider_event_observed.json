@@ -27,7 +27,7 @@
           "event_id": { "type": "string", "pattern": "^evt_", "description": "The stored provider event." },
           "occurred_at": { "type": "string", "format": "date-time", "description": "When it happened, as the provider stamps it." },
           "channel": { "type": ["null", "string"], "enum": ["email", "linkedin", "other", null], "description": "The channel of a detected reply; null for the other kinds." },
-          "contact_id": { "type": ["null", "string"], "pattern": "^cnt_", "description": "The campaign's contact the provider's person is pinned to, or null where none is." },
+          "contact_id": { "type": ["null", "string"], "pattern": "^cnt_", "description": "The contact the provider's identifier for the person names, a member of the campaign or not; null where it names nobody: no contact is pinned with it, or several are who are not one person." },
           "attributed_by": { "type": "string", "enum": ["campaign_pin", "contact_pin"], "description": "Which rule found that the provider event concerns the campaign: the campaign's own pinned identifier, or the contact's." },
           "thread": { "type": ["null", "string"], "minLength": 1, "description": "The provider's thread of a detected reply, or null where it names none." },
           "account": { "type": ["null", "string"], "minLength": 1, "description": "The provider's account that sent the accepted invitation, or null where it names none." },

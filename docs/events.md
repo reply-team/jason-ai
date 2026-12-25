@@ -62,8 +62,8 @@ Three tables, in the runtime's own database.
   route's, read from the active snapshot at each read; a source whose binding leaves every route keeps its row and its
   cursor. Two bindings that name one account are two sources.
 - **`events`** — every event a read stored, as the contract's output schema accepted it: its kind, when it happened,
-  when it was stored, which read stored it, the person it names where exactly one contact is pinned at the plugin with
-  the identifier the provider gave, and its key.
+  when it was stored, which read stored it, the contact the provider's identifier of a person names, where it names one
+  (section 3), and its key.
 - **`event_attributions`** — which campaigns an event concerns, one row each, with the rule that found it. An event may
   concern several.
 
@@ -93,13 +93,71 @@ Two rules, asked in this order; the first that finds a campaign decides alone.
 1. **`campaign_pin`.** An event reaches a campaign by the provider's campaign identifier it names, when exactly one
    campaign that is not archived holds that identifier pinned at the event's own plugin.
 2. **`contact_pin`.** Otherwise — the event names no provider campaign, or no campaign that is not archived holds it, or
-   more than one does — it reaches every campaign that is not archived and holds, as a local member, the one contact
-   pinned with the event's contact identifier at that plugin. A local member is any membership but `excluded`, so a
-   paused or finished one counts; an archived contact is a member of nothing here, and an event still names them.
+   more than one does — it reaches every campaign that is not archived and holds, as a local member, the contact the
+   event's contact identifier names at that plugin. A local member is any membership but `excluded`, so a paused or
+   finished one counts; an archived contact is a member of nothing here, and an event still names them.
 
 An event that finds a campaign by neither concerns nobody: nothing else counts, not a route to the plugin, not a tag,
-not a name. A value kept only as a divergence beside a pin is not a pin, and an identifier pinned to two contacts names
-nobody, so it reaches no campaign by the person either.
+not a name. A value kept only as a divergence beside a pin is not a pin, and an identifier that names nobody reaches no
+campaign by the person either.
+
+**Whom an identifier names.** The one contact pinned with it at the plugin, on any channel. One person may be two
+contacts here, imported twice for example, and both linked to one record at the provider. On an email thread, contacts
+pinned with one identifier are taken for one person when every one of them, an archived one included, would be written to
+at one email address, compared as the do-not-contact list compares addresses. The identifier then names one of them, in
+this order:
+
+1. one that is not archived;
+2. then, outside a sequence, a member of an active campaign that already holds the thread as its own and is told of the
+   message: one from no earlier than its first event and their joining it;
+3. then a member of the campaign whose sequence the reply is in;
+4. then one to whom exactly one campaign had written, where that campaign is active and they are a member of it;
+5. then a member of any campaign that is not archived;
+6. then the one made first.
+
+The campaign whose sequence a reply is in is the one the first rule above finds, or the one whose threads the inbound read
+lists; a reply outside a sequence has none. What makes a thread a campaign's own, and what counts as having written, is
+what `campaign_own` asks below (section 4): written is a message, an invitation or an answer of a campaign that is not
+archived, which succeeded through the plugin at or before the event's own moment. A member is a local one, as in the
+second rule above. So whichever read finds a move names the same contact, and a letter sent after the move changes
+nothing. The next reply may be the other's, once one of the two is archived, joins a campaign or leaves one, or once a
+campaign is paused or live again; and, in a thread no campaign holds yet, once one of the two is written to by another.
+Where two addresses differ, or one of the contacts has no email, or has as its email a text the runtime would not store as
+one today, the identifier names nobody.
+
+On LinkedIn, or on a channel the provider calls `other`, an identifier several contacts are pinned with names nobody:
+their address says nothing of who wrote there, and the one it would name may hold no profile, or another person's. A
+bounce says no channel and is an email's; an accepted invitation says none either, and there it names nobody.
+
+The address is all that is compared, so two people who share a mailbox, `info@` say, are taken for one. A reply of either
+is given to one of them, and a stop recorded for that one alone refuses them on every channel and leaves the other open
+on LinkedIn, whoever of the two asked. The responder's skill has it record the stop for every contact of the address.
+
+What follows is the named contact's alone. Only their line pauses, a bounce is looked for among the letters to them, and
+a campaign's numbers count the two as two people. A reply in a sequence is heard by the campaign that runs it whichever of
+the two it names, so its own member comes first, and a letter it holds for them waits. Outside a sequence, by the second
+rule, a reply is heard where the one named is a member, and only letters to the one named count for `campaign_own`
+(section 4), so the order asks for a contact whose own campaign's responder the reply wakes. A thread an active campaign
+holds as its own stays with that campaign, whoever has written to either since; where both are members of it, the rest
+of the order names one. In a thread no campaign
+holds yet, where an active campaign each had written to the two, the reply is heard by the campaign of the one made first,
+and the other hears nothing, even of an answer to its own letter; where neither had one active campaign that wrote to them
+and holds them, the reply is left to the manager of each campaign that holds the one named. Archive the one named, or take
+it out of its campaigns, and the next reply is the other's, if a campaign holds them.
+
+Known limits:
+
+- On LinkedIn a reply of a person who is two contacts linked to one record, a request to stop included, reaches neither.
+- Where the address of one of the two is changed or taken off after both were linked to one record, an answer outside a
+  sequence is heard by no campaign, and a stop in it is not recorded: archive the duplicate instead.
+- Where two campaigns wrote to one of the two and the other, made first, stands only in a draft campaign, an answer
+  outside a sequence, in a thread no campaign holds yet, is heard by no campaign.
+
+A stop is wider. Recorded for the one named, it puts their address on the do-not-contact list, so the claim refuses every
+later email to the other contact too, one a person already approved included. A letter the provider already holds for the
+other, for a moment to come, is not taken back by it, and goes: ending the other's line takes it back
+([work execution](work-execution.md), "A person's line in a campaign"). The inbound read names a thread's person by the
+same rule ([inbound sync](inbound-sync.md) §4).
 
 **A send by the first rule alone.** A `message_sent` reaches a campaign by `campaign_pin` and never by the person: the
 second rule is not asked for it. That rule is there for what no provider campaign places, a direct email's reply, and
@@ -161,11 +219,11 @@ anything else that reads replies or provider events, reads it.
   identifiers and flags, field by field in [its document](contracts/journal/provider_event_observed.json). It is keyed
   by the event's own key. A bounce's line is counted by each notification until one reaches anybody, once by that
   key however many campaigns the bounce reached ([notifications](notifications.md)).
-- **`provider_send_observed`** carries the send, the person it went to where one contact is pinned with the provider's
-  identifier, `attributed_by`, always `campaign_pin`, and the thread and the message by the provider's identifiers, field
-  by field in [its document](contracts/journal/provider_send_observed.json). It names no kind, since the line's own kind
-  says it, and it is keyed by the event's own key. Two sends the provider reports as one — two messages on one thread
-  between two reads, where it reports only the latest — are one event and one line.
+- **`provider_send_observed`** carries the send, the person it went to where the provider's identifier names one
+  (section 3), `attributed_by`, always `campaign_pin`, and the thread and the message by the provider's identifiers,
+  field by field in [its document](contracts/journal/provider_send_observed.json). It names no kind, since the line's
+  own kind says it, and it is keyed by the event's own key. Two sends the provider reports as one — two messages on one
+  thread between two reads, where it reports only the latest — are one event and one line.
 
 **Said once.** A campaign says each line once under its key, and the database refuses a second; one key may be said in
 two campaigns, and the rule that found a campaign is no part of the key. **History is not said.** An event that

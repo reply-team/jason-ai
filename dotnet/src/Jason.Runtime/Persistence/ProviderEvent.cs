@@ -4,7 +4,7 @@ namespace Jason.Runtime.Persistence;
 
 /// <summary>
 /// One event a provider said happened in an account, kept as it was read: its kind, when it happened, the person it
-/// names where one contact is pinned with the identifier the provider gave, and the event itself — identifiers, moments
+/// names where the identifier the provider gave names a contact, and the event itself — identifiers, moments
 /// and the provider's own flags, nothing anybody wrote. Append-only at three levels, as the journal is: no API operation
 /// changes or removes one, this type is init-only, and the database's triggers abort an UPDATE or a DELETE.
 /// </summary>

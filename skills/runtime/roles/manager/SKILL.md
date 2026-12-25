@@ -181,8 +181,9 @@ showed.
 **A send you create carries the doubt it came with.** Where you create a send in place of one that ended, as the two
 paragraphs below allow, and the first one's context holds `ask_person`, give the new one the same code and the same
 sentence, its `ask_person_note`, with `--ask-person` and `--ask-person-note`; where you create one from a copywriter's
-or a personalizer's answer that says a person should look, carry its code and its sentence the same way. Either is set
-when the item is created and never after, so a doubt left out then reaches nobody. Under an automatic send mode the
+or a personalizer's answer that says a person should look, carry its code and its sentence the same way, in your own
+words where the sentence repeats somebody's or holds a dollar sign, a backtick, a backslash or a double quotation mark. Either
+is set when the item is created and never after, so a doubt left out then reaches nobody. Under an automatic send mode the
 runtime has a critic read your send before it is claimed; do not create a review for it yourself.
 
 **A send for a later moment.** Where a `message.send` or a `social_invitation.send` that names a moment in
@@ -269,7 +270,10 @@ nothing; acting on the answer is yours, at the answered question's line, and is 
 1. Record the person's category as a second verdict for the same reply, which supersedes the first. Take the reply's
    `plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line,
    never from the question, so that the line which now stands loses none of them, with the reaction that category's row in
-   `categories.json` gives. A person's word is no guess, so its confidence is 1. Name the answered question with
+   `categories.json` gives. `--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment.
+   An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it
+   may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary. A person's
+   word is no guess, so its confidence is 1. Name the answered question with
    `--decision`, so that the line carries the person's answer: the runtime refuses it unless the question is the
    campaign's, answered by a named person, the option they chose is the category you record, word for word, and the
    question was raised by the run that recorded the verdict on this reply. State `--nature` from what the person's
@@ -284,14 +288,14 @@ nothing; acting on the answer is yours, at the answered question's line, and is 
    run with a nature other than `opt_out`, does:
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-1042 --message msg-77 --message-at 2026-05-04T09:30:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 1 --reaction draft --nature person --goal demo --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose interested"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-04T09:30:00.000Z --message-at 2026-05-04T09:30:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 1 --reaction draft --nature person --goal demo --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose interested"
 ```
 
    Where the person chose `opt_out` after a guess that was not, your line is the opt-out: with `--nature opt_out` and the
    contact, the runtime puts every address and profile they hold on the register in the same act, and locks them.
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-1042 --message msg-77 --message-at 2026-05-04T09:30:00Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 1 --reaction act --nature opt_out --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose opt_out"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-04T09:30:00.000Z --message-at 2026-05-04T09:30:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 1 --reaction act --nature opt_out --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose opt_out"
 ```
 
    A person who picks `other` chose one of the ids: record `--category other` with `--decision`, and it passes. Where
@@ -309,7 +313,7 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread thr-
    which `approvals-and-questions` shows them, and no run records it for them.
 
 ```
-jason suppression remove --channel email --value marta@example.com --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
+jason suppression remove --channel email --value 'marta@example.com' --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
 ```
 
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
@@ -392,7 +396,7 @@ refused `touch_ceiling_reached`, and the line would end again, so the question w
 concerns this campaign. The line's `kind` says what: `reply_detected` — the provider detected a reply, in the `thread`
 it names where it names one; `bounce` — a message to the person bounced, `hard` or `soft` under `bounce` where the
 provider says; `invitation_accepted` — the person accepted an invitation, sent from the `account` it names. It names
-the person by `contact_id` when exactly one contact is pinned with the provider's identifier, and the stored event by
+the person by `contact_id` when the provider's identifier is one person's here, and the stored event by
 `event_id` — never what anybody wrote. It names no work item and no attempt: it was read from the provider, not done
 by a run, so there is no item behind it to open. Read every line of the kind since your last review:
 
@@ -628,7 +632,7 @@ The manager's own boundary is this, and nothing outside it:
 ```
 jason workitem update wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --priority 10 --reason "the reply is two days old"
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role researcher --context '{"account":"Analytical Engines","question":"which of the two sites is the target"}' --reason "the brief names neither site" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-research-sites
-jason workitem cancel wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "superseded by the person's answer to the question"
+jason workitem cancel wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "superseded by the answer to the question"
 jason campaign update-context cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --set '{"daily_cap":20}' --reason "the warm-up plan"
 ```
 
@@ -842,9 +846,21 @@ refused**, so do not build one:
 
 - no `cd` before it, and no variable set before it or inside it (`C=cmp_… jason …`);
 - no `;`, `&&`, `|`, redirect or `$(…)` joining it to anything else;
-- every id written out in full, every time, never through a variable you set earlier.
+- every id written out in full, every time, never through a variable you set earlier;
+- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a
+  straight one `\u0027`, as in `don\u0027t`, a curly one `\u2018` or `\u2019`. One missed ends the quotes. What somebody
+  else wrote travels only there;
+- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar
+  sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
+  stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
+  apostrophes; otherwise write "the contact";
+- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
+  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
+  place, and where it says nothing, raise a question that says what could not be recorded.
 
-**A refusal is about the call's shape, not the work.** Type the same call again as one plain line, and go on.
+**A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
+may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
+error `code` is Jason's own, and is no such refusal: read the code, and do what this skill says of it. Then go on.
 
 **A run never ends without its item.** Whatever happened, your last call is `jason workitem complete` for this item,
 with `--status succeeded` or with `--status failed` and the reason, or `jason workitem wait` where "When other work has

@@ -29,8 +29,11 @@ public class WarmthPlanTests
                 "contacts: INTEGER PRIMARY KEY (rowid=?)",
                 "nl: INDEX ix_journal_campaign_verdict_thread (campaign_id=? AND <expr>=? AND key=? AND rowid>?)",
                 "u: INDEX ix_journal_campaign_thread (campaign_id=? AND <expr>=?)",
+                "m: INTEGER PRIMARY KEY (rowid=?)",
                 "v: INDEX ix_journal_campaign_verdict_thread (campaign_id=? AND <expr>=?)",
                 "later: INDEX ix_journal_campaign_verdict_thread (campaign_id=? AND <expr>=? AND key=? AND rowid>?)",
+                "s: INDEX ix_journal_campaign_verdict_thread (campaign_id=? AND <expr>=?)",
+                "newer: INDEX ix_journal_campaign_verdict_thread (campaign_id=? AND <expr>=? AND key=? AND rowid>?)",
                 "r: INDEX ix_work_items_campaign_id_contact_id (campaign_id=? AND contact_id=?)",
                 "c: INDEX ix_journal_work_item_id_public_id (work_item_id=?)",
                 "g: INDEX ix_work_items_public_id (public_id=?)",
@@ -87,8 +90,9 @@ public class WarmthPlanTests
     }
 
     /// <summary>
-    /// The lines that name nobody are reached from the contact's own verdicts, never the other way round: the plan reads
-    /// the contact's verdicts first and the unnamed lines of each one's thread inside that loop.
+    /// The lines that name nobody, or another contact, are reached from the contact's own verdicts, never the other way
+    /// round: the plan reads the contact's verdicts first and those lines of each one's thread inside that loop, and judges
+    /// each line it gathered by its row, outside it.
     /// </summary>
     [Fact]
     public async Task The_unnamed_lines_are_read_from_the_contacts_own_verdicts_by_their_thread()
@@ -101,5 +105,7 @@ public class WarmthPlanTests
         var verdicts = plan.FindIndex(detail => detail.StartsWith("SEARCH n ", StringComparison.Ordinal));
         var unnamed = plan.FindIndex(detail => detail.StartsWith("SEARCH u ", StringComparison.Ordinal));
         Assert.True(verdicts >= 0 && unnamed > verdicts, $"The unnamed lines are not read inside the contact's verdicts: {string.Join(" | ", plan)}");
+        var judged = plan.FindIndex(detail => detail.StartsWith("SEARCH m ", StringComparison.Ordinal));
+        Assert.True(judged >= 0 && judged < verdicts, $"The gathered lines are not judged outside the loop that gathers them: {string.Join(" | ", plan)}");
     }
 }
