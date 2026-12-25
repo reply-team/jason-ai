@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Channels;
 using Jason.Contracts.Json;
 using Jason.Runtime.Dispatch;
 using Jason.Runtime.Domain;
@@ -37,13 +38,23 @@ namespace Jason.Runtime.Replies;
 /// <param name="Moment">The instant <paramref name="SentAt"/> names; null where that is.</param>
 /// <param name="From">
 /// Who wrote it as the provider says it: an address, or a display name where the channel has none, or null. What takes it
-/// for an address holds it to the channel's rule first.
+/// for an address takes <see cref="Address"/>, which holds it to the channel's rule.
 /// </param>
 public sealed record ReadReply(string Plugin, string Thread, string? Channel, string? SentAt, DateTimeOffset? Moment, string? From)
 {
     private const string Inbound = "inbound";
 
     private const string Outbound = "outbound";
+
+    /// <summary>
+    /// The address the reply came from: its writer as the channel's own rule keeps a value, which is the text a contact's
+    /// channel and the do-not-contact register are compared by, whatever spelling the read holds. Null where the writer is
+    /// given by no address of the channel: by a display name or not at all, or on a channel without a rule.
+    /// </summary>
+    public string? Address => ChannelHasRule ? ChannelRules.NormalizeValue(Channel!, From, out _) : null;
+
+    /// <summary>Whether Jason has a rule for the channel's addresses; without one, no text there is known to be an address.</summary>
+    public bool ChannelHasRule => Channel is { } channel && ChannelRules.IsKnown(channel);
 
     /// <summary>
     /// What a verdict calls a message by the moment it was sent: <c>at-</c> and the moment's text. A role that copies the

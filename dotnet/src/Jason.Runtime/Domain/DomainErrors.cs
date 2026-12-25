@@ -13,6 +13,8 @@ public static class DomainErrors
 
     public static NotFoundException ContactNotFound(string id) => new("contact_not_found", $"No contact with id '{id}'.");
 
+    public static NotFoundException SuppressionNotFound(string id) => new("suppression_not_found", $"No do-not-contact entry with id '{id}'.");
+
     public static ConflictException InvalidTransition(CampaignStatus from, CampaignStatus to) =>
         new("invalid_transition", $"A campaign cannot go from {SnakeCaseEnumConverter<CampaignStatus>.Format(from)} to {SnakeCaseEnumConverter<CampaignStatus>.Format(to)}.");
 
@@ -783,6 +785,16 @@ public static class DomainErrors
         new(
             "read_names_no_reply",
             $"Read '{id}' shows no latest reply: no message on its page is inbound, or its provider does not say whose the last one is.");
+
+    /// <summary>
+    /// The read shows a reply, and a request that takes the address it came from finds none: the provider gives the writer
+    /// by a display name or not at all, or Jason has no rule that tells an address of the thread's channel. What it does give
+    /// is the letter's text, so it is not repeated.
+    /// </summary>
+    public static InvalidRequestException ReadNamesNoAddress(string id) =>
+        new(
+            "read_names_no_address",
+            $"Read '{id}' shows a reply and no address it came from: its provider gives the writer by a name or not at all, or Jason knows no addresses of its channel.");
 
     /// <summary>
     /// A reopen records whose decision it was: the person who said so, or the run that carries their answer, named.
