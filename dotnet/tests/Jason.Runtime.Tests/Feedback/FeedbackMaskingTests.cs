@@ -109,7 +109,8 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or
-    /// because of how an address or JSON writes them: a plus sign as <c>\u002B</c>, in a number or an address, a
+    /// because of how an address or JSON writes them: a number's groups parted otherwise than by a space, a hyphen or a
+    /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, a
     /// contact's address then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
     /// Recruiter, a company's page, or its short address; and two addresses that touch leaving one of them out.
     /// </summary>
@@ -132,6 +133,21 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("call [phone]", Mask("call +1\u00A0415\u00A0555\u00A00101"));
         Assert.Equal("call [phone]", Mask("call 415\u202F555\u202F0101"));
         Assert.Equal("{\"phone\":\"[phone]\"}", MaskedAndClean(masking, JsonSerializer.Serialize(new { phone = "+44 20 7946 0123" })));
+
+        // With the separators and digits a contact's number is found with: another dash, a slash, an ideographic space, the
+        // digits of another script; the last group is never left beside the mark.
+        foreach (var number in new[]
+        {
+            "+44 20 7946\u20130958",
+            "+49 30/1234567",
+            "+\uFF14\uFF19\u3000\uFF13\uFF10\u3000\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17",
+            "(415) 555\u20130101",
+            "415\u2013555\u20130101",
+            "415/555/0101",
+        })
+        {
+            Assert.Equal("call [phone] today", MaskedAndClean(masking, $"call {number} today"));
+        }
         Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(masking, "mail bob%40acme.example or ines%40brightline.example"));
         var plus = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jdoe+crm@example.com")]));
         Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(plus, "mail bob\\u002Bx@acme.example or jdoe\\u002bcrm@example.com"));
@@ -585,7 +601,8 @@ public sealed class FeedbackMaskingTests
     /// <summary>
     /// Catches a contact's number passing under another spelling — written nationally, where the national number has
     /// fewer than ten digits, with the trunk 0 or none, or grouped with no-break spaces — and other numbers taken for it;
-    /// and a separator that a run of digits in the text takes and a stored number's shape does not, or the other way.
+    /// and a separator that a run of digits in the text takes and a stored number's shape does not, or the other way, or
+    /// that anybody else's number does not.
     /// </summary>
     [Fact]
     public void A_contact_s_number_is_found_by_its_digits_however_it_is_spelled()
@@ -656,6 +673,11 @@ public sealed class FeedbackMaskingTests
         var inRuns = others.Where(character => ContactShapes.PhoneRun().Match($"030{character}1234567").Value == $"030{character}1234567").ToList();
         var inStored = others.Where(character => ContactShapes.WholePhone().IsMatch($"030{character}1234567")).ToList();
         Assert.Equal(inRuns.Where(character => character != '+'), inStored);
+
+        // Anybody else's number parts its groups by the same set: in international form all of it, in North American form
+        // all but the brackets, which there stand round the area code.
+        Assert.Equal(inStored, others.Where(character => ContactShapes.Phone().Match($"+4930{character}1234567").Value == $"+4930{character}1234567"));
+        Assert.Equal(inStored.Where(character => character is not ('(' or ')')), others.Where(character => ContactShapes.PlainPhone().Match($"415{character}555{character}0101").Value == $"415{character}555{character}0101"));
         foreach (var separator in inStored)
         {
             Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(Masking(Channel("phone", $"+49 30{separator}1234567")), "call 030 1234567 today"));
