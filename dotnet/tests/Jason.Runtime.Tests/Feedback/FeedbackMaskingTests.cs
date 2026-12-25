@@ -799,8 +799,9 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a name outside ASCII, or with a quote in it, passing in the spelling JSON gives it, and a name listed without
-    /// its accents passing where JSON writes them as escapes, nested JSON among them.
+    /// Catches a name outside ASCII, or with a quote in it, passing in the spelling JSON gives it, a name listed without
+    /// its accents passing where JSON writes them as escapes, nested JSON among them, and a backslash that JSON wrote
+    /// before an escape, a path's, taken into the name's mark or left with a stray one.
     /// </summary>
     [Fact]
     public void A_name_is_found_as_json_spells_it()
@@ -833,6 +834,22 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(
             JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, Contact-1" }) }),
             MaskedAndClean(plain, JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, José García" }) })));
+
+        // A backslash JSON wrote just before an escape is the text's own, as deep as the JSON is nested: a folder named
+        // for a contact keeps its separators.
+        var emile = Masking(Person("Émile", "Durand"));
+        Func<object, string>[] depths =
+        [
+            value => JsonSerializer.Serialize(value),
+            value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(value) }),
+            value => JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(value) }) }),
+        ];
+        foreach (var nested in depths)
+        {
+            Assert.Equal(nested(new { path = @"D:\Contact-1\notes" }), MaskedAndClean(emile, nested(new { path = @"D:\Émile Durand\notes" })));
+            Assert.Equal(nested(new { path = @"D:\Clients\Contact-1\notes" }), MaskedAndClean(emile, nested(new { path = @"D:\Clients\Émile Durand\notes" })));
+            Assert.Equal(nested(new { body = "Contact-1 wrote" }), MaskedAndClean(emile, nested(new { body = "Émile Durand wrote" })));
+        }
 
         // A word of a company's name alone, and a name of two letters, are found as JSON spells them only where they are
         // spelled and capitalised as the contact list writes them, in either case of an escape's digits.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 
 namespace Jason.Runtime.Feedback.Masking;
@@ -154,7 +155,17 @@ internal sealed class TermTrie<T>
             u++;
         }
 
-        return u + 4 < text.Length && text[u] == 'u' && ushort.TryParse(text.AsSpan(u + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
+        var before = 0;
+        while (before < at && before < EscapeBackslashes && text[at - before - 1] == '\\')
+        {
+            before++;
+        }
+
+        // An escape in JSON nested n deep is 2^(n-1) backslashes, and a backslash JSON wrote before it 2^n, so the
+        // backslashes before an escape's own in a run are a multiple of them: \\\u00C9 is a backslash and É, never a
+        // backslash's second half and an escape nested once.
+        var run = u - at;
+        return BitOperations.IsPow2(run) && before % run == 0 && u + 4 < text.Length && text[u] == 'u' && ushort.TryParse(text.AsSpan(u + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
             ? ((char)code, u + 5 - at)
             : (text[at], 1);
     }
