@@ -1,0 +1,290 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Jason.Contracts.Api;
+using Jason.Contracts.Json;
+using Jason.Contracts.Operations;
+using Jason.Runtime.Api;
+using Jason.Runtime.Domain;
+using Jason.Runtime.Tests.Journal;
+using Microsoft.AspNetCore.Routing;
+
+namespace Jason.Runtime.Tests.Api;
+
+/// <summary>
+/// Whatever the runtime comes to answer a run, a message, an address and a name reach it in their plain form. Held three
+/// ways: every operation the runtime maps is asked over one store that holds such values under a mark, and the mark is
+/// looked for in the answer; every canonical operation says whether its result takes the form; and so does every kind of
+/// journal line that carries a value.
+/// </summary>
+public class RunAnswersGuardTests
+{
+    /// <summary>
+    /// One request of each operation a run may send, in the order they are sent, each over the world the ones before it
+    /// left: what it is asked with, and the code it is refused with where this world, which has no provider and no UI,
+    /// refuses it. The ones a run is refused altogether (<see cref="InsideARun.Refusing"/>) are not here.
+    /// </summary>
+    private static readonly (string Operation, Func<RunAnswersWorld, object> Request, string? Refusal)[] Requests =
+    [
+        (Operations.SystemInfo, _ => new { }, null),
+
+        // The reads first, while the store is as it was seeded.
+        (Operations.WorkItemGet, world => new { work_item_id = world.Read, include_snapshots = true }, null),
+        (Operations.WorkItemList, world => new { campaign_id = world.Campaign }, null),
+        (Operations.WorkItemCount, world => new { campaign_id = world.Campaign }, null),
+        (Operations.JournalList, _ => new { limit = 1000 }, null),
+        (Operations.JournalKinds, _ => new { limit = 1000 }, null),
+        (Operations.SuppressionList, _ => new { }, null),
+        (Operations.ContactGet, world => new { contact_id = world.Ingrid }, null),
+        (Operations.ContactList, _ => new { }, null),
+        (Operations.ContactThreads, world => new { contact_id = world.Ingrid }, "contact_not_linked"),
+        (Operations.ContactThread, world => new { contact_id = world.Ingrid, thread_id = "501" }, "contact_not_linked"),
+        (Operations.CampaignGet, world => new { campaign_id = world.Campaign }, null),
+        (Operations.CampaignList, _ => new { }, null),
+        (Operations.CampaignListContacts, world => new { campaign_id = world.Campaign }, null),
+        (Operations.CampaignSummary, world => new { campaign_ids = new[] { world.Campaign } }, null),
+        (Operations.CampaignActivity, world => new { campaign_ids = new[] { world.Campaign }, since = "2026-10-01T00:00:00Z", until = "2026-10-17T00:00:00Z" }, null),
+        (Operations.CampaignActivityByPeriod, world => new { campaign_ids = new[] { world.Campaign }, count = "replied", period = "day", since = "2026-10-10T00:00:00Z", until = "2026-10-17T00:00:00Z" }, null),
+        (Operations.CampaignAudience, world => new { campaign_id = world.Campaign }, null),
+        (Operations.ProjectGet, world => new { project_id = world.Project }, null),
+        (Operations.ProjectList, _ => new { }, null),
+        (Operations.PreferenceList, _ => new { }, null),
+        (Operations.ApprovalGet, world => new { approval_id = world.Approval }, null),
+        (Operations.ApprovalList, _ => new { }, null),
+        (Operations.ApprovalListStanding, world => new { campaign_id = world.Campaign }, null),
+        (Operations.BlockGet, world => new { block_id = world.Block }, null),
+        (Operations.BlockList, _ => new { }, null),
+        (Operations.LaunchesList, _ => new { }, null),
+        (Operations.DecisionGet, world => new { decision_id = world.Decision }, null),
+        (Operations.DecisionList, _ => new { }, null),
+        (Operations.ReportGet, world => new { report_id = world.Report }, null),
+        (Operations.ReportList, _ => new { }, null),
+        (Operations.ReplyCount, world => new { campaign_ids = new[] { world.Campaign }, since = "2026-10-01T00:00:00Z", until = "2026-10-17T00:00:00Z" }, null),
+        (Operations.RoleList, _ => new { }, null),
+        (Operations.RoleNoteGet, world => new { campaign_id = world.Campaign, role = "planner" }, null),
+        (Operations.RoleNoteList, world => new { campaign_id = world.Campaign }, null),
+        (Operations.ProfileList, _ => new { }, null),
+        (Operations.ProfileGet, _ => new { name = "night-shift" }, "profile_not_found"),
+        (Operations.PluginList, _ => new { }, null),
+        (Operations.PluginValidate, _ => new { path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "plugins", "ntfy") }, null),
+        (Operations.RouteList, _ => new { }, null),
+        (Operations.RouteResolve, world => new { campaign_id = world.Campaign, operation = "conversation.get" }, "no_route"),
+        (Operations.OperationDescribe, world => new { campaign_id = world.Campaign, operation = "conversation.get" }, "no_route"),
+        (Operations.EventsSources, _ => new { }, null),
+        (Operations.SubscriptionList, _ => new { }, null),
+        (Operations.SubscriptionRuns, _ => new { kind = "suppression_added" }, null),
+        (Operations.UiTokens, _ => new { }, null),
+        (Operations.AudiencePreview, world => new { campaign_id = world.Campaign, definition = new { } }, "no_route"),
+        (Operations.AudienceFilterValues, world => new { campaign_id = world.Campaign, filter = "industry", limit = 10 }, "no_route"),
+        (Operations.AudienceAvailability, world => new { campaign_id = world.Campaign }, "no_route"),
+        (Operations.SenderList, world => new { campaign_id = world.Campaign, owners = "own" }, "no_route"),
+        (Operations.FeedbackPreview, _ => new { kind = "idea", title = "A dark theme", text = "A dark theme for the desktop." }, null),
+
+        // What answers with a work item, a line or an entry it wrote or found.
+        (Operations.WorkItemCreate, world => world.ReadRequest, null),
+        (Operations.WorkItemReview, world => new { work_item_id = world.Send, review_hash = world.SendHash, result = "passed", actor = Run(world) }, null),
+        (Operations.WorkItemUpdate, world => new { work_item_id = world.Send, priority = 5, actor = Run(world) }, null),
+        (Operations.WorkItemCancel, world => new { work_item_id = world.Send, actor = Run(world) }, null),
+        (Operations.WorkItemHeartbeat, world => new { work_item_id = world.Running, attempt_id = world.Attempt }, null),
+        (Operations.WorkItemSetResult, world => new { work_item_id = world.Running, attempt_id = world.Attempt, result = new { summary = "half" } }, null),
+        (Operations.DecisionRaise, world => new { work_item_id = world.Running, attempt_id = world.Attempt, question = "Two letters or three?" }, null),
+        (Operations.ReplyRecord, world => world.Verdict(RunAnswersWorld.MarkedMessage), null),
+        (Operations.JournalAppend, world => new { campaign_id = world.Campaign, kind = "observation", @new = new { seen = "one reply" } }, null),
+        (Operations.SuppressionAdd, _ => new { channel = "email", value = RunAnswersWorld.MarkedAddress }, null),
+        (Operations.SuppressionRemove, _ => new { channel = "email", value = RunAnswersWorld.MarkedAddress, reason = "a mistake" }, null),
+        (Operations.WorkItemComplete, world => new { work_item_id = world.Running, attempt_id = world.Attempt, status = "succeeded", result = new { summary = "done" } }, null),
+        (Operations.WorkItemWait, world => new { work_item_id = world.Waits, attempt_id = world.WaitsAttempt, until = RunAnswersWorld.Nine.AddDays(1) }, null),
+        (Operations.WorkItemResume, world => new { work_item_id = world.Waits, actor = Run(world), reason = "the news came early" }, null),
+
+        // The rest of what a run may write.
+        (Operations.ContactCreate, _ => new { first_name = "Barbara" }, null),
+        (Operations.ContactUpdate, world => new { contact_id = world.Grace, title = "Rear Admiral" }, null),
+        (Operations.CampaignCreate, _ => new { name = "Winter outreach" }, null),
+        (Operations.CampaignUpdate, world => new { campaign_id = world.Spare, name = "Spring, again" }, null),
+        (Operations.CampaignUpdateContext, world => new { campaign_id = world.Spare, set = new { tone = "plain" } }, null),
+        (Operations.CampaignAddContacts, world => new { campaign_id = world.Campaign, contacts = new[] { new { contact_id = world.Grace } } }, null),
+        (Operations.CampaignFinishContacts, world => new { campaign_id = world.Campaign, contact_ids = new[] { world.Grace }, reason = "No answer." }, null),
+        (Operations.CampaignContinueContacts, world => new { campaign_id = world.Campaign, contact_ids = new[] { world.Ingrid }, reason = "Back again." }, null),
+        (Operations.CampaignReopenContacts, world => new { campaign_id = world.Campaign, contact_ids = new[] { world.Grace }, actor = Run(world) }, "decided_inside_a_run"),
+        (Operations.CampaignRemoveContacts, world => new { campaign_id = world.Campaign, contact_ids = new[] { world.Grace } }, null),
+        (Operations.ReportSubmit, world => new { effect = "email_sent", tool = "some-other-cli", summary = "Sent by hand.", actor = Run(world) }, null),
+        (Operations.RoleNoteSet, world => new { campaign_id = world.Campaign, role = "planner", note = new { plan = "three letters" } }, null),
+        (Operations.ProjectCreate, _ => new { name = "Soluna" }, null),
+        (Operations.ProjectUpdate, world => new { project_id = world.Project, name = "Fjordline Nordic" }, null),
+        (Operations.ProjectLink, world => new { project_id = world.Project, path = Path.Combine(world.Api.Paths.Root, "nowhere") }, "validation_failed"),
+        (Operations.RouteSet, world => new { campaign_id = world.Spare, plugin = "mailbox" }, "validation_failed"),
+        (Operations.RouteUnset, world => new { campaign_id = world.Spare }, null),
+        (Operations.EventsSignal, world => new { source = world.Source }, "event_source_unbound"),
+        (Operations.EventsBackfill, world => new { source = world.Source, from = "2026-10-01T00:00:00Z", to = "2026-10-02T00:00:00Z" }, "event_source_unbound"),
+        (Operations.UiOpen, _ => new { }, "ui_not_installed"),
+        (Operations.UiRevoke, _ => new { all = true }, null),
+        (Operations.CampaignPause, world => new { campaign_id = world.Campaign }, null),
+        (Operations.ContactArchive, world => new { contact_id = world.Ingrid }, null),
+        (Operations.CampaignArchive, world => new { campaign_id = world.Spare }, null),
+    ];
+
+    /// <summary>The operations whose answer, over this store, holds one of the values as it is stored where nobody's run asks.</summary>
+    private static readonly string[] AnswerOne =
+    [
+        Operations.CampaignListContacts,
+        Operations.ContactGet,
+        Operations.ContactList,
+        Operations.JournalList,
+        Operations.ReplyRecord,
+        Operations.SuppressionAdd,
+        Operations.SuppressionList,
+        Operations.SuppressionRemove,
+        Operations.WorkItemCreate,
+        Operations.WorkItemGet,
+    ];
+
+    /// <summary>
+    /// How it knows: it asks. Every operation the runtime maps is sent, from inside a run and, over a store of its own, from
+    /// outside one. An operation with no request here fails, naming itself; one whose answer to the run holds the mark fails;
+    /// and one that comes to answer the mark to everybody else fails until it is named above, so a store the request never
+    /// reached cannot pass for a plain answer. Whatever a run is answered, it is answered with the status anybody is.
+    /// </summary>
+    [Fact]
+    [Critical(Family.R2, "a new answer that hands a run a value as it is stored")]
+    public async Task Every_operation_is_asked_and_none_answers_a_run_a_value_as_it_is_stored()
+    {
+        await using var ofTheRun = await RunAnswersWorld.StartAsync();
+        await using var ofAnybody = await RunAnswersWorld.StartAsync();
+
+        var mapped = ofTheRun.Api.Resolve<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Select(endpoint => endpoint.RoutePattern.RawText!)
+            .Where(route => route.StartsWith(Operations.Route(string.Empty), StringComparison.Ordinal) && route != Streams.JournalRoute)
+            .Select(route => route[Operations.Route(string.Empty).Length..])
+            .Except(InsideARun.Refusing, StringComparer.Ordinal)
+            .ToList();
+        var asked = Requests.Select(request => request.Operation).ToList();
+        Assert.True(mapped.Count > 0 && !mapped.Except(asked, StringComparer.Ordinal).Any(), $"Say here how a run asks: {string.Join(", ", mapped.Except(asked, StringComparer.Ordinal))}.");
+        Assert.True(!asked.Except(mapped, StringComparer.Ordinal).Any(), $"Asked here, and no operation a run may send: {string.Join(", ", asked.Except(mapped, StringComparer.Ordinal))}.");
+
+        var asStored = new List<string>();
+        var toEverybody = new List<string>();
+        var unexpected = new List<string>();
+        foreach (var (operation, request, refusal) in Requests)
+        {
+            var (inside, answer) = await ofTheRun.AskAsync(operation, request(ofTheRun), insideARun: true);
+            var (outside, whole) = await ofAnybody.AskAsync(operation, request(ofAnybody), insideARun: false);
+
+            // A reopen is refused to a run that carries no answered question, and is a person's to ask otherwise.
+            if (Code(inside, answer) != refusal || (Code(outside, whole) != refusal && operation != Operations.CampaignReopenContacts))
+            {
+                unexpected.Add($"{operation}: {(int)inside} {answer} | {(int)outside} {whole}");
+            }
+
+            if (answer.Contains(RunAnswersWorld.Mark, StringComparison.OrdinalIgnoreCase))
+            {
+                asStored.Add($"{operation}: {answer}");
+            }
+
+            if (whole.Contains(RunAnswersWorld.Mark, StringComparison.OrdinalIgnoreCase))
+            {
+                toEverybody.Add(operation);
+            }
+        }
+
+        Assert.True(unexpected.Count == 0, $"Answered otherwise than written here:\n{string.Join("\n", unexpected)}");
+        Assert.True(asStored.Count == 0, $"Answered to a run as it is stored, and not through PlainValues:\n{string.Join("\n", asStored)}");
+        Assert.Equal(AnswerOne, toEverybody.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The canonical operations whose result is answered to a run as it is stored, each with what the texts in it are. The
+    /// others take the plain form.
+    /// </summary>
+    private static readonly Dictionary<string, string> ResultsAsStored = new(StringComparer.Ordinal)
+    {
+        ["audience.availability"] = "the provider's own words about the account",
+        ["audience.filter_values"] = "the provider's vocabulary",
+        ["audience.preview"] = "the people a search found, as the provider's directory names them",
+        ["audience.search"] = "the people a search found, who become contacts under these names and addresses",
+        ["audience.search_cancel"] = "words of the contract",
+        ["audience.search_status"] = "the people a search found, who become contacts under these names and addresses",
+        ["campaign.activate"] = "identifiers of a campaign and words of the contract",
+        ["campaign.create"] = "a campaign's identifier and the name it was given",
+        ["campaign.enroll"] = "identifiers of contacts and words of the contract",
+        ["campaign.get"] = "a campaign's identifier and name",
+        ["campaign.pause"] = "identifiers of a campaign and words of the contract",
+        ["contact.delete"] = "identifiers of contacts and words of the contract",
+        ["contact.update"] = "identifiers of contacts and words of the contract",
+        ["conversation.classify"] = "a thread's identifier and a category's name at the provider",
+        ["conversation.close"] = "a thread's identifier",
+        ["conversation.reopen"] = "a thread's identifier",
+        ["conversation.reply"] = "a thread's identifier and the identifier of a message the account sent",
+        ["engagement.summarize"] = "counts, and words of the contract",
+        ["enrollment.list"] = "the names of the people enrolled, as they were enrolled",
+        ["enrollment.stop"] = "identifiers of contacts and words of the contract",
+        ["list_membership.add"] = "identifiers of contacts and words of the contract",
+        ["message.cancel"] = "words of the contract",
+        ["message.send"] = "the identifier of a message the account sent, and references to it",
+        ["message.status"] = "the identifier and the text of a message the account sent, and the provider's words about it",
+        ["optout.record"] = "identifiers of contacts and words of the contract",
+        ["schedule.list"] = "the account's own schedules",
+        ["sender.list"] = "the account's own senders",
+        ["social_invitation.send"] = "identifiers of an invitation the account sent",
+    };
+
+    /// <summary>How it knows: a result the one place leaves alone comes back as the very one it was given. An operation published later is in neither set until somebody has read its result and said which.</summary>
+    [Fact]
+    [Critical(Family.R3, "a contract published later says whether its result takes the plain form")]
+    public void Every_canonical_operation_says_whether_its_result_takes_the_plain_form()
+    {
+        var asStored = OperationCatalog.All.Select(contract => contract.Id).Where(id =>
+        {
+            var result = new JsonObject();
+            return ReferenceEquals(result, PlainValues.Result(id, result));
+        });
+
+        Assert.Equal(ResultsAsStored.Keys.Order(StringComparer.Ordinal), asStored.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["conversation.get", "conversation.list"],
+            OperationCatalog.All.Select(contract => contract.Id).Except(ResultsAsStored.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The kinds of line that carry a value and are answered to a run as they are stored, by what the value is; the kinds
+    /// whose lines hold only metadata are the inventory's (<see cref="JournalKindInventoryTests"/>).
+    /// </summary>
+    private static readonly Dictionary<string, string[]> LinesAsStored = new(StringComparer.Ordinal)
+    {
+        ["what a person or a role named or wrote here"] =
+        [
+            "campaign_created", "campaign_updated", "context_updated", "decision_answered", "external_effect_reported", "project_created", "project_linked", "project_updated",
+            "standing_approval_set", "standing_approval_unset", "approval_standing_applied", "workitem_context_updated", "workitem_updated",
+        ],
+        ["a setting of this installation, or what a channel of it said"] =
+            ["feedback_sent", "global_routes_updated", "notification_sent", "notification_tested", "plugin_grants_updated", "routes_updated"],
+        ["the provider's identifier of a person, a campaign, a thread, an account or a message the account sent"] =
+        [
+            "external_id_diverged", "external_id_pinned", "inbound_reply_observed", "message_bounce_observed", "message_sent_observed", "message_unsent_observed",
+            "provider_blocked", "provider_event_observed", "provider_send_observed",
+        ],
+        ["the code and the message an attempt ended with"] = ["workitem_failed"],
+    };
+
+    /// <summary>How it knows: a line the one place leaves alone comes back as the very one it was given. A kind published later that carries a value is in neither set until somebody has read its lines and said which.</summary>
+    [Fact]
+    [Critical(Family.R3, "a kind published later says whether its lines take the plain form")]
+    public void Every_kind_of_line_that_carries_a_value_says_whether_it_takes_the_plain_form()
+    {
+        var asStored = JournalKindInventoryTests.CarriesValues.Keys.Where(kind =>
+        {
+            var line = new JournalEntryDto("jrn_1", DateTimeOffset.UnixEpoch, new ActorRef(ActorType.System, null), kind, null, null, null, null, null, new JsonObject(), null);
+            return ReferenceEquals(line, PlainValues.Of(line));
+        });
+        var said = LinesAsStored.Values.SelectMany(kinds => kinds).Order(StringComparer.Ordinal).ToList();
+
+        Assert.Equal(said, asStored.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["reply_classified", "suppression_added", "suppression_removed"],
+            JournalKindInventoryTests.CarriesValues.Keys.Except(said, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    private static object Run(RunAnswersWorld world) => new { type = "attempt", id = world.Attempt };
+
+    private static string? Code(HttpStatusCode status, string body) =>
+        status == HttpStatusCode.OK ? null : JsonSerializer.Deserialize<ErrorResponse>(body, JasonJson.Options)!.Error.Code;
+}

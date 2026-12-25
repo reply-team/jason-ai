@@ -136,6 +136,51 @@ public class WorkItemContractTests
     }
 
     /// <summary>
+    /// A reply may name the message it answers by the provider's identifier for it. The name Jason gives a message, `at-` and
+    /// its moment, is none, so a reply that answers one by it is refused where it is written and where it is patched, in a
+    /// sentence that says what to do instead; every other identifier is the provider's to know.
+    /// </summary>
+    [Theory]
+    [InlineData("at-2026-10-03T08:14:00.000Z", true)]
+    [InlineData("at-noon", true)]
+    [InlineData("<CAG7y@mail.example.com>", false)]
+    [InlineData("msg-77310", false)]
+    [InlineData("AT-2026", false)]
+    public async Task A_reply_does_not_name_the_message_it_answers_by_the_name_Jason_gives_it(string message, bool refused)
+    {
+        using var database = new TestDatabase();
+        using var db = database.Open();
+        var campaign = Seed(db, WorkItemFactory.NewCampaign());
+        var service = NewService(db);
+        JsonObject Reply() => new() { ["channel"] = "email", ["thread"] = new JsonObject { ["external_id"] = "501" }, ["body"] = "Thursday at 10 works." };
+        JsonObject Answering()
+        {
+            var reply = Reply();
+            reply["reply_to_message"] = new JsonObject { ["external_id"] = message };
+            return reply;
+        }
+
+        var item = await service.CreateAsync(ProviderOp(campaign.PublicId, "conversation.reply") with { Context = new JsonObject { ["input"] = Reply() } }, Ct);
+        Func<Task<WorkItemDto>> written = () => service.CreateAsync(ProviderOp(campaign.PublicId, "conversation.reply") with { Context = new JsonObject { ["input"] = Answering() } }, Ct);
+        Func<Task<WorkItemDto>> patched = () => service.UpdateAsync(Patch(item.Id) with { Set = new JsonObject { ["input"] = Answering() } }, Ct);
+
+        foreach (var sent in new[] { written, patched })
+        {
+            if (!refused)
+            {
+                Assert.Equal(message, (string?)(await sent()).Context["input"]!["reply_to_message"]!["external_id"]);
+                continue;
+            }
+
+            var detail = Assert.Single((await Assert.ThrowsAsync<ValidationException>(sent)).Details!);
+            Assert.Equal(("context.input/reply_to_message/external_id", "invalid"), (detail.Field, detail.Code));
+            Assert.Equal(
+                "a name that begins with `at-` is Jason's own for a message, by its moment, and the provider does not know it: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.",
+                detail.Message);
+        }
+    }
+
+    /// <summary>
     /// A campaign's three reads on request — an audience's preview, a filter's values, whether the account may search — are
     /// asked of the runtime and answered there, recorded nowhere. Written as work, a preview's sample of people would be
     /// kept in the item's result for good, so each is refused at create, and its refusal names the verb to ask it with.

@@ -24,6 +24,8 @@ internal static partial class WorkItemValidation
     /// <summary>Where an argument problem is reported: the reserved context key, with the failing JSON pointer appended.</summary>
     private const string InputField = "context." + WorkItemService.InputKey;
 
+    private const string ConversationReply = "conversation.reply";
+
     /// <summary>Role names are the roster's own spelling: lowercase with hyphens, as in <c>deliverability-specialist</c>.</summary>
     public static Regex RoleName { get; } = RoleNamePattern();
 
@@ -390,6 +392,8 @@ internal static partial class WorkItemValidation
             return;
         }
 
+        ValidateMessageAnswered(contract, input, errors);
+
         // The contract's reading, not the bare schema's: the provider's slot is set aside and held to being an object.
         var problems = contract.CheckArguments(input, timing);
         foreach (var problem in SchemaValidator.Verdicts(problems))
@@ -402,6 +406,27 @@ internal static partial class WorkItemValidation
         foreach (var problem in problems.Where(problem => problem.Reason == SchemaValidator.PatternTimedOut))
         {
             errors.Unmeasured(InputField + problem.Pointer, problem.Message);
+        }
+    }
+
+    /// <summary>
+    /// A reply names the message it answers by the provider's identifier. The name Jason gives a message
+    /// (<see cref="PlainValues.MessageAt"/>), which is what a run is answered for one, is none: the provider would be asked for
+    /// a message it does not hold.
+    /// </summary>
+    private static void ValidateMessageAnswered(OperationContract contract, JsonNode? input, ValidationErrors errors)
+    {
+        if (contract.Id == ConversationReply
+            && input is JsonObject arguments
+            && arguments["reply_to_message"] is JsonObject message
+            && message["external_id"] is JsonValue identifier
+            && identifier.TryGetValue(out string? name)
+            && name.StartsWith(PlainValues.MomentPrefix, StringComparison.Ordinal))
+        {
+            errors.Add(
+                InputField + "/reply_to_message/external_id",
+                "invalid",
+                $"a name that begins with `{PlainValues.MomentPrefix}` is Jason's own for a message, by its moment, and the provider does not know it: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.");
         }
     }
 

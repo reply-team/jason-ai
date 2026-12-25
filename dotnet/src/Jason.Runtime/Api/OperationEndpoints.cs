@@ -111,7 +111,7 @@ public static class OperationEndpoints
 
                 var service = context.RequestServices.GetRequiredService<TService>();
                 var response = await handler(service, request, context.Request, context.RequestAborted).ConfigureAwait(false);
-                await context.Response.WriteAsJsonAsync(response, JasonJson.Options, context.RequestAborted).ConfigureAwait(false);
+                await context.Response.WriteAsJsonAsync(response, RunAnswers.DialectOf(context.Request), context.RequestAborted).ConfigureAwait(false);
             }
             catch (DomainException ex)
             {
