@@ -10,7 +10,7 @@ using static Jason.Runtime.Tests.Replies.ConversationReads;
 namespace Jason.Runtime.Tests.Replies;
 
 /// <summary>
-/// The reply a finished read of a conversation shows: the latest message the other side wrote on its page, with the plugin
+/// The reply a finished read of a conversation shows: the last message the other side wrote on its page, with the plugin
 /// and the thread of the attempt that read it. One rule, asked by its work item's id, and one code for each reason a work
 /// item shows none.
 /// </summary>
@@ -19,7 +19,7 @@ public class ReadReplyTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_latest_inbound_message_of_the_page_is_the_reply()
+    public async Task The_last_inbound_message_of_the_page_is_the_reply()
     {
         using var database = new TestDatabase();
         await using var db = database.Open();
@@ -99,6 +99,7 @@ public class ReadReplyTests
     [InlineData("a role's work")]
     [InlineData("a read of another campaign")]
     [InlineData("a read that names no thread")]
+    [InlineData("a read that names a blank thread")]
     [InlineData("a read no plugin performed")]
     public async Task What_is_no_read_of_a_conversation_here_is_refused(string named)
     {
@@ -196,8 +197,8 @@ public class ReadReplyTests
     }
 
     /// <summary>
-    /// No inbound message, no reply; and where the provider does not say whose the last message is, it may be a later reply
-    /// than the last one it says is inbound, so none is named.
+    /// No inbound message, no reply; and where the provider does not say whose a message after the last inbound one is, that
+    /// message may be a later reply, wherever after it our own stand, so none is named.
     /// </summary>
     [Theory]
     [InlineData]
@@ -206,6 +207,8 @@ public class ReadReplyTests
     [InlineData("unknown")]
     [InlineData("inbound", "unknown")]
     [InlineData("inbound", "outbound", "unknown")]
+    [InlineData("inbound", "unknown", "outbound")]
+    [InlineData("inbound", "outbound", "unknown", "outbound")]
     public async Task A_page_that_shows_no_latest_reply_is_refused(params string[] directions)
     {
         using var database = new TestDatabase();
@@ -214,6 +217,38 @@ public class ReadReplyTests
         var read = await SucceededAsync(db, campaign, Page([.. directions.Select(direction => Message(direction, SentAt))]));
 
         await RefusedAsync(database, read, campaign, "read_names_no_reply");
+    }
+
+    /// <summary>A message before the last inbound one is no later reply, whoever wrote it, so the last inbound one is named.</summary>
+    [Fact]
+    public async Task A_message_of_an_unknown_direction_before_the_last_inbound_one_changes_nothing()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var campaign = await CampaignAsync(db);
+        var read = await SucceededAsync(
+            db,
+            campaign,
+            Page(Message("unknown", "2026-09-14T11:00:00Z"), Message("inbound", SentAt), Message("outbound", "2026-09-14T11:45:00Z")));
+
+        Assert.Equal(SentAt, (await ReplyOf(database, read.PublicId, campaign)).SentAt);
+    }
+
+    /// <summary>
+    /// A caller refused is told what to do next: the reply may be on an earlier page of a long thread, and the read to name
+    /// is one that starts earlier and still ends the thread.
+    /// </summary>
+    [Fact]
+    public async Task The_refusal_of_a_page_with_no_reply_says_which_read_to_name_instead()
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var campaign = await CampaignAsync(db);
+        var read = await SucceededAsync(db, campaign, Page(Message("outbound", SentAt)), offset: 20);
+
+        var refused = await Assert.ThrowsAsync<InvalidRequestException>(() => ReplyOf(database, read.PublicId, campaign));
+
+        Assert.Contains("Where the reply is on an earlier page, name a read that starts earlier and still ends the thread.", refused.Message, StringComparison.Ordinal);
     }
 
     /// <summary>A stored page of another shape shows no reply; it is refused as such, and never a fault.</summary>
@@ -225,6 +260,7 @@ public class ReadReplyTests
     [InlineData("""{"has_more":false,"messages":["inbound"]}""")]
     [InlineData("""{"has_more":false,"messages":[{"direction":"inbound"},{"direction":7}]}""")]
     [InlineData("""{"has_more":false,"messages":[{"direction":"inbound"},{}]}""")]
+    [InlineData("""{"has_more":false,"messages":[{"direction":"inbound"},null,{"direction":"outbound"}]}""")]
     public async Task A_stored_page_of_another_shape_is_refused(string stored)
     {
         using var database = new TestDatabase();
@@ -399,6 +435,11 @@ public class ReadReplyTests
                 break;
             case "a read that names no thread":
                 read.Attempts[0].ContextSnapshot = [];
+                break;
+            case "a read that names a blank thread":
+                var blank = read.Attempts[0].ContextSnapshot.DeepClone().AsObject();
+                blank["input"]!["thread"]!["external_id"] = "  ";
+                read.Attempts[0].ContextSnapshot = blank;
                 break;
             case "a read no plugin performed":
                 read.Attempts[0].Provenance = null;

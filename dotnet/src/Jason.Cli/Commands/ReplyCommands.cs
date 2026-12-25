@@ -36,7 +36,7 @@ public static class ReplyCommands
         var id = new Argument<string>("campaign-id") { Description = "The campaign the reply belongs to, as cmp_...." };
         var read = new Option<string?>("--read")
         {
-            Description = "The read Jason made of the conversation, a conversation.get work item of this campaign that succeeded, as wi_.... The runtime takes the plugin, the thread, the message and its moment from the latest inbound message of it, so --plugin, --thread and --message are left out.",
+            Description = "The read Jason made of the conversation, a conversation.get work item of this campaign that succeeded, as wi_.... The runtime takes the plugin and the thread from that read, and the message and its moment from the last inbound message of its page, so --plugin, --thread and --message are left out.",
         };
         var plugin = new Option<string?>("--plugin") { Description = "The plugin whose conversation the reply is in. Required without --read." };
         var thread = new Option<string?>("--thread") { Description = "The provider's identifier of the thread. Required without --read." };
