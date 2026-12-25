@@ -905,37 +905,38 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   works in, one of `claude_code`, `codex`, `copilot_cli`, `cursor_cli`, `gemini_cli` and `antigravity_cli`; any other is
   refused as `host` `enum`, naming those words and never the value given. The masking replaces this machine's and
   account's directories and names of three characters or more (one that is a word Jason's own output uses, such as
-  `jason`, `user` or `data`, only inside a path), also as JSON writes them, each contact's first, last and whole name,
-  company and ways to be reached (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email and
-  LinkedIn addresses (an email's plus sign, apostrophe, ampersand or backtick also as JSON writes them: `\u002B`,
-  `\u0027`), and phone numbers in international or North American form, in any script's digits and with a slash or any
-  dash between their groups too, and secrets by their shape, by their name (the value after an English name for one,
-  such as `token:` or `--password`, a slot nested in another, as YAML writes it, read for its own, and, where that value
-  is no key (a user's name, an address), the word after it on the same line if it looks like one: `auth: jane
-  Winter2024!`), and, where the installation holds them for its plugins, under `Plugins:Config` and in the variables
-  granted to them, as they are, each of eight characters or more. Jason's own ids, codes, commands and versions stay,
-  but a value the installation holds is masked as a secret wherever it stands, inside a longer id or command too, and in
-  a secret's place the word after a first value that is no key goes as a secret if it looks like one, whatever it is:
-  `token: expired cmp_…` is sent as `token: expired [secret]`, and, where the account's name is `rilo`, `token: rilo
-  v0.53.0` as `token: <user> [secret]`. A contact's names and company are found in any case, with or without accents in
-  the list or the text (`Jose Garcia` for José García, `Strauss` for Strauß), as JSON writes them, with ', ’, ‘ or ʼ for
-  an apostrophe, and a whole name in Chinese, Japanese or Korean joined, in either order; but each word of a company's
-  name of three letters or more is found alone too, unless it only says what kind of company it is, but only as the
-  contact list spells it and capitalised; so is a name, or a company of one word, that is an everyday word (Grant, Will,
-  Frost), and a name or a company of two letters (To, An, HP); a name that is an everyday word once its accents are
-  dropped (Saïd) is found with its accents in any case, and without them only as an everyday word is; and a name whose
-  words are all under three letters keeps its accents. A company whose name beside its legal form is one word, with a
-  hyphen, an apostrophe or a dot in it or none (Google LLC, Stripe, Inc., Coca-Cola Ltd), is found by that word as a
-  company of one word is. A word that says what kind of company it is still counts as a word of the name, so `acme`
-  stays beside a contact at Acme Labs, and is never that one word, so `the group said` stays beside a contact at Group
-  Inc. A contact's number is found in any form it is commonly written, nationally too where eight digits or more are
-  left. Masking is best effort, not a guarantee (a nickname or a misspelling is not found, for one): the preview shows
-  the item exactly as it would go, so the person reads it before sending. The words Jason, Claude and Reply, however
-  capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or Pike, and a company called Reply
-  not at all. After masking the runtime adds a line of facts: its version, the system, the plugin and its version, and
-  the host. The answer is the item as the plugin would be handed it (`kind`, `title`, `description`), how many places of
-  each kind were masked, the facts, the account it would go under and every other it could, a `mark`, `expires_at`, a
-  day later, and the item's `files` with `files_masked`.
+  `jason`, `user` or `data`, only inside one of those directories), also as JSON writes them, each contact's first, last
+  and whole name, company and ways to be reached (`Contact-N`, `Company-N`, the same throughout one item), anybody
+  else's email and LinkedIn addresses (an email's plus sign, apostrophe, ampersand or backtick also as JSON writes them:
+  `\u002B`, `\u0027`), and phone numbers in international or North American form, in any script's digits and with a dash
+  between their groups too, or a slash where the number begins with a plus or with an area code in brackets, and secrets
+  by their shape, by their name (the value after an English name for one, such as `token:` or `--password`, a slot
+  nested in another, as YAML writes it, read for its own, and, where that value is no key (a user's name, an address),
+  the word after it on the same line if it looks like one: `auth: jane Winter2024!`), and, where the installation holds
+  them for its plugins, under `Plugins:Config` and in the variables granted to them, as they are, each of eight
+  characters or more. Jason's own ids, codes, commands and versions stay, but a value the installation holds is masked
+  as a secret wherever it stands, inside a longer id or command too, and in a secret's place the word after a first
+  value that is no key goes as a secret if it looks like one, whatever it is: `token: expired cmp_…` is sent as `token:
+  expired [secret]`, and, where the account's name is `rilo`, `token: rilo v0.53.0` as `token: <user> [secret]`. A
+  contact's names and company are found in any case, with or without accents in the list or the text (`Jose Garcia` for
+  José García, `Strauss` for Strauß), as JSON writes them, with ', ’, ‘ or ʼ for an apostrophe, and a whole name in
+  Chinese, Japanese or Korean joined, in either order; but each word of a company's name of three letters or more is
+  found alone too, unless it only says what kind of company it is, but only as the contact list spells it and
+  capitalised; so is a name, or a company of one word, that is an everyday word (Grant, Will, Frost), and a name or a
+  company of two letters (To, An, HP); a name that is an everyday word once its accents are dropped (Saïd) is found with
+  its accents in any case, and without them only as an everyday word is; and a name whose words are all under three
+  letters keeps its accents. A company whose name beside its legal form is one word, with a hyphen, an apostrophe or a
+  dot in it or none (Google LLC, Stripe, Inc., Coca-Cola Ltd), is found by that word as a company of one word is. A word
+  that says what kind of company it is still counts as a word of the name, so `acme` stays beside a contact at Acme
+  Labs, and is never that one word, so `the group said` stays beside a contact at Group Inc. A contact's number is found
+  in any form it is commonly written, nationally too where eight digits or more are left. Masking is best effort, not a
+  guarantee (a nickname or a misspelling is not found, for one): the preview shows the item exactly as it would go, so
+  the person reads it before sending. The words Jason, Claude and Reply, however capitalised, are never masked alone: a
+  contact Jason Pike is masked as Jason Pike or Pike, and a company called Reply not at all. After masking the runtime
+  adds a line of facts: its version, the system, the plugin and its version, and the host. The answer is the item as the
+  plugin would be handed it (`kind`, `title`, `description`), how many places of each kind were masked, the facts, the
+  account it would go under and every other it could, a `mark`, `expires_at`, a day later, and the item's `files` with
+  `files_masked`.
   The title is at most 255 characters once masked and the description 8000, counted in UTF-16 units, so an emoji is
   two; a title of more than 1020 as written, or a text and words of more than 32000 together, is refused before it is
   masked. The masked title, text and words are read once more before a mark is given, and an item that still holds what
