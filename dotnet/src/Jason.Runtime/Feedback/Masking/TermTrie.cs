@@ -7,25 +7,33 @@ namespace Jason.Runtime.Feedback.Masking;
 /// A set of terms found in a text by one walk from each place a term may begin, leftmost first and longest there, never
 /// two that overlap. Terms are added to be found in any case and with or without accents, in any case, or only as they
 /// are spelled; a space in a term stands for any run of white space in the text, so <c>Mateo Ruiz</c> is found across a
-/// line break. A walk is bounded by the longest term, so the cost is the text's length times that, however many terms
-/// there are: thousands of contacts' names are one set, not one pattern each.
+/// line break. A set that reads escapes reads one that JSON writes, <c>\u00E9</c>, as the character it stands for, and one
+/// that JSON inside JSON writes with its backslash doubled, <c>\\u00E9</c>, as the same character: a name quoted in a log
+/// line of JSON is the name. A walk is bounded by the longest term, so the cost is the text's length times that, however
+/// many terms there are: thousands of contacts' names are one set, not one pattern each.
 /// </summary>
 /// <typeparam name="T">What a term stands for.</typeparam>
 internal sealed class TermTrie<T>
     where T : class
 {
+    /// <summary>The most backslashes before an escape's <c>u</c>: JSON nested four deep.</summary>
+    private const int EscapeBackslashes = 8;
+
     private readonly Node _folded = new();
     private readonly Node _anyCase = new();
     private readonly Node _asSpelled = new();
     private readonly Func<string, int, bool> _mayBegin;
     private readonly Func<string, int, bool> _mayEnd;
+    private readonly bool _readsEscapes;
 
     /// <param name="mayBegin">Whether a term may begin at this index of the text.</param>
     /// <param name="mayEnd">Whether a term may end just before this index of the text.</param>
-    public TermTrie(Func<string, int, bool> mayBegin, Func<string, int, bool> mayEnd)
+    /// <param name="readsEscapes">Whether an escape JSON writes is read as the character it stands for.</param>
+    public TermTrie(Func<string, int, bool> mayBegin, Func<string, int, bool> mayEnd, bool readsEscapes = true)
     {
         _mayBegin = mayBegin;
         _mayEnd = mayEnd;
+        _readsEscapes = readsEscapes;
     }
 
     public bool IsEmpty => _folded.IsLeaf && _anyCase.IsLeaf && _asSpelled.IsLeaf;
@@ -98,7 +106,7 @@ internal sealed class TermTrie<T>
                 return found;
             }
 
-            var next = text[at];
+            var (next, width) = Read(text, at);
             if (char.IsWhiteSpace(next))
             {
                 if (node.Next(' ') is not { } spaced)
@@ -106,9 +114,9 @@ internal sealed class TermTrie<T>
                     return found;
                 }
 
-                while (at < text.Length && char.IsWhiteSpace(text[at]))
+                while (at < text.Length && Read(text, at) is var (space, wide) && char.IsWhiteSpace(space))
                 {
-                    at++;
+                    at += wide;
                 }
 
                 node = spaced;
@@ -128,8 +136,27 @@ internal sealed class TermTrie<T>
                 return found;
             }
 
-            at++;
+            at += width;
         }
+    }
+
+    /// <summary>The character at this index of the text, an escape read as the one it stands for, and how many characters spell it.</summary>
+    private (char Character, int Width) Read(string text, int at)
+    {
+        if (!_readsEscapes || text[at] != '\\')
+        {
+            return (text[at], 1);
+        }
+
+        var u = at + 1;
+        while (u < text.Length && u - at < EscapeBackslashes && text[u] == '\\')
+        {
+            u++;
+        }
+
+        return u + 4 < text.Length && text[u] == 'u' && ushort.TryParse(text.AsSpan(u + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
+            ? ((char)code, u + 5 - at)
+            : (text[at], 1);
     }
 
     private static void Add(Node root, string term, T value, Folding folding)

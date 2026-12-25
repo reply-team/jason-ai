@@ -50,12 +50,13 @@ public sealed record MachineNames(
 /// taken, so a data directory inside home reads as its own mark, and home's default one, <c>~/.jason</c>, as <c>~</c> and
 /// a path. The executable's directory inside home reads as a path in home. A directory is also found as an address writes
 /// it, each part percent-encoded, the drive's colon as it is or encoded, and its escapes in either case:
-/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and as JSON writes it, in the spellings a
-/// contact's name is found in (<see cref="FeedbackMasking.JsonWriters"/>), <c>C:\\Users\\Zo\u00EB</c>. The account's
-/// name percent-encoded or as JSON writes it is a name of its own, <c>?user=Ada%20Quist</c>, <c>"user":"Zo\u00EB"</c>.
-/// Paths and names are compared composed, as the text is. A name is found as a whole token in any case; one under three
-/// characters, or one that is a word Jason's own output needs, is found only inside a path, so an account called
-/// <c>jason</c> does not erase every command.
+/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and as either of the ways JSON reaches an
+/// item writes it (<see cref="FeedbackMasking.JsonWriters"/>), an escape's digits in either case, a part that begins with
+/// one too: <c>C:\\Users\\Zo\u00EB</c>, <c>C:\\Users\\\u00C9mile</c>. The account's name percent-encoded is a name of
+/// its own, <c>?user=Ada%20Quist</c>. Paths and names are compared composed, as the text is. A name is found as a whole
+/// token in any case and, as a contact's name is, as JSON writes it, the walk reading an escape as the character it stands
+/// for: <c>"user":"ZO\u00CB"</c> for an account Zoë. One under three characters, or one that is a word Jason's own output
+/// needs, is found only inside a path, so an account called <c>jason</c> does not erase every command.
 /// </summary>
 internal sealed class MachineNameFinder
 {
@@ -233,12 +234,12 @@ internal sealed class MachineNameFinder
 
         var composed = FeedbackMasking.Composed(name);
         _names.AddAnyCase(composed, mark);
-        foreach (var escaped in new[] { composed, name }.SelectMany(form => FeedbackMasking.JsonWriters.Select(write => write(form))).Distinct(StringComparer.Ordinal))
+
+        // A text is composed before it is read, but not what its escapes stand for: a name the system gave decomposed is
+        // found as JSON writes it, zoe\u0308, by its own spelling.
+        if (composed != name)
         {
-            if (escaped != composed)
-            {
-                _names.AddAnyCase(escaped, mark);
-            }
+            _names.AddAnyCase(name, mark);
         }
     }
 

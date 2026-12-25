@@ -186,8 +186,9 @@ public sealed class FeedbackMaskingTests
     /// <summary>
     /// Catches a key, a token or a password passing because of how it was written down, a password after a user's name or
     /// an address in the same slot among them, and one in a slot written inside another, as YAML, JSON or options nest
-    /// them; the rest of one left beside the mark of a value the installation holds inside it; and an item masked right
-    /// refused because a word follows the mark, which the check must not read as the value.
+    /// them; the rest of one left beside the mark of a value the installation holds inside it; such a value missed where it
+    /// holds what JSON would read as an escape; and an item masked right refused because a word follows the mark, which the
+    /// check must not read as the value.
     /// </summary>
     [Theory]
     [InlineData("REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
@@ -229,6 +230,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("DB_PASS=\"abcd1234efgh rest of it\"", "abcd1234efgh rest of it", "DB_PASS=\"[secret]\"", "abcd1234efgh")]
     [InlineData("OPENAI_API_KEY=sk" + "-abcdefghXYZ12345ijklmnop", "sk" + "-abcdefghXYZ12345ijklmnop", "OPENAI_API_KEY=[secret]", "XYZ12345")]
     [InlineData("postgres://reporting_user:Hunter2pass@localhost:5432/crm", "Hunter2pass", "postgres://[secret]:[secret]@localhost:5432/crm", "reporting_user")]
+    [InlineData("see pass\\u0041word9 here", "pass\\u0041word9", "see [secret] here", "pass\\u0041word9")]
     [InlineData("OAuth: mateo@soluna.example ya29.a0AfH6SMBx3kqZ9pQ", "ya29.a0AfH6SMBx3kqZ9pQ", "OAuth: [Contact-1 email] [secret]")]
     [InlineData("auth: jane@acme.example Winter2024!", "Winter2024!", "auth: [email] [secret]")]
     [InlineData("auth: jane@acme.example, Winter2024!", "Winter2024!", "auth: [email], [secret]")]
@@ -479,6 +481,7 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Contact-1は返事がない", MaskedAndClean(joined, "小明王は返事がない"));
         Assert.Equal("Contact-1さんから返事がない", MaskedAndClean(joined, "山田太郎さんから返事がない"));
         Assert.Equal("Contact-1이 답장을 안 했어요", MaskedAndClean(joined, "김민준이 답장을 안 했어요"));
+        Assert.Equal(JsonSerializer.Serialize(new { body = "Contact-1说他没收到邮件" }), MaskedAndClean(joined, JsonSerializer.Serialize(new { body = "王小明说他没收到邮件" })));
         Assert.Equal("田太", Mask(joined, "田太"));
     }
 
@@ -749,7 +752,10 @@ public sealed class FeedbackMaskingTests
         }
     }
 
-    /// <summary>Catches a name outside ASCII, or with a quote in it, passing in the spelling JSON gives it.</summary>
+    /// <summary>
+    /// Catches a name outside ASCII, or with a quote in it, passing in the spelling JSON gives it, and a name listed without
+    /// its accents passing where JSON writes them as escapes, nested JSON among them.
+    /// </summary>
     [Fact]
     public void A_name_is_found_as_json_spells_it()
     {
@@ -769,6 +775,18 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("{\"name\":\"Contact-1\"}", Mask(masking, JsonSerializer.Serialize(new { name = "INÉS" })));
         Assert.Equal("{\"co\":\"Company-1\"}", Mask(masking, JsonSerializer.Serialize(new { co = "Café Rouge" })));
         Assert.Equal("Contact-1 of Company-1", Mask(masking, "Inés Okafor of Café Rouge"));
+
+        // A name listed without its accents is found where JSON writes them, an escape's digits and the name in either case,
+        // and where JSON inside JSON doubled the escape's backslash; the mark takes each escape whole.
+        var plain = Masking(Person("Jose", "Garcia"));
+        foreach (var text in new[] { @"{""body"":""Hola, Jos\u00E9 Garc\u00EDa""}", @"{""body"":""Hola, Jos\u00e9 Garc\u00eda""}", @"{""body"":""Hola, JOS\u00C9 GARC\u00CDA""}" })
+        {
+            Assert.Equal(@"{""body"":""Hola, Contact-1""}", MaskedAndClean(plain, text));
+        }
+
+        Assert.Equal(
+            JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, Contact-1" }) }),
+            MaskedAndClean(plain, JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Hola, José García" }) })));
 
         // A word of a company's name alone, and a name of two letters, are found as JSON spells them only where they are
         // spelled and capitalised as the contact list writes them, in either case of an escape's digits.
@@ -830,6 +848,9 @@ public sealed class FeedbackMaskingTests
         {
             Assert.Equal(json, MaskedAndClean(escaped, text));
         }
+
+        Assert.Equal(@"{""user"":""<user>""}", MaskedAndClean(escaped, @"{""user"":""ZO\u00CB""}"));
+        Assert.Equal(@"{""user"":""<user>""}", MaskedAndClean(decomposed, @"{""user"":""zoe\u0308""}"));
 
         var quote = new FeedbackMasking(new MachineNames(@"C:\Users\o'brien", @"C:\Users\o'brien\.jason", null, null, "o'brien", "desk", null), []);
         Assert.Equal(@"""~\\x"" by <user>", MaskedAndClean(quote, @"""C:\\Users\\o\u0027brien\\x"" by o\u0027brien"));

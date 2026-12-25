@@ -78,8 +78,9 @@ public enum MaskKind
 /// without accents, the name and the text folded alike by <see cref="LetterFold"/>, so either may hold them:
 /// <c>Jose Garcia</c> and José García, <c>LUKASZ</c> and Łukasz, <c>Strauss</c> and Strauß are one name; a name whose
 /// every word is under three letters, only with the accents it is listed with. It is also found, in the cases it is found
-/// in, as JSON writes it, <c>In\u00e9s</c> for Inés; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien;
-/// and decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is
+/// in, as JSON writes it, the walk reading an escape as the letter it stands for: <c>In\u00e9s</c> for Inés, and
+/// <c>Jos\u00E9</c> for a contact listed as Jose; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
+/// decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is
 /// found as JSON writes it and decomposed, but only with its own accents. A name that is an everyday word or Jason,
 /// Claude or Reply only without its accents, Saïd or Jasón, is found only with them, and an everyday word's plain
 /// spelling only as the everyday word is: beside a contact Saïd, <c>Said</c> is the name and <c>said</c> a word.
@@ -135,15 +136,19 @@ public sealed partial class FeedbackMasking
     /// <summary>
     /// The ways JSON writes a text that reaches an item: as the runtime's output escapes it, everything outside ASCII and
     /// the characters HTML minds, <c>'</c> and <c>+</c> among them; and with only what JSON requires and everything above
-    /// <c>~</c> escaped, as <c>jason logs</c> writes it. The two write an escape's digits in either case. A contact's names
-    /// and the machine's are found in each.
+    /// <c>~</c> escaped, as <c>jason logs</c> writes it. The two write an escape's digits in either case. The machine's
+    /// directories are found in each; a name is found in both because the walk reads an escape as the character it stands
+    /// for (<see cref="TermTrie{T}"/>).
     /// </summary>
     internal static readonly Func<string, string>[] JsonWriters = [JsonEscapes.Encode, AsciiEscaped];
 
     private readonly MachineNameFinder _machine;
 
-    /// <summary>The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand.</summary>
-    private readonly TermTrie<Mark> _secrets = new(TermBounds.Anywhere, TermBounds.Anywhere);
+    /// <summary>
+    /// The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand. The walk
+    /// reads no escape here, since a value's own backslash is a character of it.
+    /// </summary>
+    private readonly TermTrie<Mark> _secrets = new(TermBounds.Anywhere, TermBounds.Anywhere, readsEscapes: false);
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
 
     /// <summary>Names in a script written without spaces, joined, found wherever they stand: the next word touches them.</summary>
@@ -614,24 +619,13 @@ public sealed partial class FeedbackMasking
             Add(spelling);
         }
 
-        if (!NeedsEscape(text))
+        // JSON writes a quote and a backslash as \" and \\, which the walk reads as they stand; every other character it
+        // escapes, \u and four digits, the walk reads as the character.
+        if (text.AsSpan().IndexOfAny('"', '\\') >= 0)
         {
-            return;
-        }
-
-        // The same term as JSON writes it: Inés for Inés, \" for a quote. A term found in any case is folded to lower
-        // case where it is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits
-        // differ; one found only as spelled, by the escapes of its own spellings, the two encoders writing the digits in
-        // either case.
-        var variants = asSpelled ? spellings : new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal);
-        foreach (var variant in variants)
-        {
-            foreach (var escaped in JsonWriters.Select(write => write(variant)).Distinct(StringComparer.Ordinal))
+            foreach (var spelling in spellings)
             {
-                if (escaped != variant)
-                {
-                    Add(escaped);
-                }
+                Add(spelling.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal));
             }
         }
 
@@ -650,23 +644,6 @@ public sealed partial class FeedbackMasking
                 _terms.AddAnyCase(spelling, term);
             }
         }
-    }
-
-    /// <summary>
-    /// Whether either encoder may write the text otherwise: anything but ASCII letters, digits, spaces and <c>.-_,</c>,
-    /// which neither escapes. Most names are only those, and every contact is read at every preview.
-    /// </summary>
-    private static bool NeedsEscape(string text)
-    {
-        foreach (var character in text)
-        {
-            if (!char.IsAsciiLetterOrDigit(character) && character is not (' ' or '.' or '-' or '_' or ','))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>A text as JSON writes it with only what JSON requires and everything outside ASCII escaped.</summary>
