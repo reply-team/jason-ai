@@ -82,8 +82,7 @@ type a sender's address, their name or a message's identifier.
 
 **Nothing to answer when the latest message is your side's own.** The read's messages come oldest first; when the
 last one is `outbound`, the thread moved for something sent from this side — a step of the campaign, a reply Jason
-sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where the last
-`inbound` message asks to stop and no verdict stands on it, record that stop, as below.
+sent — and there is no reply to answer: say so in your answer and create nothing.
 
 **When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next
 page, wait for it as for any read of your own, and go on from that one. Its `offset` is this read's, plus the number of
@@ -109,8 +108,7 @@ jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classi
 jason decision list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 ```
 
-The reply you are about is the last `inbound` message of the read. Where an earlier one asks to stop and no verdict
-stands on it, ask the person about that one too: the read names the last alone. A verdict already standing on this
+The reply you are about is the last `inbound` message of the read. A verdict already standing on this
 message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever
 recorded it: record nothing, and react as that line's reaction word says. Where none stands, classify it, as below.
 

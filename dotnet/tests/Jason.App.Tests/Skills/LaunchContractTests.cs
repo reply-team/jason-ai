@@ -298,7 +298,7 @@ public partial class LaunchContractTests
             Assert.DoesNotMatch("jason (contact list|suppression (add|remove))[^`\\n]* --(channel|value|query)", prose);
         }
 
-        Assert.True(texts > 40 && reads == 11 && lines == 2, $"The guard read {texts} texts, {reads} commands by a read and {lines} by a line.");
+        Assert.True(texts > 40 && reads == 9 && lines == 2, $"The guard read {texts} texts, {reads} commands by a read and {lines} by a line.");
     }
 
     /// <summary>

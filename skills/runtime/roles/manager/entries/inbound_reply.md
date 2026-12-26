@@ -149,7 +149,7 @@ reply's verdict says which. Read the latest `reply_classified` line for the thre
   refused, end the line of the person the verdict names, and say so in your line. Their conversation goes on: an answer in
   their thread is no touch, and ending the line never reaches it. Where they asked to stop, ending the line is the whole of your part: the
   register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and
-  you put nothing on the register yourself, but for a reply no responder judged, below.
+  you put nothing on the register yourself.
 - **A notice a machine sent** — `out_of_office` or `auto_reply`, nature `automatic`: the line goes on. Continue it, and
   move a touch still queued for them to the day the reply names, which the responder's `returns` list gives under
   `back_at`: give it that later `not_before`, or cancel it, with a reason, and the deep review creates the next touch
@@ -197,7 +197,8 @@ recorded a verdict that says a person wrote it. So where you read a reply that n
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
 that category's row gives, your own confidence, and `--nature` from what the reply is. `--read` is the read you read the
-reply in, and `--contact` the person the line names; where it names nobody, leave `--contact` out:
+reply in, and `--contact` the person the line names. Where it names nobody, leave `--contact` out, and for a request to
+stop `--nature` too, since `opt_out` needs a contact:
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged"
@@ -206,26 +207,12 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y
 Compare the answer's `message_at` with the `sent_at` of the last `inbound` message in the read. They are one moment,
 however each is written; where they differ, the line is about another message: record nothing more, and ask the person.
 
-**Where they asked to stop, go on, in this order.** `--nature opt_out` needs a contact, so where the line names nobody the
-first record goes without `--nature`. Then ask who holds the address, and record the same verdict with `--nature opt_out`
-for each contact the list answers that no line of yours names yet. Where no contact took it, put the address on the
-do-not-contact list, whatever the list answered, a refusal included:
-
-```
-jason contact list --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE
-jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "asked in a reply to be taken off the list"
-```
-
-Where that is refused too, ask the person to add the address themselves. A run that has read a stop never ends with
-nothing recorded and nobody asked.
-
-**What to do when a command with `--read` is refused:** at `read_not_succeeded`, read the item's status: one that is open
-is read at your next review, and one that ended without a result is made once more. At `read_not_whole`, queue one more
-read, of the next page, whose `offset` is this one's plus the messages it returned; at `read_names_no_reply`, one that
-starts earlier and still ends the thread; and record by that read at your next review. At `read_names_no_address`, ask the
-person, unless a step above says to go on. At `runtime_too_old`, type nothing by hand in its place: ask the person to
-restart Jason, and say what is not recorded yet. At any other code, ask the person.
+**What to do when the record is refused:** at `read_not_succeeded`, read the item's status: one that is open is read at
+your next review, and one that ended without a result is made once more. At `read_not_whole`, queue one more read, of the
+next page, whose `offset` is this one's plus the messages it returned; at `read_names_no_reply`, one that starts earlier
+and still ends the thread; and record by that read at your next review. At `runtime_too_old`, type nothing by hand in its
+place: ask the person to restart Jason, and say what is not recorded yet. At any other code, ask the person.
 
 Draft nothing yourself: where the reaction asks for an answer, or they asked to stop, queue the responder for the thread as
-above, and it finds your verdict standing. Where a responder judges the reply after all, its verdict is the one that
-stands, and you record no second.
+above, and it finds your verdict standing. A stop's other steps, the register among them, are the responder's. Where a
+responder judges the reply after all, its verdict is the one that stands, and you record no second.

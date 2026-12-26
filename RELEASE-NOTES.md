@@ -34,8 +34,8 @@ out of the letter. It holds everything 0.53.1 does, which
   Everything you typed before works as it did, and a reply a role named by its moment, as in 0.53.1, is the same reply
   by its read.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
-- **A written "stop" from an address none of your contacts holds goes on the do-not-contact list** without a question to
-  you. You are asked only where the reply gives no address Jason can take.
+- **A written "stop" from an address none of your contacts holds goes on the do-not-contact list however the address is
+  written.** Some were put to you as a question until now.
 - **An entry of the do-not-contact list is lifted by its id,** `jason suppression remove --entry`, beside the way by its
   channel and value.
 - **A role reads a conversation in one plain form.** Each message is named by its moment, and an address or a name is
@@ -62,5 +62,6 @@ out of the letter. It holds everything 0.53.1 does, which
 
 - **In a conversation of more than twenty messages Jason's own read holds the first twenty,** so the latest reply may not
   be in it. A role then reads on once, and where that does not reach the latest message, asks you.
-- **The other known issues of 0.53.1 stand,** as its notes tell them, but for the one about a "stop" from an address that
-  none of your contacts holds.
+- **The other known issues of 0.53.1 stand,** as its notes tell them, but for the one about a "stop" from an address with
+  unusual signs in it. You are still asked where the reply gives no address Jason can take, as on LinkedIn, where a
+  provider gives a name.

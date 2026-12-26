@@ -282,7 +282,7 @@ public partial class RoleSkillTests
     /// <summary>
     /// A thread whose latest message is outbound moved for something sent from this side: there is nothing to answer. A
     /// read that stops short of the end is read on once, and where that does not show the latest message either, or nobody
-    /// can place the last one, the person is asked. A stop that stands before a message of Jason's own is still recorded.
+    /// can place the last one, the person is asked.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
@@ -295,7 +295,6 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains("there is no reply to answer: say so in your answer and create nothing.", skill, StringComparison.Ordinal);
-        Assert.Contains("One case is left: where the last `inbound` message asks to stop and no verdict stands on it, record that stop, as below.", skill, StringComparison.Ordinal);
         Assert.Contains("**When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next page,", skill, StringComparison.Ordinal);
         Assert.Contains(
             "Where that one has more too, or the last message's `direction` is `unknown`, you cannot tell the latest message: create no reply, and ask the person at once.",
@@ -383,9 +382,6 @@ public partial class RoleSkillTests
         // A run that finds a stop's verdict with no contact on it takes the steps up again.
         Assert.Contains("Where the line's category is `opt_out` and its `nature` is not, no contact is stopped yet: go through the stop's steps, below, all of them.", skill, StringComparison.Ordinal);
 
-        // The read names the last inbound message alone, so an earlier stop is the person's to hear of.
-        Assert.Contains("Where an earlier one asks to stop and no verdict stands on it, ask the person about that one too: the read names the last alone.", skill, StringComparison.Ordinal);
-
         // The printed commands stand in the order of the steps.
         var at = new[]
         {
@@ -427,7 +423,7 @@ public partial class RoleSkillTests
         })
         {
             Assert.Contains($"- `{refusal}`: ", skill, StringComparison.Ordinal);
-            if (refusal != "read_not_a_conversation")
+            if (refusal is not ("read_not_a_conversation" or "read_names_no_address"))
             {
                 Assert.Contains($"`{refusal}`", FlattenedEntry("manager", "inbound_reply"), StringComparison.Ordinal);
             }
