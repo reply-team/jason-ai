@@ -85,7 +85,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["external_id"],
-            "description": "The message of an email thread this reply answers, by the identifier `conversation.get` returned for it. Without it the reply answers the thread's latest message. Email only.",
+            "description": "The message of an email thread this reply answers, by the provider's identifier, as the result of `conversation.get` holds it, never by the name `at-` and a moment that a run is answered in its place. Without it the reply answers the thread's latest message. Email only.",
             "properties": {
               "external_id": { "type": "string", "minLength": 1, "maxLength": 998 }
             }

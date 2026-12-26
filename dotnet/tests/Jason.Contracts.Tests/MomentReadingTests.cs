@@ -121,6 +121,25 @@ public partial class MomentReadingTests
     }
 
     /// <summary>
+    /// Whether a text is written as a moment is asked of its shape alone, so the leap second and a day no calendar holds,
+    /// which name none here, are written as one, and a text with anything beside a moment is not.
+    /// </summary>
+    [Theory]
+    [InlineData("2027-01-02T10:00:05.123Z", true)]
+    [InlineData("2027-01-02 10:00", true)]
+    [InlineData("2027-01-02", true)]
+    [InlineData("2016-12-31T23:59:60Z", true)]
+    [InlineData("2027-02-30", true)]
+    [InlineData("2027-01-02T10:00:05Z ", false)]
+    [InlineData("2027-01-02T10:00:05Z\n", false)]
+    [InlineData("on 2027-01-02", false)]
+    [InlineData("now", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_text_is_written_as_a_moment_by_its_shape(string? text, bool written) =>
+        Assert.Equal(written, IsoMoment.IsWritten(text));
+
+    /// <summary>
     /// Every value written as a date in the exchanges the runtime's own tests recorded and in the contracts' fixtures.
     /// Only what no calendar here holds is refused: the leap second, which RFC 3339 writes, and the year zero. The
     /// fixtures that show one are named, so a form that stops being taken is said by its file.

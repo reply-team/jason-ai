@@ -161,7 +161,7 @@ public static class ManagerCheckIn
     /// manager and not one thing about what the manager will find; a sentence here would be the dispatcher
     /// reading meaning, which is the one thing it must never do.
     /// </summary>
-    private static JsonObject Context(ManagerCause? cause, bool requested)
+    internal static JsonObject Context(ManagerCause? cause, bool requested)
     {
         var context = new JsonObject
         {

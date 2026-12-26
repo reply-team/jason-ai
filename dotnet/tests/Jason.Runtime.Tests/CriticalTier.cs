@@ -60,7 +60,7 @@ internal static partial class CriticalTier
         [Family.W4] =  [  0,   0,   0,   0,  17,   0],
         [Family.W5] =  [  0,   0,   6,   2,  28,   0],
         [Family.W6] =  [  0,   0,   0,   0,  10,   0],
-        [Family.W7] =  [  0,   0,   2,   0,  24,   0],
+        [Family.W7] =  [  0,   0,   2,   0,  25,   0],
         [Family.W8] =  [  0,   1,   1,   0,  12,   0],
         [Family.W9] =  [  0,   0,   0,   0,   7,   0],
         [Family.W10] = [  0,   0,   0,   0,  15,   0],
@@ -68,15 +68,15 @@ internal static partial class CriticalTier
         [Family.P1] =  [  0,   0,   0,   0,  12,   0],
         [Family.P2] =  [  0,   6,   0,   0, 117,   0],
         [Family.P3] =  [  0,   0,   0,   0,   3,   0],
-        [Family.S1] =  [  0,   1,  11,   0,  73,   0],
+        [Family.S1] =  [  0,   1,  11,   0,  74,   0],
         [Family.S2] =  [  2,   1,  10,   0,  98,   0],
         [Family.S3] =  [  0,   3,   3,   9,  29,   0],
         [Family.S4] =  [  0,  30,   0,   0,   4,   0],
         [Family.S5] =  [  0,   0,   0,   0,  23,   0],
         [Family.S6] =  [  0,   0,   0,   0, 144,   0],
         [Family.R1] =  [  0,   0,  12,   9,  38,   0],
-        [Family.R2] =  [  0,  30,  10,   0,  23,   0],
-        [Family.R3] =  [  0,   1,  30,   0,  15,   0],
+        [Family.R2] =  [  0,  30,  10,   0,  29,   0],
+        [Family.R3] =  [  0,   1,  30,   0,  20,   0],
         [Family.R4] =  [  0,   0,   0,   8,   0,   0],
         [Family.R5] =  [  0,   0,   0,   9,   7,   0],
         [Family.I1] =  [  0,  30,   5,   0,  12,   0],
@@ -120,7 +120,7 @@ internal static partial class CriticalTier
         (420, 4104, 7933, 940),   // Jason.Cli.Tests
         (110, 941, 4978, 141),    // Jason.Contracts.Tests
         (49, 310, 494, 55),       // Jason.PluginHost.Tests
-        (904, 7339, 15886, 1408), // Jason.Runtime.Tests
+        (916, 7339, 15886, 1408), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 

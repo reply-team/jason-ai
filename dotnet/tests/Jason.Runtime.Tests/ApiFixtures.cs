@@ -161,6 +161,9 @@ public static partial class ApiFixtures
     // at an end); then plugin.unset_config settings-token (the token taken out); last plugin.set_config settings-choice
     // (the choice given premium, the second of its values). The value given is placeholder-value, and no answer holds it.
     //
+    // workitem.get inside-a-run (RunAnswersTests) is one exchange of a request from inside a run, a conversation read: it names
+    // the header the request carried, under "headers", which no other file has.
+    //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
     // its content is invented: (1) the test plugin of the message, invitation, status and no-route stories is a bare
@@ -929,6 +932,7 @@ public static partial class ApiFixtures
         "workitem.get/card-reply-parked",
         "workitem.get/expired",
         "workitem.get/failed",
+        "workitem.get/inside-a-run",
         "workitem.get/needs-message-cancelled",
         "workitem.get/needs-message-parked",
         "workitem.get/needs-message-requeued",
