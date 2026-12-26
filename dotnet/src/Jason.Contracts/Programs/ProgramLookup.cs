@@ -40,8 +40,8 @@ public enum ProgramLookupOutcome
 /// names — so a reader who knows only this keeps telling the truth. Null where nothing may be started.
 /// </param>
 /// <param name="Launch">
-/// What goes on the command line before anything a caller asks for: empty for a program; for npm's shim, where the
-/// program is the interpreter, the entry script, always last, after the one node option a shim may carry.
+/// What goes on the command line before anything a caller asks for: empty for a program, the entry script for npm's
+/// shim, where the program is the interpreter that runs it.
 /// </param>
 /// <param name="File">
 /// The file the name resolved to on the search path: the program, the shim (also where it starts an executable), or
@@ -207,8 +207,7 @@ public static partial class ProgramLookup
             {
                 // An executable the package ships starts by itself, with nothing in front of what a caller asks for.
                 { Entry: null } => new FoundProgram(name, ProgramLookupOutcome.Program, shim.Program, [], shims[0], null),
-                { Entry: { } entry, Option: var option } => new FoundProgram(
-                    name, ProgramLookupOutcome.NpmShim, shim.Program, option is null ? [entry] : [option, entry], shims[0], null, pathRead),
+                { Entry: { } entry } => new FoundProgram(name, ProgramLookupOutcome.NpmShim, shim.Program, [entry], shims[0], null, pathRead),
                 null when missing => new FoundProgram(name, ProgramLookupOutcome.NotFound, null, [], shims[0], null),
                 null => new FoundProgram(name, ProgramLookupOutcome.RefusedShim, null, [], shims[0], rule, pathRead),
             };
@@ -224,11 +223,10 @@ public static partial class ProgramLookup
     // ---------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// What a shim resolved to: the program that is started, and what it is handed first — for the interpreter the shim
-    /// names, the entry script, behind the option the shim puts before it where it has one; for an executable the
-    /// package ships, nothing.
+    /// What a shim resolved to: the program that is started, and the one argument it is handed first — the entry
+    /// script, for the interpreter the shim names, or nothing, for an executable the package ships.
     /// </summary>
-    private sealed record NpmShimTarget(string Program, string? Entry, string? Option = null);
+    private sealed record NpmShimTarget(string Program, string? Entry);
 
     /// <summary>A shim npm wrote is a few hundred bytes; anything larger is not the file this reader knows.</summary>
     public const int MaxShimBytes = 8 * 1024;
@@ -428,7 +426,7 @@ public static partial class ProgramLookup
         }
 
         rule = string.Empty;
-        return new NpmShimTarget(interpreter, entry, call.Groups["option"] is { Success: true } option ? option.Value : null);
+        return new NpmShimTarget(interpreter, entry);
     }
 
     /// <summary>
@@ -436,10 +434,9 @@ public static partial class ProgramLookup
     /// therefore captures its scope here, and the name under the scope is taken from the entry above. No <c>%</c>
     /// and no <c>!</c> stands in the entry, in this form or the other: cmd.exe would expand a variable there before it
     /// started anything, a <c>!</c> one where delayed expansion is on, so the line would name a file other than the one
-    /// it spells, and npm never writes one. Before the script stands nothing, or <c>--no-deprecation</c> once: that one
-    /// literal, and no node option else.
+    /// it spells, and npm never writes one.
     /// </summary>
-    [GeneratedRegex("""^endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & "%_prog%" +(?:(?<option>--no-deprecation) +)?"%dp0%\\node_modules\\(?<package>[^"\\/]+)\\(?<entry>[^"%!]+)" %\*\z""")]
+    [GeneratedRegex("""^endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & "%_prog%" +"%dp0%\\node_modules\\(?<package>[^"\\/]+)\\(?<entry>[^"%!]+)" %\*\z""")]
     private static partial Regex NpmShimCall();
 
     /// <summary>

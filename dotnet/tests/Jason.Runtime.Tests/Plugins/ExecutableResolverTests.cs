@@ -354,14 +354,13 @@ public class ExecutableResolverTests
         new ExecutableResolver(new TestSearchPath { Path = programs.Root }).Resolve(new ExecutableRequest(name, null, null), 0);
 
     /// <summary>A package tree npm would have written: the entry script, the manifest that declares it, the shim.</summary>
-    private static void InstallVendorCli(
-        TestPrograms programs, string package = "vendor-cli", string entry = @"dist\index.js", string? declared = null, string options = "")
+    private static void InstallVendorCli(TestPrograms programs, string package = "vendor-cli", string entry = @"dist\index.js", string? declared = null)
     {
         programs.AddNested(Path.Combine("node_modules", package, entry), "// the entry point");
         programs.AddNested(
             Path.Combine("node_modules", package, "package.json"),
             "{\"name\":\"" + package.Replace('\\', '/') + "\",\"bin\":{\"vendor\":\"" + (declared ?? entry).Replace('\\', '/') + "\"}}");
-        programs.Add("vendor.cmd", TestPrograms.NpmShim(package, entry, options));
+        programs.Add("vendor.cmd", TestPrograms.NpmShim(package, entry));
     }
 
     /// <summary>
@@ -409,51 +408,6 @@ public class ExecutableResolverTests
         Assert.Equal([Path.Combine(programs.Root, "node_modules", "vendor-cli", "dist", "index.js")], resolved.Launch);
     }
 
-    /// <summary>
-    /// A package whose script begins <c>#!/usr/bin/env -S node --no-deprecation</c>, as npm's cmd-shim writes its shim:
-    /// the option stands before the script, and node is handed it there.
-    /// </summary>
-    [Fact]
-    public void An_npm_shim_that_hands_node_no_deprecation_resolves_with_the_option_before_the_script()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var programs = new TestPrograms();
-        var node = programs.AddInterpreter("node.exe");
-        InstallVendorCli(programs, @"@vendor\cli", @"bin\run.js", options: "--no-deprecation");
-
-        var resolved = Resolve(programs, "vendor");
-
-        Assert.Null(resolved.Problem);
-        Assert.Equal(node, resolved.Path);
-        Assert.Equal(["--no-deprecation", Path.Combine(programs.Root, "node_modules", "@vendor", "cli", "bin", "run.js")], resolved.Launch);
-    }
-
-    /// <summary>The one literal, once: everything else a shim hands node is refused, and so is that literal beside anything.</summary>
-    [Theory]
-    [InlineData("--require=./evil.js")]
-    [InlineData("--import ./evil.js")]
-    [InlineData("--no-warnings")]
-    [InlineData("--no-deprecation --no-deprecation")]
-    [InlineData("--no-deprecation --no-warnings")]
-    [InlineData("--no-warnings --no-deprecation")]
-    [InlineData("--no-deprecation=true")]
-    [InlineData("--No-Deprecation")]
-    [InlineData("\"--no-deprecation\"")]
-    public void An_npm_shim_that_hands_node_anything_else_is_refused(string options)
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var programs = new TestPrograms();
-        programs.AddInterpreter("node.exe");
-        InstallVendorCli(programs, options: options);
-
-        var resolved = Resolve(programs, "vendor");
-
-        Assert.Null(resolved.Path);
-        Assert.Empty(resolved.Launch);
-        Assert.Equal(ProblemCodes.ExecutableNotRunnable, resolved.Problem!.Code);
-        Assert.Contains("is not the shim npm writes", resolved.Problem.Message, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("a file npm did not write at all", "@ECHO off\r\ncmd /c whatever %*\r\n")]
     [InlineData(
@@ -464,11 +418,6 @@ public class ExecutableResolverTests
         "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n"
         + "IF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n)\r\n\r\n"
         + "endLocal & \"%dp0%\\node_modules\\vendor-cli\\dist\\index.js\" %*\r\n")]
-    [InlineData(
-        "the launcher a vendor's own Windows installer writes, with the option npm's shim may carry",
-        "@echo off\r\nsetlocal enableextensions\r\n\r\nset VENDOR_BINPATH=%~dp0\\vendor.cmd\r\n"
-        + "if exist \"%LOCALAPPDATA%\\vendor\\client\\bin\\vendor.cmd\" (\r\n  \"%LOCALAPPDATA%\\vendor\\client\\bin\\vendor.cmd\" %*\r\n) else (\r\n"
-        + "  \"%~dp0\\..\\client\\bin\\node.exe\" --no-deprecation \"%~dp0\\..\\client\\bin\\run\" %*\r\n)\r\n")]
     public void A_shim_that_is_not_npms_is_refused_the_way_it_always_was(string why, string content)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -1077,15 +1026,13 @@ public class ExecutableResolverTests
         Assert.Empty(resolved.Launch);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("--no-deprecation")]
-    public async Task A_shim_is_version_checked_through_the_launch_that_will_actually_run(string options)
+    [Fact]
+    public async Task A_shim_is_version_checked_through_the_pair_that_will_actually_run()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
         using var programs = new TestPrograms();
         programs.AddInterpreter("node.exe");
-        InstallVendorCli(programs, options: options);
+        InstallVendorCli(programs);
         var entry = Path.Combine(programs.Root, "node_modules", "vendor-cli", "dist", "index.js");
         var record = Path.Combine(programs.Root, "handed.txt");
         var environment = BaseEnvironment.Build(PluginLoader.CurrentEnvironment(), []);
@@ -1098,10 +1045,10 @@ public class ExecutableResolverTests
         Assert.Null(result.Problem);
         Assert.Equal("1.2.3", result.Version);
 
-        // What was checked is what will be started: the interpreter, handed the shim's option and the entry script
-        // ahead of the version command, working where the package lives rather than where the interpreter lives.
+        // What was checked is what will be started: the interpreter, handed the entry script ahead of the
+        // version command, working where the package lives rather than where the interpreter lives.
         var handed = (await File.ReadAllLinesAsync(record, Ct))[0];
-        Assert.Contains("argv=" + (options.Length == 0 ? string.Empty : options + " ") + entry + " --version", handed, StringComparison.Ordinal);
+        Assert.Contains("argv=" + entry + " --version", handed, StringComparison.Ordinal);
         Assert.Contains("cwd=" + Path.GetDirectoryName(entry), handed, StringComparison.Ordinal);
     }
 }

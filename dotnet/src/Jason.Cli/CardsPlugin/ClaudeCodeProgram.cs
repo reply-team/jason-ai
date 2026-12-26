@@ -10,7 +10,7 @@ namespace Jason.Cli.CardsPlugin;
 
 /// <summary>Claude Code's own program as the search path answers for it: what is started, and what goes before the words.</summary>
 /// <param name="Program">The file started, by its full path: the program itself, or for npm's shim the interpreter it names.</param>
-/// <param name="Launch">What goes on the command line before Jason's words: empty for a program; for a shim the entry script, after the one node option it may carry.</param>
+/// <param name="Launch">What goes on the command line before Jason's words: empty for a program, the entry script for a shim.</param>
 /// <param name="File">The file the name resolved to on the search path, as a person finds it in a listing.</param>
 public sealed record ClaudeCodeFound(string Program, IReadOnlyList<string> Launch, string File);
 

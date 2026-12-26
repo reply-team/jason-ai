@@ -151,9 +151,8 @@ public sealed partial class ExecService(HostServices services)
         startInfo.WorkingDirectory = services.WorkingDirectory;
 
         // What the runtime resolved this name to, ahead of anything the plugin asked for. A plugin never sees
-        // these and can never set them: they are how a program the user granted is actually started — node, the
-        // one option its shim may carry and an entry script, where the name resolved to a shim rather than to a program
-        // of its own.
+        // these and can never set them: they are how a program the user granted is actually started — node and
+        // an entry script, where the name resolved to a shim rather than to a program of its own.
         foreach (var argument in executable.Launch ?? [])
         {
             startInfo.ArgumentList.Add(argument);

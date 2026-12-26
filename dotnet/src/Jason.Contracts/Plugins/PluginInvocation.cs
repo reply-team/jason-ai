@@ -33,8 +33,7 @@ public sealed record InvocationContext(
 /// <summary>
 /// One executable the plugin may start, named in the manifest and resolved to a path by the runtime.
 /// <c>Launch</c> is what the runtime resolved the name to beyond the program itself — absent for an ordinary
-/// program, and for a Windows npm shim, where the program is the interpreter, the entry script, after the one node
-/// option a shim may carry.
+/// program, and the entry script for a Windows npm shim, where the program is the interpreter that runs it.
 /// Those arguments go ahead of everything the plugin asks for; a plugin never sets them and cannot see them
 /// as anything but the fact that this name is what it was granted.
 /// </summary>
