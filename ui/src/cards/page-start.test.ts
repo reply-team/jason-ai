@@ -109,10 +109,11 @@ describe('the Start card', () => {
         expect(page).not.toContain('Acme <i>');
     });
 
-    it('hides Go where the host takes no message', () => {
+    it('has no Go of its own, ready or not: it stands on the card strip under the card', () => {
         const ready = { provider: { connected: true, name: 'Reply' }, account: true, draft: true };
-        expect(view({ answer: start({ ready }) })).toContain('cards.go');
-        expect(view({ answer: start({ ready }), canSend: false })).not.toContain('cards.go');
+        const page = view({ answer: start({ ready }) });
+        expect(page).not.toMatch(/>\s*Go\s*<\/button>/);
+        expect(page).not.toContain('Go waits for');
     });
 
     it('draws a failed read of the accounts as its code and its words', () => {

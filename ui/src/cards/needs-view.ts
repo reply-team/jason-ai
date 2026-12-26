@@ -116,9 +116,8 @@ export function needsView(facts: NeedsFacts, view: View): Html {
     // The opened item is drawn whole above; it is not listed again as a row.
     const rows = facts.rows.filter((row) => row.id !== opened?.id);
     const list = rowsView(
-        waitingRows(rows, facts.notShown, view.now, facts.campaign === null, view.wide),
+        waitingRows(rows, facts.notShown, view.now, facts.campaign === null, view.wide).shown,
         view.canSend,
-        facts.campaign,
     );
     return html`${line === null ? null : html`<div class="card-count-line jcards-lead">${line}</div>`}
     ${settled === null ? null : html`<div class="note card-said" role="status">${settled}</div>`}

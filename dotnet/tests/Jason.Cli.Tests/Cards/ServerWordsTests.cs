@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Jason.Cli.Cards;
 using Jason.Cli.Tests.Human;
 
 namespace Jason.Cli.Tests.Cards;
@@ -173,6 +174,35 @@ public sealed class ServerWordsTests
             description,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Install button puts", description, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The card strip, a card's own buttons, is the model's to call: every card's description names it, and so does the
+    /// summary where the host draws the page, but for the Agents card's, which names it only where a status is listed in
+    /// part, and the Plugin card's, which the plugin strip reads whole. A host that draws no page draws no strip.
+    /// </summary>
+    [Fact]
+    public async Task Every_card_names_the_card_strip_in_its_description_and_where_the_page_is_drawn_in_its_summary()
+    {
+        using var runtime = new CardsRuntime();
+        string[] asked = [Call("show_today", "{}"), Call("show_agent", $"{{\"campaign_id\":\"{Read}\"}}"), Call("show_needs", "{}")];
+
+        var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
+        Assert.Equal(7, tools.Count);
+        Assert.All(tools, tool => Assert.Contains("call mcp__jason__card", tool!["description"]!.GetValue<string>(), StringComparison.Ordinal));
+
+        foreach (var answer in await runtime.PageTranscriptAsync(asked))
+        {
+            var result = answer["result"]!;
+            var summary = result["structuredContent"]!["summary"]!.GetValue<string>();
+            Assert.EndsWith(CardTools.Strip, summary, StringComparison.Ordinal);
+            Assert.Equal(summary, result["content"]![0]!["text"]!.GetValue<string>());
+        }
+
+        foreach (var answer in await runtime.TranscriptAsync(asked))
+        {
+            Assert.DoesNotContain(CardTools.StripTool, answer["result"]!["structuredContent"]!["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        }
     }
 
     /// <summary>A runtime operation's refusal is said in the summary by its code alone, never its message.</summary>
