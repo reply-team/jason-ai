@@ -277,14 +277,15 @@ ask it to, so it is for trying one line, never for `url`.
 
 **In Jason**, with the package installed ([above](#installing-it)), grant the host, the kinds you mean to send, and give
 the two settings. Each `set-config` asks for its value: the Production URL for `url`, and for `token` the token alone,
-without the word `Bearer`.
+without the word `Bearer`. Set the token before the address: a token you had for another receiver is replaced by
+this one before anything goes to n8n, and the setting comes before the variable `JOURNAL_FORWARDER_TOKEN`.
 
 ```sh
 jason plugin grant journal-forwarder --http localhost:5678 --actor human:<Your name>
 jason plugin grant journal-forwarder --subscription workitem_failed --actor human:<Your name>
 jason plugin grant journal-forwarder --subscription approval_requested --actor human:<Your name>
-jason plugin set-config journal-forwarder url --actor human:<Your name>
 jason plugin set-config journal-forwarder token --actor human:<Your name>
+jason plugin set-config journal-forwarder url --actor human:<Your name>
 ```
 
 For an n8n on this computer, the URL is `http://localhost:5678/webhook/jason` where n8n listens on its usual port, and
@@ -378,9 +379,13 @@ new version of the deployment.
 
 In Jason, grant the host and the kinds, and give the address with your key after it as the `url` setting:
 `https://script.google.com/macros/s/…/exec?key=your-key`. Set no token; a script cannot read the header it would be sent
-in, so take out one you set before with `jason plugin unset-config journal-forwarder token`.
+in. Where you had a token for another receiver, the first two commands take it out, so that it is never sent to Google:
+the setting, and the grant of the variable `JOURNAL_FORWARDER_TOKEN`. Run them before you change the address. Where you
+granted variables with `*`, take that back too, with `--env '*'`.
 
 ```sh
+jason plugin unset-config journal-forwarder token --actor human:<Your name>
+jason plugin revoke journal-forwarder --env JOURNAL_FORWARDER_TOKEN --actor human:<Your name>
 jason plugin grant journal-forwarder --http script.google.com --actor human:<Your name>
 jason plugin grant journal-forwarder --subscription workitem_failed --actor human:<Your name>
 jason plugin set-config journal-forwarder url --actor human:<Your name>
