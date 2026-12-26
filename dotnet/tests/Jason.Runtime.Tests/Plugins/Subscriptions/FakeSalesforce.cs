@@ -24,11 +24,16 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// errors https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/errorcodes.htm;
 /// escapes https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_quotedstringescapes.htm;
 /// task https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_task.htm;
-/// lead https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_lead.htm.
+/// lead https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_lead.htm;
+/// client credentials: Salesforce's own public repository, the request in
+/// https://github.com/forcedotcom/sf-skills/blob/main/skills/platform-models-api-configure/scripts/get-orgjwt.sh and the answer in
+/// https://github.com/forcedotcom/sf-skills/blob/main/skills/external-diagram-mermaid-generate/assets/oauth/client-credentials.md.
+/// Salesforce's help page of the flow is drawn by a script and was not read: the statuses of its refusals are unconfirmed here.
 /// </remarks>
 internal sealed partial class FakeSalesforce : IDisposable
 {
     public const string Composite = "/services/data/v62.0/composite";
+    public const string TokenEndpoint = "/services/oauth2/token";
     public const string CreateTask = "/services/data/v62.0/sobjects/Task";
     public const string CreateLead = "/services/data/v62.0/sobjects/Lead";
 
@@ -127,6 +132,13 @@ internal sealed partial class FakeSalesforce : IDisposable
 
     /// <summary>Whether the first page of a query says more records follow though it holds fewer than were asked, as the reference allows.</summary>
     public int? BatchSize { get; set; }
+
+    /// <summary>The consumer key and secret the token endpoint takes.</summary>
+    public (string Key, string Secret) Client { get; set; }
+
+    /// <summary>A refusal of the token endpoint: <c>error</c> and <c>error_description</c>.</summary>
+    public static Reply TokenError(int status, string error, string description = "salesforce words that stay with salesforce") =>
+        new(status, new JsonObject { ["error"] = error, ["error_description"] = description }.ToJsonString());
 
     public string AddContact(string email) => Add("Contact", email, false, null);
 
@@ -232,6 +244,16 @@ internal sealed partial class FakeSalesforce : IDisposable
 
     private Reply Answer(Received request)
     {
+        if ((request.Method, request.Path) == ("POST", TokenEndpoint))
+        {
+            var form = System.Web.HttpUtility.ParseQueryString(request.Body);
+            return request.Headers.GetValueOrDefault("Content-Type") != "application/x-www-form-urlencoded" || form["grant_type"] != "client_credentials"
+                ? TokenError(400, "unsupported_grant_type")
+                : form["client_id"] != Client.Key ? TokenError(400, "invalid_client_id")
+                : form["client_secret"] != Client.Secret ? TokenError(400, "invalid_client")
+                : new Reply(200, new JsonObject { ["access_token"] = _token, ["instance_url"] = "https://acme.my.salesforce.com", ["token_type"] = "Bearer", ["issued_at"] = "1702123456789" }.ToJsonString());
+        }
+
         if (!request.Headers.TryGetValue("Authorization", out var authorization) || authorization != "Bearer " + _token)
         {
             return Error(401, "INVALID_SESSION_ID");

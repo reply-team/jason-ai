@@ -10,7 +10,8 @@ contracts:
 capabilities:
   exec:
     # The Salesforce CLI, which holds the person's sign-in. The plugin runs one command of it, `sf org auth
-    # show-access-token --json`, and `sf --version` where that one fails. It signs in nobody and keeps no token.
+    # show-access-token --json`, and `sf --version` where that one fails. It signs in nobody and keeps no token. Where
+    # client_id and client_secret are set, it is never started.
     executables:
       - name: sf
         # The first release with `sf org auth show-access-token`. Since the same release `sf org display` hides the token.
@@ -36,7 +37,7 @@ subscriptions:
 limits:
   timeout_ms: 120000
 # The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
-# is the person's, under Plugins:Config:salesforce, never in this file. No token is among them: the Salesforce CLI holds it.
+# is the person's, under Plugins:Config:salesforce, never in this file. Without client_id and client_secret the Salesforce CLI holds the sign-in, and no secret is among them.
 config:
   - key: instance_url
     label: Org address
@@ -45,6 +46,13 @@ config:
   - key: target_org
     label: Org alias
     help: The alias sf knows the org by, where it is not the CLI's default org. An alias, never a username, because the command line is logged.
+  - key: client_id
+    label: Consumer key
+    help: Only to sign in without the CLI, as one fixed user - the consumer key of an External Client App with the client credentials flow, made by an admin. Needs client_secret too.
+  - key: client_secret
+    label: Consumer secret
+    help: The secret of that app. Whoever has it and the key acts as the app's Run As user.
+    secret: true
   - key: create_leads
     label: Create missing leads
     help: When true, a message Jason sent by any channel, to someone whose email address Salesforce holds no contact or open lead for, creates a lead at that address. A lead made this way carries no note of an earlier opt-out. Off when unset.
