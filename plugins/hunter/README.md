@@ -30,8 +30,8 @@ companies costs up to 50 credits, and ten people at each of 5 companies costs up
 costs nothing.
 
 **From January 12, 2027**, by Hunter's own notice, a search filtered by seniority, job title or verification status costs 1
-credit for each address returned. The plugin cannot say a price beforehand; Jason asks you to approve each search, with its
-count and definition, before anything is spent.
+credit for each address returned. The plugin cannot say a price beforehand; Jason asks you to approve a search, with its
+count and definition, before anything is spent, unless you gave that audience an allowance.
 
 **A lost answer is not paid for twice.** Hunter charges nothing for "a repeat of the same search in the same billing
 period", so when an answer is lost, Jason's next attempt makes the same requests again and gets the same people. Where your

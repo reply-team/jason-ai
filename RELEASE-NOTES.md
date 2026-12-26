@@ -27,6 +27,15 @@ Jason 0.54.0 holds everything 0.53.2 does, which
 ## What is new since 0.53.2
 
 - **The notes of this release are written as its changes land.**
+- **A Hunter plugin finds the people for a campaign.** You give the web domains of the companies, and
+  [Hunter](https://hunter.io) gives the people it knows there with their work email addresses, by department, seniority, job
+  title or how sure the address is. A preview counts them for free, and Jason asks you before a search spends anything,
+  unless you gave that audience an allowance. A search spends your own Hunter credits: 1 credit for every 10 addresses returned, rounded up for each company, so
+  one person at each of 50 companies costs up to 50; from January 12, 2027 Hunter charges 1 credit an address for a search
+  filtered by seniority, job title or verification status. The plugin is proven against Hunter's documentation only, not yet
+  against the real service. `jason plugin install hunter` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hunter/README.md) gives the key, the grant
+  and the route, which is set on the command line.
 
 ## Upgrading from 0.53.2
 

@@ -74,7 +74,7 @@ internal static partial class CriticalTier
         [Family.S4] =  [  0,  30,   0,   0,   4,   0],
         [Family.S5] =  [  0,   0,   0,   0,  23,   0],
         [Family.S6] =  [  0,   0,   0,   0, 144,   0],
-        [Family.R1] =  [  0,   0,  12,   9,  38,   0],
+        [Family.R1] =  [  0,   0,  12,   9,  39,   0],
         [Family.R2] =  [  0,  30,  10,   0,  29,   0],
         [Family.R3] =  [  0,   1,  30,   0,  20,   0],
         [Family.R4] =  [  0,   0,   0,   8,   0,   0],
