@@ -449,7 +449,7 @@ public partial class RoleSkillTests
 
         Assert.Contains("**Where the thread's last message is Jason's own, the hold was for nothing.** On a provider without events", reply, StringComparison.Ordinal);
         Assert.Contains("a follow-up the provider sent later than Jason recorded", reply, StringComparison.Ordinal);
-        Assert.Contains("Continue the line, plan again what the hold took back", reply, StringComparison.Ordinal);
+        Assert.Contains("Where an `opt_out` verdict stands on the last `inbound` message, or it asks to stop and no verdict stands on it, do not continue: end the line, as above. Otherwise continue the line, plan again what the hold took back", reply, StringComparison.Ordinal);
         Assert.Contains("and say so in your note, naming the thread and the letter", reply, StringComparison.Ordinal);
         Assert.Contains(
             SkillPack.PrintedCommands(EntryFile("manager", "inbound_reply")),
