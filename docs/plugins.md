@@ -1588,7 +1588,7 @@ the mapping can be read rather than traced through code.
 
 `plugins/hunter/` is the shorter one: the six audience operations over a provider's HTTP API, with its key read from a
 setting, every request made in `modules/http.js` beside the table of what each refusal means, and a declared
-`audience_definition`. It is proven against that provider's documentation only. For the shape of a package
+`audience_definition`. For the shape of a package
 alone — a manifest, a grant, one call and every outcome its contract defines — `plugins/ntfy/` is the smallest
 complete one, though it implements the delivery contract (§14) rather than an operation.
 

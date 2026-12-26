@@ -3,6 +3,10 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
+## 1.12.3
+
+The README gains a recipe, "Start an n8n workflow": the Webhook node, the grants and settings, what the workflow receives and what the recipe does not do. A second, "Add a row to a Google Sheet", gives two ways: n8n's Google Sheets node, where a row that fails is a failed line, and a script in the sheet, where it is not. The README's "Beside another subscriber" says the order of a shared chain as plugin-id order, alphabetical by the plugin's id, and no longer lists Jason's own packages, so a package added later leaves it true. What the plugin does is unchanged.
+
 ## 1.12.2
 
 Words only. The README gives the commands first for the grants and the settings (`jason plugin grant` and `jason plugin set-config`), as the way that changes only its own entry of the settings file, and says that every block it shows holds keys to add inside the file's one `Plugins` object, never pasted in place of the file nor as a second `Plugins` key.

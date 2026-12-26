@@ -259,6 +259,145 @@ for as long as it does, and an append then waits up to ten seconds and fails `fi
 A line the disk refused part of the way comes off again; what a killed process left cannot, so after a kill a reader drops a
 line without a line feed, and one a later line has joined is not JSON.
 
+## Start an n8n workflow
+
+An [n8n](https://n8n.io) workflow that begins with a **Webhook** node is a receiver: each line starts one run.
+
+**In n8n**, add a Webhook node to a workflow and set:
+
+| Setting | Value |
+|---|---|
+| HTTP Method | `POST` |
+| Path | `jason`, or any path of yours |
+| Authentication | Header Auth, with a credential whose name is `Authorization` and whose value is `Bearer ` followed by a token you make up |
+| Respond | Immediately |
+
+Then publish the workflow and copy the node's **Production URL**. The test URL listens only for a short while after you
+ask it to, so it is for trying one line, never for `url`.
+
+**In Jason**, with the package installed ([above](#installing-it)), grant the host, the kinds you mean to send, and give
+the two settings. Each `set-config` asks for its value: the Production URL for `url`, and for `token` the token alone,
+without the word `Bearer`.
+
+```sh
+jason plugin grant journal-forwarder --http localhost:5678 --actor human:<Your name>
+jason plugin grant journal-forwarder --subscription workitem_failed --actor human:<Your name>
+jason plugin grant journal-forwarder --subscription approval_requested --actor human:<Your name>
+jason plugin set-config journal-forwarder url --actor human:<Your name>
+jason plugin set-config journal-forwarder token --actor human:<Your name>
+```
+
+For an n8n on this computer, the URL is `http://localhost:5678/webhook/jason` where n8n listens on its usual port, and
+the grant is that host and port as the URL spells them. For an n8n on a host of yours, the URL is
+`https://n8n.example.com/webhook/jason` and the grant is `--http n8n.example.com`; an `http` address is refused for any
+host but this computer.
+
+**What the workflow receives.** The node's output holds the request: the object under `body`, the headers under
+`headers`, with their names in lower case. So the kind is `{{ $json.body.line.kind }}` and the line's id is
+`{{ $json.body.line.id }}`, also in the header `jason-line-id`. The `body` for a work item that failed:
+
+```json
+{"line":{"id":"jrn_2","ts":"2026-10-14T10:00:00.000Z","actor":{"type":"system","id":"runtime"},"kind":"workitem_failed","campaign_id":"cmp_1","work_item_id":"wi_2","attempt_id":"att_1","key":"att_1","old":null,"new":{"code":"provider_error","message":"It did not work.","retriable":false},"reason":null,"contact_id":"cnt_4","campaign_name":"Spring","contact_name":"Cleo Example","work_item_kind":"provider_op","work_item_role":null,"work_item_operation":"campaign.enroll","actor_role":null},"envelope":{},"attempt":1}
+```
+
+and for an approval that was asked for:
+
+```json
+{"line":{"id":"jrn_1","ts":"2026-10-15T16:00:00.000Z","actor":{"type":"system","id":"dispatcher"},"kind":"approval_requested","campaign_id":"cmp_1","work_item_id":"wi_1","attempt_id":null,"key":"approval","old":null,"new":{"id":"apr_1","operation":"campaign.enroll","subject_hash":"sha256:recorded-1"},"reason":null,"contact_id":"cnt_1","campaign_name":"Spring","contact_name":"Ada Example","work_item_kind":"provider_op","work_item_role":null,"work_item_operation":"campaign.enroll","actor_role":null},"envelope":{},"attempt":1}
+```
+
+**What this does not do.**
+
+- **It does not drop a repeat.** A line handed again starts a second run. Where that matters, the workflow remembers
+  `line.id` and stops at one it has seen.
+- **It does not tell Jason how the workflow ended.** With Respond set to Immediately, a run that fails later was still
+  delivered.
+- **It does not choose who reads it.** Whoever can see the workflow's executions in that n8n can read every line, and
+  without the Header Auth anyone who has the URL can start a run with lines of their own making.
+- **It does not strip anything from a line.** Grant only the kinds you mean to send. Lines about a person carry their
+  name (`contact_name`), and `reason` and `actor` carry what somebody typed and who. `suppression_added` and
+  `suppression_removed` carry an address or a number. `campaign_updated`, `context_updated` and
+  `workitem_context_updated` carry campaign and work item text as it changed. `workitem_failed` carries the error's
+  message, `decision_answered` the answer chosen, and `reply_classified` a role's words about a reply. `["*"]` sends
+  all of them.
+
+## Add a row to a Google Sheet
+
+One row for each line. There are two ways: through an n8n workflow, which tells Jason when the row was not added, and
+with a script in the sheet itself, which does not. Both take the place of the one URL, so a forwarder sends to one of
+them.
+
+### With n8n
+
+Take the workflow [above](#start-an-n8n-workflow), with its grants and settings, and change it in three places:
+
+1. After the Webhook node add n8n's [Google Sheets](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/)
+   node. It needs a [Google credential](https://docs.n8n.io/integrations/builtin/credentials/google/) in n8n that may
+   edit your spreadsheet. Set Resource to **Sheet Within Document** and Operation to **Append Row**, choose the document
+   and the sheet, and map each column to a value, such as `{{ $json.body.line.ts }}`, `{{ $json.body.line.kind }}`,
+   `{{ $json.body.line.campaign_name }}`, `{{ $json.body.line.contact_name }}` and `{{ $json.body.line.id }}`. Under
+   Options set Cell Format to **Let n8n format**, so text lands as text.
+2. After it add a **Respond to Webhook** node.
+3. In the Webhook node set Respond to **Using 'Respond to Webhook' Node**.
+
+A workflow that fails before it reaches the Respond to Webhook node answers 500. Jason takes that as
+`forwarder_unreachable`, tries the line again, and writes `subscription_failed` once its retries are spent. Leave the
+Google Sheets node to stop the workflow on an error: one set to carry on answers as a success.
+
+### With a script in the sheet
+
+In the spreadsheet open **Extensions > Apps Script**, paste this in place of what is there, and put your own values in the
+first two lines: the spreadsheet's id (the part of its address after `/d/`) and a key you make up, long and random,
+of letters and digits.
+
+```js
+const SHEET_ID = "your-spreadsheet-id";
+const KEY = "a-long-random-key-of-yours";
+
+function doPost(e) {
+  if (e.parameter.key !== KEY) {
+    return HtmlService.createHtmlOutput("refused");
+  }
+  const line = JSON.parse(e.postData.contents).line;
+  const cells = [line.ts, line.kind, line.campaign_name, line.contact_name, line.id, JSON.stringify(line)];
+  SpreadsheetApp.openById(SHEET_ID).getSheets()[0].appendRow(cells.map(cell));
+  return HtmlService.createHtmlOutput("ok");
+}
+
+// Text that begins like a formula stays text, and a cell takes only so many characters.
+function cell(value) {
+  const text = value === null || value === undefined ? "" : String(value).slice(0, 49000);
+  return /^[=+\-@]/.test(text) ? "'" + text : text;
+}
+```
+
+Then **Deploy > New deployment**, of type **Web app**, with "Execute as" set to yourself and "Who has access" set to
+anyone, authorize it, and copy the address that ends in `/exec`. Google's page on
+[web apps](https://developers.google.com/apps-script/guides/web) describes these settings. A change to the script takes a
+new version of the deployment.
+
+In Jason, grant the host and the kinds, and give the address with your key after it as the `url` setting:
+`https://script.google.com/macros/s/…/exec?key=your-key`. Set no token; a script cannot read the header it would be sent
+in, so take out one you set before with `jason plugin unset-config journal-forwarder token`.
+
+```sh
+jason plugin grant journal-forwarder --http script.google.com --actor human:<Your name>
+jason plugin grant journal-forwarder --subscription workitem_failed --actor human:<Your name>
+jason plugin set-config journal-forwarder url --actor human:<Your name>
+```
+
+**The address is a secret.** Whoever has it, key and all, can add rows. Jason's logs keep the address's path and not what
+follows the `?`, so the key is not in them.
+
+**What neither way does.**
+
+- **It does not drop a repeat.** A line handed again adds a second row. The line's id is in a column to find it by.
+- **With the script, a row can be missing without Jason knowing.** An error in the script, or a key that does not match,
+  still answers as a success. The **Executions** page of the Apps Script project shows the runs that failed.
+- **It does not choose who reads it.** Everyone the spreadsheet is shared with reads every row.
+- **It does not strip anything from a line.** The script's last column holds the whole line. Grant only the kinds you mean
+  to send; the list of what carries names, addresses and typed words is [above](#start-an-n8n-workflow).
+
 ## What it reports
 
 A failure of a line is one `subscription_failed` journal line (`jason journal list --kind subscription_failed`), which
@@ -286,12 +425,12 @@ A timeout is reported as `forwarder_unreachable`, not as an ambiguous failure: d
 repeat is expected and the receiver drops it.
 
 **Beside another subscriber.** Every plugin granted a kind shares that kind's one chain and its one position in the
-journal: each line goes to the plugins one after another, in plugin-id order (of Jason's own, `hubspot`, then
-`journal-forwarder`, then `pipedrive`) unless `Subscriptions:Order:<kind>` says otherwise
-([docs/plugins.md](../../docs/plugins.md), section 16). So where this plugin and a CRM plugin are granted the same kind,
-a failure ends the chain for that line at the plugin that failed: a line the HubSpot plugin failed is withheld from this
-one, and one this plugin failed, a receiver that is down or a file that is full once its retries are spent, is withheld
-from every plugin after it, the Pipedrive plugin among them, until the kind is rewound to that line, which hands it to
+journal: each line goes to the plugins one after another, in plugin-id order, which is alphabetical by the plugin's id, unless
+`Subscriptions:Order:<kind>` says otherwise
+([docs/plugins.md](../../docs/plugins.md), section 16). So where this plugin and another, a CRM plugin for one, are granted
+the same kind, a failure ends the chain for that line at the plugin that failed: a line a plugin before this one failed is
+withheld from it, and one this plugin failed, a receiver that is down or a file that is full once its retries are spent,
+is withheld from every plugin after it, until the kind is rewound to that line, which hands it to
 the whole chain again from the first plugin. `jason subscription runs --kind <kind>` shows only the plugins that ran, so
 a line withheld from this plugin shows no `journal-forwarder` envelope.
 
