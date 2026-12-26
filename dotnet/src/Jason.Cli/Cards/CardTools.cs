@@ -48,6 +48,17 @@ internal sealed class CardTools(CliEnvironment env)
 
     public const string Plugin = "show_plugin";
 
+    /// <summary>The card strip's tool, as the model sees the one Claude Code's plugin registers: a card's own buttons, under it.</summary>
+    public const string StripTool = "mcp__jason__card";
+
+    /// <summary>
+    /// The next step every summary but two ends with, for a client that draws the page: the card strip under the card. The
+    /// Agents card names the strip only where a status has more agents than it lists, since New agent and Refresh are the
+    /// agents strip's; the summary of the card of one plugin is read whole by the plugin strip, so its tool's description
+    /// alone names this one.
+    /// </summary>
+    internal const string Strip = $" Right after this card, and after any other strip named here, call {StripTool} so the person's own buttons for the card stand under it.";
+
     private static readonly string[] Names = [Today, Agent, Needs, Start, Agents, Plugins, Plugin];
 
     /// <summary>What a tool says with no runtime to read: what <c>jason status</c> says of a runtime that is not running, and its fix.</summary>
@@ -86,18 +97,18 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Today,
                 "Today",
-                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced; all but bounced with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Read-only. After it, say one sentence; the card shows the rest.",
+                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced; all but bounced with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Right after it, call mcp__jason__card so the person can open what waits or refresh the card with one press under it. Read-only. After that call, say one sentence; the card shows the rest.",
                 []),
             Tool(
                 Agent,
                 "Agent report",
-                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity with Contacted and Replied by day, how its messages are decided, and what waits in it. Call it when the person asks how one agent or campaign is doing. Read-only. After it, say one sentence; the card shows the rest.",
+                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity with Contacted and Replied by day, how its messages are decided, and what waits in it. Call it when the person asks how one agent or campaign is doing. Right after it, call mcp__jason__card so the person can review what waits in the agent or refresh the card with one press under it. Read-only. After that call, say one sentence; the card shows the rest.",
                 new JsonObject { ["campaign_id"] = Property("The agent's campaign id, cmp_...") },
                 "campaign_id"),
             Tool(
                 Needs,
                 "Needs you",
-                "Show the Needs you card: the approvals and questions waiting for the person's decision, in every agent or in one, with one item opened whole: a letter with its sender, recipient, channel, the thread it follows, subject, body and the reviewers' doubts, or a question with its options; every other item is a row. Call it when the person asks what waits for them or wants to see an item. Right after it, and only when its decide member holds an item, call mcp__jason__decide with exactly that member, so the person decides under the card; never approve, reject or answer yourself. Read-only.",
+                "Show the Needs you card: the approvals and questions waiting for the person's decision, in every agent or in one, with one item opened whole: a letter with its sender, recipient, channel, the thread it follows, subject, body and the reviewers' doubts, or a question with its options; every other item is a row. Call it when the person asks what waits for them or wants to see an item. Right after it, and only when its decide member holds an item, call mcp__jason__decide with exactly that member, so the person decides under the card; never approve, reject or answer yourself. Then, whether or not an item is there to decide, call mcp__jason__card so the person can refresh the card with one press under it. Read-only.",
                 new JsonObject
                 {
                     ["campaign_id"] = Property("Only this agent's items: a campaign id, cmp_..."),
@@ -106,7 +117,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Start,
                 "Start",
-                "Show the Start card: which plugin each of the plan's channels sends through, the account it sends as, and whether it can send now; the accounts Jason reads for the draft agent on each channel with their states; the plan in the words you give; and the draft's status. Call it when the person is setting up or about to start an agent, with the plan's words; with no campaign_id it shows the plugin and the plan, and accounts are read once there is a draft agent. Right after it, call mcp__jason__connect so the person can sign in to the provider or add an account under the card; call show_start again when they say they did. Read-only.",
+                "Show the Start card: which plugin each of the plan's channels sends through, the account it sends as, and whether it can send now; the accounts Jason reads for the draft agent on each channel with their states; the plan in the words you give; and the draft's status. Call it when the person is setting up or about to start an agent, with the plan's words; with no campaign_id it shows the plugin and the plan, and accounts are read once there is a draft agent. Right after it, call mcp__jason__connect so the person can sign in to the provider or add an account under the card; call show_start again when they say they did. Then call mcp__jason__card: Go stands under the card there, where the agent can be created or started, and its press sends the person's own go. Read-only.",
                 new JsonObject
                 {
                     ["campaign_id"] = Property("The draft agent's campaign id, cmp_..., when there is one."),
@@ -118,7 +129,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Agents,
                 "Agents",
-                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. Read-only. After that call, say one sentence; the card shows the rest.",
+                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. Then, only where its summary says to, call mcp__jason__card so the person can list one status under it. Read-only. After that call, say one sentence; the card shows the rest.",
                 new JsonObject
                 {
                     ["status"] = new JsonObject
@@ -131,13 +142,13 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Plugins,
                 "Plugins",
-                "Show the Plugins card: every entry of the plugin store's catalog, with its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, and which plugins are placed here. Call it when the person asks what Jason connects to or which plugins there are. It reads the catalog from Jason's own address and asks the runtime which plugins it has loaded; nothing the person said is sent. Read-only: it installs nothing. After it, say one sentence; the card shows the rest.",
+                "Show the Plugins card: every entry of the plugin store's catalog, with its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, and which plugins are placed here. Call it when the person asks what Jason connects to or which plugins there are. It reads the catalog from Jason's own address and asks the runtime which plugins it has loaded; nothing the person said is sent. Right after it, call mcp__jason__card so the person can refresh the card with one press under it. Read-only: it installs nothing. After that call, say one sentence; the card shows the rest.",
                 [],
                 openWorld: true),
             Tool(
                 Plugin,
                 "Plugin",
-                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here with the version placed, and for a ready plugin of Jason's own the one command that installs it where it is not placed here, or the one that updates it where the catalog lists a newer version. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing. Right after it, where its summary says to, call mcp__jason__plugin so the person can install the plugin with one press under the card; the person's yes is asked in words, or is the sentence that press sends, as its summary says. After that, say one sentence; the card shows the rest.",
+                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here with the version placed, and for a ready plugin of Jason's own the one command that installs it where it is not placed here, or the one that updates it where the catalog lists a newer version. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing. Right after it, where its summary says to, call mcp__jason__plugin so the person can install the plugin with one press under the card; the person's yes is asked in words, or is the sentence that press sends, as its summary says. Then call mcp__jason__card so the person can open the Plugins card with one press under it. After that, say one sentence; the card shows the rest.",
                 new JsonObject { ["plugin_id"] = Property("The plugin's id, as the catalog names it, such as reply.") },
                 openWorld: true,
                 "plugin_id"),
@@ -212,7 +223,18 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
-        return Result(answer);
+        return Result(name == Agents ? answer : WithStrip(answer));
+    }
+
+    /// <summary>The card with its summary naming the card strip, for a client that draws the page; any other answer as it is.</summary>
+    private CardAnswer WithStrip(CardAnswer answer)
+    {
+        if (DrawsPage && answer.Card is { } card)
+        {
+            card["summary"] = card["summary"]!.GetValue<string>() + Strip;
+        }
+
+        return answer;
     }
 
     /// <summary>
@@ -251,7 +273,7 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
-        return Result(answer);
+        return Result(name == Plugins ? WithStrip(answer) : answer);
     }
 
     private static JsonObject Result(CardAnswer answer)

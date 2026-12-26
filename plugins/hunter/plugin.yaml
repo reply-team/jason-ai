@@ -1,0 +1,86 @@
+manifest_version: 1
+id: hunter
+version: 1.0.0
+kind: provider
+name: Hunter
+description: Finds the people Hunter knows at a list of company domains, with their work email addresses, and lands them as a campaign's audience. It counts an audience for free before anything is spent, and says how many credits are left.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/hunter
+contracts:
+  protocol: [1]
+  operations: [1]
+# A search ends inside its call, so it answers `finished` and the runtime never makes a status read or a cancel of it. They
+# are listed because a plugin that searches lists them.
+operations: [audience.preview, audience.search, audience.search_status, audience.search_cancel, audience.filter_values, audience.availability]
+entry:
+  module: main.js
+  function: invoke
+capabilities:
+  http:
+    # Hunter's API, the one host its reference names.
+    hosts: [api.hunter.io]
+  env:
+    # The key, read with host.env where Plugins:Config:hunter:api_key says nothing, and sent in the X-API-KEY header.
+    # A secret never belongs in this file.
+    variables: [HUNTER_API_KEY]
+# No `timeout_ms`: a package's own limit can only lower what an operation asks for. The host counts what a run allocates,
+# every answer read and parsed among it: a search reads up to fifty answers and a thousand people with their sources.
+limits:
+  memory_mb: 256
+# What a person may ask Hunter for: the companies, by domain, and Hunter's own filters of the people there, by Hunter's own
+# names and values (https://hunter.io/api-documentation/v2#domain-search). Fifty domains is one request each, inside the
+# 64 the plugin host allows one invocation.
+audience_definition:
+  schema:
+    type: object
+    additionalProperties: false
+    required: [domains]
+    properties:
+      domains:
+        description: The companies to look in, each by its web domain, such as example.com, with no https:// and no path. They are searched in this order until the count is reached.
+        type: array
+        minItems: 1
+        maxItems: 50
+        uniqueItems: true
+        items: { type: string, maxLength: 253, pattern: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$" }
+      department:
+        description: Only people in any of these departments, by Hunter's names.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: [executive, it, finance, management, sales, legal, support, hr, marketing, communication, education, design, health, operations, product, research, consulting, administrative, procurement] }
+      seniority:
+        description: Only people at any of these levels, by Hunter's names.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: [junior, senior, executive] }
+      job_titles:
+        description: Only people with any of these job titles, matched on whole words as Hunter matches them. A title holds no comma.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, minLength: 1, maxLength: 100, pattern: "^[^,]+$" }
+      decision_maker:
+        description: Only people Hunter takes for likely decision makers. Written true or left out.
+        const: true
+      verification_status:
+        description: Only addresses in any of these states of Hunter's own check. valid was found deliverable, accept_all is at a server that accepts any address, unknown could not be told.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: [valid, accept_all, unknown] }
+  keys:
+    domains: { side: company }
+    department: { side: person }
+    seniority: { side: person }
+    job_titles: { side: person }
+    decision_maker: { side: person }
+    verification_status: { side: person }
+config:
+  - key: api_key
+    label: API key
+    help: A Hunter API key, from the API keys page of your Hunter dashboard. Searches spend the credits of its team.
+    secret: true
+    required: true
+    variable: HUNTER_API_KEY

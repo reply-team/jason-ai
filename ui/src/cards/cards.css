@@ -214,7 +214,7 @@ body {
    of its own, right-aligned, with the header's own gap under it. */
 .jc-console .jcards-card > .card-top {
     row-gap: 6px;
-    /* The free space of the title's line goes to the auto margin before "As of"; a line the group wraps onto alone has
+    /* The free space of the title's line goes to the auto margin before "As of"; a line Expand wraps onto alone has
        none, so it is set at the right end. */
     justify-content: flex-end;
 }
@@ -400,9 +400,6 @@ body {
 }
 .jc-console .jcards-agents-foot .jcards-shown {
     margin-left: auto;
-}
-.jc-console .jcards-agents-foot .card-more {
-    margin-top: 0;
 }
 @media (max-width: 560px) {
     .jc-console .jcards-agents .jcards-col-state {

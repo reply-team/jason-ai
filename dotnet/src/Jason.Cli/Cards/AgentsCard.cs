@@ -58,6 +58,12 @@ internal static class AgentsCard
     /// <summary>The summary's next step: the strip under the card holds New agent and Refresh, as the Start card's holds the sign-in.</summary>
     private const string Strip = "Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
 
+    /// <summary>
+    /// What the summary ends with where a status has more agents than the card lists, <c>{statuses}</c> being those
+    /// statuses: the card strip draws More for each, and reads them from this sentence.
+    /// </summary>
+    public const string MoreByStatus = $"The card lists only part of the agents of the status {{statuses}}; call {CardTools.StripTool} so the person can list one of them under the card.";
+
     /// <summary>How many of the rows' reads (<c>campaign.get</c> and the two series of each row) are in flight at once.</summary>
     public const int InFlight = 4;
 
@@ -120,7 +126,7 @@ internal static class AgentsCard
         var card = new JsonObject
         {
             ["card"] = "agents",
-            ["summary"] = Summary(read ? agents.Count : null, more, counts, waiting, contacted, replied, status),
+            ["summary"] = Summary(read ? agents.Count : null, more, counts, waiting, contacted, replied, status, status is null ? Beyond(counts, ordered) : []),
             ["as_of"] = CardReads.Moment(now),
             ["zone"] = zoneName,
             ["window"] = new JsonObject { ["since"] = CardReads.Moment(since), ["until"] = CardReads.Moment(now), ["days"] = AgentCard.Days },
@@ -272,7 +278,7 @@ internal static class AgentsCard
     /// The model's sentence: counts only, never a name, which is free text: "3 agents: 1 active, 1 paused, 1 draft; 4 people
     /// waiting on you. In the last 30 days 16 contacted and 4 replied."
     /// </summary>
-    private static string Summary(int? agents, bool more, List<(string Status, int Agents)> counts, int? waiting, int? contacted, int? replied, string? status)
+    private static string Summary(int? agents, bool more, List<(string Status, int Agents)> counts, int? waiting, int? contacted, int? replied, string? status, IReadOnlyList<string> beyond)
     {
         if (agents is not { } all)
         {
@@ -302,9 +308,17 @@ internal static class AgentsCard
         }
 
         said.Add(Strip);
+        if (beyond.Count > 0)
+        {
+            said.Add(MoreByStatus.Replace("{statuses}", string.Join(", ", beyond), StringComparison.Ordinal));
+        }
 
         return string.Join(' ', said);
     }
+
+    /// <summary>The statuses the card can be asked for by name of which it lists fewer agents than it counted.</summary>
+    private static List<string> Beyond(List<(string Status, int Agents)> counts, List<Agent> rows) =>
+        [.. counts.Where(pair => Statuses.Contains(pair.Status, StringComparer.Ordinal) && rows.Count(row => row.Status == pair.Status) < pair.Agents).Select(pair => pair.Status)];
 
     /// <summary>One agent as the card lists it: the list's row, with its project's name and the two reads' numbers, null where a read failed.</summary>
     private sealed record Agent(string Id, string? Name, string Status, string? ProjectId, string? Project, DateTimeOffset? Updated, int? People, int? Waiting, int? Contacted, int? Replied)

@@ -79,7 +79,7 @@ the old ones and says what is wrong.
 `jason plugin list` shows the result. [The plugin guide](plugins.md#4-installing-reloading-and-listing) is the
 contract. For an example, read a package already in your plugins folder: the smallest one a release publishes is
 [`ntfy`](../plugins/ntfy/README.md), which `jason plugin install ntfy` places there, and
-[`reply`](../plugins/reply/README.md) is the one provider.
+[`hunter`](../plugins/hunter/README.md) is the smaller of the two providers, beside [`reply`](../plugins/reply/README.md).
 
 A new plugin is given nothing. It asks, in its manifest, for the hosts, programs, variables, Runtime API families, folders and
 journal subscriptions it needs, and you decide what it gets:
