@@ -15,7 +15,7 @@ build, because every skill's do.
 
 **The loop, in order.** Every run goes through these steps once, in this order, and stops where a step says to:
 
-1. Read the reply: the read your brief names, and once more where the thread moved after it.
+1. Read the reply: the read your brief names, and one more read before you judge where its `move_count` is more than 1.
 2. Read the thread's work and the verdicts on it, so that a reply gets one verdict and one draft.
 3. Classify it by the categories and by the person's own rules.
 4. Record the verdict, before anything is done about it.
@@ -37,7 +37,7 @@ record and react as below, as for anybody.
 `plugin` the thread was read at, the provider's `thread` identifier, its `channel`, the `contact_id` of the person the
 line named, the `read` queued for you, and the thread's `moves`, each a line of the chronicle and its moment, with their
 count, `move_count`, and the last one's moment, `last_activity_at` — identifiers and moments only, never a word anybody
-wrote.
+wrote. `move_count` more than 1 says the thread moved after the read was made.
 
 A brief without `inbound_reply` is a manager's hand-made item. Its context has up to three keys: `thread`; `read`, to
 which the same branches apply; and `verdict`, the `jrn_` id of a line that says they asked to stop, which is there only
@@ -51,7 +51,9 @@ you are asked about is in such an item's result, or nowhere, and you never imagi
 `read` — the `conversation.get` item queued before you — you were created already waiting on it, and you never wait on
 it again: read it with `jason workitem get`, and check its `status` before you trust its result.
 
-- `succeeded`: the reply is that item's result.
+- `succeeded`, and your brief's `move_count` is 1 or absent: the reply is that item's result.
+- `succeeded`, and `move_count` is more than 1: a letter came after this read. Judge nothing yet: make one more read, as
+  below, wait for it, and go on from that one.
 - `failed`, `cancelled` or `expired`, so it ended without a result: create one read of your own, the same
   `conversation.get` of the brief's thread, and end this attempt waiting on it, as "When other work has to be done
   first" says, below. The run that resumes finds its result in `resumption`. Still no thread after that: ask the person.
@@ -136,7 +138,8 @@ the campaign's list shows no line of this thread and a `next_cursor`, type it ag
 thread has none. The last `inbound` message is judged all the same where no verdict of this campaign stands on it.
 
 **Where any of these messages asks to stop, the reply asks to stop, whatever a later one says.** Go through the stop's
-steps, below, by the same read. Where a later one takes it back or asks something, say so to the person in a question; an
+steps, below, by the same read. The line then stands on the last `inbound` message and covers every letter before it: that
+is right, and no reason to ask. Where a later one takes it back or asks something, say so to the person in a question; an
 absence notice needs none.
 
 One exception, where the one that asks is not the last `inbound` message and the last does not ask too: in a thread whose
@@ -230,8 +233,8 @@ with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you wr
 approval exists; below `question_below` it is `escalate`. The reason names the rule you applied and never quotes or
 paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your result's `verdict`.
 
-**Then compare the answer's `message_at` with the `sent_at` of the read's last `inbound` message,** whichever message asked
-to stop. They are one moment, however each is written. Where they differ, the line is about another message: record
+**Then compare the answer's `message_at` with the `sent_at` of the read's last `inbound` message alone,** whichever message
+asked to stop. They are one moment, however each is written. Where they differ, the line is about another message: record
 nothing more by this read, draft nothing, and ask the person, giving both moments. Where the read gives the message no
 `sent_at`, the record is refused at `message_at`: type it again with `--message-at` and the `at` of the last of the
 brief's `moves`.

@@ -102,7 +102,12 @@ public partial class RoleSkillTests
         Assert.Contains("When the brief names a `read`", skill, StringComparison.Ordinal);
         Assert.Contains("check its `status` before you trust its result", skill, StringComparison.Ordinal);
         Assert.Contains("you never wait on it again", skill, StringComparison.Ordinal);
-        Assert.Contains("- `succeeded`: the reply is that item's result.", skill, StringComparison.Ordinal);
+        Assert.Contains("- `succeeded`, and your brief's `move_count` is 1 or absent: the reply is that item's result.", skill, StringComparison.Ordinal);
+
+        // Said where the role chooses, and where it first meets the count: a role that has its reply does not look further down.
+        Assert.Contains("- `succeeded`, and `move_count` is more than 1: a letter came after this read. Judge nothing yet: make one more read, as below, wait for it, and go on from that one.", skill, StringComparison.Ordinal);
+        Assert.Contains("1. Read the reply: the read your brief names, and one more read before you judge where its `move_count` is more than 1.", skill, StringComparison.Ordinal);
+        Assert.Contains("`move_count` more than 1 says the thread moved after the read was made.", skill, StringComparison.Ordinal);
         Assert.Contains("- `failed`, `cancelled` or `expired`, so it ended without a result: create one read of your own", skill, StringComparison.Ordinal);
         Assert.Contains("Still no thread after that: ask the person.", skill, StringComparison.Ordinal);
         Assert.Contains("it has not ended: read nothing again, since whatever holds the first read holds a second, and ask the person at once.", skill, StringComparison.Ordinal);
@@ -428,7 +433,7 @@ public partial class RoleSkillTests
         Assert.Contains("Its context has up to three keys: `thread`; `read`, to which the same branches apply; and `verdict`, the `jrn_` id of a line that says they asked to stop, which is there only where that stop is yours to carry out.", skill, StringComparison.Ordinal);
 
         // A stop in any of them is the reply's; the read names the last sender, so another sender's stop is the person's to place.
-        Assert.Contains("**Where any of these messages asks to stop, the reply asks to stop, whatever a later one says.** Go through the stop's steps, below, by the same read. Where a later one takes it back or asks something, say so to the person in a question; an absence notice needs none.", skill, StringComparison.Ordinal);
+        Assert.Contains("**Where any of these messages asks to stop, the reply asks to stop, whatever a later one says.** Go through the stop's steps, below, by the same read. The line then stands on the last `inbound` message and covers every letter before it: that is right, and no reason to ask. Where a later one takes it back or asks something, say so to the person in a question; an absence notice needs none.", skill, StringComparison.Ordinal);
         Assert.Contains("One exception, where the one that asks is not the last `inbound` message and the last does not ask too: in a thread whose `channel` is `email`, where the two `from` are not the same address, null included, do the first of the steps alone, with `--reaction escalate`, and ask the person who is to be stopped. Where the last one asks, all the steps are yours, whatever its `from` shows.", skill, StringComparison.Ordinal);
 
         // The order: the thread is read whole, its next page included, before it is said to hold nothing to answer, and
@@ -452,7 +457,7 @@ public partial class RoleSkillTests
 
         Assert.Contains("**The read's id is the reply's name.** Where a command below takes `--read`, give the `wi_` id of the read you read the reply in: the brief's `read`, or the one of your own you waited for.", skill, StringComparison.Ordinal);
         Assert.Contains("`null`, or an entry that is missing, says none was given, or not shown here, never that there is none. Go by `--read` all the same,", skill, StringComparison.Ordinal);
-        Assert.Contains("**Then compare the answer's `message_at` with the `sent_at` of the read's last `inbound` message,** whichever message asked to stop.", skill, StringComparison.Ordinal);
+        Assert.Contains("**Then compare the answer's `message_at` with the `sent_at` of the read's last `inbound` message alone,** whichever message asked to stop.", skill, StringComparison.Ordinal);
         Assert.Contains("Where they differ, the line is about another message: record nothing more by this read, draft nothing, and ask the person, giving both moments.", skill, StringComparison.Ordinal);
 
         foreach (var refusal in new[]
