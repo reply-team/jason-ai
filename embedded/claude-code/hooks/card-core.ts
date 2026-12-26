@@ -28,7 +28,6 @@ export const cardFrom = (tool: string): CardName | null =>
 const templates = {
   review: 'Show what waits in the agent {id} in the Needs you card.',
   more: 'Show the Needs you card.',
-  'more-agent': 'Show the Needs you card for the agent {id}.',
   'go-create': 'Go: create this agent as proposed.',
   'go-start': 'Go: start the agent {id}.',
   'refresh-today': 'Show the Today card again.',
@@ -133,13 +132,8 @@ export function actsOf(card: CardName, args: Readonly<Record<string, unknown>>, 
       return [act('more', 'Needs you'), act('refresh-today', 'Refresh')]
     case 'agent':
       return id === null ? [] : [...(waiting(summary) > 0 ? [act('review', 'Review', id)] : []), act('refresh-report', 'Refresh', id)]
-    case 'needs': {
-      const opened = / (?:apr|dec)_[0-9A-HJKMNP-TV-Z]{26} is shown/.test(summary) ? 1 : 0
-      const more = waiting(summary) - opened > rowsListed
-      return id === null
-        ? [...(more ? [act('more', 'More')] : []), act('refresh-needs', 'Refresh')]
-        : [...(more ? [act('more-agent', 'More', id)] : []), act('refresh-needs-agent', 'Refresh', id)]
-    }
+    case 'needs':
+      return [id === null ? act('refresh-needs', 'Refresh') : act('refresh-needs-agent', 'Refresh', id)]
     case 'start': {
       if (id !== null) return [...(startable(summary, id) ? [act('go-start', 'Go', id)] : []), act('refresh-start-agent', 'Refresh', id)]
       const proposed = ['who', 'offer', 'written_as', 'channels'].some(each => given(args[each]) !== null)
@@ -155,6 +149,19 @@ export function actsOf(card: CardName, args: Readonly<Record<string, unknown>>, 
 }
 
 /**
+ * Whether more waits than a Needs you card lists, by its summary: the rows and the item it opened. No button brings the
+ * rest, since the card asked for again lists the same ones, so the strip's line says to ask for them in words.
+ */
+export function leavesSome(card: CardName, record: unknown): boolean {
+  const summary = soleText(record) ?? ''
+  const opened = / (?:apr|dec)_[0-9A-HJKMNP-TV-Z]{26} is shown/.test(summary) ? 1 : 0
+  return card === 'needs' && waiting(summary) - opened > rowsListed
+}
+
+/** What the line adds where more waits than the card lists. */
+const REST = ' More waits than this card lists: ask the agent for the rest in words.'
+
+/**
  * The words of the press itself, which make the turn it starts the person's (the engine's `consent`): only which button of
  * the strip was pressed.
  */
@@ -163,8 +170,7 @@ export const consentOf = (words: string): string => `The person pressed the "${w
 /** What a press of each act does, as the line over the buttons says it. */
 const does: Readonly<Record<ActName, string>> = {
   review: 'Review shows what waits in the agent this card was drawn for',
-  more: '{words} shows what waits for your decision',
-  'more-agent': 'More shows what waits in the agent this card was drawn for',
+  more: 'Needs you shows what waits for your decision',
   'go-create': 'Go is your yes to creating the agent proposed here',
   'go-start': 'Go is your yes to starting the agent {value}',
   'refresh-today': 'Refresh draws this card again',
@@ -178,9 +184,9 @@ const does: Readonly<Record<ActName, string>> = {
   'all-plugins': 'All plugins shows the Plugins card',
 }
 
-/** The line over the buttons: what a press of each does, in plain words. */
-export const lineOf = (acts: readonly CardAct[]): string =>
-  `A press sends its words as your message: ${acts.map(act => does[act.name].replace('{words}', act.words).replace('{value}', act.value ?? '')).join(', ')}.`
+/** The line over the buttons: what a press of each does, in plain words, and where more waits, how to ask for it. */
+export const lineOf = (acts: readonly CardAct[], rest: boolean): string =>
+  `A press sends its words as your message: ${acts.map(act => does[act.name].replace('{words}', act.words).replace('{value}', act.value ?? '')).join(', ')}.${rest ? REST : ''}`
 
 /** Every surface but the desktop app's. */
 export const NO_BUTTONS_HERE = 'No buttons are drawn here: tell the agent in words what to show or do next.'

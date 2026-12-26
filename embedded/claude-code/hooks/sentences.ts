@@ -36,9 +36,8 @@ const forms: readonly (readonly [string, string])[] = [
 const stripForms: readonly (readonly [string, string])[] = [
   // The card strip. Review, under an Agent report.
   ['review', `Show what waits in the agent ${campaign} in the Needs you card\\.`],
-  // The Needs you card, in every agent or in one: Needs you under Today, More under Needs you.
+  // Needs you, under Today.
   ['more', words('Show the Needs you card.')],
-  ['more-agent', `Show the Needs you card for the agent ${campaign}\\.`],
   // Go, under the Start card.
   ['go-create', words('Go: create this agent as proposed.')],
   ['go-start', `Go: start the agent ${campaign}\\.`],

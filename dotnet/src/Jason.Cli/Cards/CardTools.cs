@@ -59,6 +59,9 @@ internal sealed class CardTools(CliEnvironment env)
     /// </summary>
     internal const string Strip = $" Right after this card, and after any other strip named here, call {StripTool} so the person's own buttons for the card stand under it.";
 
+    /// <summary>The Start card's next step before the card strip's, at every Start card: the person's sign-in and accounts, under it.</summary>
+    private const string ConnectStrip = " Right after this card, call mcp__jason__connect so the person can sign in to the provider or add an account under it.";
+
     private static readonly string[] Names = [Today, Agent, Needs, Start, Agents, Plugins, Plugin];
 
     /// <summary>What a tool says with no runtime to read: what <c>jason status</c> says of a runtime that is not running, and its fix.</summary>
@@ -223,15 +226,15 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
-        return Result(name == Agents ? answer : WithStrip(answer));
+        return Result(name == Agents ? answer : WithStrip(answer, name == Start ? ConnectStrip : string.Empty));
     }
 
-    /// <summary>The card with its summary naming the card strip, for a client that draws the page; any other answer as it is.</summary>
-    private CardAnswer WithStrip(CardAnswer answer)
+    /// <summary>The card with its summary naming the strip given, where one is, and then the card strip, for a client that draws the page; any other answer as it is.</summary>
+    private CardAnswer WithStrip(CardAnswer answer, string before = "")
     {
         if (DrawsPage && answer.Card is { } card)
         {
-            card["summary"] = card["summary"]!.GetValue<string>() + Strip;
+            card["summary"] = card["summary"]!.GetValue<string>() + before + Strip;
         }
 
         return answer;

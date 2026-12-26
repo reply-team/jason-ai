@@ -114,22 +114,36 @@ test('each card\'s buttons and the sentence each sends', () => {
     ['Refresh', `Show the Agent report of the agent ${CMP} again.`],
   ])
   expect(sentences('show_needs', {}, '1 approval waits for your decision.')).toEqual([['Refresh', 'Show the Needs you card again.']])
-  expect(sentences('show_needs', {}, '12 approvals wait for your decision.')).toEqual([
-    ['More', 'Show the Needs you card.'], ['Refresh', 'Show the Needs you card again.'],
-  ])
+  expect(sentences('show_needs', {}, '12 approvals wait for your decision.')).toEqual([['Refresh', 'Show the Needs you card again.']])
   expect(sentences('show_needs', { campaign_id: ` ${CMP} ` }, `9 approvals and 2+ questions wait for your decision in the agent ${CMP}.`)).toEqual([
-    ['More', `Show the Needs you card for the agent ${CMP}.`], ['Refresh', `Show the Needs you card for the agent ${CMP} again.`],
+    ['Refresh', `Show the Needs you card for the agent ${CMP} again.`],
   ])
   expect(sentences('show_plugins', {}, 'The catalog.')).toEqual([['Refresh', 'Show the Plugins card again.']])
   expect(sentences('show_plugin', { plugin_id: 'telegram' }, 'telegram is ready.')).toEqual([['All plugins', 'Show the Plugins card.']])
 })
 
-test('More under Needs you stands only where more wait than the ten rows and the opened item', () => {
+test('under Needs you Refresh stands alone, and the line says to ask for the rest where more wait than the ten rows and the opened item', async ($, on) => {
   const opened = ' apr_01ARZ3NDEKTSV4RRFFQ69G5FAV is shown whole.'
-  const words = (summary: string) => sentences('show_needs', {}, summary).map(([said]) => said)
-  expect(words('10 approvals wait for your decision.')).toEqual(['Refresh'])
-  expect(words(`11 approvals wait for your decision.${opened}`)).toEqual(['Refresh'])
-  expect(words(`6 approvals and 6 questions wait for your decision.${opened}`)).toEqual(['More', 'Refresh'])
+  const REST = ' More waits than this card lists: ask the agent for the rest in words.'
+  const { answers } = setUp($, on)
+  const cases: readonly (readonly [string, Record<string, unknown>, string, string])[] = [
+    ['show_needs', {}, '10 approvals wait for your decision.', ''],
+    ['show_needs', {}, `11 approvals wait for your decision.${opened}`, ''],
+    ['show_needs', {}, `6 approvals and 6 questions wait for your decision.${opened}`, REST],
+    ['show_needs', { campaign_id: CMP }, `2+ questions wait for your decision in the agent ${CMP}.`, REST],
+    // Another card's line never says it: Today has its own button for what waits.
+    ['show_today', {}, '14 approvals wait for your decision.', ''],
+  ]
+  for (const [at, [name, args, summary, rest]] of cases.entries()) {
+    answers.next = summary
+    await card($, name, args)
+    await call($, `toolu_${at}`)
+    const ui = await $.ui.mount(row('desktop', `toolu_${at}`))
+    const [line = ''] = await texts(ui)
+    expect(line.endsWith(`Refresh draws this card again.${rest}`), summary).toBe(true)
+    if (name === 'show_needs') expect(await keys(ui)).toEqual([args['campaign_id'] === undefined ? 'card:refresh-needs' : 'card:refresh-needs-agent'])
+    await ui.unmount()
+  }
 })
 
 test('Go stands under a proposal, and under a draft the server says can be started, and nowhere else', () => {
