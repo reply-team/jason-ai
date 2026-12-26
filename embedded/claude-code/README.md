@@ -29,6 +29,7 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `hooks/card.tsx`: the card strip, its tool, its drawing and its read of each card's call. `hooks/card-core.ts`: which
   buttons stand under which card, the sentence each sends and the line over them, a plain core with no engine in it;
   when a press may send is the agents strip's rule, shared.
+- `hooks/card-order.ts`: the number each card's call takes before its answer, for the plugin strip and the card strip.
 - `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
   box sends or takes a whisper out, and what the person's next prompt is told, a plain core with no engine in it.
   `hooks/sentences.ts`: the cards' closed sentences and the whispers, one table, which imports nothing, so the UI's
@@ -267,9 +268,11 @@ it offers none. That id is the only place the id a press sends comes from: facts
 else name no plugin, so a strip in the desktop app draws no Install for them. In a host that draws no page the record is the card's facts as JSON text, read by their fields by that
 rule itself (held equal to `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of
 Jason's own, with its install line, known not to be placed here. Outside the desktop app the strip's answer to the model names what the last card offered, and where the strip holds
-the plugin's id the sentence a press would send there, though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
+the plugin's id the sentence a press would send there, though no button is drawn. It also keeps the call's number, taken as the call
+begins and before its answer (`callNumber` in `hooks/card-order.ts`, shared with the card strip), so of cards asked for
+at once the last is the one asked for last, whichever answered last. A call that errored counts as well: one that ended
 in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
-fixes what the last Plugin card offered, its plugin's id and its count, and answers the model one sentence saying where the button is, or
+fixes what the last Plugin card offered, its plugin's id and its number, and answers the model one sentence saying where the button is, or
 why none is drawn.
 
 Under the call's row: one line ("A press sends its words as your message: Install asks the agent to install the plugin
@@ -279,7 +282,7 @@ drawn. A press sends one sentence, "Install the plugin <id>.", with the id fixed
 id's shape (`installSentenceOf`), with `$.prompt.submit({ text, asUser: true, consent })`, the consent saying only that
 the person pressed the strip's Install, and does nothing else: it installs nothing, starts no program, reads and writes no
 file, and writes nothing in Jason. The sentence carries the id and no other word of the catalog: no name, description or
-publisher. The agent installs that plugin on that turn, under the skills' rules. A press reads the count again before
+publisher. The agent installs that plugin on that turn, under the skills' rules. A press reads the last card's number again before
 anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
 sends nothing and the strip's line says "This is no longer the last Plugin card. Ask the agent to show this plugin's card
 again, or tell it in words which plugin to install." An older strip is silent, and the way back to its plugin is its card
