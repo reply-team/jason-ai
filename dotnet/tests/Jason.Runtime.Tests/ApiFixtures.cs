@@ -161,6 +161,9 @@ public static partial class ApiFixtures
     // at an end); then plugin.unset_config settings-token (the token taken out); last plugin.set_config settings-choice
     // (the choice given premium, the second of its values). The value given is placeholder-value, and no answer holds it.
     //
+    // workitem.get inside-a-run (RunAnswersTests) is one exchange of a request from inside a run, a conversation read: it names
+    // the header the request carried, under "headers", which no other file has.
+    //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
     // its content is invented: (1) the test plugin of the message, invitation, status and no-route stories is a bare
@@ -513,6 +516,7 @@ public static partial class ApiFixtures
         "contact.list/by-campaign-query-none",
         "contact.list/by-campaign-summary",
         "contact.list/by-campaign-without-archived",
+        "contact.list/by-read",
         "contact.list/campaign-picker",
         "contact.list/campaign-picker-zoe",
         "contact.list/card-people-everyone",
@@ -716,7 +720,9 @@ public static partial class ApiFixtures
         "reply.count/until-before-since",
         "reply.record/confidence-out-of-range",
         "reply.record/opt-out-without-contact",
+        "reply.record/read-not-whole",
         "reply.record/recorded",
+        "reply.record/recorded-by-read",
         "reply.record/recorded-with-decision",
         "reply.record/unknown-goal",
         "role.list/all",
@@ -817,6 +823,7 @@ public static partial class ApiFixtures
         "subscription.runs/subscriber-written",
         "subscription.runs/subscriber-written-latest",
         "subscription.runs/succeeded",
+        "suppression.add/by-read",
         "suppression.add/person-email",
         "suppression.add/person-linkedin",
         "suppression.add/person-refused-address",
@@ -833,6 +840,7 @@ public static partial class ApiFixtures
         "suppression.list/person-refused-address-clear",
         "suppression.list/person-refused-address-listed",
         "suppression.list/person-second-email-clear",
+        "suppression.remove/by-entry",
         "suppression.remove/person-email",
         "suppression.remove/person-linkedin",
         "system.info/desktop-cards",
@@ -924,6 +932,7 @@ public static partial class ApiFixtures
         "workitem.get/card-reply-parked",
         "workitem.get/expired",
         "workitem.get/failed",
+        "workitem.get/inside-a-run",
         "workitem.get/needs-message-cancelled",
         "workitem.get/needs-message-parked",
         "workitem.get/needs-message-requeued",

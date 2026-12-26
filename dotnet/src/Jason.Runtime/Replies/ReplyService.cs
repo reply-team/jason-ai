@@ -34,9 +34,10 @@ namespace Jason.Runtime.Replies;
 /// </remarks>
 /// <remarks>
 /// What is checked against the database: the campaign (archived ones included, as the chronicle takes lines on an
-/// archived campaign), the contact when one is named, the goal against the campaign's goals as they stand, an attempt
-/// actor, which must be a known attempt of work in the same campaign, and a decision when one is named, whose answer the
-/// verdict then carries and whose asker must have recorded a verdict on this reply. Everything else is checked by its shape. The call is not fenced by the attempt's lease: a
+/// archived campaign), the contact when one is named, the goal against the campaign's goals as they stand, the read when
+/// one names the reply (<see cref="ReadReply"/>), an attempt actor, which must be a known attempt of work in the same
+/// campaign, and a decision when one is named, whose answer the verdict then carries and whose asker must have recorded a
+/// verdict on this reply. Everything else is checked by its shape. The call is not fenced by the attempt's lease: a
 /// verdict is a fact about a reply, and one recorded late is still true.
 /// </remarks>
 public sealed class ReplyService(JasonDbContext db, JournalWriter journal)
@@ -74,13 +75,24 @@ public sealed class ReplyService(JasonDbContext db, JournalWriter journal)
             errors.Add("contact_id", "required", "contact_id is required with the nature opt_out: an opt-out stops a person.");
         }
 
-        Identifier(errors, "plugin_id", request.PluginId);
-        Identifier(errors, "thread_id", request.ThreadId);
-        Identifier(errors, "message_id", request.MessageId);
-
-        if (request.MessageAt is null)
+        if (request.Read is null)
         {
-            errors.Add("message_at", "required", "message_at is required: the moment the reply arrived, in ISO-8601.");
+            Identifier(errors, "plugin_id", request.PluginId);
+            Identifier(errors, "thread_id", request.ThreadId);
+            Identifier(errors, "message_id", request.MessageId);
+
+            if (request.MessageAt is null)
+            {
+                errors.Add("message_at", "required", "message_at is required: the moment the reply arrived, in ISO-8601.");
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(request.Read))
+        {
+            errors.Add("read", "invalid", "read is the wi_ id of the read Jason made of the reply's conversation, or is left out.");
+        }
+        else if (request.PluginId is not null || request.ThreadId is not null || request.MessageId is not null)
+        {
+            errors.Add("read", "conflict", "read names the reply alone: give it, or plugin_id, thread_id and message_id, not both.");
         }
 
         if (request.GoalId is not null && request.GoalId.Trim().Length == 0)
@@ -125,9 +137,12 @@ public sealed class ReplyService(JasonDbContext db, JournalWriter journal)
                 ?? throw new ValidationException([new ErrorDetail("goal_id", "unknown", "goal_id must name a goal the campaign's goals carry.")]);
         }
 
-        var plugin = request.PluginId!.Trim();
-        var thread = request.ThreadId!.Trim();
-        var message = request.MessageId!.Trim();
+        var named = request.Read is null
+            ? new Named(request.PluginId!, request.ThreadId!, request.MessageId!, request.MessageAt!.Value)
+            : await ByReadAsync(request.Read.Trim(), request.MessageAt, campaign, cancellationToken).ConfigureAwait(false);
+        var plugin = named.Plugin.Trim();
+        var thread = named.Thread.Trim();
+        var message = named.Message.Trim();
         var key = InboundSync.VerdictKey(plugin, thread, message);
 
         var answered = request.DecisionId is null
@@ -141,7 +156,7 @@ public sealed class ReplyService(JasonDbContext db, JournalWriter journal)
             ["plugin"] = plugin,
             ["thread"] = thread,
             ["message_id"] = message,
-            ["message_at"] = InboundSync.Instant(request.MessageAt!.Value),
+            ["message_at"] = InboundSync.Instant(named.At),
             ["contact_id"] = contact?.PublicId,
             ["category"] = category,
             ["confidence"] = request.Confidence!.Value,
@@ -230,6 +245,30 @@ public sealed class ReplyService(JasonDbContext db, JournalWriter journal)
         {
             errors.Add(field, "too_long", string.Create(CultureInfo.InvariantCulture, $"{field} must be at most {MaxIdentifierLength} characters."));
         }
+    }
+
+    /// <summary>What names a reply, given by the caller or taken from a read: the line carries all four, and its key is made of the first three.</summary>
+    private readonly record struct Named(string Plugin, string Thread, string Message, DateTimeOffset At);
+
+    /// <summary>
+    /// The reply a read of the campaign shows, named as a role that copies the read's moment names it, so that the verdicts
+    /// of both ways are verdicts on one reply. The moment is the read's: one given beside it has to be the same instant, to
+    /// the millisecond a line holds. Where the read gives none, the caller has to, and the name is made of it as the runtime
+    /// writes a moment, which is what a role copies from the runtime's record of the thread's move.
+    /// </summary>
+    private async Task<Named> ByReadAsync(string read, DateTimeOffset? given, Campaign campaign, CancellationToken cancellationToken)
+    {
+        var reply = await ReadReply.OfAsync(db, read, campaign.Id, cancellationToken).ConfigureAwait(false);
+        if (reply is { SentAt: { } sentAt, Moment: { } sent })
+        {
+            return given is null || InboundSync.Instant(given.Value) == InboundSync.Instant(sent)
+                ? new Named(reply.Plugin, reply.Thread, MessageName.Of(sentAt)!, sent)
+                : throw new ValidationException([new ErrorDetail("message_at", "conflict", "message_at is another moment than the read gives for the reply; leave it out, and the read's is recorded.")]);
+        }
+
+        return given is { } at
+            ? new Named(reply.Plugin, reply.Thread, MessageName.Of(InboundSync.Instant(at))!, at)
+            : throw new ValidationException([new ErrorDetail("message_at", "required", "message_at is required beside this read, which gives no moment for the reply: the moment the reply arrived, in ISO-8601.")]);
     }
 
     /// <summary>The kind of the goal the campaign's goals give this id, or null when they carry none by it.</summary>

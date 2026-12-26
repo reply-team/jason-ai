@@ -18,7 +18,7 @@ namespace Jason.Runtime.Tests.Journal;
 public sealed class JournalKindInventoryTests
 {
     /// <summary>The kinds whose entries hold values, each with the words of <see cref="DoctorComposer.JournalCarries"/> that name them.</summary>
-    private static readonly Dictionary<string, string> CarriesValues = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, string> CarriesValues = new(StringComparer.Ordinal)
     {
         [JournalKinds.CampaignCreated] = "campaign names and fields as they changed",
         [JournalKinds.CampaignUpdated] = "campaign names and fields as they changed",

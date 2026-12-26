@@ -13,6 +13,8 @@ public static class DomainErrors
 
     public static NotFoundException ContactNotFound(string id) => new("contact_not_found", $"No contact with id '{id}'.");
 
+    public static NotFoundException SuppressionNotFound(string id) => new("suppression_not_found", $"No do-not-contact entry with id '{id}'.");
+
     public static ConflictException InvalidTransition(CampaignStatus from, CampaignStatus to) =>
         new("invalid_transition", $"A campaign cannot go from {SnakeCaseEnumConverter<CampaignStatus>.Format(from)} to {SnakeCaseEnumConverter<CampaignStatus>.Format(to)}.");
 
@@ -749,6 +751,58 @@ public static class DomainErrors
     /// </summary>
     public static InvalidRequestException VerdictDecisionNotAboutReply(string id) =>
         new("decision_not_about_reply", $"Decision '{id}' was not raised by a run that recorded a verdict on this reply; a verdict carries the answer to the question asked about its own reply.");
+
+    /// <summary>
+    /// A request may name a reply by the read Jason made of its conversation: a <c>conversation.get</c>, of the campaign the
+    /// request is about where it is about one. An item of another operation or another campaign, and an id nobody holds, are
+    /// refused alike; what was given is the caller's text, so it is not repeated.
+    /// </summary>
+    public static InvalidRequestException ReadNotAConversation() =>
+        new(
+            "read_not_a_conversation",
+            "read has to name a conversation.get work item, and one of the campaign where the request is about one; give the wi_ id of the read whose result holds the reply.");
+
+    /// <summary>A read that is still open, or that ended without a result, shows no reply yet or at all.</summary>
+    public static InvalidRequestException ReadNotSucceeded(string id, WorkItemStatus status) =>
+        new(
+            "read_not_succeeded",
+            $"Read '{id}' is {SnakeCaseEnumConverter<WorkItemStatus>.Format(status)}; only a read that succeeded names a reply. Wait for one that has not ended, and in place of one that ended without a result make another.");
+
+    /// <summary>
+    /// The latest reply is on the page that ends the thread, and the read's page does not say it is that one: more messages
+    /// follow it, or it says nothing of whether any do.
+    /// </summary>
+    public static InvalidRequestException ReadNotWhole(string id) =>
+        new(
+            "read_not_whole",
+            $"Read '{id}' does not say its page ends the thread, so the latest reply may be on a later one; read on from where the page ends, and name the read that reaches the thread's end.");
+
+    /// <summary>
+    /// The page ends the thread and shows no reply that can be told to be the latest: none of its messages is inbound, or
+    /// the provider does not say whose a message after the last inbound one is. In a long thread the reply may be on an
+    /// earlier page, so the refusal says which read to name then.
+    /// </summary>
+    public static InvalidRequestException ReadNamesNoReply(string id) =>
+        new(
+            "read_names_no_reply",
+            $"Read '{id}' shows no latest reply: no message on its page is inbound, or its provider does not say whose a message after the last inbound one is. Where the reply is on an earlier page, name a read that starts earlier and still ends the thread.");
+
+    /// <summary>
+    /// The read shows a reply, and a request that takes the address it came from finds none: the provider gives the writer
+    /// by a display name, by a text the channel's rule refuses or not at all, or Jason has no rule that tells an address of
+    /// the thread's channel. What it does give is the letter's text, so it is not repeated.
+    /// </summary>
+    public static InvalidRequestException ReadNamesNoAddress(string id) =>
+        new(
+            "read_names_no_address",
+            $"Read '{id}' shows a reply and no address it came from: its provider gives the writer by no address the channel's rule takes, but by a name, by another text or not at all, or Jason has no rule for the channel.");
+
+    /// <summary>
+    /// A plugin's request gives a conversation's read and its api grant does not hold the <c>read</c> family. It is said
+    /// before the read is looked at, so it says nothing of what was named.
+    /// </summary>
+    public static ForbiddenException ReadNotGranted() =>
+        new("read_not_granted", "This request gives read, which a plugin may give only where its api grant holds the read family; this plugin's does not.");
 
     /// <summary>
     /// A reopen records whose decision it was: the person who said so, or the run that carries their answer, named.

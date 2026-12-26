@@ -16,9 +16,10 @@ namespace Jason.FakeAgentHost;
 /// How the host reaches the Runtime API. The descriptor is read again before every single call, never cached:
 /// the capability token is minted per runtime instance, so a host that outlived a restart has to pick up the
 /// new one to finish its attempt. A call that cannot be made is reported on stderr and handed back as status
-/// zero — the host has no business dying because the runtime was not there.
+/// zero — the host has no business dying because the runtime was not there. Every call names the attempt the host was
+/// launched for in a header, as <c>jason</c> does and as the contract asks of a child that calls the API itself.
 /// </summary>
-internal sealed class RuntimeApi(string descriptorFile) : IDisposable
+internal sealed class RuntimeApi(string descriptorFile, string attemptId) : IDisposable
 {
     /// <summary>The status used for "no answer at all", which is not a status any HTTP response can carry.</summary>
     public const int NoAnswer = 0;
@@ -58,6 +59,7 @@ internal sealed class RuntimeApi(string descriptorFile) : IDisposable
                 Content = new StringContent(JsonSerializer.Serialize(request, JasonJson.Options), Encoding.UTF8, "application/json"),
             };
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", descriptor.Token);
+            message.Headers.Add(ExecutionEnvironment.AttemptHeader, attemptId);
 
             using var response = await _http.SendAsync(message).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);

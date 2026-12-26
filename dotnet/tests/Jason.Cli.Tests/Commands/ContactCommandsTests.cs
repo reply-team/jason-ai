@@ -1,6 +1,9 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Cli;
+using Jason.Cli.Commands;
+using Jason.Cli.Tests.Folders;
 using Jason.Contracts.Api;
 using Jason.Contracts.Json;
 
@@ -156,6 +159,125 @@ public class ContactCommandsTests
 
         Assert.Equal(ExitCodes.Success, exit);
         cli.AssertPosted(Operations.ContactList, "{\"summary\":\"waiting\",\"order\":\"activity\",\"limit\":200}");
+    }
+
+    /// <summary>What a runtime that takes a read answers a blank one: the refusal at <c>read</c> that shows it knows the member.</summary>
+    private const string RefusesABlankRead =
+        """{"error":{"code":"validation_failed","message":"Validation failed: read: invalid.","retryable":false,"details":[{"field":"read","code":"invalid","message":"read is an id."}]}}""";
+
+    /// <summary>
+    /// A read names the channel and the address itself, so the list is sent with the read, and with what narrows it further,
+    /// once the running runtime has shown that it knows the member, by refusing a blank one.
+    /// </summary>
+    [Fact]
+    public async Task List_by_a_read_sends_the_read_and_what_narrows_the_list()
+    {
+        using var run = new FolderRun(null, (_, body) => (string?)body["read"] is "" ? (HttpStatusCode.BadRequest, RefusesABlankRead) : (HttpStatusCode.OK, """{"items":[],"next_cursor":null}"""));
+
+        var exit = await run.RunAsync("contact", "list", "--read", "wi_A", "--campaign", "cmp_A", "--order", "activity", "--include-archived", "--limit", "5", "--cursor", "Y250X0E");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal([Operations.ContactList, Operations.ContactList], run.Operations);
+        run.AssertSent(0, """{"read":"","limit":1}""");
+        run.AssertSent(1, """{"read":"wi_A","campaign_id":"cmp_A","order":"activity","include_archived":true,"limit":5,"cursor":"Y250X0E"}""");
+        Assert.Equal("""{"items":[],"next_cursor":null}""", run.Text.Trim());
+    }
+
+    /// <summary>
+    /// A runtime updated and not yet restarted, or older, does not know the member: it would skip it and answer with
+    /// everybody, who would be read as the people who hold the address. So the list is not asked of a runtime that answers a
+    /// blank read, whatever read the command names, an empty one too: exit 1, with what to do about it.
+    /// </summary>
+    [Theory]
+    [InlineData("wi_A", """{"items":[{"id":"cnt_A"}],"next_cursor":null}""")]
+    [InlineData("wi_A", "{}")]
+    [InlineData("", """{"items":[{"id":"cnt_A"}],"next_cursor":null}""")]
+    public async Task A_list_by_a_read_is_not_asked_of_a_runtime_that_does_not_know_it(string read, string answer)
+    {
+        using var run = new FolderRun(null, (_, _) => (HttpStatusCode.OK, answer));
+
+        var exit = await run.RunAsync("contact", "list", "--read", read);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        run.AssertSent(0, """{"read":"","limit":1}""");
+        Assert.Single(run.Operations);
+        var error = JsonSerializer.Deserialize<ErrorResponse>(run.Text, JasonJson.Options)!.Error;
+        Assert.Equal(("runtime_too_old", false), (error.Code, error.Retryable));
+        Assert.Equal(
+            "The runtime that is running does not know --read: it would ignore it and answer with everybody, so nothing was listed. " + OlderRuntime.WhatToDo,
+            error.Message);
+        Assert.Equal(string.Empty, run.Error.ToString());
+    }
+
+    /// <summary>
+    /// Only a list answered shows an older runtime. Any other answer to the first question is printed as every verb prints it,
+    /// with its own code and its own word on asking again, and nothing is listed.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"validation_failed","message":"no","retryable":false,"details":[{"field":"limit","code":"invalid","message":"no"}]}}""", "validation_failed", false)]
+    [InlineData(HttpStatusCode.NotFound, "no", "runtime_error", false)]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"internal_error","message":"no","retryable":true}}""", "internal_error", true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, """{"error":{"code":"store_busy","message":"no","retryable":true}}""", "store_busy", true)]
+    [InlineData(HttpStatusCode.BadGateway, "no", "runtime_error", true)]
+    public async Task Another_answer_to_the_first_question_is_said_as_every_verb_says_it(HttpStatusCode status, string answer, string code, bool retryable)
+    {
+        using var run = new FolderRun(null, (_, _) => (status, answer));
+        using var plain = new FolderRun(null, (_, _) => (status, answer));
+
+        var exit = await run.RunAsync("contact", "list", "--read", "wi_A");
+
+        Assert.Equal(await plain.RunAsync("contact", "list"), exit);
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(plain.Text, run.Text);
+        Assert.Single(run.Operations);
+        var error = JsonSerializer.Deserialize<ErrorResponse>(run.Text, JasonJson.Options)!.Error;
+        Assert.Equal((code, retryable), (error.Code, error.Retryable));
+        Assert.Equal(string.Empty, run.Error.ToString());
+    }
+
+    /// <summary>A list that names no read is the one request it always was, and a runtime that is not there is said as every verb says it.</summary>
+    [Fact]
+    public async Task Only_a_list_by_a_read_asks_first_and_no_runtime_is_no_older_one()
+    {
+        using var plain = new CliRun();
+        using var nobody = new CliRun(descriptor: false);
+
+        Assert.Equal(ExitCodes.Success, await plain.RunAsync("contact", "list", "--channel", "email", "--value", "ada@example.com"));
+        Assert.Equal(ExitCodes.RuntimeUnavailable, await nobody.RunAsync("contact", "list", "--read", "wi_A"));
+
+        Assert.Equal((1, 0), (plain.Requests, nobody.Requests));
+        Assert.DoesNotContain("runtime_too_old", nobody.Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--channel", "email")]
+    [InlineData("--value", "ada@example.com")]
+    [InlineData("--query", "ada@")]
+    public async Task A_read_beside_another_way_to_name_people_is_a_usage_error_and_nothing_is_sent(string option, string value)
+    {
+        using var cli = new CliRun();
+
+        var exit = await cli.RunAsync("contact", "list", "--read", "wi_A", option, value);
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Equal(
+            ["--read names the channel and the value itself: give it, or --channel, --value and --query, not both.", "Run 'jason --help' for usage."],
+            cli.Error.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(0, cli.Requests);
+    }
+
+    /// <summary>The help says what a read is and what it stands in place of, so nobody has to look for the address first.</summary>
+    [Fact]
+    public async Task The_help_of_list_says_what_a_read_finds()
+    {
+        using var cli = new CliRun();
+
+        Assert.Equal(ExitCodes.Success, await cli.RunAsync("contact", "list", "--help"));
+
+        var help = System.Text.RegularExpressions.Regex.Replace(cli.Text, @"\s+", " ");
+        Assert.Contains("--read <read> Only the people who hold the address a reply came from: the read Jason made of its conversation, a conversation.get work item that succeeded, as wi_....", help, StringComparison.Ordinal);
+        Assert.Contains("Not with --channel, --value or --read.", help, StringComparison.Ordinal);
+        Assert.DoesNotContain("(REQUIRED)", help, StringComparison.Ordinal);
     }
 
     [Fact]

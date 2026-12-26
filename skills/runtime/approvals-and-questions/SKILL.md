@@ -188,7 +188,7 @@ the person answered: a responder that guessed `opt_out` and asked, and the manag
 leave it standing, and the manager's summary says so. Only the person's own verdict on that reply lifts it, recorded
 under their name, from outside any run, with a nature other than `opt_out`, and you record it only when they have said,
 in their own words, that the reply was not a request to stop and what it was. Take the reply's `plugin`, `thread`,
-`message_id`, `message_at` and `contact_id` from the opt-out's line, each copied character for character, the category they name with the reaction its row in
+`message_id`, `message_at` and `contact_id` from the opt-out's line, each copied character for character, but a plus sign the line prints as `\u002B` typed as `+`, the category they name with the reaction its row in
 the responder's `categories.json` gives, and the nature from what they say the reply is: `person` for a person writing
 for themselves, `automatic` for a notice a machine sent, `bounce` for a failed delivery.
 

@@ -1,0 +1,26 @@
+{
+  "operation": "reply.record",
+  "case": "read-not-whole",
+  "request": {
+    "campaign_id": "cmp_1",
+    "read": "wi_2",
+    "contact_id": "cnt_1",
+    "category": "interested",
+    "confidence": 0.9,
+    "reaction": "draft",
+    "nature": "person",
+    "actor": {
+      "type": "role",
+      "id": "responder"
+    },
+    "reason": "interested by the table; draft toward the demo"
+  },
+  "status": 400,
+  "response": {
+    "error": {
+      "code": "read_not_whole",
+      "message": "Read 'wi_2' does not say its page ends the thread, so the latest reply may be on a later one; read on from where the page ends, and name the read that reaches the thread's end.",
+      "retryable": false
+    }
+  }
+}

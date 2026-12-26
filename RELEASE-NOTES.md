@@ -19,113 +19,56 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.53.1
+# Jason 0.53.2
 
-Jason 0.53.1 is a short release after 0.53.0. An email address with a character nobody sees in it no longer slips past
-your do-not-contact list; a role that is cut short and run again on the same work no longer writes the same letter twice;
-and a written "stop" is recorded in more of the cases where it was missed. It holds everything 0.53.0 does, which
-[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.0/RELEASE-NOTES.md) tell.
+Jason 0.53.2 is a short release after 0.53.1. A role that judges a reply now names it by the read Jason made of the
+conversation, one id, and so finds who holds the sender's address and records a written "stop" without copying anything
+out of the letter. It holds everything 0.53.1 does, which
+[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.1/RELEASE-NOTES.md) tell.
 
-## Fixed since 0.53.0
+## What is new since 0.53.1
 
-**The do-not-contact list and invisible characters**
-
-- **An address is the address it reads as.** An address copied from a page or a file may carry a character nobody sees,
-  such as a zero-width space. Jason kept it, so a do-not-contact entry for one spelling did not stop the other. Such
-  characters are now left out wherever an address is given: by hand, in an import, by a search, on the list, and in what a
-  plugin is handed. One kind stays, a joiner between two letters outside the Latin alphabet's plain ones, since some
-  scripts spell with it.
+- **A reply is named by its read.** `jason reply record --read`, `jason contact list --read` and
+  `jason suppression add --read` take the id of the work item Jason read the conversation with, and take the reply, its
+  sender's address and its moment from there. The verdict, the people and the stop are then all about one letter.
+  Everything you typed before works as it did, and a reply a role named by its moment, as in 0.53.1, is the same reply
+  by its read.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
-- **Addresses stored before are put right at the first start,** on the list and at your contacts together, before anything
-  is sent and after a copy of the database. Nothing is merged or deleted, and every stop you had holds. An address an
-  earlier version stored that is no longer accepted stays as it is, and can still be put on the list by the text its
-  contact shows.
-- **One person held as two contacts, one stored with such a character and one without, is now one address.** A stop on
-  either refuses every later email to both. Until then both may be written to, as any two contacts with one address are, so
-  that person can get both contacts' letters. `jason contact list --channel email --value <address>` shows the two.
-- **An email reply from such a person is heard.** Where a provider links both contacts to one record, a reply to a letter
-  sent outside a sequence reached neither, a written "stop" included. It now reaches one of them, once: the one whose
-  campaign holds the conversation, where one does. A stop recorded from it refuses every later email to both; the other
-  contact's line and other channels end only where it is recorded for them too. Where messages go on their own to people
-  who answered, one to the contact the reply names, or to the other on the same conversation, waits until that reply is
-  judged. What such a person wrote before the update stays unheard: look in the mailbox.
-  [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
-- **Archiving a contact, or taking them out of a campaign, no longer stops Jason's own reading of their reply,** the one it
-  started when the reply came. Everything else open about them is cancelled as before.
+- **A written "stop" from an address none of your contacts holds goes on the do-not-contact list however the address is
+  spelled,** where it is an address its channel takes. Some were put to you as a question until now.
+- **A reply that asks to stop is recorded even where a letter of yours followed it.**
+- **A role judges a reply by every letter that came since the last one judged,** and reads the conversation once more where
+  one came while it waited to run. A "stop" in any of them is recorded, or put to you where somebody else in the
+  conversation wrote it.
+- **An entry of the do-not-contact list is lifted by its id,** `jason suppression remove --entry`, beside the way by its
+  channel and value.
+- **A role reads a conversation in one plain form.** Each message is named by its moment, and an address or a name is
+  there where it is written plainly; what is stored stays whole, and you see it as before, at the command line and in
+  Jason Desktop.
+- **A plugin that gives a read needs to be granted reading.** Where a plugin puts an address on the do-not-contact list by
+  a read, its grant has to hold the `read` family too.
+  [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md).
 
-**What you send as feedback**
+## Upgrading from 0.53.1
 
-- **An address that holds your account's, machine's or domain's name is masked whole.** An email or LinkedIn address with
-  such a name in it lost only the name before, and the rest went as it was written.
-  [Feedback](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/contracts/feedback/feedback.send.md).
-
-**A role's own commands**
-
-- **The responder records a "stop" first,** before it writes anything else about the reply, so that the stop stands whatever
-  happens to the rest of its run. On a small model a run could end with a command its agent host had refused, and nothing
-  recorded.
-- **Every role is told how to type a command its agent host will take,** and to type a refused one again. A role now names
-  a reply by the moment it came.
-
-**The same letter, written twice**
-
-- **A role that is cut short and run again is told what its earlier runs made.** It finishes what is missing and does not
-  make again what is there, a letter you rejected included. Each letter also has one key, made of identifiers alone, so the
-  same letter has the same key in every run.
+- **The database does not change.**
+- **Restart Jason where the update did not:** `jason runtime restart`. A role that meets a runtime from before the update
+  records nothing by a read there, and asks you for the restart.
+- **A role skill you edited is kept, and works as before.** Inside a run it is shown a few values in the new form, as
+  Customising Jason says. The parts worth taking from the new text are in the responder, in the manager and in its entry
+  for a reply: each place that records a verdict, looks up an address or changes the do-not-contact list. In every role, the part under "How this runtime launched you" changed too.
+  [Customising Jason](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/customising.md).
+- **A program of your own that a role's launch starts, and that calls the Runtime API itself,** is asked to name its
+  attempt in the `Jason-Attempt` header, as `jason` does.
   [Work execution](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/work-execution.md).
-- **A reused key's refusal says how the item it made stands,** and no longer invites a new key for the same work.
-
-## Upgrading from 0.53.0
-
-- **Updating from 0.53.0.** Jason Desktop's update item takes it on macOS and Windows, and so does `jason update apply` in
-  a terminal; on Linux, a deb takes it with the system's own updates, and an AppImage by its own update item or
-  `jason update apply`.
-  [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md).
-- **A letter to a contact whose address held such a character is asked again,** where it was waiting for your yes or
-  approved and not yet sent when you updated.
-- **`out` in `jason campaign summary` may rise at the update, with no work done:** it counts the people your do-not-contact
-  list stops, and the list now stops people it did not recognise before.
-- **Going back to 0.53.0 works.** It starts on the same data, and every stop holds for the address as it reads. To that
-  version an address typed again with such a character is another address, as it always was, and where the list held one
-  address twice, lifting one entry there lets the person be written to. Nor does it hold an automatic letter to the other
-  of two such contacts for a reply nobody has judged. Going back to 0.52.5 leaves no plugin loaded, as it does from 0.53.0,
-  until `jason plugin install reply --replace`.
-- **If you edited a role's skill, the update keeps your file, and it lacks what this release changes.** The simplest way is
-  to start from this release's file and put your own words back. Without the new text a later run of that role may not read
-  your skill, may write a letter twice, or may leave a written stop unrecorded. What changed:
-  - in every role, the `description` and the part under "How this runtime launched you";
-  - in the manager, the planner and the responder, the key of a send;
-  - in the responder and the manager, how a reply is named and a stop is recorded;
-  - in the manager's entries, `inbound_reply.md`, which now ends the line of every contact of the address, and
-    `deep_review.md`, the key of a send and its number;
-  - in the planner, that after a wait's deadline the missing research or writing is raised once more, never a send;
-  - in the critic, that a note on a letter quotes nothing of it;
-  - in the analyst, that replies are matched by their moment.
 
 ## Known issues
 
-- **A person held as two contacts is still not heard on LinkedIn.** Where a provider links both to one record, a LinkedIn
-  reply reaches neither, a written "stop" included. Archiving one of the two does not bring it back, so read such a
-  person's LinkedIn replies in the provider's inbox.
-- **Tidy a duplicate by archiving it, not by taking its address off,** and once nothing of theirs waits to be read.
-  Where the address of one of two such contacts is changed or taken off after a provider linked both to one record, the
-  person's answer outside a sequence reaches no campaign, a "stop" in it is not recorded, and the next letter goes. The
-  same answer is also heard by nobody where two campaigns wrote to one of the two and the other stands only in a draft
-  campaign.
-- **A reading of a reply that a manager started by hand is still stopped** when the contact is archived or taken out of the
-  campaign, and a "stop" in that reply is then not recorded.
-- **A letter your provider already holds for a later moment,** to the other contact of the same person, is not taken back by
-  a stop, and goes. Ending that contact's line takes it back.
-- **A reply judged before the update may be counted twice** where you correct its judgement after it: the first judgement
-  then stands beside yours.
-- **`opted_out` in `jason campaign activity`** does not count, for the days before the update, an opt-out of an address
-  stored with such a character. The stop itself holds.
-- **A person your provider holds only under such an address, and whom Jason never linked,** is not found by the address
-  without it. The Reply plugin then makes that person at Reply again, and an opt-out made only at Reply is not seen; the
-  HubSpot and Pipedrive plugins make a second record where creating is on. A stop on Jason's list holds.
-- **A small model may still give up after a refused command,** and its run then fails. The manager is woken by a failed
-  responder and looks at the reply.
-- **A "stop" from an address with unusual signs in it, which none of your contacts holds,** is put to you as a question: add
-  the address to the do-not-contact list yourself.
-- **A manager's review or a responder that is cut short is not run again by default:** the next one is new work and is not
-  told what the earlier one made, so look at what waits for you before you approve two letters to one person.
+- **In a conversation of more than twenty messages Jason's own read holds the first twenty,** so the latest reply may not
+  be in it. A role then reads on once, and where that does not reach the latest message, asks you.
+  It asks you too where your provider does not say whether a later message is yours or theirs.
+- **A letter that comes during the minutes a role is at work on the conversation is not in what it read.** It is judged when
+  the conversation next moves: until then, read it yourself.
+- **The other known issues of 0.53.1 stand,** as its notes tell them, but for the one about a "stop" from an address with
+  unusual signs in it. You are still asked where the reply gives no address Jason can take, as on LinkedIn, where a
+  provider gives a name.

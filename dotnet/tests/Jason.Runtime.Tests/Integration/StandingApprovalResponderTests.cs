@@ -105,6 +105,45 @@ public class StandingApprovalResponderTests
     }
 
     /// <summary>
+    /// The read the runtime made for its responder names the reply on a verdict that gives that read alone: the plugin and
+    /// the thread as the claim recorded them, and the latest message of the other side as the account's page holds it, by
+    /// the very moment a role reads in the result.
+    /// </summary>
+    [Fact]
+    public async Task The_read_made_for_the_responder_names_the_reply_on_a_verdict()
+    {
+        var thread = ReplyConversationListTests.Thread(int.Parse(Thread, System.Globalization.CultureInfo.InvariantCulture), "2026-09-14T14:55:00+03:00");
+        var ours = thread["messages"]![0]!.DeepClone().AsObject();
+        (ours["isOutbound"], ours["date"], ours["fromAddress"]) = (true, "2026-09-14T11:57:00Z", "sdr@vendor.example");
+        thread["messages"]!.AsArray().Add(ours);
+        using var account = new ReplyAccount().WithThread(thread);
+        using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
+        await using var host = await StartAsync();
+        var (campaign, contact) = await CampaignAsync(host);
+        await InboundAsync(host, campaign, contact);
+        await host.ScanAsync(Ct);
+        string read;
+        await using (var db = Open(host))
+        {
+            read = (await db.WorkItems.AsNoTracking().SingleAsync(item => item.Operation == Responder.ReadOperation, Ct)).PublicId;
+        }
+
+        host.Track(read);
+        await SettleAsync(host, async () => (await host.GetAsync(read, Ct)).Status == WorkItemStatus.Succeeded);
+        var answered = (await host.GetAsync(read, Ct)).Result!["messages"]!.AsArray();
+
+        var verdict = await host.Fixture.PostOkAsync<JournalEntryDto>(
+            Operations.ReplyRecord,
+            new { campaign_id = campaign, read, contact_id = contact, category = Category, confidence = 0.9, reaction = "draft", nature = "person" },
+            Ct);
+
+        Assert.Equal(["inbound", "outbound"], answered.Select(message => (string)message!["direction"]!));
+        Assert.Equal(
+            (ReplyPlugins.PluginId, Thread, "at-" + (string)answered[0]!["sent_at"]!, "2026-09-14T11:55:00.000Z"),
+            ((string?)verdict.New!["plugin"], (string?)verdict.New["thread"], (string?)verdict.New["message_id"], (string?)verdict.New["message_at"]));
+    }
+
+    /// <summary>
     /// What the account was asked about the thread: the package's reads of the account's events, which the runtime makes
     /// on its own cadence for every account a route binds, are left out.
     /// </summary>

@@ -117,9 +117,10 @@ refused**, so do not build one:
   sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
   stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
   apostrophes; otherwise write "the contact";
-- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
-  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
-  place, and where it says nothing, raise a question that says what could not be recorded.
+- **a value somebody else chose** (an address, an identifier) is not typed where an id of Jason's names it: a reply and
+  its sender by the id of the read, a person by the contact's, an entry of the do-not-contact list by its own. Where this
+  skill has you type one, it is nothing but letters, digits and `. _ - + @`, in single quotes. Any other is never typed:
+  raise a question that says what could not be recorded.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an

@@ -56,12 +56,12 @@ not name the key never checks it again, so goals written before this document ch
 ```sh
 jason campaign create --name "Spring outreach" --context '{"goals":[{"id":"demo","kind":"demo","title":"A demo with the operations lead","reached_when":"a demo is on their calendar","order":1}]}'
 jason campaign update-context cmp_01HZY3M4N5P6Q7R8S9T0V1W2X3 --set '{"goals":[]}'
-jason reply record cmp_01HZY3M4N5P6Q7R8S9T0V1W2X3 --plugin mailbox --thread thr-1042 --message msg-77 --message-at 2026-05-04T09:30:00Z --category interested --confidence 0.9 --reaction draft --goal demo --reason "interested by the table; draft toward the demo"
+jason reply record cmp_01HZY3M4N5P6Q7R8S9T0V1W2X3 --read wi_01HZY3M4N5P6Q7R8S9T0V1W2X3 --category interested --confidence 0.9 --reaction draft --goal demo --reason "interested by the table; draft toward the demo"
 ```
 
-The last line is a verdict on one reply that names the goal by its id; the runtime refuses an id the campaign's goals
-do not carry ([`../../runtime-api.md`](../../runtime-api.md), `reply.record`). Its reason is the actor's reason for the
-verdict, never the reply's words.
+The last line is a verdict on one reply, named by the read Jason made of its conversation, and it names the goal by its
+id; the runtime refuses an id the campaign's goals do not carry ([`../../runtime-api.md`](../../runtime-api.md),
+`reply.record`). Its reason is the actor's reason for the verdict, never the reply's words.
 
 ## The fields
 
