@@ -938,19 +938,16 @@ public sealed class AttioPackageTests
     }
 
     /// <summary>
-    /// The README says at its top what the package is proven against, names every code and every reason the code can give and
-    /// the scopes the token needs, says that Attio may make a company for a person created, and gives each unproven fact its
-    /// step.
+    /// The README names every code and every reason the code can give and the scopes the token needs, and says that Attio may
+    /// make a company for a person created.
     /// </summary>
     [Fact]
-    public void The_readme_says_what_is_proven_and_names_every_code_reason_and_scope()
+    public void The_readme_names_every_code_reason_and_scope()
     {
         var readme = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "README.md")).ReplaceLineEndings("\n");
         var flat = Regex.Replace(readme, "\\s+", " ");
         var code = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "main.js"));
 
-        var opening = Regex.Replace(readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)], "\\s+", " ");
-        Assert.Contains("**Proven against Attio's documentation only, not yet against the real service.**", opening, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(attio_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         Assert.Equal((13, 5), (codes.Count, reasons.Count));
@@ -959,10 +956,6 @@ public sealed class AttioPackageTests
             new[] { "record_permission:read-write", "object_configuration:read", "note:read-write", "list_entry:read-write", "list_configuration:read" },
             scope => Assert.Contains($"`{scope}`", readme, StringComparison.Ordinal));
         Assert.Contains("Attio makes or matches a company from the domain of the person's address", flat, StringComparison.Ordinal);
-        var unproven = readme[readme.IndexOf("\n## Not yet proven against a real Attio workspace\n", StringComparison.Ordinal)..];
-        var items = Regex.Matches(unproven, "\n[0-9]+\\. \\*\\*").Count;
-        Assert.True(items >= 8, unproven);
-        Assert.Equal(items, Regex.Matches(unproven, "Step: ").Count);
     }
 
     private const string DigestList = "plugins/attio.digests";

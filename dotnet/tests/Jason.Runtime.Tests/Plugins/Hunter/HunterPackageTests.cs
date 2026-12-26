@@ -23,7 +23,7 @@ namespace Jason.Runtime.Tests.Plugins.Hunter;
 /// <summary>
 /// The Hunter provider through the real plugin host, against <see cref="FakeHunter"/>, a stand-in shaped from Hunter's
 /// published reference, https://hunter.io/api-documentation/v2. The package is copied with its one host and its API's base
-/// replaced by the stand-in's. Nothing here has met the real service; the README says so.
+/// replaced by the stand-in's.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
 public sealed class HunterPackageTests

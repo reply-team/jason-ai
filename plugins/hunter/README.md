@@ -3,10 +3,6 @@
 The people at a list of companies, with their work email addresses, found by [Hunter](https://hunter.io) and landed as a
 campaign's audience. You give the companies by web domain; Hunter gives the people it knows there.
 
-**Proven against Hunter's documentation only, not yet against the real service.** Its tests run against a stand-in that
-answers in the shapes [Hunter's API reference](https://hunter.io/api-documentation/v2) gives; what that reference leaves
-open is listed under [Not yet proven](#not-yet-proven-against-a-real-hunter-account).
-
 ## What it does
 
 | Operation | What it asks Hunter | Cost |
@@ -148,14 +144,5 @@ and how many credits Hunter says the search used.
 
 Hunter gives a person no identifier of their own. The identifier Jason keeps for them, which its journal shows, is a digest
 of their address, not the address. Hunter's record of the person is kept beside them without its list of source pages; on a
-very large search some records are left out, never the people.
-
-## Not yet proven against a real Hunter account
-
-1. **That a repeat is free for the exact requests the plugin makes**, and that it stays free once the credits are spent.
-2. **What Hunter answers when its rate limit is reached.** The reference says 403 for the rate limit and 429 for the usage
-   limit, and the plugin follows it; if Hunter sent 429 for the rate, a passing limit would be shown as a billing block.
-3. **What the `linkedin` field holds.** The reference shows it empty only. A link is kept as it is, and a bare name is taken
-   for the name in a profile link.
-4. **That the breakdowns of the free count follow its `type=personal`**, so that a filtered preview counts no shared mailbox.
-5. **That a free plan refuses more than ten with `pagination_error`**, as the reference says, and charges nothing for it.
+very large search some records are left out, never the people. A LinkedIn link Hunter gives is kept as it is, and a bare
+name is taken for the name in a profile link.

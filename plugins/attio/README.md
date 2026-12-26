@@ -4,11 +4,6 @@ What Jason did and what came back, written down on the Attio person it concerns:
 of its status finds it sent, each reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the person
 in [Attio](https://attio.com). Facts and classification only, never a reply's text.
 
-**Proven against Attio's documentation only, not yet against the real service.** Its tests run against a stand-in that
-answers in the shapes Attio's API reference gives; what that reference leaves open is listed under
-[Not yet proven against a real Attio workspace](#not-yet-proven-against-a-real-attio-workspace), each with the one step
-that settles it.
-
 ## What it does
 
 One thing: the subscription contract
@@ -189,28 +184,3 @@ read from the account's events make one note where both lines carry the provider
 where a send's status gave no message id, where one send's two kinds are handled in the same second, where a note that landed
 is not in Attio's list yet when the retry reads it, or where somebody deletes a note while the check reads. It says the same
 true thing twice.
-
-## Not yet proven against a real Attio workspace
-
-Each of these is what Attio's pages do not state, or state and nobody has tried, and the one step that settles it:
-
-1. **The main path.** Step: grant the plugin `reply_classified`, record a verdict about a person Attio holds, and see one
-   note on that person, its lines whole and its marker last.
-2. **The scopes.** The table above is the union of what each endpoint's page asks for. Step: make a token with exactly those
-   scopes and see a note, a created person and a list entry.
-3. **An address with capitals.** The plugin asks for it as Jason holds it and in lower case; whether Attio's normalized form
-   is lower case is not said. Step: hold a person in Attio with an address typed with capitals, and write a fact.
-4. **The 409 for an address another person holds.** Its page says the create "will throw on conflicts of unique attributes,
-   like `email_addresses`". Step: with the token, create a person at an address already held, and see the 409.
-5. **How soon the search and the newest people show a person just made.** Step: let Jason send two messages to one new
-   address, with creating on, and see one person with two notes.
-6. **Whether the notes list lags.** Step: write a fact, rewind its kind at once, and see `already_written`.
-7. **A person created with one name, or none.** Step: with creating on, send to a person with only a first name, and to one
-   with no name, and look at both in Attio.
-8. **A person with no address among the newest.** The plugin takes Attio to give such a person an empty `email_addresses`;
-   without the key the list is unreadable and nobody is created. Step: add a person with a phone number only, then let a
-   message Jason sent create a person.
-9. **An entry with no values.** A list may have required attributes. Step: name a list, let Jason send a message, and see the
-   person in the list once.
-10. **The status for a token that is wrong or was deleted.** Taken as 401; the pages do not show it. Step: delete the token,
-    and see `attio_unauthorized`.

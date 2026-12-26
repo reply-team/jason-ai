@@ -1027,7 +1027,7 @@ public sealed class HubSpotPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.1.5", plugin.Manifest.Version);
+        Assert.Equal("1.1.6", plugin.Manifest.Version);
         Assert.Equal(["api.hubapi.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
