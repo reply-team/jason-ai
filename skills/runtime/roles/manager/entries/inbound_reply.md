@@ -70,14 +70,14 @@ the same priority and naming the read the first create answered with. Work at on
 responder runs after the read and reads the reply from its result:
 
 ```
-jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.get --input '{"thread":{"external_id":"501"},"limit":20,"offset":0}' --reason "read the reply the inbound sync saw" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-thread-501
-jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role responder --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --context '{"thread":"501","read":"wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE"}' --reason "a reply to answer" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-respond-501
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.get --input '{"thread":{"external_id":"501"},"limit":20,"offset":0}' --reason "read the reply the inbound sync saw" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role responder --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --context '{"thread":"501","read":"wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE"}' --reason "a reply to answer" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-respond-jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 ```
 
 Where the line's `contact_id` is null, the provider's identifier names nobody here: create the responder's item without
-`--contact`, and the responder finds the person through the read. Where it finds none, or more than one, it drafts no
-reply and says who wrote, and you raise one question at your next review. The same holds where the read does not show
-the thread's latest message: the responder drafts no reply and says so, and the question is yours.
+`--contact`, and the responder finds the person by the read. Where it finds none, or more than one, it drafts no reply,
+says so and names the read, and you raise one question at your next review. Where the read does not show the thread's
+latest message, the responder reads on, or asks the person itself: raise no second question.
 
 A responder you create this way carries no `inbound_reply`, so the runtime cannot take its verdict as its own: every
 draft it makes is asked, whatever standing approvals stand.
@@ -143,11 +143,11 @@ read, the responder and an `optout.record` go on. What becomes of the line is yo
 reply's verdict says which. Read the latest `reply_classified` line for the thread, as your skill's review says:
 
 - **A person wrote for themselves, or asked to stop** — nature `person`, other than `not_now`, or `opt_out`: end their line in this campaign.
-  One person may be here as more than one contact: ask who holds their address, as below, and end the line of each
-  contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and
-  `. _ - + @`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`,
-  and compare the whole address yourself. Their conversation goes on: an answer in their thread is no touch,
-  and ending the line never reaches it. Where they asked to stop, ending the line is the whole of your part: the
+  One person may be here as more than one contact: end the line of the person the verdict names, and of every other
+  member of this campaign who holds the address the reply came from. Ask for them by the read the reply was judged in, as
+  below: the `read` in the responder's brief, or the later one its result names under `created_work_items`. Where the list
+  is refused, say so in your line. Their conversation goes on: an answer in
+  their thread is no touch, and ending the line never reaches it. Where they asked to stop, ending the line is the whole of your part: the
   register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and
   you put nothing on the register yourself.
 - **A notice a machine sent** — `out_of_office` or `auto_reply`, nature `automatic`: the line goes on. Continue it, and
@@ -161,7 +161,7 @@ reply's verdict says which. Read the latest `reply_classified` line for the thre
   channel of theirs, which you name in your line.
 
 ```
-jason contact list --channel email --value 'marta@example.com'
+jason contact list --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 jason campaign finish-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "they replied (jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRD): the line ends and the conversation goes on"
 jason campaign continue-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "an out-of-office notice, back on 2026-09-25"
 jason workitem update wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRF --not-before 2026-09-25T09:00:00Z --reason "the person is away until 2026-09-25"
@@ -183,8 +183,10 @@ note, naming the touches.
 **Where the thread's last message is Jason's own, the hold was for nothing.** On a provider without events, the read
 can show that what moved the thread was a letter of this campaign's — a follow-up the provider sent later than Jason
 recorded — and nothing the person wrote. The runtime paused the person for it all the same, and nobody else continues
-them. Continue the line, plan again what the hold took back — a letter the provider held for later, whose take-back the
-runtime queued, is created again for its moment — and say so in your note, naming the thread and the letter:
+them. Where an `opt_out` verdict stands on the last `inbound` message, or it asks to stop and no verdict stands on it, do
+not continue: end the line, as above. Otherwise continue the line, plan again what the hold took back — a letter the
+provider held for later, whose take-back the runtime queued, is created again for its moment — and say so in your note,
+naming the thread and the letter:
 
 ```
 jason campaign continue-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "the thread moved for our own follow-up, not for a reply"
@@ -196,15 +198,24 @@ A reply that no responder judges is told to nobody: the person hears of a reply 
 recorded a verdict that says a person wrote it. So where you read a reply that no responder judged — the runtime raised
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
-that category's row gives, your own confidence, and `--nature` from what the reply is. Take the reply's `plugin`
-and `thread` from the read's result, and the person from the line. `--message-at` is the `sent_at` of the
-latest inbound message in the read's result, copied character for character, never reformatted and never from a clock.
-`--message` is never the provider's identifier: it is `at-` and that same moment, as the responder types it:
+that category's row gives, your own confidence, and `--nature` from what the reply is. `--read` is the read you read the
+reply in, and `--contact` the person the line names. Where it names nobody, leave `--contact` out, and for a request to
+stop `--nature` too, since `opt_out` needs a contact:
 
 ```
-jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-06T11:15:00.000Z --message-at 2026-05-06T11:15:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged, read from wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE"
+jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged"
 ```
 
-Draft nothing yourself: where the reaction asks for an answer, queue the responder for the thread as above, and it finds
-your verdict standing. Where a responder judges the reply after all, its verdict is the one that stands, and you record
-no second.
+Compare the answer's `message_at` with the `sent_at` of the last `inbound` message in the read. They are one moment,
+however each is written; where they differ, the line is about another message: record nothing more, and ask the person.
+
+**What to do when the record is refused:** at `read_not_succeeded`, read the item's status: one that is open is read at
+your next review, and one that ended without a result is made once more. At `read_not_whole`, queue one more read, of the
+next page, whose `offset` is this one's plus the messages it returned, and record by that one at your next review. At
+`runtime_too_old`, type nothing by hand in its place: ask the person to restart Jason, and say what is not recorded yet.
+At `read_names_no_reply` and at any other code, ask the person.
+
+Draft nothing yourself: where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above,
+with the item's `read` the one you recorded the verdict by: it finds your verdict standing. A stop's other
+steps, the register among them, are the responder's. Where a responder judges the reply after all, its verdict is the
+one that stands, and you record no second.
