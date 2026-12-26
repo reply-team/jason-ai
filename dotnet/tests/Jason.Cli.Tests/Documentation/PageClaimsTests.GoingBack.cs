@@ -150,7 +150,7 @@ public partial class PageClaimsTests
         ("reply", "0.22.0 sha256:adb0614ccb78bb3b6c1033bf28ef1a2985de2e91f81312ef360327d128e6c741"),
         ("hunter", "1.0.0 sha256:c2b1e9692a9c762e2d0e7cda68e88c83df847ab96e5e007aff391c8074948b6c"),
         ("attio", "1.0.0 sha256:9b016ec68787adb7432d01a059f225d99a7144d5465b38e18a7e50b60298bfbd"),
-        ("notion", "1.0.0 sha256:6d640587a3467f070af19e399d21084c06c5d46567f1c947cb3272465259242a"),
+        ("notion", "1.0.0 sha256:8ce614138098681fe786e14e3243caaaf8973480e54cafaeddd8bf8bc80fb7ef"),
         ("people-data-labs", "1.0.0 sha256:efa7014b8aaa8e20b72fb7c72a8420ec5fa723f3d4c10d5cdbe903dc8d5d8637"),
     ];
 

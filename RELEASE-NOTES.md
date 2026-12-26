@@ -52,8 +52,7 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   for the person in a [Notion](https://www.notion.com) database you name, found by email address, and each verdict on their
   replies and an opt-out is a comment on that page: facts and the verdict, never a reply's text. It edits nothing, so after a
   page is made only its comments grow: the name, the address, the company and the job title on it stay as they were, and no
-  column says where the conversation stands. The plugin is proven against Notion's documentation only, not yet against the
-  real service. `jason plugin install notion` installs it, and
+  column says where the conversation stands. `jason plugin install notion` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
   database needs, the connection's capabilities, its token and the grants.
 - **A People Data Labs plugin finds people by who they are.** You give job titles, seniority, companies, industries, company
