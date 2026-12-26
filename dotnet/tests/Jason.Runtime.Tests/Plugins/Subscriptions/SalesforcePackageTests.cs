@@ -37,10 +37,6 @@ public sealed class SalesforcePackageTests : IDisposable
     // Made up, and long enough to be found if it leaked anywhere.
     private const string Token = "00DTESTTESTTEST!jason.salesforce.test.token.0123456789";
 
-    // A consumer key and secret, made up, with characters a form gives a meaning.
-    private const string ConsumerKey = "3MVG9.jason_test_key.0123456789+/=";
-    private const string ConsumerSecret = "JASONTESTSECRET&client_id=0123456789+/ %";
-
     private const string Email = "ada.okafor@kavali.example";
     private const string Moment = "2026-12-18T10:15:00.000Z";
 
@@ -58,7 +54,7 @@ public sealed class SalesforcePackageTests : IDisposable
     private static readonly string[] AskVersion = ["--version"];
 
     private readonly TestPrograms _programs = new();
-    private readonly FakeSalesforce _org = new(Token) { Client = (ConsumerKey, ConsumerSecret) };
+    private readonly FakeSalesforce _org = new(Token);
 
     public SalesforcePackageTests()
     {
@@ -149,8 +145,6 @@ public sealed class SalesforcePackageTests : IDisposable
             services.AddSingleton<IPluginHostLocator>(new JasonDllLocator());
             services.AddSingleton<ISearchPath>(new TestSearchPath { Path = _programs.Root });
         });
-
-    private static JsonObject Client() => new() { ["client_id"] = ConsumerKey, ["client_secret"] = ConsumerSecret };
 
     private static JsonObject CreateLeads(string value = "true") => new() { ["create_leads"] = value };
 
@@ -272,7 +266,7 @@ public sealed class SalesforcePackageTests : IDisposable
     /// <summary>No address, whole or in part, no token and none of the CLI's or Salesforce's own words in the text given.</summary>
     private static void NothingPrivateIn(string text)
     {
-        foreach (var secret in new[] { "kavali.example", "ada.okafor", "Okafor", "jason.salesforce.test.token", "JASONTESTSECRET", "stay with the cli", "seller", "stay with salesforce" })
+        foreach (var secret in new[] { "kavali.example", "ada.okafor", "Okafor", "jason.salesforce.test.token", "stay with the cli", "seller", "stay with salesforce" })
         {
             Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase);
         }
@@ -796,123 +790,34 @@ public sealed class SalesforcePackageTests : IDisposable
     }
 
     /// <summary>
-    /// With the org's address, a consumer key and a secret set, the token is the org's answer to one form POST to its own
-    /// host, every value encoded, and the CLI is never started; the rest of the line goes as the other way's.
-    /// </summary>
-    [Fact]
-    public async Task With_a_consumer_key_and_secret_the_org_gives_the_token_and_the_cli_is_never_started()
-    {
-        var contact = _org.AddContact(Email);
-        var config = Client();
-        config["target_org"] = "my-org";
-        await using var api = await StartAsync(config);
-
-        Assert.Equal("written", Outcome(await HandAsync(api, Line("reply_classified", await PersonAsync(api)))));
-
-        Assert.Equal([FakeSalesforce.TokenEndpoint, Query, Query, Write], Steps);
-        Assert.Equal(
-            $"grant_type=client_credentials&client_id={Uri.EscapeDataString(ConsumerKey)}&client_secret={Uri.EscapeDataString(ConsumerSecret)}",
-            _org.Requests[0].Body);
-        Assert.Equal(("POST", string.Empty, false), (_org.Requests[0].Method, _org.Requests[0].Query, _org.Requests[0].Headers.ContainsKey("Authorization")));
-        Assert.All(_org.Requests.Skip(1), request => Assert.Equal("Bearer " + Token, request.Headers["Authorization"]));
-        Assert.Equal(contact, Assert.Single(_org.Tasks).WhoId);
-        Assert.Empty(Starts);
-    }
-
-    /// <summary>Where only some of the three are set, one permanent error names what is missing, nothing is asked and the CLI is not tried.</summary>
-    [Theory]
-    [InlineData(true, true, false, "client_secret")]
-    [InlineData(true, false, true, "client_id")]
-    [InlineData(false, true, true, "instance_url")]
-    [InlineData(false, true, false, "instance_url, client_secret")]
-    [InlineData(false, false, true, "instance_url, client_id")]
-    public async Task A_consumer_key_way_half_set_names_what_is_missing_and_the_cli_is_not_tried(bool address, bool key, bool secret, string missing)
-    {
-        var config = Client();
-        if (!key)
-        {
-            config.Remove("client_id");
-        }
-
-        if (!secret)
-        {
-            config.Remove("client_secret");
-        }
-
-        await using var api = await StartAsync(config, address: address ? null : string.Empty);
-
-        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
-
-        Assert.Equal((FailureClass.Permanent, "salesforce_credentials_incomplete"), (failure.Class, failure.Code));
-        Assert.EndsWith("; missing: " + missing, failure.Message, StringComparison.Ordinal);
-        Assert.Empty(_org.Requests);
-        Assert.Empty(Starts);
-    }
-
-    /// <summary>
-    /// Each answer of the token endpoint that gives no token ends in its class and code before any query, with Salesforce's
-    /// closed word and none of its description, and the CLI is not tried in its place.
+    /// The token lives in the plugin's invocation alone, however the run ends: after a task, a refusal that says the token
+    /// back, a lost answer, a CLI that fails after it printed the token, and one whose token is malformed. It is in no
+    /// outcome, no line of the whole stderr, no log file and no file of the data directory, the database that holds the
+    /// journal and every run among them.
     /// </summary>
     [Theory]
-    [InlineData(400, "invalid_client", "permanent", "salesforce_credentials_refused", "400 invalid_client)")]
-    [InlineData(401, "invalid_client_id", "permanent", "salesforce_credentials_refused", "401 invalid_client_id)")]
-    [InlineData(400, "Seller 42", "permanent", "salesforce_credentials_refused", "400)")]
-    [InlineData(302, "", "permanent", "salesforce_credentials_refused", "302)")]
-    [InlineData(429, "", "transient", "salesforce_rate_limited", "429)")]
-    [InlineData(503, "", "transient", "salesforce_unavailable", "503)")]
-    [InlineData(200, "", "transient", "salesforce_answer_unreadable", "asking for a token)")]
-    public async Task Each_refusal_of_a_token_ends_in_its_class_and_code(int status, string error, string failureClass, string code, string said)
+    [InlineData("a task", "written")]
+    [InlineData("a refusal", "salesforce_refused")]
+    [InlineData("a lost answer", "salesforce_unavailable")]
+    [InlineData("a failed cli", "salesforce_cli_failed")]
+    [InlineData("a malformed token", "salesforce_cli_no_token")]
+    public async Task The_token_is_in_no_outcome_no_stderr_no_log_and_no_file_of_the_data_directory(string shape, string ends)
     {
-        _org.Override = _ => FakeSalesforce.TokenError(status, error);
-        await using var api = await StartAsync(Client());
-
-        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
-
-        Assert.Equal((failureClass, code), (failure.Class.ToString().ToLowerInvariant(), failure.Code));
-        Assert.Contains(said, failure.Message, StringComparison.Ordinal);
-        Assert.Equal([FakeSalesforce.TokenEndpoint], Steps);
-        Assert.Empty(Starts);
-        NothingPrivateIn(failure.Message + failure.Details?.ToJsonString() + Records(api));
-    }
-
-    /// <summary>
-    /// The token, and the consumer secret, live in the plugin's invocation alone, whichever way the token came and however
-    /// the run ends: after a task, a refusal that says them back, a lost answer, a sign-in that fails after it said them, and
-    /// a malformed token. They are in no outcome, no line of the whole stderr, no log file and no file of the data directory,
-    /// the database that holds the journal and every run among them; the secret is in the settings file alone, where the
-    /// person put it.
-    /// </summary>
-    [Theory]
-    [InlineData(false, "a task", "written")]
-    [InlineData(false, "a refusal", "salesforce_refused")]
-    [InlineData(false, "a lost answer", "salesforce_unavailable")]
-    [InlineData(false, "a failed sign-in", "salesforce_cli_failed")]
-    [InlineData(false, "a malformed token", "salesforce_cli_no_token")]
-    [InlineData(true, "a task", "written")]
-    [InlineData(true, "a refusal", "salesforce_refused")]
-    [InlineData(true, "a lost answer", "salesforce_unavailable")]
-    [InlineData(true, "a failed sign-in", "salesforce_credentials_refused")]
-    [InlineData(true, "a malformed token", "salesforce_answer_unreadable")]
-    public async Task The_token_and_the_secret_are_in_no_outcome_no_stderr_no_log_and_no_file_of_the_data_directory(bool client, string shape, string ends)
-    {
-        const string Both = Token + " " + ConsumerSecret;
         _org.AddContact(Email);
-        await using var api = await StartAsync(client ? Client() : null);
+        await using var api = await StartAsync();
         switch (shape)
         {
             case "a refusal":
-                _org.Override = request => request.Path == Write ? FakeSalesforce.Error(400, "INVALID_FIELD", "refused " + Both) : null;
+                _org.Override = request => request.Path == Write ? FakeSalesforce.Error(400, "INVALID_FIELD", "refused " + Token) : null;
                 break;
             case "a lost answer":
                 _org.Override = _ => FakeSalesforce.Reply.Lost;
                 break;
-            case "a failed sign-in":
-                CliAnswers(1, new JsonObject { ["name"] = Token, ["message"] = Both, ["result"] = new JsonObject { ["accessToken"] = Token } }.ToJsonString());
-                _org.Override = _ => FakeSalesforce.TokenError(400, ConsumerSecret, Both);
+            case "a failed cli":
+                CliAnswers(1, new JsonObject { ["name"] = Token, ["message"] = Token, ["result"] = new JsonObject { ["accessToken"] = Token } }.ToJsonString());
                 break;
             case "a malformed token":
                 CliAnswers(0, new JsonObject { ["status"] = 0, ["result"] = new JsonObject { ["accessToken"] = Token + "\n" + Token } }.ToJsonString());
-                _org.Override = request => request.Path == FakeSalesforce.TokenEndpoint ? new FakeSalesforce.Reply(200, new JsonObject { ["access_token"] = Token + "\n" + Token }.ToJsonString()) : null;
                 break;
         }
 
@@ -941,20 +846,17 @@ public sealed class SalesforcePackageTests : IDisposable
             : Envelope(result).ToJsonString();
         Assert.Contains(ends, outcome, StringComparison.Ordinal);
         Assert.Contains(ends, run.Handlers.ToJsonString() + run.Envelope?.ToJsonString(), StringComparison.Ordinal);
-        Assert.Contains(client ? $"\"path\":\"{FakeSalesforce.TokenEndpoint}\"" : "show-access-token", Records(api), StringComparison.Ordinal);
+        Assert.Contains("show-access-token", Records(api), StringComparison.Ordinal);
 
         var files = Directory.EnumerateFiles(api.Paths.Root, "*", SearchOption.AllDirectories)
-            // The runtime holds the first two locked, and neither holds text: its lock file and the database's shared memory.
-            .Where(file => !file.EndsWith("-shm", StringComparison.Ordinal) && !file.EndsWith("runtime.lock", StringComparison.Ordinal)
-                && file != api.Paths.UserSettingsFile)
+            // The runtime holds these two locked, and neither holds text: its lock file and the database's shared memory.
+            .Where(file => !file.EndsWith("-shm", StringComparison.Ordinal) && !file.EndsWith("runtime.lock", StringComparison.Ordinal))
             .ToDictionary(file => file, FakeHostRuntime.ReadShared);
         Assert.Contains(files, file => file.Value.Contains("thr-9", StringComparison.Ordinal));
-
-        // Each by a part no form or JSON escapes, so an encoded copy is found as well.
-        foreach (var part in new[] { Token, "jason.salesforce.test.token", "JASONTESTSECRET" })
+        foreach (var part in new[] { Token, "jason.salesforce.test.token" })
         {
             Assert.DoesNotContain(part, outcome + result.Provenance, StringComparison.Ordinal);
-            Assert.All(files, file => Assert.False(file.Value.Contains(part, StringComparison.Ordinal), $"{file.Key} holds the token or the secret"));
+            Assert.All(files, file => Assert.False(file.Value.Contains(part, StringComparison.Ordinal), $"{file.Key} holds the token"));
         }
     }
 
@@ -1009,15 +911,10 @@ public sealed class SalesforcePackageTests : IDisposable
         Assert.Equal(["/composite", "/sobjects/Lead", "/sobjects/Task"], Regex.Matches(code, "salesforce\\(session, \"([^\"]+)\"").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal));
         Assert.Contains("const LEAST_SF = [2, 136, 8];", code, StringComparison.Ordinal);
 
-        // The address and the token are obtained in one function, whichever the way.
-        var signIn = code[code.IndexOf("function signIn()", StringComparison.Ordinal)..];
-        signIn = signIn[..signIn.IndexOf("\n}", StringComparison.Ordinal)];
-        foreach (var source in new[] { "instance()", "cliToken()", "clientToken(address" })
-        {
-            var called = Regex.Matches(code, "(?<!function )\\b" + Regex.Escape(source)).Count;
-            Assert.True(called > 0 && called == Regex.Matches(signIn, Regex.Escape(source)).Count, source);
-        }
-
+        // The address and the token are obtained in one function, so another way to get them replaces one place.
+        Assert.Contains("return { instance: instance(), token: accessToken() };", code, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(code, "\\binstance\\(\\)").Count);
+        Assert.Equal(2, Regex.Matches(code, "\\baccessToken\\(\\)").Count);
         Assert.Equal(2, Regex.Matches(code, "\\bsignIn\\(\\)").Count);
 
         var cli = Number("const SF_MS = ([0-9]+);");
@@ -1029,28 +926,24 @@ public sealed class SalesforcePackageTests : IDisposable
     }
 
     /// <summary>
-    /// The README says first that nothing is proven on a real org; it names the one installation of the CLI Jason starts on
-    /// Windows, the CLI's least version, and what granting it allows with Salesforce's own advice; and it names every failure code and skip reason.
+    /// The README names the one installation of the CLI Jason starts on Windows, the CLI's least version, the admin's
+    /// permission the sign-in may need, and what granting it allows with Salesforce's own advice; and it names every failure code and skip reason.
     /// </summary>
     [Fact]
-    public void The_readme_says_what_is_not_proven_what_granting_sf_allows_and_names_every_code_and_reason()
+    public void The_readme_says_what_the_cli_needs_what_granting_it_allows_and_names_every_code_and_reason()
     {
         var readme = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "README.md")).ReplaceLineEndings("\n");
         var code = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "main.js"));
-        var opening = Flat(readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)]);
 
-        Assert.Contains("**Proven against Salesforce's documentation only, not yet against the real service.**", opening, StringComparison.Ordinal);
         Assert.Contains("npm install --global @salesforce/cli", readme, StringComparison.Ordinal);
         Assert.Contains("Jason does not start the `sf` that Salesforce's Windows installer places", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("2.136.8 or later", Flat(readme), StringComparison.Ordinal);
+        Assert.Contains("may need the permission *Approve Uninstalled Connected Apps*", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("**What granting `sf` allows.**", readme, StringComparison.Ordinal);
-        Assert.Contains("The CLI acts as you", Flat(readme), StringComparison.Ordinal);
-        Assert.Contains("One fixed user an admin picks", Flat(readme), StringComparison.Ordinal);
-        Assert.Contains("Either way needs an admin once", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("We also recommend prohibiting these `sf org auth show-*` commands from any AI coding agent's permissions", Flat(readme), StringComparison.Ordinal);
         var words = Regex.Matches(code, "code: \"(salesforce_[a-z_]+)\"|skip(?:ped\\(input, |: )\"([a-z_]+)\"")
             .Select(match => match.Groups[1].Value + match.Groups[2].Value).Distinct().ToList();
-        Assert.Equal(23, words.Count);
+        Assert.Equal(21, words.Count);
         Assert.All(words, word => Assert.Contains($"`{word}`", readme, StringComparison.Ordinal));
 
         static string Flat(string text) => Regex.Replace(text, "\\s+", " ");

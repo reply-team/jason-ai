@@ -54,8 +54,6 @@ public sealed partial class ShippedPluginConfigTests
         [
             new("instance_url", false, true, null, null),
             new("target_org", false, false, null, null),
-            new("client_id", false, false, null, null),
-            new("client_secret", true, false, null, null),
             new("create_leads", false, false, null, null, "true,false"),
             new("task_status", false, false, null, null),
         ],

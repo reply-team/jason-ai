@@ -4,8 +4,8 @@
 // record, and creates a lead only for a message Jason sent and only where the setting create_leads is true. The envelope it
 // was handed goes on with one key of its own, `salesforce`, which says what became of the line.
 //
-// The access token comes from the Salesforce CLI, which holds the person's sign-in, or, where the settings hold a consumer key
-// and secret, from the org itself. It goes into a bearer header and nowhere else. The plugin host logs a program's arguments and a request's path, so neither
+// The person's sign-in stays in the Salesforce CLI. The plugin asks it for the access token, by one command, and sends the
+// token as a bearer header and nowhere else. The plugin host logs a program's arguments and a request's path, so neither
 // carries an address, a name or a token: a query travels inside the body of a POST to the composite resource.
 
 // The version of Salesforce's REST API. One constant, so a later version is a one-line change.
@@ -143,54 +143,11 @@ const KINDS = {
   },
 };
 
-// Where the org is and what opens it: {instance, token}, the one place either is obtained; everything after works with the two
-// alone. The token is the CLI's, unless the settings hold a consumer key or secret: then it is the org's own answer to them,
-// and the CLI is never started, not even where one of the two is missing. The token and the secret live in this invocation's
-// memory: they go into no log line, no failure and nothing the plugin answers.
+// Where the org is and what opens it: {instance, token}, the one place either is obtained. The address is the setting's and
+// the token the CLI's; everything after works with the two alone. The token lives in this invocation's memory and goes into
+// the Authorization header: into no log line, no failure and nothing the plugin answers.
 function signIn() {
-  const client = { instance_url: host.config("instance_url"), client_id: host.config("client_id"), client_secret: host.config("client_secret") };
-  if (!named(client.client_id) && !named(client.client_secret)) {
-    return { instance: instance(), token: cliToken() };
-  }
-  const missing = Object.keys(client).filter((key) => !named(client[key]));
-  if (missing.length > 0) {
-    throw host.fail({ class: "permanent", code: "salesforce_credentials_incomplete", message: "signing in with a consumer key needs instance_url, client_id and client_secret under Plugins:Config:salesforce; missing: " + missing.join(", ") });
-  }
-  const address = instance();
-  return { instance: address, token: clientToken(address, client.client_id, client.client_secret) };
-}
-
-// A text that can stand in the Authorization header as a token: one run of visible characters. "[REDACTED] ..." is what the
-// CLI writes where it hides one.
-function isToken(value) {
-  return named(value) && /^[\x21-\x7e]+$/.test(value) && !value.startsWith("[REDACTED]");
-}
-
-// The access token for the org's client credentials flow: one form POST to the org's own host, answered {access_token, ...},
-// or {error, error_description}. Of a refusal only `error` is read, where it is a closed word such as invalid_client, never
-// the description.
-function clientToken(address, key, secret) {
-  const step = "asking for a token";
-  const form = { grant_type: "client_credentials", client_id: key, client_secret: secret };
-  const response = post(address + "/services/oauth2/token", { "Content-Type": "application/x-www-form-urlencoded" },
-    Object.keys(form).map((name) => name + "=" + encodeURIComponent(form[name])).join("&"));
-  const answer = json(response.body);
-  const status = response.status;
-  if (status >= 200 && status < 300) {
-    if (!object(answer) || !isToken(answer.access_token)) {
-      throw unreadable(step);
-    }
-    return answer.access_token;
-  }
-  if (status === 0 || status === 408 || status === 429 || status >= 500) {
-    throw refusal(status, null, step);
-  }
-  const error = object(answer) && typeof answer.error === "string" && /^[a-z]+(?:_[a-z]+){0,6}$/.test(answer.error) ? " " + answer.error : "";
-  throw host.fail({
-    class: "permanent",
-    code: "salesforce_credentials_refused",
-    message: "Salesforce gave no token for the consumer key (" + step + ", " + status + error + "): check client_id, client_secret and instance_url, and in the app that the client credentials flow is on and has a Run As user",
-  });
+  return { instance: instance(), token: accessToken() };
 }
 
 // The org's address, from the setting: https and a host, nothing after it. Plain http is taken for this computer alone, as
@@ -231,7 +188,7 @@ function json(text) {
 // The access token of the person's sign-in, from `sf org auth show-access-token --json`: with --json it asks nothing, renews
 // the sign-in first, and answers {status: 0, result: {accessToken}}. Nothing the CLI printed goes into a failure: of an
 // error only its `name` is read, and only to tell which failure it is.
-function cliToken() {
+function accessToken() {
   const org = targetOrg();
   const args = ["org", "auth", "show-access-token", "--json"];
   if (org !== null) {
@@ -244,7 +201,8 @@ function cliToken() {
   const said = json(ran.stdout);
   if (ran.exit_code === 0) {
     const token = object(said) && object(said.result) ? said.result.accessToken : null;
-    if (!isToken(token)) {
+    // A token is one run of visible characters; "[REDACTED] ..." is what the CLI writes where it hides one.
+    if (!named(token) || !/^[\x21-\x7e]+$/.test(token) || token.startsWith("[REDACTED]")) {
       throw noToken();
     }
     return token;
@@ -283,16 +241,17 @@ function tooOld() {
   return false;
 }
 
-// One request: a POST. Nine seconds a call, so the CLI's 30, or the one request for a token, and the most calls one line takes
+// One request to the org: a POST with a JSON body. Nine seconds a call, so the CLI's 30, and the most calls one line takes
 // (the lookup, the lookup again, which may find a person made meanwhile with tasks of its own, five pages of the check and
 // the task: eight, 72 seconds) end within the invocation's two minutes with time to spare.
-function post(url, headers, body) {
-  return host.http({ method: "POST", url, headers, body, timeout_ms: 9000 });
-}
-
-// One request to the org's API, with a JSON body.
 function salesforce(session, path, body) {
-  return post(session.instance + API + path, { Authorization: "Bearer " + session.token, "Content-Type": "application/json" }, JSON.stringify(body));
+  return host.http({
+    method: "POST",
+    url: session.instance + API + path,
+    headers: { Authorization: "Bearer " + session.token, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    timeout_ms: 9000,
+  });
 }
 
 // Salesforce's own word for an error, such as INVALID_FIELD: a closed word in capitals, never its message, which may repeat
@@ -313,7 +272,7 @@ function refusal(status, body, step) {
     return host.fail({ class: "transient", code: "salesforce_unavailable", message: "Salesforce did not take the request for now" + where });
   }
   if (status === 401) {
-    return host.fail({ class: "permanent", code: "salesforce_unauthorized", message: "Salesforce refused the token" + where + ": sign in again with `sf org login web`, or check the app of the consumer key" });
+    return host.fail({ class: "permanent", code: "salesforce_unauthorized", message: "Salesforce refused the sign-in" + where + ": sign in again with `sf org login web`" });
   }
   if (status === 403) {
     return host.fail({ class: "permanent", code: "salesforce_forbidden", message: "Salesforce did not allow the signed-in user this request" + where });
