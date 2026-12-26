@@ -2087,7 +2087,9 @@ are the operations' own examples; §7 says how to drive one through the host by 
   the argument-array rule exists to exclude. The one exception is that shim, which every Node-based
   vendor CLI installed by npm resolves to: the runtime reads it, takes the entry script it names, and
   starts `node.exe <entry script> <your arguments>` through the argument array, so no shell is
-  involved at any point. For a target with no shebang — an executable the package ships, such as
+  involved at any point. Before the script such a shim may hand node exactly one option, `--no-deprecation`, once, and
+  the runtime hands it to node in the same place; a shim with any other option there is refused. For a target with no
+  shebang — an executable the package ships, such as
   `bin/claude.exe` in `@anthropic-ai/claude-code` — npm writes a shorter shim that starts the target
   itself, and the runtime reads that form too: it starts the executable with `<your arguments>` and
   nothing in front of them, never the shim, and only where the target's name ends in `.exe` or `.com`;
