@@ -36,7 +36,7 @@
 # Harness:Root in the settings names another folder — and makes no folder for it.
 #
 #   curl -fsSL https://get.jasonharness.ai/releases/latest/download/install.sh | sh
-#   curl -fsSL https://get.jasonharness.ai/releases/download/v0.53.2/install.sh | sh -s -- --version 0.53.2
+#   curl -fsSL https://get.jasonharness.ai/releases/download/v0.53.3/install.sh | sh -s -- --version 0.53.3
 #
 # Every file is read over https, and a redirect is followed to https alone; once manifest.json has named the release,
 # the rest is read from that release's own download path, never from latest/download again. --version is held to a
