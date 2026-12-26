@@ -321,6 +321,83 @@ and for an approval that was asked for:
   message, `decision_answered` the answer chosen, and `reply_classified` a role's words about a reply. `["*"]` sends
   all of them.
 
+## Add a row to a Google Sheet
+
+One row for each line. There are two ways: through an n8n workflow, which tells Jason when the row was not added, and
+with a script in the sheet itself, which does not. Both take the place of the one URL, so a forwarder sends to one of
+them.
+
+### With n8n
+
+Take the workflow [above](#start-an-n8n-workflow), with its grants and settings, and change it in three places:
+
+1. After the Webhook node add n8n's [Google Sheets](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/)
+   node. It needs a [Google credential](https://docs.n8n.io/integrations/builtin/credentials/google/) in n8n that may
+   edit your spreadsheet. Set Resource to **Sheet Within Document** and Operation to **Append Row**, choose the document
+   and the sheet, and map each column to a value, such as `{{ $json.body.line.ts }}`, `{{ $json.body.line.kind }}`,
+   `{{ $json.body.line.campaign_name }}`, `{{ $json.body.line.contact_name }}` and `{{ $json.body.line.id }}`. Under
+   Options set Cell Format to **Let n8n format**, so text lands as text.
+2. After it add a **Respond to Webhook** node.
+3. In the Webhook node set Respond to **Using 'Respond to Webhook' Node**.
+
+A workflow that fails before it reaches the Respond to Webhook node answers 500. Jason takes that as
+`forwarder_unreachable`, tries the line again, and writes `subscription_failed` once its retries are spent. Leave the
+Google Sheets node to stop the workflow on an error: one set to carry on answers as a success.
+
+### With a script in the sheet
+
+In the spreadsheet open **Extensions > Apps Script**, paste this in place of what is there, and put your own values in the
+first two lines: the spreadsheet's id (the part of its address after `/d/`) and a key you make up, long and random,
+of letters and digits.
+
+```js
+const SHEET_ID = "your-spreadsheet-id";
+const KEY = "a-long-random-key-of-yours";
+
+function doPost(e) {
+  if (e.parameter.key !== KEY) {
+    return HtmlService.createHtmlOutput("refused");
+  }
+  const line = JSON.parse(e.postData.contents).line;
+  const cells = [line.ts, line.kind, line.campaign_name, line.contact_name, line.id, JSON.stringify(line)];
+  SpreadsheetApp.openById(SHEET_ID).getSheets()[0].appendRow(cells.map(cell));
+  return HtmlService.createHtmlOutput("ok");
+}
+
+// Text that begins like a formula stays text, and a cell takes only so many characters.
+function cell(value) {
+  const text = value === null || value === undefined ? "" : String(value).slice(0, 49000);
+  return /^[=+\-@]/.test(text) ? "'" + text : text;
+}
+```
+
+Then **Deploy > New deployment**, of type **Web app**, with "Execute as" set to yourself and "Who has access" set to
+anyone, authorize it, and copy the address that ends in `/exec`. Google's page on
+[web apps](https://developers.google.com/apps-script/guides/web) describes these settings. A change to the script takes a
+new version of the deployment.
+
+In Jason, grant the host and the kinds, and give the address with your key after it as the `url` setting:
+`https://script.google.com/macros/s/…/exec?key=your-key`. Set no token; a script cannot read the header it would be sent
+in, so take out one you set before with `jason plugin unset-config journal-forwarder token`.
+
+```sh
+jason plugin grant journal-forwarder --http script.google.com --actor human:<Your name>
+jason plugin grant journal-forwarder --subscription workitem_failed --actor human:<Your name>
+jason plugin set-config journal-forwarder url --actor human:<Your name>
+```
+
+**The address is a secret.** Whoever has it, key and all, can add rows. Jason's logs keep the address's path and not what
+follows the `?`, so the key is not in them.
+
+**What neither way does.**
+
+- **It does not drop a repeat.** A line handed again adds a second row. The line's id is in a column to find it by.
+- **With the script, a row can be missing without Jason knowing.** An error in the script, or a key that does not match,
+  still answers as a success. The **Executions** page of the Apps Script project shows the runs that failed.
+- **It does not choose who reads it.** Everyone the spreadsheet is shared with reads every row.
+- **It does not strip anything from a line.** The script's last column holds the whole line. Grant only the kinds you mean
+  to send; the list of what carries names, addresses and typed words is [above](#start-an-n8n-workflow).
+
 ## What it reports
 
 A failure of a line is one `subscription_failed` journal line (`jason journal list --kind subscription_failed`), which

@@ -5,7 +5,7 @@ subscribe to, so a version that adds a kind to its manifest is a new version of 
 
 ## 1.12.3
 
-The README gains a recipe, "Start an n8n workflow": the Webhook node, the grants and settings, what the workflow receives and what the recipe does not do. The README's "Beside another subscriber" says the order of a shared chain as plugin-id order, alphabetical by the plugin's id, and no longer lists Jason's own packages, so a package added later leaves it true. What the plugin does is unchanged.
+The README gains a recipe, "Start an n8n workflow": the Webhook node, the grants and settings, what the workflow receives and what the recipe does not do. A second, "Add a row to a Google Sheet", gives two ways: n8n's Google Sheets node, where a row that fails is a failed line, and a script in the sheet, where it is not. The README's "Beside another subscriber" says the order of a shared chain as plugin-id order, alphabetical by the plugin's id, and no longer lists Jason's own packages, so a package added later leaves it true. What the plugin does is unchanged.
 
 ## 1.12.2
 
