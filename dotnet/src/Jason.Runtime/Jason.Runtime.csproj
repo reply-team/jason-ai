@@ -40,6 +40,7 @@
     <EmbeddedResource Include="../../../plugins/resend-email/**/*" Exclude="../../../plugins/resend-email/**/.*;../../../plugins/resend-email/**/.*/**" LogicalName="ReleasedPlugins/resend-email/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/pipedrive/**/*" Exclude="../../../plugins/pipedrive/**/.*;../../../plugins/pipedrive/**/.*/**" LogicalName="ReleasedPlugins/pipedrive/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/hunter/**/*" Exclude="../../../plugins/hunter/**/.*;../../../plugins/hunter/**/.*/**" LogicalName="ReleasedPlugins/hunter/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/attio/**/*" Exclude="../../../plugins/attio/**/.*;../../../plugins/attio/**/.*/**" LogicalName="ReleasedPlugins/attio/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <!-- A friend assembly, for the numbers its tests read from the code rather than copy, and for two internal test
