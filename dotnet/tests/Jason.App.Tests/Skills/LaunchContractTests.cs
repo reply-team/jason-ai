@@ -243,12 +243,14 @@ public partial class LaunchContractTests
     }
 
     /// <summary>
-    /// A role names a reply by the moment it came, and types a value plainly or not at all. Said in the block every role
-    /// carries, and kept by every command the roles and their entries print, since a role copies the shape it is shown.
+    /// A role names a reply, its sender and an entry of the do-not-contact list by an id of Jason's, and types a value plainly
+    /// or not at all. Said in the block every role carries, and kept by every command the roles and their entries print,
+    /// since a role copies the shape it is shown. One step names a reply as its first verdict's line does: the manager's
+    /// record of a person's answer, which is about that line.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill pack teaches what was not decided")]
-    public void A_role_names_a_reply_by_its_moment_and_types_a_value_plainly_or_not_at_all()
+    public void A_role_names_a_reply_by_its_read_and_types_a_value_plainly_or_not_at_all()
     {
         var contract = Flattened(LaunchContract.Extract(SkillPack.All().First(skill => skill.IsRole).File) ?? string.Empty);
 
@@ -256,14 +258,15 @@ public partial class LaunchContractTests
         {
             "- **JSON goes in single quotes**, and every apostrophe or single quotation mark in it is written as its escape: a straight one `\\u0027`, as in `don\\u0027t`, a curly one `\\u2018` or `\\u2019`. One missed ends the quotes. What somebody else wrote travels only there;",
             "- **your own words that are not JSON** (a reason, a question, an option, a note) go in double quotes, with no dollar sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and apostrophes; otherwise write \"the contact\";",
-            "- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its place, and where it says nothing, raise a question that says what could not be recorded.",
+            "- **a value somebody else chose** (an address, an identifier) is not typed where an id of Jason's names it: a reply and its sender by the id of the read, a person by the contact's, an entry of the do-not-contact list by its own. Where this skill has you type one, it is nothing but letters, digits and `. _ - + @`, in single quotes. Any other is never typed: raise a question that says what could not be recorded.",
         })
         {
             Assert.Contains(rule, contract, StringComparison.Ordinal);
         }
 
         var files = SkillPack.All().Where(skill => skill.IsRole).Select(skill => skill.File).Concat(SkillPack.AllEntries().Select(entry => entry.File)).ToList();
-        var (texts, replies, addresses) = (0, 0, 0);
+        var answers = SkillPack.Find("manager").File;
+        var (texts, reads, lines) = (0, 0, 0);
         foreach (var file in files)
         {
             foreach (var line in SkillPack.PrintedCommands(file))
@@ -274,24 +277,28 @@ public partial class LaunchContractTests
                     Assert.False(text.Value.AsSpan().ContainsAny("$`\\\u201C\u201D"), $"'{file}' prints a text of the role's own with a sign it may not hold: {line}");
                 }
 
-                if (Message().Match(line) is { Success: true } message)
+                if (line.StartsWith("jason reply record ", StringComparison.Ordinal) && file == answers)
                 {
-                    replies++;
-                    Assert.True(
-                        line.Contains($" --message at-{message.Groups["at"].Value} --message-at {message.Groups["at"].Value} ", StringComparison.Ordinal),
-                        $"'{file}' names a reply by something else than its moment: {line}");
-                    Assert.True(PlainThread().IsMatch(line), $"'{file}' prints a thread that is not plain and in single quotes: {line}");
+                    lines++;
+                    Assert.True(NamedAsItsLine().IsMatch(line), $"'{file}' records a person's answer by something else than the first line's own names: {line}");
+                    continue;
                 }
 
-                foreach (Match address in Address().Matches(line))
+                if (Reading().IsMatch(line))
                 {
-                    addresses++;
-                    Assert.True(PlainAddress().IsMatch(address.Value), $"'{file}' prints an address that is not plain and in single quotes: {line}");
+                    reads++;
+                    Assert.True(ByRead().IsMatch(line), $"'{file}' names a reply or its sender by something else than the read: {line}");
                 }
+
+                Assert.False(SendersValue().IsMatch(line), $"'{file}' prints a value of a sender's: {line}");
             }
+
+            // Nor is one taught in the text around the commands; a filter's values are the provider's words, not a sender's.
+            var prose = File.ReadAllText(file).Replace("jason audience filter-values", string.Empty, StringComparison.Ordinal);
+            Assert.DoesNotMatch("jason (contact list|suppression (add|remove))[^`\\n]* --(channel|value|query)", prose);
         }
 
-        Assert.True(texts > 40 && replies == 6 && addresses == 5, $"The guard read {texts} texts, {replies} replies and {addresses} addresses.");
+        Assert.True(texts > 40 && reads == 11 && lines == 2, $"The guard read {texts} texts, {reads} commands by a read and {lines} by a line.");
     }
 
     /// <summary>
@@ -324,17 +331,19 @@ public partial class LaunchContractTests
     [GeneratedRegex("\"[^\"]*\"")]
     private static partial Regex DoubleQuoted();
 
-    [GeneratedRegex(" --message .* --message-at (?<at>[^ ]+)")]
-    private static partial Regex Message();
+    /// <summary>The first verdict's line names the reply: its plugin, its thread, and `at-` with the moment it also gives.</summary>
+    [GeneratedRegex(" --plugin [a-z]+ --thread '[A-Za-z0-9._+@-]+' --message at-(?<at>[^ ]+) --message-at \\k<at> ")]
+    private static partial Regex NamedAsItsLine();
 
-    [GeneratedRegex(" --thread '[A-Za-z0-9._+@-]+' ")]
-    private static partial Regex PlainThread();
+    /// <summary>The commands that are about a reply or whoever wrote it.</summary>
+    [GeneratedRegex("^jason (?:reply record|contact list|suppression add) ")]
+    private static partial Regex Reading();
 
-    [GeneratedRegex("--(?:value|query) [^ ]*@[^ ]*")]
-    private static partial Regex Address();
+    [GeneratedRegex(" --read wi_[0-9A-Z]{26}(?: |$)")]
+    private static partial Regex ByRead();
 
-    [GeneratedRegex("^--(?:value|query) '[A-Za-z0-9._+@-]+'$")]
-    private static partial Regex PlainAddress();
+    [GeneratedRegex(" --(?:message|message-at|value|thread|plugin) |^jason contact .* --query ")]
+    private static partial Regex SendersValue();
 
     [GeneratedRegex("--reason '[^']*'[a-z]")]
     private static partial Regex ReasonBrokenByAnApostrophe();

@@ -474,6 +474,12 @@ public partial class RoleSkillTests
         Assert.Contains("--nature person ", record, StringComparison.Ordinal);
         Assert.Contains("--contact cnt_", record, StringComparison.Ordinal);
         Assert.DoesNotContain("--decision", record, StringComparison.Ordinal);
+
+        // A stop is the responder's steps, to their end: the register where no contact took it, and the person where that is refused.
+        Assert.Contains("they differ, the line is about another message: record nothing more, and ask the person.", reply, StringComparison.Ordinal);
+        Assert.Contains("Where no contact took it, put the address on the do-not-contact list, whatever the list answered, a refusal included:", reply, StringComparison.Ordinal);
+        Assert.Contains("Where that is refused too, ask the person to add the address themselves. A run that has read a stop never ends with nothing recorded and nobody asked.", reply, StringComparison.Ordinal);
+        Assert.Contains("where the reaction asks for an answer, or they asked to stop, queue the responder for the thread as above", reply, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -530,8 +536,12 @@ public partial class RoleSkillTests
         var reply = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains("move a touch still queued for them to the day the reply names, which the responder's `returns` list gives under `back_at`: give it that later `not_before`, or cancel it, with a reason, and the deep review creates the next touch once the day has come", reply, StringComparison.Ordinal);
-        Assert.Contains("Where they asked to stop, ending the line is the whole of your part: the register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and you put nothing on the register yourself.", reply, StringComparison.Ordinal);
-        Assert.DoesNotContain(SkillPack.PrintedCommands(EntryFile("manager", "inbound_reply")), line => line.StartsWith("jason suppression add", StringComparison.Ordinal));
+        Assert.Contains("Where they asked to stop, ending the line is the whole of your part: the register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and you put nothing on the register yourself, but for a reply no responder judged, below.", reply, StringComparison.Ordinal);
+        // The one entry it may make is for a reply no responder judged, where no contact took the verdict.
+        Assert.Single(SkillPack.PrintedCommands(EntryFile("manager", "inbound_reply")), line => line.StartsWith("jason suppression add --read wi_", StringComparison.Ordinal));
+        Assert.True(
+            reply.IndexOf("jason suppression add", StringComparison.Ordinal) > reply.IndexOf("## A reply no responder judged", StringComparison.Ordinal),
+            "The register is written only for a reply no responder judged.");
     }
 
     /// <summary>

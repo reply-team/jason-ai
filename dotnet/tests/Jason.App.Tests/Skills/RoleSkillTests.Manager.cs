@@ -221,16 +221,17 @@ public partial class RoleSkillTests
         var skill = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains(
-            "One person may be here as more than one contact: ask who holds their address, as below, and end the line of each contact it answers who is a member of this campaign. Where the address holds anything but letters, digits and `. _ - + @`, do not type it: look by the longest plain piece of it, as `jason contact list --query 'brien@example.com'`, and compare the whole address yourself.",
+            "One person may be here as more than one contact: ask who holds the address the reply came from, by the read the reply was judged in, as below, and end the line of each contact it answers who is a member of this campaign.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("jason contact list --channel email --value 'marta@example.com'", skill, StringComparison.Ordinal);
+        Assert.Contains("Where the list is refused, end the line of the person the verdict names, and say so in your line.", skill, StringComparison.Ordinal);
+        Assert.Contains("jason contact list --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
     /// A line whose <c>contact_id</c> is null names nobody, so the responder's item names nobody either: the responder
-    /// finds the person through the read, and where it cannot, or the read stops short of the latest message, the question
-    /// is the manager's to raise.
+    /// finds the person by the read, and where it cannot, the question is the manager's to raise; where the read stops short
+    /// of the latest message, the responder asks it itself.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a role's skill teaches the role what was not decided")]
@@ -239,15 +240,15 @@ public partial class RoleSkillTests
         var skill = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains(
-            "Where the line's `contact_id` is null, the provider's identifier names nobody here: create the responder's item without `--contact`, and the responder finds the person through the read.",
+            "Where the line's `contact_id` is null, the provider's identifier names nobody here: create the responder's item without `--contact`, and the responder finds the person by the read.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Where it finds none, or more than one, it drafts no reply and says who wrote, and you raise one question at your next review.",
+            "Where it finds none, or more than one, it drafts no reply, says so and names the read, and you raise one question at your next review.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "The same holds where the read does not show the thread's latest message: the responder drafts no reply and says so, and the question is yours.",
+            "Where the read does not show the thread's latest message, the responder reads on, or asks the person itself: raise no second question.",
             skill,
             StringComparison.Ordinal);
     }
@@ -580,7 +581,7 @@ public partial class RoleSkillTests
         Assert.Contains("`plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line, never from the question, so that the line which now stands loses none of them", skill, StringComparison.Ordinal);
 
         // The question is matched by the reply the first line names, so the line's own value is typed again.
-        Assert.Contains("`--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment. An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary.", skill, StringComparison.Ordinal);
+        Assert.Contains("`--message` is the line's own `message_id`, copied character for character; where the printed line writes a plus sign as `\\u002B`, type `+`. Where the record is refused `decision_not_about_reply` and the line is the one the asking attempt recorded, it is an older line: record it again without `--decision`, and say so in your summary.", skill, StringComparison.Ordinal);
 
         var printed = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason reply record ", StringComparison.Ordinal) && line.Contains("--category interested ", StringComparison.Ordinal));
         foreach (var option in new[] { "--plugin", "--thread", "--message", "--message-at", "--contact", "--category", "--confidence", "--reaction", "--goal", "--decision" })
@@ -612,7 +613,7 @@ public partial class RoleSkillTests
     {
         var skill = Flattened("manager");
 
-        Assert.Contains("Where the responder's guess was `opt_out` and the answer names another category, the register entries the runtime made for that person when the guess was recorded were made on a guess: remove each, with a reason that names the decision.", skill, StringComparison.Ordinal);
+        Assert.Contains("Where the responder's guess was `opt_out` and the answer names another category, the register entries the runtime made for that person when the guess was recorded were made on a guess: remove each by its id, with a reason that names the decision.", skill, StringComparison.Ordinal);
         Assert.Contains("Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one.", skill, StringComparison.Ordinal);
         Assert.Contains("where the answer is `opt_out`, it finds the register entries already there and goes on to the provider's half", skill, StringComparison.Ordinal);
         Assert.Contains("Every other answer stays as written: you draft nothing and act on nothing on the reply yourself.", skill, StringComparison.Ordinal);
@@ -620,8 +621,9 @@ public partial class RoleSkillTests
         Assert.DoesNotContain("always waits", skill, StringComparison.Ordinal);
 
         var removal = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason suppression remove ", StringComparison.Ordinal));
-        Assert.Contains("--channel email ", removal, StringComparison.Ordinal);
-        Assert.Contains("--value ", removal, StringComparison.Ordinal);
+        Assert.Matches("^jason suppression remove --entry sup_[0-9A-Z]{26} --reason ", removal);
+        Assert.Contains("one whose `value` says `not_shown` is removed the same way. `suppression_not_found` says the entry is off the list already: go on.", skill, StringComparison.Ordinal);
+        Assert.Contains("Do the same where a responder asked for Jason to be restarted and the person says it was.", skill, StringComparison.Ordinal);
         Assert.Matches(@"--reason ""[^""]*dec_[0-9A-Z]{26}", removal);
 
         // The queueing the answer points at is the one the reply's entry prints for a line no responder names.

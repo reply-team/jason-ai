@@ -122,7 +122,7 @@ public partial class SendModeSkillTests
     {
         var skill = RoleSkillTests.Flattened("manager");
 
-        Assert.Contains("They are the entries whose reason names the guess's verdict id, as `jason suppression list` shows them.", skill, StringComparison.Ordinal);
+        Assert.Contains("They are the entries whose reason names the guess's verdict id, as `jason suppression list` shows them, each with its `sup_` id;", skill, StringComparison.Ordinal);
         Assert.Contains("the contact stays locked, and the claim refuses every provider operation about them that the register gates, in every campaign, until the person's own verdict lifts it", skill, StringComparison.Ordinal);
         Assert.Contains("lifting the lock is the person's own act, which `approvals-and-questions` shows them, and no run records it for them", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("every work item about them is refused", skill, StringComparison.Ordinal);

@@ -270,10 +270,10 @@ nothing; acting on the answer is yours, at the answered question's line, and is 
 1. Record the person's category as a second verdict for the same reply, which supersedes the first. Take the reply's
    `plugin`, `thread`, `message_id` and `message_at`, and its `contact_id` and `goal_id`, from the first verdict line,
    never from the question, so that the line which now stands loses none of them, with the reaction that category's row in
-   `categories.json` gives. `--message` is the line's own `message_id`, copied character for character where it is `at-` and a moment.
-   An older line may hold the provider's identifier: type that one only as a value somebody else chose, and where it
-   may not be typed, give `at-` and the line's `message_at`, leave out `--decision`, and say so in your summary. A person's
-   word is no guess, so its confidence is 1. Name the answered question with
+   `categories.json` gives. `--message` is the line's own `message_id`, copied character for character; where the printed
+   line writes a plus sign as `\u002B`, type `+`. Where the record is refused `decision_not_about_reply` and the line is
+   the one the asking attempt recorded, it is an older line: record it again without `--decision`, and say so in your
+   summary. A person's word is no guess, so its confidence is 1. Name the answered question with
    `--decision`, so that the line carries the person's answer: the runtime refuses it unless the question is the
    campaign's, answered by a named person, the option they chose is the category you record, word for word, and the
    question was raised by the run that recorded the verdict on this reply. State `--nature` from what the person's
@@ -305,21 +305,25 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr
    person, as under any line that is nobody's answer, and your summary says why. Do not ask the person again.
 
 2. Where the responder's guess was `opt_out` and the answer names another category, the register entries the runtime
-   made for that person when the guess was recorded were made on a guess: remove each, with a reason that names the
-   decision. They are the entries whose reason names the guess's verdict id, as `jason suppression list` shows them.
+   made for that person when the guess was recorded were made on a guess: remove each by its id, with a reason that names
+   the decision. They are the entries whose reason names the guess's verdict id, as `jason suppression list` shows them,
+   each with its `sup_` id; one whose `value` says `not_shown` is removed the same way. `suppression_not_found` says the
+   entry is off the list already: go on. `runtime_too_old` says Jason was updated and not restarted: type no address in
+   the id's place, and raise one question that asks the person to restart Jason.
    The register is only half of what the guess did: the contact stays locked, and the claim refuses every provider
    operation about them that the register gates, in every campaign, until the person's own verdict lifts it, which is
    not yours to record. Say so in your summary, naming the guess's verdict id: lifting the lock is the person's own act,
    which `approvals-and-questions` shows them, and no run records it for them.
 
 ```
-jason suppression remove --channel email --value 'marta@example.com' --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
+jason suppression remove --entry sup_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the answer to dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says this was not an opt-out"
 ```
 
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
    line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one. It finds your verdict standing and reacts as that line's reaction says; where the answer
-   is `opt_out`, it finds the register entries already there and goes on to the provider's half. This is the one case
-   in which you queue a responder for a line whose responder has ended.
+   is `opt_out`, it finds the register entries already there and goes on to the provider's half. Do the same
+   where a responder asked for Jason to be restarted and the person says it was. These are the only cases in which you
+   queue a responder for a line whose responder has ended.
 
 Every other answer stays as written: you draft nothing and act on nothing on the reply yourself. A draft written after
 your verdict waits for a person whatever standing approval exists, unless the line carries a person's answer through a
@@ -854,9 +858,10 @@ refused**, so do not build one:
   sign, backtick, backslash or double quotation mark in them, straight or curly: the shell reads those, and may run what
   stands there. Never paste what somebody wrote. A name goes in only where it is letters, spaces, hyphens, dots and
   apostrophes; otherwise write "the contact";
-- **a value somebody else chose** (an address, an identifier) is typed only where it is nothing but letters, digits and
-  `. _ - + @`, and then in single quotes. Any other is never typed, not even escaped: do what this skill says in its
-  place, and where it says nothing, raise a question that says what could not be recorded.
+- **a value somebody else chose** (an address, an identifier) is not typed where an id of Jason's names it: a reply and
+  its sender by the id of the read, a person by the contact's, an entry of the do-not-contact list by its own. Where this
+  skill has you type one, it is nothing but letters, digits and `. _ - + @`, in single quotes. Any other is never typed:
+  raise a question that says what could not be recorded.
 
 **A command your host refused is typed again, once more**, plainly. Such a refusal says that permission was denied, and
 may tell you to stop: it is about the command's shape, not the work, and the plain command is granted. An answer with an
