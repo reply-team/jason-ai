@@ -43,6 +43,12 @@
     <None Include="../../../plugins/attio/**" LinkBase="Fixtures/plugins/attio" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Hunter provider, linked the same way. -->
     <None Include="../../../plugins/hunter/**" LinkBase="Fixtures/plugins/hunter" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Notion subscriber, linked the same way. -->
+    <None Include="../../../plugins/notion/**" LinkBase="Fixtures/plugins/notion" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The People Data Labs provider, linked the same way. -->
+    <None Include="../../../plugins/people-data-labs/**" LinkBase="Fixtures/plugins/people-data-labs" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Matrix notification package, linked the same way. -->
+    <None Include="../../../plugins/matrix/**" LinkBase="Fixtures/plugins/matrix" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Salesforce subscriber, linked the same way. -->
     <None Include="../../../plugins/salesforce/**" LinkBase="Fixtures/plugins/salesforce" CopyToOutputDirectory="PreserveNewest" />
     <!-- The one table of LinkedIn profile links, which the migration that re-keys stored links is fed. -->

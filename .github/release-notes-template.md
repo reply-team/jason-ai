@@ -39,6 +39,9 @@ at this version and released only after its tests passed.
 | `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at `v{{version}}`, which `jason plugin install pipedrive` places in `~/.jason/plugins/pipedrive` |
 | `jason-plugin-hunter.zip` | the Hunter plugin's package: the files of `plugins/hunter` at `v{{version}}`, which `jason plugin install hunter` places in `~/.jason/plugins/hunter` |
 | `jason-plugin-attio.zip` | the Attio plugin's package: the files of `plugins/attio` at `v{{version}}`, which `jason plugin install attio` places in `~/.jason/plugins/attio` |
+| `jason-plugin-notion.zip` | the Notion plugin's package: the files of `plugins/notion` at `v{{version}}`, which `jason plugin install notion` places in `~/.jason/plugins/notion` |
+| `jason-plugin-people-data-labs.zip` | the People Data Labs plugin's package: the files of `plugins/people-data-labs` at `v{{version}}`, which `jason plugin install people-data-labs` places in `~/.jason/plugins/people-data-labs` |
+| `jason-plugin-matrix.zip` | the Matrix plugin's package: the files of `plugins/matrix` at `v{{version}}`, which `jason plugin install matrix` places in `~/.jason/plugins/matrix` |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |
 | `jason-skills.zip` | the skills' package: `skills/` at `v{{version}}` and a `source.json` naming the tag and its commit, which `jason skills install` deploys when it is given no `--source` |
 | `jason-desktop-windows-x64-setup.exe` | Jason Desktop for Windows on x64: the installer, signed |
@@ -65,13 +68,15 @@ included) and `THIRD-PARTY-NOTICES`, nothing else. The Reply plugin's package is
 `checksums.txt` and the manifest's content digest; step 3 of `docs/golden-path.md` runs it. The journal forwarder's
 package is installed the same way, by `jason plugin install journal-forwarder`, into
 `~/.jason/plugins/journal-forwarder`; its README says how a receiver on another host takes a grant and a configuration
-and no edit of the package. The packages of ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email are installed the same way, each by
+and no edit of the package. The packages of ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix are installed the same way, each by
 `jason plugin install <id>`, into `~/.jason/plugins/<id>`; each one's README says what it takes to name it as a
 notification channel. The HubSpot plugin's package is installed the same way, by `jason plugin install hubspot`, into
 `~/.jason/plugins/hubspot`; its README says how its token, grants and subscriptions are given. The Pipedrive plugin's package is installed the same
 way, by `jason plugin install pipedrive`, into `~/.jason/plugins/pipedrive`; its README says the same of its own. The Hunter plugin's package is installed the same
 way, by `jason plugin install hunter`, into `~/.jason/plugins/hunter`; its README says how its key, its grant and the route that sends searches to it are given. The Attio plugin's package is installed the same
-way, by `jason plugin install attio`, into `~/.jason/plugins/attio`; its README says how its token, its grants and its settings are given. The UI's package is placed by `jason ui install`, which the install guide runs and
+way, by `jason plugin install attio`, into `~/.jason/plugins/attio`; its README says how its token, its grants and its settings are given. The Notion plugin's package is installed the same
+way, by `jason plugin install notion`, into `~/.jason/plugins/notion`; its README says how its database, its token and its grants are given. The People Data Labs plugin's package is installed the same
+way, by `jason plugin install people-data-labs`, into `~/.jason/plugins/people-data-labs`; its README says what a search costs and how its key, its grant and the route that sends searches to it are given. The UI's package is placed by `jason ui install`, which the install guide runs and
 `jason update apply` runs at its end.
 On Linux the executable needs the ICU library (`libicu`), which desktop distributions carry and minimal
 images may not, and which the deb recommends.

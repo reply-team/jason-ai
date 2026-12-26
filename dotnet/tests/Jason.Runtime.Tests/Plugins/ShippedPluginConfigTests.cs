@@ -56,6 +56,14 @@ public sealed partial class ShippedPluginConfigTests
             new("create_persons", false, false, null, null, "true,false"),
             new("list", false, false, null, null),
         ],
+        ["notion"] = [new("token", true, true, "NOTION_TOKEN", null), new("database", false, true, null, null)],
+        ["people-data-labs"] = [new("api_key", true, true, "PDL_API_KEY", null)],
+        ["matrix"] =
+        [
+            new("token", true, true, "MATRIX_ACCESS_TOKEN", null),
+            new("room", false, true, null, null),
+            new("homeserver", false, false, null, null),
+        ],
         ["salesforce"] =
         [
             new("instance_url", false, true, null, null),

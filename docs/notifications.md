@@ -272,7 +272,7 @@ such a unit exists only while the person is signed in.
   UI's.
 
 A notification plugin reaches wherever its service does — a phone following an ntfy topic, a Slack channel, a Telegram
-chat, a Discord channel, a Pushover device, a Microsoft Teams channel, an inbox that Resend sends to — whatever session the runtime runs in.
+chat, a Discord channel, a Pushover device, a Microsoft Teams channel, an inbox that Resend sends to, a Matrix room — whatever session the runtime runs in.
 
 ## 5. What happened to each one
 
@@ -432,7 +432,7 @@ jason journal list --kind notification_tested
   **What stays**: the notifications already in the notification center, which are the person's to dismiss, and Windows'
   own database of them.
 
-## 8. ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and other plugins
+## 8. ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email, Matrix and other plugins
 
 A notification plugin is a channel only when it is named, under `Notifications:Plugins:<id>`, with its `Binding`, which
 `jason notification name <id> --binding <json>` writes (§9); a plugin that needs none is named with none, the verb
@@ -449,7 +449,7 @@ id, an ntfy topic and a Slack channel's name may, takes the number as well as th
 Three are published with every release from 0.32.0 on, each placed by `jason plugin install <id>`:
 [ntfy](../plugins/ntfy/README.md), the reference plugin, [Slack](../plugins/slack/README.md) and
 [Telegram](../plugins/telegram/README.md). A fourth, a fifth, a sixth and a seventh are published with every release from 0.52.5 on, placed the same
-way: [Discord](../plugins/discord/README.md), [Pushover](../plugins/pushover/README.md), [Microsoft Teams](../plugins/teams/README.md) and [Resend email](../plugins/resend-email/README.md). Each README is the whole set-up from the command line, ending in a check with `jason status`; in Jason Desktop every one of the seven is set up on the Plugins page. Writing one is
+way: [Discord](../plugins/discord/README.md), [Pushover](../plugins/pushover/README.md), [Microsoft Teams](../plugins/teams/README.md) and [Resend email](../plugins/resend-email/README.md). An eighth is published with every release from 0.54.0 on, placed the same way: [Matrix](../plugins/matrix/README.md), for unencrypted rooms. Each README is the whole set-up from the command line, ending in a check with `jason status`; in Jason Desktop every one of the eight is set up on the Plugins page. Writing one is
 [plugins.md](plugins.md) §14; what it is invoked for is the delivery contract
 [`notification.send`](contracts/notifications/notification.send.md).
 
