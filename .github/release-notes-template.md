@@ -37,6 +37,7 @@ at this version and released only after its tests passed.
 | `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at `v{{version}}`, which `jason plugin install teams` places in `~/.jason/plugins/teams` |
 | `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at `v{{version}}`, which `jason plugin install resend-email` places in `~/.jason/plugins/resend-email` |
 | `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at `v{{version}}`, which `jason plugin install pipedrive` places in `~/.jason/plugins/pipedrive` |
+| `jason-plugin-hunter.zip` | the Hunter plugin's package: the files of `plugins/hunter` at `v{{version}}`, which `jason plugin install hunter` places in `~/.jason/plugins/hunter` |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |
 | `jason-skills.zip` | the skills' package: `skills/` at `v{{version}}` and a `source.json` naming the tag and its commit, which `jason skills install` deploys when it is given no `--source` |
 | `jason-desktop-windows-x64-setup.exe` | Jason Desktop for Windows on x64: the installer, signed |
@@ -67,7 +68,8 @@ and no edit of the package. The packages of ntfy, Slack, Telegram, Discord, Push
 `jason plugin install <id>`, into `~/.jason/plugins/<id>`; each one's README says what it takes to name it as a
 notification channel. The HubSpot plugin's package is installed the same way, by `jason plugin install hubspot`, into
 `~/.jason/plugins/hubspot`; its README says how its token, grants and subscriptions are given. The Pipedrive plugin's package is installed the same
-way, by `jason plugin install pipedrive`, into `~/.jason/plugins/pipedrive`; its README says the same of its own. The UI's package is placed by `jason ui install`, which the install guide runs and
+way, by `jason plugin install pipedrive`, into `~/.jason/plugins/pipedrive`; its README says the same of its own. The Hunter plugin's package is installed the same
+way, by `jason plugin install hunter`, into `~/.jason/plugins/hunter`; its README says how its key, its grant and the route that sends searches to it are given. The UI's package is placed by `jason ui install`, which the install guide runs and
 `jason update apply` runs at its end.
 On Linux the executable needs the ICU library (`libicu`), which desktop distributions carry and minimal
 images may not, and which the deb recommends.

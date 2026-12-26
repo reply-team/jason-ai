@@ -68,12 +68,12 @@ package look like one edited here, so `jason status` would not say it was left b
 of each version the Reply package has had from 0.9.0 on, and of the earlier versions a release published, in
 [`plugins/reply.digests`](../plugins/reply.digests), and of each version the journal forwarder's has had, from the 1.0.0
 that 0.29.0 shipped in its tree, in [`plugins/journal-forwarder.digests`](../plugins/journal-forwarder.digests); ntfy's,
-Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
+Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's, Pipedrive's and Hunter's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
 the 1.0.0 that 0.2.0 shipped in its tree, [`plugins/slack.digests`](../plugins/slack.digests),
 [`plugins/telegram.digests`](../plugins/telegram.digests), [`plugins/discord.digests`](../plugins/discord.digests),
 [`plugins/hubspot.digests`](../plugins/hubspot.digests), [`plugins/pushover.digests`](../plugins/pushover.digests),
-[`plugins/teams.digests`](../plugins/teams.digests), [`plugins/resend-email.digests`](../plugins/resend-email.digests) and
-[`plugins/pipedrive.digests`](../plugins/pipedrive.digests).
+[`plugins/teams.digests`](../plugins/teams.digests), [`plugins/resend-email.digests`](../plugins/resend-email.digests),
+[`plugins/pipedrive.digests`](../plugins/pipedrive.digests) and [`plugins/hunter.digests`](../plugins/hunter.digests).
 
 ## 3. The manifest
 
@@ -414,11 +414,11 @@ address alone; neither installs anything, and Install, a button right under the 
 sentence of fixed words as the person's own message ([docs/cards.md](cards.md)).
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
-with `JASON_DATA_DIR`). Eleven packages of this repository are also published with every release: the Reply
+with `JASON_DATA_DIR`). Twelve packages of this repository are also published with every release: the Reply
 plugin from 0.11.0 on as `jason-plugin-reply.zip`, the journal forwarder from 0.30.0 on as
 `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`,
 `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive
-from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, laid out the same way, and the release's
+from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, and Hunter from 0.54.0 on as `jason-plugin-hunter.zip`, laid out the same way, and the release's
 `manifest.json`
 names each with the content digest of the tree it unpacks to. `jason plugin install <id>`
 installs a package the release you run publishes: it downloads the file the manifest names, from that
@@ -1585,8 +1585,9 @@ says what each operation maps onto, what the provider will not answer, and which
 checked against a live account; its `modules/errors.js` is the whole error table written as data, so
 the mapping can be read rather than traced through code.
 
-There is no shorter published example of a canonical operation: the stand-in package the runtime's own tests
-drive against a stand-in vendor program is a test fixture, and it is not published. For the shape of a package
+`plugins/hunter/` is the shorter one: the six audience operations over a provider's HTTP API, with its key read from a
+setting, every request made in `modules/http.js` beside the table of what each refusal means, and a declared
+`audience_definition`. It is proven against that provider's documentation only. For the shape of a package
 alone — a manifest, a grant, one call and every outcome its contract defines — `plugins/ntfy/` is the smallest
 complete one, though it implements the delivery contract (§14) rather than an operation.
 
