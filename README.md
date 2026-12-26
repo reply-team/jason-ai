@@ -190,7 +190,7 @@ to.
 | **Installation** | One prompt pasted into your agent, or one line in a shell. One installation on macOS, Windows and Linux, Jason Desktop and the `jason` it carries. No admin rights on macOS and Windows: on a Mac the application goes to `/Applications` where your account may write there, else `~/Applications`, and the rest is your account's own; on Windows all of it is. On Linux the deb asks for your password once and then updates with the system; the AppImage is your account's own. No Docker, Python or Node for Jason itself. | [Quick start](#quick-start) · [Install guide](https://github.com/reply-team/jason-ai/blob/main/docs/INSTALL.md) |
 | **Documentation** | 23 guides, 30 operation contracts in Markdown and JSON with 1077 test fixtures, a catalogue of 325 SDR operations, a page per skill, release notes, a self-check and a troubleshooting skill. | [Documentation](#documentation) |
 | **Extensibility** | Skills and roles are plain Markdown you can edit. Plugins are small JavaScript packages against published contracts, with no private path: Reply's uses the same door as yours. You can register new roles and build on the Runtime API. A plugin can also subscribe to the runtime's journal: it is handed the lines of the kinds you granted it, after they are written, and acts back through the Runtime API only as far as you granted. | [Make it yours](#make-it-yours) |
-| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1421 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 11 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
+| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1423 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 11 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
 | **Security and compliance** | No telemetry. Campaign data stays on your machine, apart from what the plugins you install send to their services. Install scripts verify the download's SHA-256 before unpacking. Plugins run in their own short-lived process, only with the programs and hosts you granted, and are digest-checked. The provider's CLI holds the credential, so Jason never sees it. The do-not-contact list never relaxes. Staying within the law where you send stays your job. | [Local first, no telemetry](#under-the-hood) · [Responsible use](https://github.com/reply-team/jason-ai/blob/main/docs/responsible-use.md) |
 
 ---
@@ -426,7 +426,7 @@ are three ways to connect one:
 | **Any tool, through your agent** | Connect it to your agent as an MCP server, CLI or API | Your agent acts with it and records what happened in Jason with `jason report submit`, so the history stays true. Jason's approval gate covers plugin operations only, so this path relies on your agent asking you first |
 
 **What ships ready today:** the Reply plugin, the journal forwarder, HubSpot, Pipedrive and Attio for notes on your contacts, Salesforce for tasks on them, Notion for a page per positive reply, Hunter to find
-people at the companies you name, People Data Labs to find people by title, industry and place, and ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix for notifications, each one `jason plugin install` away. A direct Gmail, Microsoft or SMTP connection
+people at the companies you name, People Data Labs and Apollo to find people by title, industry and place, and ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix for notifications, each one `jason plugin install` away. A direct Gmail, Microsoft or SMTP connection
 without Reply is a plugin to write, not a switch to flip: the [author's guide](https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md) and the
 [contracts](https://github.com/reply-team/jason-ai/blob/main/docs/contracts/README.md) are public, one document per operation, and your agent can work from them.
 Channel names are open: a provider's campaign can run on any channel a person has an address on. One-off direct messages
@@ -537,12 +537,12 @@ contracts, with no private path. One provider per campaign, or a different one p
 | | Pipedrive | ~$14 per seat/mo | 14-day trial | MCP · API |
 
 <sub>Entry prices as listed on each vendor's site, 31 October 2026, billed annually where that's the headline. They change
-often, so check before you buy. Data and research tools reach Jason through your agent, and Hunter and People Data Labs through plugins of their own too; another sending provider needs
+often, so check before you buy. Data and research tools reach Jason through your agent, and Hunter, People Data Labs and Apollo through plugins of their own too; another sending provider needs
 a Jason plugin.</sub>
 
 </details>
 
-**Also works with:** desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix each one `jason plugin install` away · HubSpot, Pipedrive, Attio, Salesforce, Notion, Hunter and People Data Labs, each one `jason plugin install` away · approvals in Jason
+**Also works with:** desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix each one `jason plugin install` away · HubSpot, Pipedrive, Attio, Salesforce, Notion, Hunter, People Data Labs and Apollo, each one `jason plugin install` away · approvals in Jason
 Desktop · macOS (Apple silicon), Linux x64 and Windows x64.
 
 ---
