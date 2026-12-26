@@ -1,0 +1,97 @@
+manifest_version: 1
+id: people-data-labs
+version: 1.0.0
+kind: provider
+name: People Data Labs
+description: Finds people in People Data Labs' database by job title, seniority, company, industry, company size and place, and lands them as a campaign's audience. Each person found costs one credit. The free plan gives no email addresses or phone numbers.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/people-data-labs
+contracts:
+  protocol: [1]
+  operations: [1]
+# A search ends inside its call, so it answers `finished` and the runtime never makes a status read or a cancel of it. They
+# are listed because a plugin that searches lists them. The preview is listed to say why there is none.
+operations: [audience.preview, audience.search, audience.search_status, audience.search_cancel, audience.filter_values, audience.availability]
+entry:
+  module: main.js
+  function: invoke
+capabilities:
+  http:
+    # People Data Labs' API, the one host its reference names.
+    hosts: [api.peopledatalabs.com]
+  env:
+    # The key, read with host.env where Plugins:Config:people-data-labs:api_key says nothing, and sent in the X-Api-Key header.
+    # A secret never belongs in this file.
+    variables: [PDL_API_KEY]
+# No `timeout_ms`: a package's own limit can only lower what an operation asks for. The host counts what a run allocates,
+# every answer read and parsed among it: a search reads up to a thousand people.
+limits:
+  memory_mb: 256
+# What a person may ask for. The plugin writes the query; a definition never carries one. Values are matched as People Data
+# Labs keeps them, in lower case (https://docs.peopledatalabs.com/docs/fields). Eight companies is one request each and one
+# more, inside the ten a minute a key is given unless its plan says otherwise.
+audience_definition:
+  schema:
+    type: object
+    additionalProperties: false
+    anyOf:
+      - { required: [job_titles] }
+      - { required: [seniorities] }
+      - { required: [company_domains] }
+      - { required: [industries] }
+      - { required: [company_sizes] }
+      - { required: [places] }
+    properties:
+      job_titles:
+        description: People whose current job title holds any of these phrases. Written out in full, as People Data Labs keeps titles, so chief executive officer and not CEO, vice president and not VP.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+      seniorities:
+        description: People at any of these levels, by People Data Labs' names. cxo is a chief officer.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: [cxo, director, entry, manager, owner, partner, senior, training, unpaid, vp] }
+      company_domains:
+        description: People who work now at any of these companies, each by its web domain, such as example.com, with no https:// and no path. They are searched in this order until the count is reached.
+        type: array
+        minItems: 1
+        maxItems: 8
+        uniqueItems: true
+        items: { type: string, maxLength: 253, pattern: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$" }
+      industries:
+        description: People whose current company is in any of these industries, exactly as the industries values write them, such as computer software. A value People Data Labs does not know finds nobody.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+      company_sizes:
+        description: People whose current company has a headcount in any of these bands.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+"] }
+      places:
+        description: People who live in any of these places, exactly as the places values write them. A country such as france, a region such as california, or a city in full such as "berkeley, california, united states".
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+  keys:
+    job_titles: { side: person, typeahead: job_titles }
+    seniorities: { side: person }
+    company_domains: { side: company, typeahead: company_domains }
+    industries: { side: company, typeahead: industries }
+    company_sizes: { side: company }
+    places: { side: person, typeahead: places }
+config:
+  - key: api_key
+    label: API key
+    help: A People Data Labs API key, from the API Keys page of the API Dashboard. Every person a search finds spends one of the account's credits.
+    secret: true
+    required: true
+    variable: PDL_API_KEY
