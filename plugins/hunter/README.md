@@ -30,11 +30,13 @@ credit for each address returned. The plugin cannot say a price beforehand; Jaso
 count and definition, before anything is spent, unless you gave that audience an allowance.
 
 **A lost answer is not paid for twice.** Hunter charges nothing for "a repeat of the same search in the same billing
-period", so when an answer is lost, Jason's next attempt makes the same requests again and gets the same people. Where your
+period", so when the first answer is lost, Jason's next attempt makes the same requests again and gets the same people. Where your
 billing period may have renewed in between, the plugin searches nothing and the work item fails with
 `provider_answer_lost`; look at the usage on your Hunter dashboard, then make a new search.
 
-If the credits run out in the middle, the search ends with the people already paid for.
+**People already paid for always land.** Once Hunter has charged for a company, a lost answer, a limit, spent credits or the
+time running out ends the search there, so it may hold fewer people than you asked for. The plugin's log says that it was cut
+short. In the same billing period, the same search made again is charged only for what the first one did not reach.
 
 ## The definition
 
@@ -133,8 +135,14 @@ Windows PowerShell 5.1 strips the quotes inside the JSON; use PowerShell 7 or Gi
 | `provider_blocked`, credential | Hunter does not accept the key: make a new one |
 | `provider_blocked`, billing | the account's usage limit is reached: wait for the period to renew, or upgrade |
 | `rate_limited`, `provider_unavailable` | passing; Jason tries again by itself |
-| `provider_answer_lost` | an answer was lost; the next attempt repeats the search for no credit, as above |
+| `provider_answer_lost` | the first answer was lost; the next attempt repeats the search for no credit, as above |
 | `definition_rejected` | Hunter refused the definition; its error id is in the message |
+
+**Memory.** The plugin asks the plugin host for 512 MiB, the most a default installation allows
+(`Plugins:Limits:MaxMemoryMb`), since the host counts every answer a search reads. An installation that lowered that ceiling
+below 512 refuses the package's manifest (`field_invalid`), and that holds every plugin back: a reload is refused whole, and a
+start comes up with no plugin loaded. Raise the ceiling to 512 or more and run `jason plugin reload`, or run
+`jason plugin remove hunter`.
 
 ## What leaves the machine, and what is kept
 

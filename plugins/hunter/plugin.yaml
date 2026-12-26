@@ -22,10 +22,12 @@ capabilities:
     # The key, read with host.env where Plugins:Config:hunter:api_key says nothing, and sent in the X-API-KEY header.
     # A secret never belongs in this file.
     variables: [HUNTER_API_KEY]
-# No `timeout_ms`: a package's own limit can only lower what an operation asks for. The host counts what a run allocates,
-# every answer read and parsed among it: a search reads up to fifty answers and a thousand people with their sources.
+# No `timeout_ms`: a package's own limit can only lower what an operation asks for. The host counts what a run allocates
+# and not what it holds, four megabytes for each answer it reads among it. The largest search, fifty companies and a thousand
+# people with twenty sources each, measured against the test stand-in, fits in 288 MiB and not in 256. 512 is the most a
+# default installation allows (Plugins:Limits:MaxMemoryMb).
 limits:
-  memory_mb: 256
+  memory_mb: 512
 # What a person may ask Hunter for: the companies, by domain, and Hunter's own filters of the people there, by Hunter's own
 # names and values (https://hunter.io/api-documentation/v2#domain-search). Fifty domains is one request each, inside the
 # 64 the plugin host allows one invocation.
