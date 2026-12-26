@@ -1,0 +1,54 @@
+manifest_version: 1
+id: salesforce
+version: 1.0.0
+kind: subscriber
+name: Salesforce
+description: Logs a completed task on the Salesforce contact or lead for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a lead only for a message Jason sent, where you turn that on.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/salesforce
+contracts:
+  protocol: [1]
+capabilities:
+  exec:
+    # The Salesforce CLI, which holds the person's sign-in. The plugin runs one command of it, `sf org auth
+    # show-access-token --json`, and `sf --version` where that one fails. It signs in nobody and keeps no token.
+    executables:
+      - name: sf
+        # The first release with `sf org auth show-access-token`. Since the same release `sf org display` hides the token.
+        min_version: 2.136.8
+        version_command: ["--version"]
+  http:
+    # Every Salesforce org has a host of its own, so the person grants theirs: the host of instance_url. The one host named
+    # here is the placeholder of Salesforce's reference, because a manifest must name one; the code goes to instance_url alone.
+    any_granted_host: true
+    hosts: [mydomainname.my.salesforce.com]
+  # contact.get, to find the person's email address. The read family opens no conversation: contact.threads and
+  # contact.thread are never granted, so a reply's text cannot be read.
+  api: [read]
+# The facts about a person this package writes down, one task each. The person narrows them by the grant
+# (Plugins:Grants:salesforce:Subscriptions).
+subscriptions:
+  - message_sent_observed
+  - provider_send_observed
+  - message_bounce_observed
+  - inbound_reply_observed
+  - reply_classified
+  - suppression_added
+limits:
+  timeout_ms: 120000
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:salesforce, never in this file. No token is among them: the Salesforce CLI holds it.
+config:
+  - key: instance_url
+    label: Org address
+    help: Your org's own address, https://<your domain>.my.salesforce.com, shown by sf org display as Instance Url. Its host is granted under Http.
+    required: true
+  - key: target_org
+    label: Org alias
+    help: The alias sf knows the org by, where it is not the CLI's default org. An alias, never a username, because the command line is logged.
+  - key: create_leads
+    label: Create missing leads
+    help: When true, a message Jason sent by any channel, to someone whose email address Salesforce holds no contact or open lead for, creates a lead at that address. A lead made this way carries no note of an earlier opt-out. Off when unset.
+    values: ["true", "false"]
+  - key: task_status
+    label: Task status
+    help: The status each task is saved with, one your org counts as closed. Completed when unset.
