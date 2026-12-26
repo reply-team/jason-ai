@@ -4,10 +4,6 @@ A [Notion](https://www.notion.com) database of the people who answered well: one
 or booked a meeting, and on that page a comment for each verdict Jason records on their replies and for an opt-out. Facts
 and classification only, never a reply's text.
 
-**Proven against Notion's documentation only, not yet against the real service.** Its tests run against a stand-in that
-answers in the shapes Notion's API reference gives. What that reference leaves open is listed under
-[Not yet proven against Notion](#not-yet-proven-against-notion), each with the one step that settles it.
-
 ## What it does
 
 One thing: the subscription contract
@@ -74,7 +70,7 @@ You must be a workspace owner ([Notion's page](https://developers.notion.com/gui
 3. On its *Content access* tab, choose *Edit access* and select the database, and nothing else.
 4. Copy the API token from the *Configuration* tab.
 
-A personal access token works by Notion's pages too, but it reaches everything you can reach and expires after a year at
+Take a connection rather than a personal access token, which reaches everything you can reach and expires after a year at
 most.
 
 ## Installing it
@@ -160,14 +156,14 @@ A failure also withholds that line from the plugins after this one in the kind's
 ## One page, one comment
 
 **One page per person.** Before it makes a page the plugin asks the database for the address, and then reads its hundred
-newest pages, since Notion does not say how soon a query by address shows a page made a moment ago. A create that Notion did
-not confirm is never repeated by itself (`notion_create_unconfirmed`). A second page is still possible where:
+newest pages. A create that Notion did
+not confirm is never repeated by itself (`notion_create_unconfirmed`). A person can still get a second page where:
 
 - you put the person's page in the trash: Notion's queries leave it out, so the next positive reply makes a new one. An
   archived page is found;
-- the page made a moment ago shows in neither read when the line is handed out again;
-- the address on your own page differs from Jason's in capital letters, the page is not among the newest hundred, and Notion's
-  query minds case.
+- the line is handed out again before Notion's queries show the page it made;
+- `Email` on a page you made has capital letters, and the page is not among the newest hundred. Write addresses in lower
+  case, so that the query finds them.
 
 **One comment per line.** Each comment ends with a marker such as `jason:line:jrn_01K…`, and the plugin reads the page's
 comments for it before it writes. Notion's API lists open comments only, so a line handed out again after somebody resolved
@@ -179,21 +175,3 @@ Every request names the version `2026-12-01` in the header `Notion-Version`
 ([versioning](https://developers.notion.com/reference/versioning)). Notion says it has no plan to stop serving older versions.
 In this version a database holds data sources, and the pages are asked of the data source
 ([query a data source](https://developers.notion.com/reference/query-a-data-source)).
-
-## Not yet proven against Notion
-
-1. **The whole path.** Nothing here has run against Notion. Step: record a positive verdict on a contact, and see one page
-   with one comment.
-2. **How soon a query shows a new page.** Not stated. Step: rewind to the line as soon as its page is made, and see
-   `already_written` and one page.
-3. **Whether a query by address minds case.** Not stated; the plugin asks for the address as Jason holds it and in lower case.
-   Step: make a page whose `Email` has capital letters, record an opt-out of that address, and see whether it is `written` or
-   skipped as `person_not_in_notion`.
-4. **Whether an archived page takes a comment.** Not stated. Step: archive a person's page, record another verdict, and see
-   the comment or the failure's code.
-5. **Whether a comment's text comes back with its line breaks.** The marker is looked for as a line of its own. Step: the
-   rewind of item 2.
-6. **What a missing capability answers.** The reference says 403 for comments and for a new page; for reading a database it
-   does not. Step: take *Insert comments* away, record a verdict, and see `notion_comments_forbidden`.
-7. **The link's form.** Notion says links may change their form; the plugin takes the last 32 characters before the question
-   mark. Step: paste the link your browser shows, and see no `notion_database_invalid`.

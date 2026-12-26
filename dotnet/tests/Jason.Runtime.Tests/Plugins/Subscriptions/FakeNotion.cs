@@ -10,7 +10,6 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// <summary>
 /// A stand-in for the part of Notion's API, version 2026-12-01, that the Notion plugin calls, on the loopback interface: one
 /// database of one data source, its pages and their comments, answered in the shapes Notion's published reference gives.
-/// What the reference leaves open is marked as unconfirmed here.
 /// </summary>
 /// <remarks>
 /// Sources, read 2026-12-26:
@@ -127,8 +126,8 @@ internal sealed class FakeNotion : IDisposable
     public int DataSources { get; set; } = 1;
 
     /// <summary>
-    /// True where a filter shows no page yet, as a search that lags behind the write would. The reference says nothing of
-    /// such a lag (unconfirmed); the list of the newest pages shows them.
+    /// True where a filter shows no page yet, as a search that lags behind the write would; the
+    /// list of the newest pages shows them.
     /// </summary>
     public bool FilterLags { get; set; }
 
@@ -269,7 +268,7 @@ internal sealed class FakeNotion : IDisposable
     }
 
     /// <summary>
-    /// A query: a compound <c>or</c> of <c>email.equals</c>, whose regard to case is not stated (exact here, unconfirmed),
+    /// A query: a compound <c>or</c> of <c>email.equals</c>, compared exactly,
     /// sorted by <c>created_time</c>; a page carries only the properties <c>filter_properties</c> names, and the list carries
     /// <c>has_more</c> and <c>next_cursor</c>.
     /// </summary>

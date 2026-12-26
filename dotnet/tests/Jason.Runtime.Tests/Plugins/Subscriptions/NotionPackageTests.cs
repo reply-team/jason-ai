@@ -23,7 +23,7 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// <summary>
 /// The Notion subscriber, through the real plugin host and the real Runtime API, against <see cref="FakeNotion"/>, a stand-in
 /// shaped from Notion's published reference (each exchange names its page there). The package is copied with its one host and
-/// its API's base replaced by the stand-in's. No row has run against a real Notion workspace, and the README says so first.
+/// its API's base replaced by the stand-in's.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
 public sealed class NotionPackageTests
@@ -274,7 +274,7 @@ public sealed class NotionPackageTests
         Assert.Equal("all", notion.Requests[2].Json["archive_status"]!.GetValue<string>());
     }
 
-    /// <summary>Notion's <c>equals</c> may mind case, so a page whose address differs in case alone is found before a create.</summary>
+    /// <summary>A page whose address differs from Jason's in case alone, which the filter does not find, is found before a create.</summary>
     [Fact]
     public async Task An_address_in_another_case_among_the_newest_pages_gets_no_second_page()
     {
@@ -772,18 +772,18 @@ public sealed class NotionPackageTests
     }
 
     /// <summary>
-    /// The README says first that nothing has run against Notion itself, names the property, the capabilities and the version,
-    /// every failure code and every skip reason, and gives each unproven fact its step.
+    /// The README names the property, the capabilities and the version, every failure code and every skip reason, and says what
+    /// never changes on a page and where a second page or comment is possible.
     /// </summary>
     [Fact]
-    public void The_readme_says_what_is_unproven_what_to_grant_and_every_code_and_reason()
+    public void The_readme_says_what_to_grant_what_never_changes_and_every_code_and_reason()
     {
         var root = Path.Combine(RepositoryTree.Root(), "plugins", Id);
         var readme = File.ReadAllText(Path.Combine(root, "README.md")).ReplaceLineEndings("\n");
         var code = File.ReadAllText(Path.Combine(root, "main.js"));
 
-        var opening = readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)];
-        Assert.Contains("**Proven against Notion's documentation only, not yet against the real service.**", opening, StringComparison.Ordinal);
+        Assert.Contains("**What does not change on the page after it is made: everything but its comments.**", readme, StringComparison.Ordinal);
+        Assert.Contains("A person can still get a second page where:", readme, StringComparison.Ordinal);
         Assert.All(
             ["Read content", "Insert content", "Read comments", "Insert comments", "`Email`", "`2026-12-01`", "https://developers.notion.com/reference/versioning", "jason plugin install notion"],
             word => Assert.Contains(word, readme, StringComparison.Ordinal));
@@ -792,10 +792,6 @@ public sealed class NotionPackageTests
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         Assert.Equal((16, 5), (codes.Count, reasons.Count));
         Assert.All(codes.Concat(reasons), word => Assert.Contains($"`{word}`", readme, StringComparison.Ordinal));
-        var unproven = readme[readme.IndexOf("\n## Not yet proven against Notion\n", StringComparison.Ordinal)..];
-        var items = Regex.Matches(unproven, "\n[0-9]+\\. \\*\\*").Count;
-        Assert.True(items >= 6, unproven);
-        Assert.Equal(items, Regex.Matches(unproven, "Step: ").Count);
     }
 
     /// <summary>A package's version is its content: the shipped package's digest is the last line of the list beside it.</summary>

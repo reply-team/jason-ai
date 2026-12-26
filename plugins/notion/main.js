@@ -209,8 +209,8 @@ function holding(pages, email) {
 }
 
 // The person's page, or null where the database holds none: the oldest where a person made several. The address is in the
-// filter, in the body. Notion does not say whether `equals` minds case, so the address is asked for as Jason holds it and in
-// lower case. An answer whose pages are not the ones asked for is not read as "none".
+// filter, in the body. The address is asked for as Jason holds it and in lower case, so the filter
+// finds either. An answer whose pages are not the ones asked for is not read as "none".
 function findPage(token, source, email) {
   const step = "finding the person's page";
   const forms = [email, email.toLowerCase()].map((form) => ({ property: EMAIL, email: { equals: form } }));
@@ -222,8 +222,8 @@ function findPage(token, source, email) {
   return found;
 }
 
-// The person's page among the newest of the database, read only before a page is made. Notion does not say how soon a filter
-// shows a page made a moment ago, and a page made by an earlier run of this very line must be used, not doubled.
+// The person's page among the newest of the database, read only before a page is made. A page made by an earlier run of this
+// very line, which the filter may not show yet, must be used, not doubled.
 function findNewest(token, source, email) {
   return holding(query(token, source, "reading the newest pages", { sorts: [{ timestamp: "created_time", direction: "descending" }] }), email);
 }
@@ -235,8 +235,8 @@ function text(content) {
 // The person's page (https://developers.notion.com/reference/post-page): the title, by its fixed id `title`, whatever the
 // database calls it, the address, and who they are as Jason holds them now. Nothing of it is ever changed afterwards.
 //
-// A create whose answer was lost, or is not the documented one, may have made the page, and whether a query shows it at once
-// is not documented, so a retry could make a second. It ends permanent, and the person's rewind to the line finds the page or
+// A create whose answer was lost, or is not the documented one, may have made the page, and a query may not show it at once,
+// so a retry could make a second. It ends permanent, and the person's rewind to the line finds the page or
 // makes it. Notion's 503 may name the page it saved, which is then used. A 429, a 409 and a 529 say nothing was done.
 function createPage(token, source, email, held, line) {
   const step = "making the person's page";
