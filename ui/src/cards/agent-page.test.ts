@@ -110,19 +110,17 @@ describe('the Agent report card', () => {
         expect(page).not.toContain('data-count="people"');
     });
 
-    it('offers Review on what waits, asking for it with the agent id, only where the host takes a message', () => {
+    it('says what waits, with no Review of its own: it stands on the card strip under the card', () => {
         const page = view({});
         expect(page).toContain('1 question waiting for your decision.');
-        expect(page).toContain('data-action="cards.review" data-args="[&quot;cmp_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"');
-        expect(view({ canSend: false })).not.toContain('cards.review');
+        expect(page).not.toContain('cards.review');
         const none = agent({
             waiting: { rows: [], not_shown: 0, approvals: 0, questions: 0 },
         });
         expect(view({ answer: none })).toContain('Nothing waits for you.');
-        expect(view({ answer: none })).not.toContain('cards.review');
     });
 
-    it('in the pane, asks for more of this agent items by Review alone, never for every agent', () => {
+    it('in the pane, lists what waits once, naming no agent', () => {
         const many = agent({
             waiting: {
                 rows: [
@@ -139,8 +137,6 @@ describe('the Agent report card', () => {
             },
         });
         const wide = view({ answer: many, wide: true });
-        expect(wide).toContain('data-action="cards.review"');
-        expect(wide).not.toContain('cards.more');
         // One list called Waiting for your decision, and no row names the agent the card is about.
         expect(wide.match(/aria-label="Waiting for your decision"/g)).toHaveLength(1);
         expect(wide).not.toContain('Q1 meta');

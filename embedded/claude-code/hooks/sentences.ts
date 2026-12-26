@@ -1,5 +1,5 @@
 // The cards' closed sentences, one table: every sentence a button of a card's page puts into the message box, by its
-// form, and beside them the one a strip alone sends, which no page puts there. Closed words, and ids of the runtime's shape (a prefix and a ULID of 26 uppercase Crockford characters), the
+// form, and beside them those a strip under a card alone sends, which no page puts there. Closed words, and ids of the runtime's shape (a prefix and a ULID of 26 uppercase Crockford characters), the
 // same shape the page itself holds an id to. The composer bridge sends a box that reads exactly one of them; the page's
 // own sentences are held to this table by a test of the UI that drives every press.
 //
@@ -21,22 +21,28 @@ const campaign = `cmp_${ulid}`
 const words = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * One form per sentence a press can make, no two of them matching the same text, each with a name of its own that a log
- * line gives it. The two last are the Agents card's header buttons, the same words as the agents strip under the card.
+ * One form per sentence a button of a card's page puts into the message box, each with a name of its own that a log line
+ * gives it: Open on a row of Today, an Agent report or Needs you. Every other button stands on a strip under the card.
  */
 const forms: readonly (readonly [string, string])[] = [
-  // Open on a row of Today, an Agent report or Needs you.
   ['open-approval', `Show the approval apr_${ulid} in the Needs you card\\.`],
   ['open-question', `Show the question dec_${ulid} in the Needs you card\\.`],
-  // Review on an Agent report.
+]
+
+/**
+ * The sentences a strip alone sends, from its button's own handler, which no card's page puts into the box: the bridge
+ * never sends one. No two forms of the table match the same text.
+ */
+const stripForms: readonly (readonly [string, string])[] = [
+  // The card strip. Review, under an Agent report.
   ['review', `Show what waits in the agent ${campaign} in the Needs you card\\.`],
-  // More in Needs you, in every agent or in one.
+  // The Needs you card, in every agent or in one: Needs you under Today, More under Needs you.
   ['more', words('Show the Needs you card.')],
   ['more-agent', `Show the Needs you card for the agent ${campaign}\\.`],
-  // Go on the Start card.
+  // Go, under the Start card.
   ['go-create', words('Go: create this agent as proposed.')],
   ['go-start', `Go: start the agent ${campaign}\\.`],
-  // Refresh, each card by its own sentence.
+  // Refresh, under each card by its own sentence; the Agents card's is the agents strip's.
   ['refresh-today', words('Show the Today card again.')],
   ['refresh-needs', words('Show the Needs you card again.')],
   ['refresh-start', words('Show the Start card again.')],
@@ -44,22 +50,15 @@ const forms: readonly (readonly [string, string])[] = [
   ['refresh-report', `Show the Agent report of the agent ${campaign} again\\.`],
   ['refresh-needs-agent', `Show the Needs you card for the agent ${campaign} again\\.`],
   ['refresh-start-agent', `Show the Start card for the agent ${campaign} again\\.`],
-  // More on the Agents card, for a status it can be asked for by name.
+  // More under the Agents card, for a status it can be asked for by name.
   ['agents-by-status', 'Show the Agents card for the status (?:draft|active|paused)\\.'],
-  // New agent on the Agents card.
+  // New agent, on the agents strip.
   ['new-agent', words('I want a new agent: a new campaign set up with me. Tell me where to begin.')],
-  // The catalog's two cards: Refresh on the Plugins card, All plugins on the card of one entry. Neither carries a plugin's
-  // id, which is the catalog's text and not the runtime's: no word of the catalog reaches a sentence.
+  // The catalog's two cards, by fixed words alone: Refresh under the Plugins card, All plugins under the card of one entry.
   ['refresh-plugins', words('Show the Plugins card again.')],
   ['all-plugins', words('Show the Plugins card.')],
-]
-
-/**
- * The sentences a strip alone sends, from its button's own handler, which no card's page puts into the box: the bridge
- * never sends one. Install, under the card of one entry (the plugin strip): the person's yes to the plugin that card
- * shows, named by its id, of the shape the catalog holds every id to, and no other word of the catalog.
- */
-const stripForms: readonly (readonly [string, string])[] = [
+  // Install, under the card of one entry (the plugin strip): the person's yes to the plugin that card shows, named by its
+  // id, of the shape the catalog holds every id to, and no other word of the catalog.
   ['install-plugin', 'Install the plugin [a-z][a-z0-9-]{1,63}\\.'],
 ]
 
@@ -100,15 +99,15 @@ export const whisperSentences: readonly RegExp[] = sentenceTable
   .filter(line => line.kind === 'whisper')
   .map(line => line.pattern)
 
-/** Whether a text is exactly one of the cards' closed sentences: nothing before it, nothing after it. */
+/** Whether a text is exactly one of the sentences a card's page puts into the box: nothing before it, nothing after it. */
 export const isCardSentence = (text: string): boolean => cardSentences.some(pattern => pattern.test(text))
 
 /** The sentences a strip alone sends. */
 export const stripSentences: readonly RegExp[] = sentenceTable.filter(line => line.kind === 'strip').map(line => line.pattern)
 
 /**
- * Whether a text is exactly one of the sentences this plugin sends as the person's: a card's, which the bridge sends and
- * the agents strip shares, or one a strip alone sends. Nothing before it, nothing after it.
+ * Whether a text is exactly one of the sentences this plugin sends as the person's: a card's, which the bridge sends, or
+ * one a strip alone sends. Nothing before it, nothing after it.
  */
 export const isPluginSentence = (text: string): boolean =>
   isCardSentence(text) || stripSentences.some(pattern => pattern.test(text))

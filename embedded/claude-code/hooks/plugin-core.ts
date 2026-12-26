@@ -84,7 +84,7 @@ function summaryOffers(text: string): string | null {
 }
 
 /** The one text of a record: itself where it is text, or its one block where it is a list of exactly one text block. */
-function soleText(record: unknown): string | null {
+export function soleText(record: unknown): string | null {
   if (typeof record === 'string') return record
   if (!Array.isArray(record) || record.length !== 1) return null
   const block = objectOf(record[0])

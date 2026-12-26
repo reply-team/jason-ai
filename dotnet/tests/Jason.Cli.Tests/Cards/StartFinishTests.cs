@@ -80,7 +80,16 @@ public sealed class StartFinishTests
         Assert.True(ready["draft"]!.GetValue<bool>());
         var summary = card["summary"]!.GetValue<string>();
         Assert.Contains("Before Go: a provider is connected (reply); an account can send; the draft is on record.", summary, StringComparison.Ordinal);
-        Assert.Contains("Next: the person presses Go on the card.", summary, StringComparison.Ordinal);
+        Assert.Contains("Next: the person presses Go under the card.", summary, StringComparison.Ordinal);
+
+        // The card strip draws Go by the start of this summary: the text it holds, with the agent's and the plugin's ids.
+        var core = File.ReadAllText(Path.Combine(CopyPromptTests.RepositoryRoot(), "embedded", "claude-code", "hooks", "card-core.ts"));
+        var held = System.Text.RegularExpressions.Regex.Match(core, @"export const STARTABLE_SUMMARY =\s+'(?<text>[^'\\]*)'", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+        Assert.True(held.Success, "card-core.ts holds no single-quoted STARTABLE_SUMMARY.");
+        var expected = held.Groups["text"].Value
+            .Replace("{id}", card["campaign"]!["id"]!.GetValue<string>(), StringComparison.Ordinal)
+            .Replace("{plugin}", "reply", StringComparison.Ordinal);
+        Assert.StartsWith(expected, summary, StringComparison.Ordinal);
     }
 
     /// <summary>An active account only on a channel no usable plugin sends counts for nothing.</summary>

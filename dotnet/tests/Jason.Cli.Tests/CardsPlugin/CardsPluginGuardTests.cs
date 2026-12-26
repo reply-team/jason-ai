@@ -121,6 +121,25 @@ public class CardsPluginGuardTests
     }
 
     /// <summary>
+    /// The card strip's one send, as the other strips': its sentence, made again from the act fixed at the strip's call and
+    /// held to the table, as the person's own words, backed by the words of the press; and a Go only once the last Start
+    /// card's one Go was taken. The kit never shows <c>consent</c>, so the call site is held here as written.
+    /// </summary>
+    [Fact]
+    public void The_card_strip_submits_its_sentence_as_the_persons_own_with_the_press_as_consent()
+    {
+        var strip = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "card.tsx"));
+
+        Assert.Equal(1, Regex.Count(strip, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        var call = Assert.Single(Regex.Matches(strip, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(
+            "{ text: sentence, asUser: true, consent: consentOf(act.words) }",
+            Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Contains("const sentence = sentenceOfAct(act.name, act.value)", strip, StringComparison.Ordinal);
+        Assert.Contains("refused = held.seq !== call.go ? LATER_START : held.sent ? GO_SENT : null", strip, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The composer bridge arms on the cards' tools by the full names Claude Code gives them: <c>mcp__plugin_</c>, the
     /// plugin's name, <c>_</c>, the server's key in the <c>.mcp.json</c> a deployment writes, <c>__</c>, the tool's name. The
     /// plugin spells them in <c>bridge-core.ts</c>; this holds them to the registration and to the server's seven tools.
