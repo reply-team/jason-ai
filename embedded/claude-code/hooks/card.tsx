@@ -25,9 +25,11 @@ export const CARD_TOOL = 'mcp__jason__card'
 
 const calls = atom({ plugin: 'jason', key: 'cardCalls' } as const, null, { shape: 'card-call-1' })
 const presses = atom({ plugin: 'jason', key: 'cardPresses' } as const, noPresses, { shape: 'card-presses-1' })
-/** The buttons of the last card drawn, whichever it was; null before any card's call. */
+/** How many calls of the cards the session made: each takes its number as it begins, before its answer. */
+const counted = atom({ plugin: 'jason', key: 'cardCount' } as const, 0, { shape: 'card-count-1' })
+/** The buttons of the last card asked for, whichever it was, with its call's number; null before any card's call. */
 const lastCard = atom({ plugin: 'jason', key: 'cardLast' } as const, null, { shape: 'card-last-1' })
-/** The Go of the last Start card's call: a count every such call raises, and whether its Go was sent. */
+/** The Go of the last Start card asked for: its call's number, and whether its Go was sent. */
 const lastGo = atom({ plugin: 'jason', key: 'cardGo' } as const, { seq: 0, sent: false }, { shape: 'card-go-1' })
 
 const DESCRIPTION = [
@@ -56,21 +58,22 @@ export const registerCard = (on: On, rows: RowWatch): void => {
 
   // Each card's call, passed through untouched: the buttons its strip draws are kept as the last card's. A call that ended
   // in an error or a refusal drew no card, so it leaves none; a Start card's call, answered or not, ends the Go before it.
+  // Cards asked for at once may answer in any order, so each call takes its number before its answer, and an answer never
+  // replaces what a later call left.
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
+      let seq = 0
+      await update($, counted, held => (seq = held + 1)).catch(() => { seq = 0 })
       const result = await next(e)
       const card = cardFrom(tool)
-      if (card === null) return result
+      if (card === null || seq === 0) return result
       const acts = answered(result) ? actsOf(card, e as unknown as Readonly<Record<string, unknown>>, result.result) : []
       try {
-        let go = 0
         if (card === 'start') {
-          await update($, lastGo, held => {
-            go = held.seq + 1
-            return { seq: go, sent: false } satisfies JasonCardGo
-          })
+          await update($, lastGo, held => (held.seq > seq ? held : { seq, sent: false } satisfies JasonCardGo))
         }
-        await update($, lastCard, () => ({ acts, go }) satisfies JasonCardLast)
+        await update($, lastCard, held =>
+          held !== null && held.seq > seq ? held : { acts, go: card === 'start' ? seq : 0, seq } satisfies JasonCardLast)
       } catch {
         // The card is the server's answer and stands; its strip draws what was kept before, or nothing.
       }
@@ -107,7 +110,8 @@ export const registerCard = (on: On, rows: RowWatch): void => {
         </Box>
       )
     }
-    const acts = call.acts as readonly CardAct[]
+    // An act whose id or status is not of its shape makes no sentence, so it gets no button and no words in the line.
+    const acts = (call.acts as readonly CardAct[]).filter(act => sentenceOfAct(act.name, act.value) !== null)
     const say = (line: string | null): Promise<unknown> => update($, member, held => (held === null ? held : { ...held, line }))
 
     // A press, on the agents strip's rules: where it came from and inert read again; then the one rule of time, in one

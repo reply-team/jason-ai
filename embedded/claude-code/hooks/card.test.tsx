@@ -64,10 +64,11 @@ function setUp($: Kit, on: On, setting: Setting = {}) {
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   // The cards' server, played by the test: each card's call answers the summary set for it, an error, or a refusal.
-  const answers: { next: string | { error: true } | { deny: true } } = { next: 'A card.' }
+  const answers: { next: string | { error: true } | { deny: true }; hold?: Promise<void> } = { next: 'A card.' }
   for (const tool of CARD_TOOLS) {
-    on('tool.call', { tool } as never, () => {
-      const next = answers.next
+    on('tool.call', { tool } as never, async () => {
+      const { next, hold } = answers
+      if (hold !== undefined) await hold
       if (typeof next === 'string') return { ref: 1, result: record(next), text: next } as never
       return ('deny' in next ? { deny: 'refused' } : { ref: 1, isError: true, result: 'It failed.', text: 'It failed.' }) as never
     })
@@ -220,7 +221,7 @@ test('Go says plainly what it is, is sent once for its Start card, and a new Sta
   await call($, 'toolu_2')
   const first = await $.ui.mount(row('desktop', 'toolu_1'))
   const second = await $.ui.mount(row('desktop', 'toolu_2'))
-  expect(await texts(first)).toEqual(['A press sends its words as your message: Go is your yes to starting this agent, Refresh draws this card again.'])
+  expect(await texts(first)).toEqual([`A press sends its words as your message: Go is your yes to starting the agent ${CMP}, Refresh draws this card again.`])
   await first.press({ key: 'card:go-start' })
   await clock.advance(agentsWaitMs)
   // Pressed again, there or on another strip of the same card: nothing is sent.
@@ -258,6 +259,61 @@ for (const later of ['answered', 'errored'] as const) {
     await ui.unmount()
   })
 }
+
+for (const later of ['answered', 'errored'] as const) {
+  test(`two Start cards asked for at once, the first answering last: the strip is the later call's, which ${later}`, async ($, on) => {
+    const { submitted, answers, clock } = setUp($, on)
+    answers.next = startable(OTHER)
+    await card($, 'show_start', { campaign_id: OTHER })
+    await call($, 'toolu_before')
+    let release = (): void => {}
+    answers.next = startable()
+    answers.hold = new Promise<void>(resolve => { release = resolve })
+    const held = card($, 'show_start', { campaign_id: CMP })
+    await clock.advance(1)
+    delete answers.hold
+    answers.next = later === 'answered' ? startable(OTHER) : { error: true }
+    await card($, 'show_start', { campaign_id: OTHER })
+    release()
+    await held
+    await call($)
+    const ui = await $.ui.mount(row('desktop'))
+    // A Go from under the card before both is over, whichever of them answered last.
+    const before = await $.ui.mount(row('desktop', 'toolu_before'))
+    await before.press({ key: 'card:go-start' })
+    expect(submitted).toEqual([])
+    expect(await texts(before)).toContain(LATER_START)
+    await clock.advance(agentsWaitMs)
+    if (later === 'answered') {
+      expect((await texts(ui))[0]).toContain(`Go is your yes to starting the agent ${OTHER}`)
+      await ui.press({ key: 'card:go-start' })
+      expect(submitted).toEqual([{ text: `Go: start the agent ${OTHER}.`, asUser: true }])
+    } else {
+      expect(await keys(ui)).toEqual([])
+    }
+    await before.unmount()
+    await ui.unmount()
+  })
+}
+
+test('two Agent reports asked for at once: the strip is the later call\'s, though the first answered last', async ($, on) => {
+  const { submitted, answers, clock } = setUp($, on)
+  let release = (): void => {}
+  answers.next = 'The agent is active. 1 approval waits for your decision.'
+  answers.hold = new Promise<void>(resolve => { release = resolve })
+  const held = card($, 'show_agent', { campaign_id: CMP })
+  await clock.advance(1)
+  delete answers.hold
+  await card($, 'show_agent', { campaign_id: OTHER })
+  release()
+  await held
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toEqual(['A press sends its words as your message: Review shows what waits in the agent this card was drawn for, Refresh draws the report of the agent this card was drawn for again.'])
+  await ui.press({ key: 'card:review' })
+  expect(submitted.map(each => each.text)).toEqual([`Show what waits in the agent ${OTHER} in the Needs you card.`])
+  await ui.unmount()
+})
 
 test('another card drawn after the Start card keeps its Go', async ($, on) => {
   const { submitted } = setUp($, on)

@@ -109,7 +109,8 @@ it first, as Claude for Windows 19.39161.1 does.
 ### The move between the list and one agent
 
 Open on a row of the Agents card shows that agent's report, and All agents above the Agent report shows the list again.
-Both happen inside the card's own frame: they send nothing and are not an act.
+Both happen inside the card's own frame: they send nothing and are not an act. The buttons under the card do not follow
+the move: Review and Refresh under an Agent report stay those of the agent the card was drawn for, as their line says.
 
 So that the model's context stays small, the answer of `show_agents` carries each listed agent's report beside the list
 in a part the model is not given; the model is given the counts, and it can still ask for any one agent's report with
@@ -258,7 +259,7 @@ the exception: they are drawn from the catalog all the same, and say that what i
   one closed sentence as your own message, on the agents strip's rules: fixed words, with the agent's id or one of the
   words draft, active and paused where the sentence takes one, and never a name. There is no button for each row: a
   waiting item is opened by its row's Open, or by asking for it in words.
-  **Go is your yes**: one press sends "Go: create this agent as proposed." or "Go: start the agent cmp_….", and your
+  **Go is your yes**, and its line names the agent it starts by its id: one press sends "Go: create this agent as proposed." or "Go: start the agent cmp_….", and your
   agent creates or starts that agent on it. It is sent once for each Start card, and only from under the last one drawn:
   pressed again, the strip says "Go was already sent for this card. Ask the agent to show the Start card again to send
   another.", and under an older card "This is no longer the last Start card, so Go was not sent. Ask the agent to show

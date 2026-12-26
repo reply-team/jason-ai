@@ -335,9 +335,13 @@ A press sends one sentence, made again from the act fixed at the call and held t
 (`sentenceOfAct`): an id not of an agent's id's shape, or a status outside the three, sends nothing. It is sent with
 `$.prompt.submit({ text, asUser: true, consent })`, the consent saying only which button was pressed, and nothing else is
 done: no program is started, no file is read or written, nothing is written in Jason. The line over the buttons says what
-a press of each does; Go's says it is the person's yes.
+a press of each does; Go's says it is the person's yes, and names the agent it starts by its id. Where a sentence carries
+the id of a report's agent, the line says "the agent this card was drawn for", since the card may show another by then.
 
-One Go for a Start card: every `show_start` call, answered or not, raises a count and allows one Go, and a press takes it
+Every card's call takes a number as it begins, before its answer, and an answer never replaces what a later call left: of
+cards asked for at once, the strip and the Go are those of the one asked for last, whichever answered last.
+
+One Go for a Start card: every `show_start` call, answered or not, ends the Go before it and allows one, and a press takes it
 in one guarded update before it sends. Pressed again, under that card or on another strip of it, it sends nothing and
 says "Go was already sent for this card. Ask the agent to show the Start card again to send another."; under a Start card
 that is not the last, "This is no longer the last Start card, so Go was not sent. Ask the agent to show the Start card

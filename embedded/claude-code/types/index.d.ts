@@ -173,16 +173,19 @@ export type JasonPluginCard = { readonly install: boolean; readonly plugin: stri
 /** One button of a card: its sentence's name, the agent's id or the status the sentence carries, and the button's words. */
 export type JasonCardAct = { readonly name: string; readonly value: string | null; readonly words: string }
 
-/** What the last card's call left: its buttons, and for a Start card the count of its call; 0 for any other card. */
-export type JasonCardLast = { readonly acts: readonly JasonCardAct[]; readonly go: number }
+/** What the last card asked for left: its buttons, its call's number, and for a Start card that number as its Go's; 0 for any other card. */
+export type JasonCardLast = { readonly acts: readonly JasonCardAct[]; readonly go: number; readonly seq: number }
 
 /** One call of the strip, its card's buttons fixed when the model made it. */
-export type JasonCardCall = JasonCardLast & {
+export type JasonCardCall = {
+  readonly acts: readonly JasonCardAct[]
+  /** The number of its Start card's call, which a Go compares with the last one's; 0 for any other card. */
+  readonly go: number
   /** What the last press came to, where it sent nothing. */
   readonly line: string | null
 }
 
-/** The last Start card's one Go: the count every such call raises, and whether a press sent it. */
+/** The one Go of the last Start card asked for: its call's number, and whether a press sent it. */
 export type JasonCardGo = { readonly seq: number; readonly sent: boolean }
 // --- end of Card strip ---
 
@@ -212,6 +215,8 @@ declare module 'claude-code' {
       cardCalls: StateFamily<Shaped<JasonCardCall | null>>
       /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
       cardPresses: Shaped<JasonAgentsPresses>
+      /** How many calls of the cards the session made. */
+      cardCount: Shaped<number>
       /** What the last card's call left; null before any call. */
       cardLast: Shaped<JasonCardLast | null>
       /** The last Start card's one Go. */

@@ -162,15 +162,15 @@ export const consentOf = (words: string): string => `The person pressed the "${w
 
 /** What a press of each act does, as the line over the buttons says it. */
 const does: Readonly<Record<ActName, string>> = {
-  review: 'Review shows what waits in this agent',
+  review: 'Review shows what waits in the agent this card was drawn for',
   more: '{words} shows what waits for your decision',
-  'more-agent': 'More shows what waits in this agent',
+  'more-agent': 'More shows what waits in the agent this card was drawn for',
   'go-create': 'Go is your yes to creating the agent proposed here',
-  'go-start': 'Go is your yes to starting this agent',
+  'go-start': 'Go is your yes to starting the agent {value}',
   'refresh-today': 'Refresh draws this card again',
   'refresh-needs': 'Refresh draws this card again',
   'refresh-start': 'Refresh draws this card again',
-  'refresh-report': 'Refresh draws this card again',
+  'refresh-report': 'Refresh draws the report of the agent this card was drawn for again',
   'refresh-needs-agent': 'Refresh draws this card again',
   'refresh-start-agent': 'Refresh draws this card again',
   'agents-by-status': '{words} lists the {value} agents',
