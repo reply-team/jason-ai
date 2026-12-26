@@ -52,6 +52,11 @@ first what the change removes. Under an automatic send mode that matters most fo
 is the last look before a message goes without you reading it, the doubts a drafting role raises, and the replies the
 responder marks for you. Your AI tells you first when a change would let more go out unread.
 
+When you write a role's steps, know that a role is answered a few values in another form than your own terminal shows
+them. In a conversation Jason read, a message is named by its moment, and an address or a name that is not written
+plainly is left out; in the do-not-contact list such a value is shown as `not_shown`.
+[The Runtime API](runtime-api.md#how-a-program-authorises) names every place, and how each is written.
+
 ### A new role
 
 `jason role add <name>` registers the role. Your AI then writes its folder and skill file, and, if the role should run

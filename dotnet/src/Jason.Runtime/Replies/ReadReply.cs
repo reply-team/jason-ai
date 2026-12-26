@@ -48,21 +48,12 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
 
     private const string Outbound = "outbound";
 
-    /// <summary>What a moment is written with beside its digits.</summary>
-    private const string MomentMarks = "-:.+TtZz";
-
     /// <summary>
     /// The address the reply came from: its writer as the channel's own rule keeps a value, which is the text a contact's
     /// channel and the do-not-contact register are compared by, whatever spelling the read holds. Null where the writer is
     /// given by no address the rule takes: by a display name, by another text or not at all, or on a channel without a rule.
     /// </summary>
     public string? Address => Channel is { } channel && ChannelRules.IsKnown(channel) ? ChannelRules.NormalizeValue(channel, From, out _) : null;
-
-    /// <summary>
-    /// What a verdict calls a message by the moment it was sent: <c>at-</c> and the moment's text. A role that copies the
-    /// text a read holds writes the same, so both are one reply.
-    /// </summary>
-    public static string NameAt(string moment) => "at-" + moment;
 
     /// <summary>
     /// The reply the read <paramref name="read"/> shows, or the refusal that says why it shows none.
@@ -74,8 +65,8 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
     /// repeats what the page holds.
     /// </exception>
     /// <exception cref="ValidationException">
-    /// At <c>read</c>, where the name made of the message's moment is longer than <see cref="ReplyService.MaxIdentifierLength"/>
-    /// or the moment is written with a character outside a moment's own.
+    /// At <c>read</c>, where the name made of the message's moment is longer than <see cref="MessageName.MaxLength"/>
+    /// or the moment is written with a character outside a name's own.
     /// </exception>
     public static async Task<ReadReply> OfAsync(JasonDbContext db, string read, int? campaignId, CancellationToken ct)
     {
@@ -120,18 +111,17 @@ public sealed record ReadReply(string Plugin, string Thread, string? Channel, st
     }
 
     /// <summary>
-    /// Holds the name made of a moment to the length a verdict's <c>message_id</c> is held to, and to the characters the
-    /// contract writes a moment in, in either case of its letters. Every answer a plugin gives passes; the reader of a
-    /// moment also takes a space between the date and the time, which the contract does not.
+    /// Holds a moment to what a message's name is made of (<see cref="MessageName"/>), its length and its characters, and
+    /// says which of the two it is not. Every answer a plugin gives passes.
     /// </summary>
     private static void HoldName(string sentAt)
     {
-        if (NameAt(sentAt).Length > ReplyService.MaxIdentifierLength)
+        if (!MessageName.Fits(sentAt))
         {
-            throw new ValidationException([new ErrorDetail("read", "too_long", string.Create(CultureInfo.InvariantCulture, $"The read gives the reply a moment too long to name it by: at- and the moment are at most {ReplyService.MaxIdentifierLength} characters, as message_id is. Make another read of the conversation, and name that one."))]);
+            throw new ValidationException([new ErrorDetail("read", "too_long", string.Create(CultureInfo.InvariantCulture, $"The read gives the reply a moment too long to name it by: {MessageName.Prefix} and the moment are at most {MessageName.MaxLength} characters, as message_id is. Make another read of the conversation, and name that one."))]);
         }
 
-        if (!sentAt.All(character => char.IsAsciiDigit(character) || MomentMarks.Contains(character, StringComparison.Ordinal)))
+        if (!MessageName.IsOneWord(sentAt))
         {
             throw new ValidationException([new ErrorDetail("read", "invalid", "The read gives the reply a moment written in another form than a name takes: a date, a T and a time with its offset, without spaces. Make another read of the conversation, and name that one.")]);
         }

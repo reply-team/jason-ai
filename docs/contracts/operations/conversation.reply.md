@@ -73,7 +73,9 @@ nothing: its person is not this one.
   (`<marta@example.com>`), words between them with a space and no `=` (`<the team lead>`), and an `&` that starts no
   entity (`AT&T`, `R & D`) are text, sent as text. A single word between angle brackets, `<Name>`, is a tag.
 - `reply_to_message` names one message of an email thread to answer, by the identifier `conversation.get` returned;
-  without it the reply answers the thread's latest message. A LinkedIn reply cannot name one, and is refused before
+  without it the reply answers the thread's latest message. Inside a run that result names a message
+  by its moment, `at-` and its `sent_at`, which the provider does not know, so a reply that names one so is refused when
+  it is written: a role leaves this out. A LinkedIn reply cannot name one, and is refused before
   your code runs if it does.
 
 A reply is routed by its channel, as any reply is. Where the campaign's own `inbound_reply_observed` lines name the
