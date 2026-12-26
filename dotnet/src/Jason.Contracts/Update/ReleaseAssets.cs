@@ -139,6 +139,12 @@ public static class ReleaseAssets
     public const string MatrixPlugin = "jason-plugin-matrix.zip";
 
     /// <summary>
+    /// The Salesforce plugin's package: the files of <c>plugins/salesforce</c> at the release's tag, at the archive's root,
+    /// published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install salesforce</c>.
+    /// </summary>
+    public const string SalesforcePlugin = "jason-plugin-salesforce.zip";
+
+    /// <summary>
     /// The UI's package: the build <c>npm run package</c> makes from <c>ui/</c> at the release's tag, with the release's
     /// version in its <c>manifest.json</c>. <c>jason ui install</c> places it as the default UI.
     /// </summary>
@@ -196,7 +202,7 @@ public static class ReleaseAssets
 
     /// <summary>Every file a release carries, in the order the release workflow attaches them.</summary>
     public static IReadOnlyList<string> Published { get; } =
-        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, PipedrivePlugin, HunterPlugin, AttioPlugin, NotionPlugin, PeopleDataLabsPlugin, MatrixPlugin, Ui, Skills, .. Desktop, .. AptIndex];
+        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, PipedrivePlugin, HunterPlugin, AttioPlugin, NotionPlugin, PeopleDataLabsPlugin, MatrixPlugin, SalesforcePlugin, Ui, Skills, .. Desktop, .. AptIndex];
 
     /// <summary>The archive a platform's release is published as.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The platform is not one this build publishes for.</exception>

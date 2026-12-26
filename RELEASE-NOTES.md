@@ -72,6 +72,14 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   answer is lost, the same pointer may show twice. `jason plugin install matrix` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/matrix/README.md) gives the account, the
   access token, the room's id and the grant.
+- **A Salesforce plugin logs what Jason did as tasks in your CRM.** Each message Jason sent, each reply and the verdict on it,
+  each bounce and each opt-out becomes one completed task on the person's contact in
+  [Salesforce](https://www.salesforce.com), or on their open lead: facts only, never a reply's text. It changes no field you
+  set, deletes nothing, and creates a missing lead only where you turn that on. The sign-in stays in the Salesforce CLI,
+  `sf` 2.136.8 or later, which on Windows is installed with npm; your org's edition must allow the API.
+  `jason plugin install salesforce` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/salesforce/README.md) gives the sign-in, what
+  granting `sf` allows, the settings and the grants.
 
 ## Upgrading from 0.53.2
 

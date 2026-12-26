@@ -293,11 +293,20 @@
         "installed": null
       },
       {
+        "id": "salesforce",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-14"
+        },
+        "installed": null
+      },
+      {
         "id": "slack",
         "state": "not_installed",
         "released": {
           "version": "1.1.1",
-          "digest": "sha256:recorded-14"
+          "digest": "sha256:recorded-15"
         },
         "installed": null
       },
@@ -306,7 +315,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.1.2",
-          "digest": "sha256:recorded-15"
+          "digest": "sha256:recorded-16"
         },
         "installed": null
       },
@@ -315,7 +324,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.1.2",
-          "digest": "sha256:recorded-16"
+          "digest": "sha256:recorded-17"
         },
         "installed": null
       }

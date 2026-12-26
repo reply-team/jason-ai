@@ -30,6 +30,7 @@ public partial class NotificationPluginReadmeWordsTests
         { "reply", "jason plugin grant reply" },
         { "hubspot", "jason plugin set-config hubspot" },
         { "pipedrive", "jason plugin set-config pipedrive" },
+        { "salesforce", "jason plugin set-config salesforce" },
     };
 
     [Fact]
