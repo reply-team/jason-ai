@@ -853,6 +853,8 @@ public sealed class SalesforcePackageTests : IDisposable
             .Where(file => !file.EndsWith("-shm", StringComparison.Ordinal) && !file.EndsWith("runtime.lock", StringComparison.Ordinal))
             .ToDictionary(file => file, FakeHostRuntime.ReadShared);
         Assert.Contains(files, file => file.Value.Contains("thr-9", StringComparison.Ordinal));
+
+        // The second is a part of the token no JSON or form escapes, so an escaped copy is found as well.
         foreach (var part in new[] { Token, "jason.salesforce.test.token" })
         {
             Assert.DoesNotContain(part, outcome + result.Provenance, StringComparison.Ordinal);
