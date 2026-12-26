@@ -29,10 +29,11 @@ This is People Data Labs' own rule ([plans](https://docs.peopledatalabs.com/supp
 | [`audience.search`](../../docs/contracts/operations/audience.search.md) | the people matching the definition, until the count is reached (`person/search`) | **1 credit a person** |
 | [`audience.filter_values`](../../docs/contracts/operations/audience.filter_values.md) | the values of `job_titles`, `company_domains`, `industries` and `places` (`autocomplete`) | free |
 | [`audience.availability`](../../docs/contracts/operations/audience.availability.md) | the credits left, read from the answer to a search that matches nobody | free |
-| [`audience.preview`](../../docs/contracts/operations/audience.preview.md) | nothing: it answers `capability_not_offered` | free |
 
 **There is no preview.** People Data Labs says how many people match only beside people it charges for, so counting an
-audience would spend your credits. Start with a small `count` instead.
+audience would spend your credits, and a preview in Jason is always free. `jason audience preview` answers
+`plugin_operation_unsupported` and asks nothing. Before you approve a search, its `count` is the most credits it can spend:
+start with a small one.
 
 A search ends inside its call, so [`audience.search_status`](../../docs/contracts/operations/audience.search_status.md) and
 [`audience.search_cancel`](../../docs/contracts/operations/audience.search_cancel.md) have nothing to read or stop: they
@@ -54,8 +55,8 @@ the same request would be charged again.
 
 - Lost at the first request: the work item ends with `provider_answer_lost`, and Jason's next attempt searches nothing and
   says the same. Look at the usage on your People Data Labs dashboard, then make a new search if you want one.
-- Lost, refused or limited later on: the search ends with the people already bought, and the plugin's log says that it was
-  cut short and how many more credits may have been spent.
+- Lost, refused or limited later on: the people already bought still land, and the search ends there, so it may hold fewer
+  than you asked for. The plugin's log says that it was cut short and how many more credits may have been spent.
 
 **Asking for more of the same audience buys the same people again.** People Data Labs is not told whom an earlier search
 found. Raise `people_per_company`, or change the definition, such as another place or company size.
@@ -161,7 +162,7 @@ Windows PowerShell 5.1 strips the quotes inside the JSON; use PowerShell 7 or Gi
 | `rate_limited`, `provider_unavailable` | passing, and nothing was spent; Jason tries again by itself |
 | `provider_answer_lost` | an answer was lost and may have been charged for; nothing is asked again, as above |
 | `definition_rejected` | People Data Labs refused the definition |
-| `capability_not_offered` | a preview was asked for: there is none |
+| `plugin_operation_unsupported` | a preview was asked for: there is none |
 
 ## What leaves the machine, and what is kept
 

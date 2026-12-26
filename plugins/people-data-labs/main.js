@@ -42,8 +42,6 @@ export function invoke(operation, input, context) {
       return availability();
     case "audience.filter_values":
       return filterValues(input.args);
-    case "audience.preview":
-      throw host.fail({ class: "permanent", code: "capability_not_offered", message: "People Data Labs has no free count (audience.preview): it says how many people match only beside people it charges for, so nothing was asked. A search buys at most its count, one credit a person" });
     case "audience.search_cancel":
       if (context.attempt_number > 1) {
         return { result: { items: [{ status: "already_ended", ended_as: null }] } };

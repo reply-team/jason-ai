@@ -9,8 +9,9 @@ contracts:
   protocol: [1]
   operations: [1]
 # A search ends inside its call, so it answers `finished` and the runtime never makes a status read or a cancel of it. They
-# are listed because a plugin that searches lists them. The preview is listed to say why there is none.
-operations: [audience.preview, audience.search, audience.search_status, audience.search_cancel, audience.filter_values, audience.availability]
+# are listed because a plugin that searches lists them. audience.preview is left out: People Data
+# Labs counts an audience only beside people it charges for, and a preview is free by its contract.
+operations: [audience.search, audience.search_status, audience.search_cancel, audience.filter_values, audience.availability]
 entry:
   module: main.js
   function: invoke

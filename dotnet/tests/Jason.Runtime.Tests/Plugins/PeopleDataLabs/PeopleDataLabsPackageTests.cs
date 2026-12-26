@@ -34,7 +34,6 @@ public sealed class PeopleDataLabsPackageTests
     private const string Key = "pdl-jason-test-key-0123456789abcdef";
 
     private const string Search = "audience.search";
-    private const string Preview = "audience.preview";
     private const string Availability = "audience.availability";
     private const string Values = "audience.filter_values";
     private const string Cancel = "audience.search_cancel";
@@ -415,8 +414,7 @@ public sealed class PeopleDataLabsPackageTests
     }
 
     /// <summary>
-    /// A count costs credits at People Data Labs, so a preview is refused saying so, and a search ends inside its call, so
-    /// there is none to read or stop: each is answered without a request.
+    /// A search ends inside its call, so there is none to read or stop: each is answered without a request.
     /// </summary>
     [Fact]
     public async Task The_operations_there_is_nothing_for_ask_nothing()
@@ -436,9 +434,6 @@ public sealed class PeopleDataLabsPackageTests
             ["campaign"] = Campaign(),
         };
 
-        var preview = ReplyOperations.Failed(Preview, await InvokeAsync(api, Preview, PreviewInput(HeadsOfOperations())));
-        Assert.Equal("capability_not_offered", preview.Code);
-        Assert.Contains("no free count", preview.Message, StringComparison.Ordinal);
         Assert.Equal("search_not_found", ReplyOperations.Failed(Status, await InvokeAsync(api, Status, read)).Code);
         Assert.Equal("search_not_found", ReplyOperations.Failed(Cancel, await InvokeAsync(api, Cancel, stop)).Code);
         Assert.Equal(
@@ -494,33 +489,51 @@ public sealed class PeopleDataLabsPackageTests
     }
 
     /// <summary>
-    /// The definition is held to the package's schema before People Data Labs is asked, through the Runtime API over the one
-    /// route a person sets, and values of a filter are listed over the same route.
+    /// The package loads without a preview, since a count is charged for: over the one route a person sets, a preview is
+    /// refused with nothing asked, the values of every filter the declaration names a typeahead for are listed, and a search
+    /// finds people.
     /// </summary>
-    [Theory]
-    [InlineData("{}", "/definition")]
-    [InlineData("""{"company_domains":["https://northwind.example/"]}""", "/definition/company_domains/0")]
-    [InlineData("""{"seniorities":["chief"]}""", "/definition/seniorities/0")]
-    [InlineData("""{"company_sizes":["51-100"]}""", "/definition/company_sizes/0")]
-    [InlineData("""{"job_titles":[" "]}""", "/definition/job_titles/0")]
-    [InlineData("""{"job_titles":["ceo"],"query":{"match_all":{}}}""", "/definition/query")]
-    public async Task A_definition_is_held_to_the_schema_over_the_route(string definition, string pointer)
+    [Fact]
+    public async Task The_package_searches_over_its_route_and_performs_no_preview()
     {
         using var pdl = ThreePeople();
-        await using var api = await StartAsync(
-            pdl, prepare: paths => TestRoutes.WriteGlobal(paths, """{"Operations":{"audience.search":{"Plugin":"people-data-labs"}}}"""));
-        var campaign = (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Q3 founders" }, Ct)).Id;
+        await using var api = await StartAsync(pdl, prepare: Routed);
+        var campaign = await CampaignAsync(api);
 
         var refused = await api.PostErrorAsync(
-            Operations.AudiencePreview, new { campaign_id = campaign, definition = JsonNode.Parse(definition) }, HttpStatusCode.BadRequest, Ct);
-
-        Assert.Equal(AttemptErrors.DefinitionInvalid, refused.Code);
-        Assert.Contains(pointer, refused.Details!.Select(detail => detail.Field));
+            Operations.AudiencePreview, new { campaign_id = campaign, definition = HeadsOfOperations() }, HttpStatusCode.Conflict, Ct);
+        Assert.Equal(AttemptErrors.PluginOperationUnsupported, refused.Code);
         Assert.Empty(pdl.Requests);
 
-        await api.PostOkAsync<JsonObject>(
-            Operations.AudienceFilterValues, new { campaign_id = campaign, filter = "industries", query = "computer", limit = 5 }, Ct);
-        Assert.Single(pdl.Requests);
+        var typeaheads = (await DefinitionAsync(api, campaign))["keys"]!.AsObject().Select(key => (string?)key.Value!["typeahead"]).OfType<string>().ToList();
+        Assert.Equal(["company_domains", "industries", "job_titles", "places"], typeaheads.Order(StringComparer.Ordinal));
+        foreach (var typeahead in typeaheads)
+        {
+            var values = await api.PostOkAsync<AudienceFilterValuesResponse>(
+                Operations.AudienceFilterValues, new { campaign_id = campaign, filter = typeahead, query = string.Empty, limit = 5 }, Ct);
+            Assert.NotEmpty(values.Values);
+        }
+
+        Assert.Equal(1, (int)Item(ReplyOperations.Succeeded(Search, await InvokeAsync(api, Search, SearchInput(HeadsOfOperations(), 1))))["found"]!);
+    }
+
+    /// <summary>The schema a search's definition is held to at the claim, as a campaign routed here is told it.</summary>
+    [Theory]
+    [InlineData("""{"job_titles":["head of operations"]}""", null)]
+    [InlineData("""{"company_sizes":["10001+"],"seniorities":["cxo"],"places":["france"]}""", null)]
+    [InlineData("{}", "")]
+    [InlineData("""{"company_domains":["https://northwind.example/"]}""", "/company_domains/0")]
+    [InlineData("""{"seniorities":["chief"]}""", "/seniorities/0")]
+    [InlineData("""{"company_sizes":["51-100"]}""", "/company_sizes/0")]
+    [InlineData("""{"job_titles":[" "]}""", "/job_titles/0")]
+    [InlineData("""{"job_titles":["ceo"],"query":{"match_all":{}}}""", "/query")]
+    public async Task A_definition_is_held_to_the_declared_schema(string definition, string? pointer)
+    {
+        using var pdl = ThreePeople();
+        await using var api = await StartAsync(pdl, prepare: Routed);
+        var schema = (await DefinitionAsync(api, await CampaignAsync(api)))["schema"]!.AsObject();
+
+        Assert.Equal(pointer is null ? [] : [pointer], SchemaValidator.Validate(JsonNode.Parse(definition), schema).Select(problem => problem.Pointer));
     }
 
     /// <summary>
@@ -545,6 +558,15 @@ public sealed class PeopleDataLabsPackageTests
         Assert.Equal(listed.Count, listed.Select(entry => entry.Split(' ')[0]).Distinct(StringComparer.Ordinal).Count());
         Assert.True(listed[^1] == line, $"Append this line to plugins/{Id}.digests, after the last edit to the package:{Environment.NewLine}{line}");
     }
+
+    private static void Routed(JasonPaths paths) =>
+        TestRoutes.WriteGlobal(paths, """{"Operations":{"audience.search":{"Plugin":"people-data-labs"}}}""");
+
+    private static async Task<string> CampaignAsync(RuntimeApiFixture api) =>
+        (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Q3 founders" }, Ct)).Id;
+
+    private static async Task<JsonObject> DefinitionAsync(RuntimeApiFixture api, string campaign) =>
+        (await api.PostOkAsync<OperationDescriptionDto>(Operations.OperationDescribe, new { campaign_id = campaign, operation = Search }, Ct)).Definition!;
 
     private static Task<RuntimeApiFixture> StartAsync(FakePeopleDataLabs pdl, string? key = Key, Action<JasonPaths>? prepare = null) =>
         PluginInvokerTests.StartAsync(paths =>
@@ -615,21 +637,19 @@ public sealed class PeopleDataLabsPackageTests
 
     private static JsonObject SearchInput(JsonObject definition, int count, int? perCompany = null)
     {
-        var input = PreviewInput(definition, perCompany);
-        input["args"]!["count"] = count;
-        input["idempotency_key"] = WorkItem;
-        return input;
-    }
-
-    private static JsonObject PreviewInput(JsonObject definition, int? perCompany = null)
-    {
-        var args = new JsonObject { ["definition"] = definition.DeepClone() };
+        var args = new JsonObject { ["definition"] = definition.DeepClone(), ["count"] = count };
         if (perCompany is { } most)
         {
             args["people_per_company"] = most;
         }
 
-        return new JsonObject { ["args"] = args, ["definition"] = definition.DeepClone(), ["campaign"] = Campaign() };
+        return new JsonObject
+        {
+            ["args"] = args,
+            ["definition"] = definition.DeepClone(),
+            ["campaign"] = Campaign(),
+            ["idempotency_key"] = WorkItem,
+        };
     }
 
     private static string Files(string directory) =>
