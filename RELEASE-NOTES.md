@@ -36,6 +36,7 @@ out of the letter. It holds everything 0.53.1 does, which
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 - **A written "stop" from an address none of your contacts holds goes on the do-not-contact list however the address is
   written.** Some were put to you as a question until now.
+- **A written "stop" is recorded also where a letter of yours followed it** before Jason read the conversation.
 - **An entry of the do-not-contact list is lifted by its id,** `jason suppression remove --entry`, beside the way by its
   channel and value.
 - **A role reads a conversation in one plain form.** Each message is named by its moment, and an address or a name is

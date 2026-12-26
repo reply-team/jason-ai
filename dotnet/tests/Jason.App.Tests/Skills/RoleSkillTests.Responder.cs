@@ -296,6 +296,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains("there is no reply to answer: say so in your answer and create nothing.", skill, StringComparison.Ordinal);
+        Assert.Contains("One case is left: where the last `inbound` message asks to stop and no verdict stands on it, or an `opt_out` one stands without its `nature`, go through the stop's steps, as below.", skill, StringComparison.Ordinal);
         Assert.Contains("**When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next page,", skill, StringComparison.Ordinal);
         Assert.Contains(
             "Where that one has more too, or the last message's `direction` is `unknown`, you cannot tell the latest message: create no reply, and ask the person at once.",

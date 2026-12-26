@@ -478,7 +478,7 @@ public partial class RoleSkillTests
         // A stop is one verdict here, and its steps are the responder's, queued on it.
         Assert.Contains("they differ, the line is about another message: record nothing more, and ask the person.", reply, StringComparison.Ordinal);
         Assert.Contains("Where it names nobody, leave `--contact` out, and for a request to stop `--nature` too, since `opt_out` needs a contact:", reply, StringComparison.Ordinal);
-        Assert.Contains("where the reaction asks for an answer, or they asked to stop, queue the responder for the thread as above, and it finds your verdict standing. A stop's other steps, the register among them, are the responder's.", reply, StringComparison.Ordinal);
+        Assert.Contains("where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above, with the item's `read` the one you recorded the verdict by: it finds your verdict standing. A stop's other steps, the register among them, are the responder's.", reply, StringComparison.Ordinal);
     }
 
     /// <summary>

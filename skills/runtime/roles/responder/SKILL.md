@@ -82,7 +82,9 @@ type a sender's address, their name or a message's identifier.
 
 **Nothing to answer when the latest message is your side's own.** The read's messages come oldest first; when the
 last one is `outbound`, the thread moved for something sent from this side — a step of the campaign, a reply Jason
-sent — and there is no reply to answer: say so in your answer and create nothing.
+sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where the last `inbound`
+message asks to stop and no verdict stands on it, or an `opt_out` one stands without its `nature`, go through the stop's
+steps, as below.
 
 **When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next
 page, wait for it as for any read of your own, and go on from that one. Its `offset` is this read's, plus the number of
@@ -203,9 +205,7 @@ type it again with `--message-at` and the `at` of the last of the brief's `moves
 
 - `read_not_succeeded`: the read has not ended, or ended without a result. Do what the branches on its `status` say, above.
 - `read_not_whole`: the thread is longer than the read. Read on, as above, and name that read.
-- `read_names_no_reply`: the reply is on an earlier page than this read's. Make one more read, under a key of its own,
-  that starts earlier and still ends the thread, its `offset` the number of messages in the thread less 20. Wait for it,
-  and name that one. Where it is refused too, or a message after the reply is `unknown`, ask the person.
+- `read_names_no_reply`: ask the person.
 - `read_names_no_address`: the reply came with no address Jason can take. Where they asked to stop, go on to the next of
   the stop's steps; otherwise ask the person.
 - `read_not_a_conversation`: the id is not that of a read of this campaign. Type the read's.

@@ -209,10 +209,11 @@ however each is written; where they differ, the line is about another message: r
 
 **What to do when the record is refused:** at `read_not_succeeded`, read the item's status: one that is open is read at
 your next review, and one that ended without a result is made once more. At `read_not_whole`, queue one more read, of the
-next page, whose `offset` is this one's plus the messages it returned; at `read_names_no_reply`, one that starts earlier
-and still ends the thread; and record by that read at your next review. At `runtime_too_old`, type nothing by hand in its
-place: ask the person to restart Jason, and say what is not recorded yet. At any other code, ask the person.
+next page, whose `offset` is this one's plus the messages it returned, and record by that one at your next review. At
+`runtime_too_old`, type nothing by hand in its place: ask the person to restart Jason, and say what is not recorded yet.
+At `read_names_no_reply` and at any other code, ask the person.
 
-Draft nothing yourself: where the reaction asks for an answer, or they asked to stop, queue the responder for the thread as
-above, and it finds your verdict standing. A stop's other steps, the register among them, are the responder's. Where a
-responder judges the reply after all, its verdict is the one that stands, and you record no second.
+Draft nothing yourself: where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above,
+with the item's `read` the one you recorded the verdict by: it finds your verdict standing. A stop's other
+steps, the register among them, are the responder's. Where a responder judges the reply after all, its verdict is the
+one that stands, and you record no second.
