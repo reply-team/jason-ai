@@ -4,7 +4,6 @@
 // the server has already shown each control character, direction override or line separator as U+FFFD. Nothing here
 // installs: the one command a ready plugin of Jason's own is installed by, or for one placed here the one it is updated
 // by where the catalog lists a newer version, is shown as text, and the only buttons put fixed words into the composer.
-import { act } from '../console/actions';
 import { html, type Html } from '../console/html';
 import type { PluginFacts, PluginRow, PluginsFacts, PluginState } from './answer';
 
@@ -190,22 +189,14 @@ export function offersInstall(facts: PluginFacts): boolean {
  * entry its digest, whole, on a line of its own; whether it is placed here; for a ready plugin of Jason's own the one command that installs it, as text,
  * or, where it is placed here, the one that updates it where the catalog lists a newer version. A Coming soon entry shows
  * no command, version, digest or stars. The card draws no Install: a press inside a card reaches Claude Code's desktop
- * app as an app's message, so Install is the plugin strip's, under the card, where `offersInstall` holds. All plugins
- * asks for the Plugins card.
+ * app as an app's message, so Install is the plugin strip's, under the card, where `offersInstall` holds, and All
+ * plugins the card strip's.
  */
-export function pluginView(facts: PluginFacts, canSend: boolean): Html {
+export function pluginView(facts: PluginFacts): Html {
     const plugin = facts.plugin;
-    if (plugin === null)
-        return canSend
-            ? html`<div class="ask-a">
-                  <button class="btn sm" type="button" ${act('cards.plugins')}>All plugins</button>
-              </div>`
-            : html``;
+    if (plugin === null) return html``;
     const ready = plugin.state === 'ready';
     const placed = placedLine(facts);
-    const all = canSend
-        ? html`<button class="btn sm" type="button" ${act('cards.plugins')}>All plugins</button>`
-        : null;
     const kindAndTags = factsLine([plugin.kind, plugin.tags.join(', ')]);
     const who = factsLine([
         plugin.author === null ? null : `By ${plugin.author}`,
@@ -226,6 +217,6 @@ export function pluginView(facts: PluginFacts, canSend: boolean): Html {
         ${build === null ? null : html`<div class="card-line meta jcards-build">${build}</div>`}
         ${placed === null ? null : html`<div class="card-line meta">${placed}</div>`} ${commandView(facts, ready)}
         <div class="ask-a jcards-plugin-acts">
-            ${all} <span class="meta jcards-foot">The card installs nothing.</span>
+            <span class="meta jcards-foot">The card installs nothing.</span>
         </div>`;
 }

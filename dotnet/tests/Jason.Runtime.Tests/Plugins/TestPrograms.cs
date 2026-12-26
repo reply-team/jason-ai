@@ -76,11 +76,12 @@ public sealed class TestPrograms : IDisposable
     /// npm's own shim, as <c>npm install -g</c> writes it. The tests vary it one rule at a time, so a refusal
     /// is a refusal for the reason the test names rather than for an accident of the text.
     /// </summary>
-    public static string NpmShim(string package, string entry) =>
+    /// <param name="options">What the target's shebang hands node before the script, where cmd-shim puts it.</param>
+    public static string NpmShim(string package, string entry, string options = "") =>
         "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n"
         + "IF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n"
         + "  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "
-        + "\"%_prog%\"  \"%dp0%\\node_modules\\" + package + "\\" + entry + "\" %*\r\n";
+        + "\"%_prog%\" " + options + " \"%dp0%\\node_modules\\" + package + "\\" + entry + "\" %*\r\n";
 
     /// <summary>
     /// npm's own shim for a target with no shebang, an executable the package ships: byte for byte what cmd-shim 7.0.0,

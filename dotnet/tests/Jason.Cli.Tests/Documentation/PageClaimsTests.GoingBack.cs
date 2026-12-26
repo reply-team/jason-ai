@@ -64,7 +64,7 @@ public partial class PageClaimsTests
     /// manifest declares under <c>config</c>, then a words-only version of seven of them (Telegram, Pushover, Discord,
     /// Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive), for what is asked of a variable that stands in for
     /// a setting, and for the two CRM plugins the read family and the chain they share, then the forwarder's 1.12.0, for
-    /// <c>plugin_config_updated</c>, then its 1.12.1, for the chain it shares with the CRM plugins, then a words-only version of every one of the eleven (Slack and ntfy 1.1.1, the journal forwarder 1.12.2, Reply 0.21.1 and the other seven 1.1.2), for the commands the READMEs give before a settings block, the words that the block holds keys to add, and when the first notification comes, then a words-only 1.1.3 of five of them (Discord, Pushover, the Resend email plugin, HubSpot and Pipedrive), for README openings that say what the real service or a real account has proven, then a words-only 1.1.4 of the two CRM plugins, for a setting's help and a README that say a message of any channel creates the record at the person's email address, and a step 2 that gives the token by the Plugins page or set-config first, then a words-only 1.1.5 of the same two, for READMEs that say when a message Jason sent gets its note, and last Reply's 0.22.0, which the release after 0.52.5 places for a person's feedback on Jason. A package a later release placed is data in the data directory that no
+    /// <c>plugin_config_updated</c>, then its 1.12.1, for the chain it shares with the CRM plugins, then a words-only version of every one of the eleven (Slack and ntfy 1.1.1, the journal forwarder 1.12.2, Reply 0.21.1 and the other seven 1.1.2), for the commands the READMEs give before a settings block, the words that the block holds keys to add, and when the first notification comes, then a words-only 1.1.3 of five of them (Discord, Pushover, the Resend email plugin, HubSpot and Pipedrive), for README openings that say what the real service or a real account has proven, then a words-only 1.1.4 of the two CRM plugins, for a setting's help and a README that say a message of any channel creates the record at the person's email address, and a step 2 that gives the token by the Plugins page or set-config first, then a words-only 1.1.5 of the same two, for READMEs that say when a message Jason sent gets its note, then Reply's 0.22.0, which the release after 0.52.5 places for a person's feedback on Jason, and last the 1.0.0 of Hunter, which 0.54.0 first publishes. A package a later release placed is data in the data directory that no
     /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
     /// release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -148,6 +148,7 @@ public partial class PageClaimsTests
         ("hubspot", "1.1.5 sha256:215eb4bc4c7d5b14c59a7e395b5580e579c00cec3708f5cbbcc86c6e5d96401b"),
         ("pipedrive", "1.1.5 sha256:e7cc2a2821ca14cfe84880efe5d34c555c9385a746a129687d7d5a4e04ccbf4b"),
         ("reply", "0.22.0 sha256:adb0614ccb78bb3b6c1033bf28ef1a2985de2e91f81312ef360327d128e6c741"),
+        ("hunter", "1.0.0 sha256:c2b1e9692a9c762e2d0e7cda68e88c83df847ab96e5e007aff391c8074948b6c"),
     ];
 
     /// <summary>

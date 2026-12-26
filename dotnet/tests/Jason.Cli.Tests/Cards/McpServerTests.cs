@@ -1417,7 +1417,7 @@ public sealed class PluginsCardTests
         });
 
         Assert.Equal(
-            "The plugin catalog lists 5 plugins: 2 ready, 2 coming soon (planned, not installable yet), 1 not installable. 1 of its entries could not be read and was left out. 1 of them is placed here. show_plugin with an entry's id shows the card of one. The card installs nothing.",
+            "The plugin catalog lists 5 plugins: 2 ready, 2 coming soon (planned, not installable yet), 1 not installable. 1 of its entries could not be read and was left out. 1 of them is placed here. show_plugin with an entry's id shows the card of one. The card installs nothing." + CardTools.Strip,
             card["summary"]!.GetValue<string>());
     }
 
@@ -1467,7 +1467,7 @@ public sealed class PluginsCardTests
         Assert.Null(card["plugins"]);
         Assert.Equal(["handmade", "reply"], card["elsewhere"]!.AsArray().Select(each => each!["id"]!.GetValue<string>()));
         Assert.Equal(
-            "The plugin catalog could not be read: plugin_catalog_unreachable. Placed here: handmade 0.0.1, reply 1.4.0. The catalog was not read, so which of them it lists is not known. The card installs nothing.",
+            "The plugin catalog could not be read: plugin_catalog_unreachable. Placed here: handmade 0.0.1, reply 1.4.0. The catalog was not read, so which of them it lists is not known. The card installs nothing." + CardTools.Strip,
             card["summary"]!.GetValue<string>());
     }
 

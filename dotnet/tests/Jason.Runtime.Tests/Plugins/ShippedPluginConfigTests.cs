@@ -49,6 +49,7 @@ public sealed partial class ShippedPluginConfigTests
         ],
         ["hubspot"] = [new("token", true, true, "HUBSPOT_TOKEN", null), new("create_contacts", false, false, null, null, "true,false")],
         ["pipedrive"] = [new("token", true, true, "PIPEDRIVE_API_TOKEN", null), new("create_persons", false, false, null, null, "true,false")],
+        ["hunter"] = [new("api_key", true, true, "HUNTER_API_KEY", null)],
         ["reply"] = [],
     };
 
