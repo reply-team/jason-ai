@@ -129,7 +129,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Agents,
                 "Agents",
-                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card; then, only where its summary says to, call mcp__jason__card so the person can list one status. Read-only. After that, say one sentence; the card shows the rest.",
+                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. Then, only where its summary says to, call mcp__jason__card so the person can list one status under it. Read-only. After that call, say one sentence; the card shows the rest.",
                 new JsonObject
                 {
                     ["status"] = new JsonObject

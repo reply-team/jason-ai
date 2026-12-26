@@ -1604,7 +1604,7 @@ public partial class InteractiveSkillTests
 
     /// <summary>
     /// Without it the managed path reads a campaign's numbers out in text beside the Agent report or the Today card, or
-    /// follows a card that has no act with a strip.
+    /// leaves the person without the card's buttons, which stand on the card strip under it.
     /// </summary>
     [Fact]
     public void The_managed_path_shows_how_a_campaign_is_doing_on_the_agent_report_and_the_today_card()
@@ -1613,7 +1613,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id", skill, StringComparison.Ordinal);
         Assert.Contains("With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing,", skill, StringComparison.Ordinal);
         Assert.Contains("Then say one sentence, and write none of the card's numbers again.", skill, StringComparison.Ordinal);
-        Assert.Contains("Neither of those two cards has an act on it, so no strip follows them;", skill, StringComparison.Ordinal);
+        Assert.Contains("Right after either, call `card` (in Claude Code, `mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what waits.", skill, StringComparison.Ordinal);
         Assert.Contains("Where neither tool is there, or it answers in text only, the reads above are the answer.", skill, StringComparison.Ordinal);
     }
 
@@ -1628,7 +1628,7 @@ public partial class InteractiveSkillTests
     {
         var skill = Flattened("managed-campaign-work");
         Assert.Contains("A person who asks which agents there are, or for the list of them, is shown the Agents card the same way, with `show_agents` (in Claude Code, `mcp__plugin_jason_jason__show_agents`), which takes nothing,", skill, StringComparison.Ordinal);
-        Assert.Contains("Right after it call `mcp__jason__agents`, which takes nothing and draws New agent and Refresh under the card for the person to press.", skill, StringComparison.Ordinal);
+        Assert.Contains("Right after it call `mcp__jason__agents`, which takes nothing and draws New agent and Refresh under the card for the person to press; where the card's summary says it lists only part of a status, call `mcp__jason__card` after it.", skill, StringComparison.Ordinal);
         Assert.Contains("Open on a row shows that agent inside the card and All agents on its report brings the list back, and neither sends a message; in Claude Code's desktop app the view on screen comes with the person's next message while the card is fresh, within ten minutes of its call, by the agent's id alone, so \"this one\" is that agent; past them, or with no view said, ask which agent is meant;", skill, StringComparison.Ordinal);
         Assert.Contains("Where `show_agents` is not there, or it answers in text only, `jason campaign list` and `jason campaign summary` are the answer.", skill, StringComparison.Ordinal);
     }
