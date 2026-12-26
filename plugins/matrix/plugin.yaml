@@ -1,0 +1,44 @@
+manifest_version: 1
+id: matrix
+version: 1.0.0
+kind: notification
+name: Matrix
+description: Delivers Jason's notifications to one unencrypted Matrix room - the pointer the runtime composes, and nothing else.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/matrix
+contracts:
+  protocol: [1]
+  # The delivery contract this package performs, notification.send version 1. A notification plugin implements no
+  # canonical operation: the `operations` list names versions of the delivery contract.
+  operations: [1]
+capabilities:
+  http:
+    # The host matrix.org's clients talk to. Another homeserver is yours to grant, which is why the manifest says
+    # any_granted_host: no edit of this file is needed, and the homeserver setting names it (see README.md). The star in a
+    # grant still means matrix-client.matrix.org alone.
+    any_granted_host: true
+    hosts: [matrix-client.matrix.org]
+  env:
+    # The access token, read with host.env where Plugins:Config:matrix:token says nothing. It is never part of the binding.
+    variables: [MATRIX_ACCESS_TOKEN]
+binding:
+  # Nothing: the room, the homeserver and the token are settings. Matrix takes the room's id in the path of a request, which
+  # the plugin host logs, and the host masks a setting there and not a value of the binding.
+  type: object
+  properties: {}
+  additionalProperties: false
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:matrix or in the granted variable, never in this file.
+config:
+  - key: token
+    label: Access token
+    help: The access token of the Matrix account that posts. Best an account made for Jason, with a token that does not expire.
+    secret: true
+    required: true
+    variable: MATRIX_ACCESS_TOKEN
+  - key: room
+    label: Room id
+    help: The room's internal id, which begins with an exclamation mark. The room must be unencrypted.
+    required: true
+  - key: homeserver
+    label: Homeserver
+    help: The homeserver's address, such as https://matrix.example.com. Without it, matrix.org's.

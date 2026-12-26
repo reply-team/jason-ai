@@ -20,6 +20,12 @@ Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8, detectEncoding
 Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
 Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
 
+// Copied under the name sf, it is the Salesforce CLI, and what it answers is in a file beside it.
+if (string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath), "sf", StringComparison.Ordinal))
+{
+    return await SalesforceCli.RunAsync(args);
+}
+
 if (args.Length == 0)
 {
     await Console.Error.WriteLineAsync("fake-cli: unknown behaviour");
