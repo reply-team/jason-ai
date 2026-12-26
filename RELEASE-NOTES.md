@@ -35,9 +35,7 @@ out of the letter. It holds everything 0.53.1 does, which
   by its read.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 - **A written "stop" from an address none of your contacts holds goes on the do-not-contact list however the address is
-  spelled,** where the conversation is none of your contacts' either and it is an address its channel takes. Some were put
-  to you as a question until now. Where a contact of yours writes it from another address, that contact is stopped, and
-  the other address is yours to add.
+  spelled,** where it is an address its channel takes. Some were put to you as a question until now.
 - **A reply that asks to stop is recorded even where a letter of yours followed it.**
 - **A role judges a reply by every letter that came since the last one judged,** and reads the conversation once more where
   one came while it waited to run. A "stop" in any of them is recorded.

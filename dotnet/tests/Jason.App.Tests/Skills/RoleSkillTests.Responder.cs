@@ -300,7 +300,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains("there is no reply to answer: say so in your answer and create nothing.", skill, StringComparison.Ordinal);
-        Assert.Contains("One case is left: where an `inbound` message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one without its `nature`, go through the stop's steps.", skill, StringComparison.Ordinal);
+        Assert.Contains("One case is left: where an `inbound` message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one, without its `nature` or on a manager's hand-made item, go through the stop's steps.", skill, StringComparison.Ordinal);
         Assert.Contains("**When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next page,", skill, StringComparison.Ordinal);
         Assert.Contains(
             "Where that one has more too, or the last message's `direction` is `unknown`, you cannot tell the latest message: create no reply, and ask the person at once.",
@@ -324,11 +324,11 @@ public partial class RoleSkillTests
 
         Assert.Contains("Somebody who asked to stop is sent no answer: recording the stop is the whole of what you do about that reply.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "4. Where no contact took the verdict, put the address on the do-not-contact list, whatever step 2 answered, a refusal included. This command's own answer decides, never the list's. Name the verdict of step 1 in the reason; where it was refused, leave that part out.",
+            "4. Put the address on the do-not-contact list in two cases: where no contact took the verdict, whatever step 2 answered, a refusal included; and where step 2 answered with nobody, since the stop then came from an address nobody here holds. This command's own answer decides, never the list's. Name the verdict of step 1 in the reason; where it was refused, leave that part out.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "5. Where that is refused too, ask the person: somebody asked to stop, Jason could not take their address from the reply, and the person has to add it to the do-not-contact list.",
+            "5. Where that is refused and no contact took the verdict, ask the person: somebody asked to stop, Jason could not take their address from the reply, and the person has to add it to the do-not-contact list.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -357,6 +357,8 @@ public partial class RoleSkillTests
 
         Assert.Contains("2. Ask who holds the address the reply came from. One person may be here as more than one contact.", skill, StringComparison.Ordinal);
         Assert.Contains("3. Record the same verdict once more for each contact it answers that no line of this reply names yet, with the same `--read`, that contact's id and `--nature opt_out`: one whole line for each contact.", skill, StringComparison.Ordinal);
+        // A contact stopped and an add refused is told, never asked.
+        Assert.Contains("Where a contact took it, ask nothing: say in your answer that the address the stop came from is not on the list.", skill, StringComparison.Ordinal);
         Assert.Contains("A stop may so have a line for more than one person; the reply still counts once, and your result's `verdict` is the first line that names a contact, or your only one.", skill, StringComparison.Ordinal);
     }
 
@@ -395,7 +397,7 @@ public partial class RoleSkillTests
             "2. Ask who holds the address the reply came from.",
             "--contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out",
             "jason suppression add --read wi_",
-            "5. Where that is refused too, ask the person",
+            "5. Where that is refused and no contact took the verdict, ask the person",
         }.Select(step => skill.IndexOf(step, StringComparison.Ordinal)).ToList();
         Assert.True(at.All(index => index >= 0) && at.SequenceEqual(at.Order()), $"The stop's steps stand at [{string.Join(", ", at)}].");
 
@@ -419,11 +421,13 @@ public partial class RoleSkillTests
         Assert.Contains("and you judge it by every `inbound` message sent after the latest `message_at` among the thread's verdicts: by all of them where the thread has none. Where any of these asks to stop, the reply asks to stop, whatever a later one says: go through the stop's steps, below, by the same read. A message at or before that moment is never judged again.", skill, StringComparison.Ordinal);
         Assert.Contains("Where the one that asks came `from` another sender than the last, do the first of the steps alone, and ask the person who is to be stopped.", skill, StringComparison.Ordinal);
 
-        // The order: the thread is read whole before it is said to hold nothing to answer, and before it is judged.
+        // The order: the thread is read whole, its next page included, before it is said to hold nothing to answer, and
+        // before it is judged.
         var again = skill.IndexOf("**Where the thread moved after its read was made", StringComparison.Ordinal);
+        var further = skill.IndexOf("**When the read's `has_more` is true, read on.**", StringComparison.Ordinal);
         var nothing = skill.IndexOf("**Nothing to answer when", StringComparison.Ordinal);
         var judged = skill.IndexOf("and you judge it by every `inbound` message", StringComparison.Ordinal);
-        Assert.True(again >= 0 && nothing > again && judged > nothing, $"the further read ({again}), nothing to answer ({nothing}), then the judgement ({judged})");
+        Assert.True(again >= 0 && further > again && nothing > further && judged > nothing, $"the further read ({again}), the next page ({further}), nothing to answer ({nothing}), then the judgement ({judged})");
     }
 
     /// <summary>
@@ -769,7 +773,7 @@ public partial class RoleSkillTests
 
         // A verdict already standing is the verdict, whoever recorded it, and the run reacts by its word.
         Assert.Contains(
-            "A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever recorded it: record nothing, and react as that line's reaction word says.",
+            "A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever recorded it and whatever stands on a later message: record nothing, and react as that line's reaction word says.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(

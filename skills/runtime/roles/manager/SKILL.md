@@ -322,8 +322,11 @@ jason suppression remove --entry sup_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the an
 ```
 
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
-   line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one. It finds your verdict standing and reacts as that line's reaction says; where the answer
-   is `opt_out`, it finds the register entries already there and goes on to the provider's half. Do the same
+   line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one. It finds
+   your verdict standing and reacts as that line's reaction says. Where the person chose `opt_out`, queue the responder
+   alone, with no new read: its item's `read` is the one the asking run judged the reply by, the `read` of that run's
+   brief, or the last one of its own that succeeded, under `created_work_items`. It goes through the stop's steps, the
+   register's entries where they are missing and the provider's half. Queue the read and a responder also
    where a responder, or you, asked for Jason to be restarted and the person says it was, once you have done what the
    restart kept you from. These are the only cases in which you queue a responder for a line whose responder has ended.
 

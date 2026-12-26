@@ -94,15 +94,9 @@ Do this once: where `earlier_work` lists a read of your own, make no other for i
 message, a further letter came: record what you judged all the same, and ask the person to look at the thread. Where that
 read ended without a result, do the same by the brief's read.
 
-**Nothing to answer when the latest message is your side's own.** The read's messages come oldest first; when the
-last one is `outbound`, the thread moved for something sent from this side — a step of the campaign, a reply Jason
-sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where an `inbound`
-message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one without its
-`nature`, go through the stop's steps.
-
 **When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next
-page, wait for it as for any read of your own, and go on from that one. Its `offset` is this read's, plus the number of
-messages this read returned:
+page, wait for it as for any read of your own, and go on from that one, with the messages of both. Its `offset` is this
+read's, plus the number of messages this read returned:
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.get --input '{"thread":{"external_id":"501"},"limit":20,"offset":20}' --reason "the thread is longer than the read" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-next
@@ -110,6 +104,12 @@ jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operat
 
 Where that one has more too, or the last message's `direction` is `unknown`, you cannot tell the latest message: create no
 reply, and ask the person at once.
+
+**Nothing to answer when the latest message is your side's own.** The read's messages come oldest first; when the
+last one is `outbound`, the thread moved for something sent from this side — a step of the campaign, a reply Jason
+sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where an `inbound`
+message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one, without its
+`nature` or on a manager's hand-made item, go through the stop's steps.
 
 **One verdict per reply, one draft per verdict.** Before you classify, read the thread's work and the verdicts on it:
 this person's items in this campaign that are open or have succeeded, the verdicts already recorded on the campaign's
@@ -131,8 +131,8 @@ at or before that moment is never judged again. Where the one that asks came `fr
 first of the steps alone, and ask the person who is to be stopped.
 
 A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and
-`message_at` — is the verdict, whoever recorded it: record nothing, and react as that line's reaction word says. Where
-none stands, classify it, as below.
+`message_at` — is the verdict, whoever recorded it and whatever stands on a later message: record nothing, and react as
+that line's reaction word says. Where none stands, classify it, as below.
 
 - `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its
   draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an
@@ -303,17 +303,19 @@ jason contact list --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRG --category opt_out --confidence 0.95 --reaction act --nature opt_out --reason "asked to be taken off the list; another contact of the same address"
 ```
 
-4. Where no contact took the verdict, put the address on the do-not-contact list, whatever step 2 answered, a refusal
-   included. This command's own answer decides, never the list's. Name the verdict of step 1 in the reason; where it was
-   refused, leave that part out.
+4. Put the address on the do-not-contact list in two cases: where no contact took the verdict, whatever step 2 answered,
+   a refusal included; and where step 2 answered with nobody, since the stop then came from an address nobody here holds.
+   This command's own answer decides, never the list's. Name the verdict of step 1 in the reason; where it was refused,
+   leave that part out.
 
 ```
 jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "asked in a reply to be taken off the list, verdict jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"
 ```
 
-5. Where that is refused too, ask the person: somebody asked to stop, Jason could not take their address from the reply,
-   and the person has to add it to the do-not-contact list. Give the read in a `--reference`. After `runtime_too_old`, ask
-   for the restart instead.
+5. Where that is refused and no contact took the verdict, ask the person: somebody asked to stop, Jason could not take
+   their address from the reply, and the person has to add it to the do-not-contact list. Give the read in a
+   `--reference`. After `runtime_too_old`, ask for the restart instead. Where a contact took it, ask nothing: say in your
+   answer that the address the stop came from is not on the list.
 
 **A run that has read a stop in the reply it judges never ends with nothing recorded and nobody asked.** Type each of
 these commands whole, one command in one call, on one line that begins with `jason`. Nothing goes before it: no variable,
@@ -325,7 +327,7 @@ address and profile the contact holds on the do-not-contact register, and from t
 campaign, every provider operation about them that the register gates, on a value they gain later too: a send, a reply,
 an invitation, an enrolment. What is for exactly such a person still runs: the provider's `optout.record` and, where the
 campaign holds a provider's campaign, a proposed `enrollment.stop`, below. Do not run `jason suppression add` for them:
-the runtime has done it. A stop may so have a line for more than one person; the reply still counts once, and your
+the runtime has done it, and step 4 is for another address alone. A stop may so have a line for more than one person; the reply still counts once, and your
 result's `verdict` is the first line that names a contact, or your only one.
 
 Then the provider's half, for the first of them, and once more, under a key of its own, for each other contact whose
