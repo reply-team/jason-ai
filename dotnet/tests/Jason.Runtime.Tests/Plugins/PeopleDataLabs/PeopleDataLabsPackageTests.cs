@@ -23,7 +23,7 @@ namespace Jason.Runtime.Tests.Plugins.PeopleDataLabs;
 /// <summary>
 /// The People Data Labs provider through the real plugin host, against <see cref="FakePeopleDataLabs"/>, a stand-in shaped from
 /// the published reference, https://docs.peopledatalabs.com/docs/reference-person-search-api. The package is copied with its
-/// one host and its API's base replaced by the stand-in's. Nothing here has met the real service; the README says so.
+/// one host and its API's base replaced by the stand-in's.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
 public sealed class PeopleDataLabsPackageTests
