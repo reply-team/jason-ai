@@ -143,6 +143,13 @@ const KINDS = {
   },
 };
 
+// Where the org is and what opens it: {instance, token}, the one place either is obtained. The address is the setting's and
+// the token the CLI's; everything after works with the two alone. The token lives in this invocation's memory and goes into
+// the Authorization header: into no log line, no failure and nothing the plugin answers.
+function signIn() {
+  return { instance: instance(), token: accessToken() };
+}
+
 // The org's address, from the setting: https and a host, nothing after it. Plain http is taken for this computer alone, as
 // the plugin host takes it. The address a browser shows, on lightning.force.com, is not the one the API is served on.
 function instance() {
@@ -499,7 +506,6 @@ export function invoke(operation, input) {
   if (typeof operation !== "string" || !input || !input.line || input.line.kind !== operation || !Object.prototype.hasOwnProperty.call(KINDS, operation)) {
     throw host.fail({ class: "validation", code: "unknown_operation", message: "the Salesforce plugin takes a journal line of a kind it declares, under the line's own kind" });
   }
-  const address = instance();
   const line = input.line;
   const fact = KINDS[operation](line, object(line.new) ? line.new : {});
   if (fact.skip) {
@@ -522,8 +528,8 @@ export function invoke(operation, input) {
     }
   }
 
-  // The CLI is started only for a line that needs Salesforce.
-  const session = { instance: address, token: accessToken() };
+  // Asked only for a line that needs Salesforce.
+  const session = signIn();
   let found = findPerson(session, email);
   if (found === null) {
     if (!fact.creates || !creating()) {

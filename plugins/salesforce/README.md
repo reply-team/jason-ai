@@ -8,9 +8,6 @@ task on the person's record in [Salesforce](https://www.salesforce.com). Facts a
 answers in the shapes Salesforce's API reference and the Salesforce CLI's public source give; what those leave open is
 listed under [Not yet proven](#not-yet-proven-against-a-real-org).
 
-**Where it works.** On macOS and Linux. On Windows it cannot run for now: on Windows Jason does not start `sf` yet, neither
-from Salesforce's installer nor from npm, and `jason plugin list` shows the plugin as unavailable there.
-
 ## What it does
 
 One thing: the subscription contract
@@ -56,10 +53,14 @@ carries an address, a name or the token, and no failure or envelope does either.
   where you turn that on.
 - **The Salesforce CLI, `sf`, 2.136.8 or later**, where the runtime can see it
   ([Salesforce's page](https://developer.salesforce.com/tools/salesforcecli)). That release, of 27 May 2026, is the first
-  with the command the plugin asks for the token with. `sf --version` says yours.
+  with the command the plugin asks for the token with. `sf --version` says yours. On macOS and Linux any of Salesforce's
+  installations will do. **On Windows install it with npm**, `npm install --global @salesforce/cli`, which needs Node.js:
+  Jason does not start the `sf` that Salesforce's Windows installer places, because that one is a script only a shell can
+  run, and `jason plugin list` then shows the plugin as unavailable (`executable_not_runnable`).
 
 **What granting `sf` allows.** The plugin keeps no token and has no setting for one. For each line that needs Salesforce it
-runs `sf org auth show-access-token --json`, and the CLI answers with an access token of the user you signed in. That token
+runs `sf org auth show-access-token --json`, and the CLI answers with an access token of the user you signed in. It lives
+in that one run and goes to your org alone: into no log, no journal line, no error and nothing a role is handed. The token
 does whatever that user may do in the org, not only what this plugin does with it; and a grant of `sf` is a grant of every
 command of that program, on every org it is signed in to on this computer. Sign in a user with no more rights than the
 plugin needs. Salesforce says of these commands: "We also recommend prohibiting these `sf org auth show-*` commands from

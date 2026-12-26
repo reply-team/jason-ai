@@ -89,7 +89,7 @@ public sealed class SalesforcePackageTests : IDisposable
         ["version"] = version,
         ["exit"] = exit,
         ["stdout"] = stdout,
-        ["stderr"] = CliWords,
+        ["stderr"] = CliWords + " " + Token,
         ["sleep_ms"] = sleepMs,
     }.ToJsonString());
 
@@ -789,6 +789,77 @@ public sealed class SalesforcePackageTests : IDisposable
         NothingPrivateIn(records + string.Concat(new[] { first, second }.Select(run => run.Handlers.ToJsonString() + run.Envelope!.ToJsonString())));
     }
 
+    /// <summary>
+    /// The token lives in the plugin's invocation alone, however the run ends: after a task, a refusal that says the token
+    /// back, a lost answer, a CLI that fails after it printed the token, and one whose token is malformed. It is in no
+    /// outcome, no line of the whole stderr, no log file and no file of the data directory, the database that holds the
+    /// journal and every run among them.
+    /// </summary>
+    [Theory]
+    [InlineData("a task", "written")]
+    [InlineData("a refusal", "salesforce_refused")]
+    [InlineData("a lost answer", "salesforce_unavailable")]
+    [InlineData("a failed cli", "salesforce_cli_failed")]
+    [InlineData("a malformed token", "salesforce_cli_no_token")]
+    public async Task The_token_is_in_no_outcome_no_stderr_no_log_and_no_file_of_the_data_directory(string shape, string ends)
+    {
+        _org.AddContact(Email);
+        await using var api = await StartAsync();
+        switch (shape)
+        {
+            case "a refusal":
+                _org.Override = request => request.Path == Write ? FakeSalesforce.Error(400, "INVALID_FIELD", "refused " + Token) : null;
+                break;
+            case "a lost answer":
+                _org.Override = _ => FakeSalesforce.Reply.Lost;
+                break;
+            case "a failed cli":
+                CliAnswers(1, new JsonObject { ["name"] = Token, ["message"] = Token, ["result"] = new JsonObject { ["accessToken"] = Token } }.ToJsonString());
+                break;
+            case "a malformed token":
+                CliAnswers(0, new JsonObject { ["status"] = 0, ["result"] = new JsonObject { ["accessToken"] = Token + "\n" + Token } }.ToJsonString());
+                break;
+        }
+
+        var contact = await PersonAsync(api);
+        var result = await HandAsync(api, Line("reply_classified", contact));
+        await api.PostOkAsync<JournalEntryDto>(
+            Operations.ReplyRecord,
+            new
+            {
+                campaign_id = (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Spring outreach" }, Ct)).Id,
+                plugin_id = "reply",
+                thread_id = "thr-9",
+                message_id = "msg-4480",
+                message_at = Moment,
+                contact_id = contact,
+                category = "interested",
+                confidence = 0.9,
+                reaction = "act",
+                actor = new { type = "human", id = "sam" },
+            },
+            Ct);
+        var run = await TakeAsync(api, "reply_classified");
+
+        var outcome = result.Outcome is InvocationOutcome.Failed failed
+            ? failed.Error.Code + failed.Error.Message + failed.Error.Details?.ToJsonString()
+            : Envelope(result).ToJsonString();
+        Assert.Contains(ends, outcome, StringComparison.Ordinal);
+        Assert.Contains(ends, run.Handlers.ToJsonString() + run.Envelope?.ToJsonString(), StringComparison.Ordinal);
+        Assert.Contains("show-access-token", Records(api), StringComparison.Ordinal);
+
+        var files = Directory.EnumerateFiles(api.Paths.Root, "*", SearchOption.AllDirectories)
+            // The runtime holds these two locked, and neither holds text: its lock file and the database's shared memory.
+            .Where(file => !file.EndsWith("-shm", StringComparison.Ordinal) && !file.EndsWith("runtime.lock", StringComparison.Ordinal))
+            .ToDictionary(file => file, FakeHostRuntime.ReadShared);
+        Assert.Contains(files, file => file.Value.Contains("thr-9", StringComparison.Ordinal));
+        foreach (var part in new[] { Token, "jason.salesforce.test.token" })
+        {
+            Assert.DoesNotContain(part, outcome + result.Provenance, StringComparison.Ordinal);
+            Assert.All(files, file => Assert.False(file.Value.Contains(part, StringComparison.Ordinal), $"{file.Key} holds the token"));
+        }
+    }
+
     private static async Task<SubscriptionRun> TakeAsync(RuntimeApiFixture api, string kind)
     {
         await api.Resolve<SubscriptionRunner>().RunNextAsync(kind, Ct);
@@ -840,6 +911,12 @@ public sealed class SalesforcePackageTests : IDisposable
         Assert.Equal(["/composite", "/sobjects/Lead", "/sobjects/Task"], Regex.Matches(code, "salesforce\\(session, \"([^\"]+)\"").Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal));
         Assert.Contains("const LEAST_SF = [2, 136, 8];", code, StringComparison.Ordinal);
 
+        // The address and the token are obtained in one function, so another way to get them replaces one place.
+        Assert.Contains("return { instance: instance(), token: accessToken() };", code, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(code, "\\binstance\\(\\)").Count);
+        Assert.Equal(2, Regex.Matches(code, "\\baccessToken\\(\\)").Count);
+        Assert.Equal(2, Regex.Matches(code, "\\bsignIn\\(\\)").Count);
+
         var cli = Number("const SF_MS = ([0-9]+);");
         var most = cli + ((2 + Number("const PAGES = ([0-9]+);") + 1) * Number("timeout_ms: ([0-9]+)"));
         Assert.True(most <= 110_000, $"{most} ms leave too little of the limit of 120000 ms");
@@ -849,8 +926,8 @@ public sealed class SalesforcePackageTests : IDisposable
     }
 
     /// <summary>
-    /// The README says first that nothing is proven on a real org, then where the CLI does not start, the CLI's least
-    /// version, and what granting it allows with Salesforce's own advice; and it names every failure code and skip reason.
+    /// The README says first that nothing is proven on a real org; it names the one installation of the CLI Jason starts on
+    /// Windows, the CLI's least version, and what granting it allows with Salesforce's own advice; and it names every failure code and skip reason.
     /// </summary>
     [Fact]
     public void The_readme_says_what_is_not_proven_what_granting_sf_allows_and_names_every_code_and_reason()
@@ -860,7 +937,8 @@ public sealed class SalesforcePackageTests : IDisposable
         var opening = Flat(readme[..readme.IndexOf("\n## ", StringComparison.Ordinal)]);
 
         Assert.Contains("**Proven against Salesforce's documentation only, not yet against the real service.**", opening, StringComparison.Ordinal);
-        Assert.Contains("on Windows Jason does not start `sf` yet", opening, StringComparison.Ordinal);
+        Assert.Contains("npm install --global @salesforce/cli", readme, StringComparison.Ordinal);
+        Assert.Contains("Jason does not start the `sf` that Salesforce's Windows installer places", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("2.136.8 or later", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("**What granting `sf` allows.**", readme, StringComparison.Ordinal);
         Assert.Contains("We also recommend prohibiting these `sf org auth show-*` commands from any AI coding agent's permissions", Flat(readme), StringComparison.Ordinal);
