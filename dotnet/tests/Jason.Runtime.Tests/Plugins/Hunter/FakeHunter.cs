@@ -106,7 +106,7 @@ internal sealed class FakeHunter : IDisposable
         var seen = Enumerable.Range(0, sources).Select(at => (JsonNode)new JsonObject
         {
             ["domain"] = "blog.example",
-            ["uri"] = "http://blog.example/" + at.ToString(CultureInfo.InvariantCulture),
+            ["uri"] = "http://blog.example/2015/07/a-title-as-long-as-the-titles-of-real-pages-are/" + at.ToString(CultureInfo.InvariantCulture),
             ["extracted_on"] = "2015-07-29",
             ["last_seen_on"] = "2017-07-01",
             ["still_on_page"] = true,

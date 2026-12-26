@@ -5,7 +5,8 @@
 // What a lost answer costs: Hunter keeps no list of searches to look in, and charges nothing for "a repeat of the same search
 // in the same billing period". So the repeat of an attempt that may have searched makes the same requests again, which finds the
 // same people for no credit, once GET /v2/account shows that the billing period cannot have renewed since; where it may have,
-// nothing is asked again, since the repeat could be charged.
+// nothing is asked again, since the repeat could be charged. Once a company was charged for, the search never fails: whatever
+// goes wrong next, it ends with the people it has.
 import { get, raise } from "./modules/http.js";
 
 const BASE = "https://api.hunter.io/v2";
@@ -77,7 +78,11 @@ function search(input, context) {
   const domains = domainsOf(input.definition);
   for (let at = 0; at < domains.length && people.length < args.count && bytes < PEOPLE_BYTES; at++) {
     if (Date.parse(context.deadline) - Date.now() < CALL_MS + 5000) {
-      raise(VENDOR, "searching", { trouble: charged ? "lost" : "unavailable", id: null, status: 0 }, "the time for one search ran out");
+      if (!charged) {
+        raise(VENDOR, "searching", { trouble: "unavailable", id: null, status: 0 }, "the time for one search ran out");
+      }
+      host.log("warn", "the time for one search ran out, so it ends with the people already paid for", { searched: at, companies: domains.length });
+      break;
     }
 
     const ask = () => get(hunter, "/domain-search", Object.assign(
@@ -94,17 +99,15 @@ function search(input, context) {
     const emails = data && Array.isArray(data.emails) ? data.emails : null;
     if (emails === null) {
       const trouble = answer.trouble === undefined || answer.trouble === "too_large" ? "lost" : answer.trouble;
-      if (charged && trouble === "no_credits") {
-        // The people found so far are paid for, and there is nothing to buy the rest with: the search ends here with them.
-        host.log("warn", "the credits ran out before every company was searched", { searched: at, companies: domains.length });
-        break;
+      if (!charged) {
+        raise(VENDOR, "searching", { trouble, id: answer.id, status: answer.status });
       }
-      if (charged && trouble === "rejected") {
+      if (trouble === "rejected") {
         host.log("warn", "Hunter refused one company, which was passed over", { company: at + 1 });
         continue;
       }
-      // Once a company was charged for, a failure says the search may have happened, so that its repeat is held to this request.
-      raise(VENDOR, "searching", { trouble: charged ? "lost" : trouble, id: answer.id, status: answer.status });
+      host.log("warn", "a request failed, so the search ends with the people already paid for", { trouble, status: answer.status, searched: at, companies: domains.length });
+      break;
     }
 
     charged = charged || emails.length > 0;

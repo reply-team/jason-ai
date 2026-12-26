@@ -156,6 +156,31 @@ public sealed class HunterPackageTests
     }
 
     /// <summary>
+    /// The largest search a definition and a count allow, fifty companies and a thousand people with twenty sources each, on a
+    /// repeat that reads the account first and a plan that refuses the first page, ends inside the memory the package asks for:
+    /// the plugin host counts every answer read against it.
+    /// </summary>
+    [Fact]
+    public async Task The_largest_search_ends_inside_the_package_s_memory()
+    {
+        using var hunter = new FakeHunter();
+        var domains = Enumerable.Range(0, 50).Select(at => string.Create(CultureInfo.InvariantCulture, $"company{at}.example")).ToArray();
+        foreach (var domain in domains)
+        {
+            for (var at = 0; at < 20; at++)
+            {
+                hunter.With(domain, "person" + at.ToString(CultureInfo.InvariantCulture), "Zoë", "Müller", sources: 20);
+            }
+        }
+
+        await using var api = await StartAsync(hunter);
+
+        var result = await InvokeAsync(api, Search, SearchInput(Definition(domains), 1000, perCompany: 20), attempt: 2, unsettledSince: DateTimeOffset.UtcNow);
+
+        Assert.Equal(20 * 50, Item(ReplyOperations.Succeeded(Search, result))["people"]!.AsArray().Count);
+    }
+
+    /// <summary>
     /// Each way Hunter's first answer can go wrong, in the contract's code: by Hunter's reference 401 is a key it does not
     /// accept, 403 its rate limit and 429 its usage limit (https://hunter.io/api-documentation/v2, Errors). Hunter's own
     /// words, which may quote the request, reach no message.
@@ -195,17 +220,14 @@ public sealed class HunterPackageTests
     }
 
     /// <summary>
-    /// Once a company was charged for, a passing failure at the next says the search may have happened; the repeat makes the
-    /// same requests, which Hunter does not charge for again, and answers everyone.
+    /// The first answer lost says the search may have happened; the repeat makes the same requests, which Hunter does not
+    /// charge for again, and answers everyone.
     /// </summary>
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(403)]
-    [InlineData(503)]
-    public async Task A_repeat_after_a_lost_answer_finds_the_same_people_and_spends_nothing_twice(int status)
+    [Fact]
+    public async Task A_repeat_after_a_lost_answer_finds_the_same_people_and_spends_nothing_twice()
     {
         using var hunter = TwoCompanies();
-        hunter.Override = (_, number) => number != 2 ? null : status == -1 ? FakeHunter.Reply.Lost : FakeHunter.Error(status, "failed");
+        hunter.Override = (_, number) => number == 1 ? FakeHunter.Reply.Lost : null;
         await using var api = await StartAsync(hunter);
         var before = DateTimeOffset.UtcNow;
 
@@ -217,7 +239,7 @@ public sealed class HunterPackageTests
         Assert.Equal(["Lena", "Ada"], people.Select(person => (string?)person!["first_name"]));
         Assert.Equal(2, hunter.Spent);
         Assert.Equal(
-            ["/v2/domain-search", "/v2/domain-search", "/v2/account", "/v2/domain-search", "/v2/domain-search"],
+            ["/v2/domain-search", "/v2/account", "/v2/domain-search", "/v2/domain-search"],
             hunter.Requests.Select(request => request.Path));
     }
 
@@ -241,22 +263,49 @@ public sealed class HunterPackageTests
     }
 
     /// <summary>
-    /// Credits that run out between two companies end the search with the people already paid for, and one company Hunter
-    /// refuses is passed over.
+    /// Whatever goes wrong once a company was charged for, the search ends with the people already paid for: the credits spent,
+    /// an answer lost or unreadable, a limit, Hunter down, the key refused. One company Hunter refuses is passed over.
     /// </summary>
     [Theory]
     [InlineData(429, "usage_limit", 2, "Lena")]
+    [InlineData(-1, null, 2, "Lena")]
+    [InlineData(200, null, 2, "Lena")]
+    [InlineData(403, "rate_limited", 2, "Lena")]
+    [InlineData(503, null, 2, "Lena")]
+    [InlineData(401, "authentication_failed", 2, "Lena")]
     [InlineData(400, "wrong_params", 3, "Lena Ada")]
-    public async Task People_already_paid_for_are_kept(int status, string id, int requests, string names)
+    public async Task People_already_paid_for_are_kept(int status, string? id, int requests, string names)
     {
         using var hunter = TwoCompanies();
-        hunter.Override = (_, number) => number == 2 ? FakeHunter.Error(status, id) : null;
+        hunter.Override = (_, number) => number != 2 ? null
+            : status == -1 ? FakeHunter.Reply.Lost
+            : id is null ? new FakeHunter.Reply(status, "<html>not Hunter's</html>")
+            : FakeHunter.Error(status, id);
         await using var api = await StartAsync(hunter);
 
         var item = Item(ReplyOperations.Succeeded(Search, await InvokeAsync(api, Search, SearchInput(Definition(First, "refused.example", Second), 5))));
 
         Assert.Equal(names, string.Join(' ', item["people"]!.AsArray().Select(person => (string?)person!["first_name"])));
         Assert.Equal(requests, hunter.Requests.Count);
+    }
+
+    /// <summary>A search whose time runs out after a company was charged for ends with the people it has, and asks for no more.</summary>
+    [Fact]
+    public async Task People_already_paid_for_are_kept_when_the_time_runs_out()
+    {
+        using var hunter = TwoCompanies();
+        hunter.Override = (_, _) =>
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(11));
+            return null;
+        };
+        await using var api = await StartAsync(hunter);
+
+        var result = await InvokeAsync(api, Search, SearchInput(Definition(First, Second), 5), timeout: TimeSpan.FromSeconds(30));
+
+        var person = Assert.Single(Item(ReplyOperations.Succeeded(Search, result))["people"]!.AsArray());
+        Assert.Equal("Lena", (string?)person!["first_name"]);
+        Assert.Single(hunter.Requests);
     }
 
     /// <summary>
@@ -466,7 +515,7 @@ public sealed class HunterPackageTests
 
     /// <summary>One invocation, its input held to the operation's document first, as the claim holds it.</summary>
     private static Task<PluginInvocationResult> InvokeAsync(
-        RuntimeApiFixture api, string operation, JsonObject input, int attempt = 1, DateTimeOffset? unsettledSince = null)
+        RuntimeApiFixture api, string operation, JsonObject input, int attempt = 1, DateTimeOffset? unsettledSince = null, TimeSpan? timeout = null)
     {
         Assert.Empty(OperationCatalog.Find(operation)!.CheckInput(input, PatternTiming.Default));
         return PluginInvokerTests.InvokeAsync(
@@ -481,6 +530,7 @@ public sealed class HunterPackageTests
                 AttemptNumber: attempt,
                 WorkItemId: WorkItem,
                 CampaignId: "cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+                Timeout: timeout,
                 UnsettledSince: unsettledSince),
             Ct);
     }
