@@ -48,6 +48,38 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   `jason plugin install attio` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
   scopes and the grants.
+- **A Notion plugin keeps a database of the people who answered well.** A positive reply or a booked meeting makes one page
+  for the person in a [Notion](https://www.notion.com) database you name, found by email address, and each verdict on their
+  replies and an opt-out is a comment on that page: facts and the verdict, never a reply's text. It edits nothing, so after a
+  page is made only its comments grow: the name, the address, the company and the job title on it stay as they were, and no
+  column says where the conversation stands. The plugin is proven against Notion's documentation only, not yet against the
+  real service. `jason plugin install notion` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
+  database needs, the connection's capabilities, its token and the grants.
+- **A People Data Labs plugin finds people by who they are.** You give job titles, seniority, companies, industries, company
+  sizes or places, and [People Data Labs](https://www.peopledatalabs.com) gives the people who match, to land as a campaign's
+  audience once you approve the search. A search spends your own credits, one for each person it returns and never more than
+  the count you approved; people over the limit for one company are paid for and left out. There is no preview, since People
+  Data Labs charges for a count. Its free plan gives no email addresses: an ordinary search on it stops after one credit and
+  says so. The plugin is proven against People Data Labs' documentation only, not yet against the real service.
+  `jason plugin install people-data-labs` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
+  the grant and the route, which is set on the command line.
+- **A Matrix plugin posts Jason's notifications to a room.** It posts the same short pointer the other channels get, how many
+  things wait for you and where to look, to one [Matrix](https://matrix.org) room, on matrix.org or on a homeserver you
+  grant. The room must be unencrypted: the plugin asks before each message and posts nothing to an encrypted one. It works
+  with a homeserver that runs Synapse or Dendrite, and not with one that runs Tuwunel or Continuwuity. When the homeserver's
+  answer is lost, the same pointer may show twice. `jason plugin install matrix` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/matrix/README.md) gives the account, the
+  access token, the room's id and the grant.
+- **A Salesforce plugin logs what Jason did as tasks in your CRM.** Each message Jason sent, each reply and the verdict on it,
+  each bounce and each opt-out becomes one completed task on the person's contact in
+  [Salesforce](https://www.salesforce.com), or on their open lead: facts only, never a reply's text. It changes no field you
+  set, deletes nothing, and creates a missing lead only where you turn that on. The sign-in stays in the Salesforce CLI,
+  `sf` 2.136.8 or later, which on Windows is installed with npm; your org's edition must allow the API.
+  `jason plugin install salesforce` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/salesforce/README.md) gives the sign-in, what
+  granting `sf` allows, the settings and the grants.
 
 ## Upgrading from 0.53.2
 

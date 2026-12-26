@@ -13,12 +13,13 @@ namespace Jason.Runtime.Tests.Documentation;
 public partial class NotificationPluginReadmeWordsTests
 {
     public static TheoryData<string> NotificationPlugins =>
-        ["discord", "ntfy", "pushover", "resend-email", "slack", "teams", "telegram"];
+        ["discord", "matrix", "ntfy", "pushover", "resend-email", "slack", "teams", "telegram"];
 
     /// <summary>The first command each README gives before its first block of settings, by plugin.</summary>
     public static TheoryData<string, string> FirstCommands => new()
     {
         { "discord", "jason plugin grant discord" },
+        { "matrix", "jason plugin grant matrix" },
         { "ntfy", "jason plugin grant ntfy" },
         { "pushover", "jason plugin grant pushover" },
         { "resend-email", "jason plugin grant resend-email" },
@@ -29,6 +30,7 @@ public partial class NotificationPluginReadmeWordsTests
         { "reply", "jason plugin grant reply" },
         { "hubspot", "jason plugin set-config hubspot" },
         { "pipedrive", "jason plugin set-config pipedrive" },
+        { "salesforce", "jason plugin set-config salesforce" },
     };
 
     [Fact]
