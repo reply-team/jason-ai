@@ -56,6 +56,7 @@ public sealed partial class ShippedPluginConfigTests
             new("create_persons", false, false, null, null, "true,false"),
             new("list", false, false, null, null),
         ],
+        ["notion"] = [new("token", true, true, "NOTION_TOKEN", null), new("database", false, true, null, null)],
         ["reply"] = [],
     };
 

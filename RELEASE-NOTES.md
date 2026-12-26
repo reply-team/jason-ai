@@ -48,6 +48,13 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   `jason plugin install attio` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
   scopes and the grants.
+- **A Notion plugin keeps a database of the people who answered well.** A positive reply or a booked meeting makes one page
+  for the person in a [Notion](https://www.notion.com) database you name, found by email address, and each verdict on their
+  replies and an opt-out is a comment on that page: facts and the verdict, never a reply's text. It edits nothing, so after a
+  page is made only its comments grow: the name, the address, the company and the job title on it stay as they were, and no
+  column says where the conversation stands. `jason plugin install notion` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
+  database needs, the connection's capabilities, its token and the grants.
 
 ## Upgrading from 0.53.2
 
