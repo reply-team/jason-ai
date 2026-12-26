@@ -35,7 +35,7 @@ out of the letter. It holds everything 0.53.1 does, which
   by its read.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 - **A written "stop" from an address none of your contacts holds goes on the do-not-contact list however the address is
-  written.** Some were put to you as a question until now.
+  spelled,** where it is an address its channel takes. Some were put to you as a question until now.
 - **A reply that asks to stop is recorded even where a letter of yours followed it.**
 - **An entry of the do-not-contact list is lifted by its id,** `jason suppression remove --entry`, beside the way by its
   channel and value.
@@ -51,9 +51,9 @@ out of the letter. It holds everything 0.53.1 does, which
 - **The database does not change.**
 - **Restart Jason where the update did not:** `jason runtime restart`. A role that meets a runtime from before the update
   records nothing by a read there, and asks you for the restart.
-- **A role skill you edited is kept, and works as before.** The parts worth taking from the new text are in the
-  responder, in the manager and in its entry for a reply: each place that records a verdict, looks up an address or
-  changes the do-not-contact list. In every role, the part under "How this runtime launched you" changed too.
+- **A role skill you edited is kept, and works as before.** Inside a run it is shown a few values in the new form, as
+  Customising Jason says. The parts worth taking from the new text are in the responder, in the manager and in its entry
+  for a reply: each place that records a verdict, looks up an address or changes the do-not-contact list. In every role, the part under "How this runtime launched you" changed too.
   [Customising Jason](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/customising.md).
 - **A program of your own that a role's launch starts, and that calls the Runtime API itself,** is asked to name its
   attempt in the `Jason-Attempt` header, as `jason` does.
@@ -63,6 +63,7 @@ out of the letter. It holds everything 0.53.1 does, which
 
 - **In a conversation of more than twenty messages Jason's own read holds the first twenty,** so the latest reply may not
   be in it. A role then reads on once, and where that does not reach the latest message, asks you.
+  It asks you too where your provider does not say whether a later message is yours or theirs.
 - **The other known issues of 0.53.1 stand,** as its notes tell them, but for the one about a "stop" from an address with
   unusual signs in it. You are still asked where the reply gives no address Jason can take, as on LinkedIn, where a
   provider gives a name.
