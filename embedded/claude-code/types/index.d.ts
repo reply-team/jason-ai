@@ -169,6 +169,23 @@ export type JasonPluginCall = {
 export type JasonPluginCard = { readonly install: boolean; readonly plugin: string | null; readonly seq: number }
 // --- end of Plugin strip ---
 
+// --- Card strip (hooks/card.tsx, hooks/card-core.ts) ---
+/** One button of a card: its sentence's name, the agent's id or the status the sentence carries, and the button's words. */
+export type JasonCardAct = { readonly name: string; readonly value: string | null; readonly words: string }
+
+/** What the last card's call left: its buttons, and for a Start card the count of its call; 0 for any other card. */
+export type JasonCardLast = { readonly acts: readonly JasonCardAct[]; readonly go: number }
+
+/** One call of the strip, its card's buttons fixed when the model made it. */
+export type JasonCardCall = JasonCardLast & {
+  /** What the last press came to, where it sent nothing. */
+  readonly line: string | null
+}
+
+/** The last Start card's one Go: the count every such call raises, and whether a press sent it. */
+export type JasonCardGo = { readonly seq: number; readonly sent: boolean }
+// --- end of Card strip ---
+
 declare module 'claude-code' {
   interface PluginState {
     jason: {
@@ -191,6 +208,14 @@ declare module 'claude-code' {
       pluginPresses: Shaped<JasonAgentsPresses>
       /** What the last Plugin card call left; null before any call. */
       pluginCard: Shaped<JasonPluginCard | null>
+      /** One member per call of the card strip, by the call's tool_use_id. */
+      cardCalls: StateFamily<Shaped<JasonCardCall | null>>
+      /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
+      cardPresses: Shaped<JasonAgentsPresses>
+      /** What the last card's call left; null before any call. */
+      cardLast: Shaped<JasonCardLast | null>
+      /** The last Start card's one Go. */
+      cardGo: Shaped<JasonCardGo>
     }
   }
 }
