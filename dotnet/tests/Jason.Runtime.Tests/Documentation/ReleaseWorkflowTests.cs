@@ -2017,7 +2017,7 @@ public partial class ReleaseWorkflowTests
     /// <summary>
     /// The plugin packages a release publishes, read from the names the code publishes: every file named
     /// <c>jason-plugin-&lt;id&gt;.zip</c>, the name the manifest's writer requires of a package it lists under
-    /// <c>plugins</c>. Fourteen, each a directory of the tree's <c>plugins/</c>; a fifteenth is a decision of
+    /// <c>plugins</c>. Fifteen, each a directory of the tree's <c>plugins/</c>; a sixteenth is a decision of
     /// <see cref="ReleaseAssets"/>, and every test reading this follows it.
     /// </summary>
     private static IReadOnlyList<(string Id, string Asset)> ReleasedPackages()
@@ -2044,6 +2044,7 @@ public partial class ReleaseWorkflowTests
                 (HunterId, ReleaseAssets.HunterPlugin),
                 (AttioId, ReleaseAssets.AttioPlugin),
                 (NotionId, ReleaseAssets.NotionPlugin),
+                (PeopleDataLabsId, ReleaseAssets.PeopleDataLabsPlugin),
             ],
             packages);
         Assert.All(packages, package => Assert.True(
@@ -4460,6 +4461,7 @@ public partial class ReleaseWorkflowTests
     private const string HunterId = "hunter";
     private const string AttioId = "attio";
     private const string NotionId = "notion";
+    private const string PeopleDataLabsId = "people-data-labs";
 
     /// <summary>A package's digest list, beside the package and outside it.</summary>
     private static string Digests(string id) => $"plugins/{id}.digests";

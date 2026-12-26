@@ -42,6 +42,7 @@
     <EmbeddedResource Include="../../../plugins/hunter/**/*" Exclude="../../../plugins/hunter/**/.*;../../../plugins/hunter/**/.*/**" LogicalName="ReleasedPlugins/hunter/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/attio/**/*" Exclude="../../../plugins/attio/**/.*;../../../plugins/attio/**/.*/**" LogicalName="ReleasedPlugins/attio/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/notion/**/*" Exclude="../../../plugins/notion/**/.*;../../../plugins/notion/**/.*/**" LogicalName="ReleasedPlugins/notion/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/people-data-labs/**/*" Exclude="../../../plugins/people-data-labs/**/.*;../../../plugins/people-data-labs/**/.*/**" LogicalName="ReleasedPlugins/people-data-labs/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <!-- A friend assembly, for the numbers its tests read from the code rather than copy, and for two internal test

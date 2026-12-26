@@ -56,6 +56,15 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   real service. `jason plugin install notion` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
   database needs, the connection's capabilities, its token and the grants.
+- **A People Data Labs plugin finds people by who they are.** You give job titles, seniority, companies, industries, company
+  sizes or places, and [People Data Labs](https://www.peopledatalabs.com) gives the people who match, to land as a campaign's
+  audience once you approve the search. A search spends your own credits, one for each person it returns and never more than
+  the count you approved; people over the limit for one company are paid for and left out. There is no preview, since People
+  Data Labs charges for a count. Its free plan gives no email addresses: an ordinary search on it stops after one credit and
+  says so. The plugin is proven against People Data Labs' documentation only, not yet against the real service.
+  `jason plugin install people-data-labs` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
+  the grant and the route, which is set on the command line.
 
 ## Upgrading from 0.53.2
 

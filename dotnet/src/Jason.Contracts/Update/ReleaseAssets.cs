@@ -127,6 +127,12 @@ public static class ReleaseAssets
     public const string NotionPlugin = "jason-plugin-notion.zip";
 
     /// <summary>
+    /// The People Data Labs plugin's package: the files of <c>plugins/people-data-labs</c> at the release's tag, at the archive's root,
+    /// published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install people-data-labs</c>.
+    /// </summary>
+    public const string PeopleDataLabsPlugin = "jason-plugin-people-data-labs.zip";
+
+    /// <summary>
     /// The UI's package: the build <c>npm run package</c> makes from <c>ui/</c> at the release's tag, with the release's
     /// version in its <c>manifest.json</c>. <c>jason ui install</c> places it as the default UI.
     /// </summary>
@@ -184,7 +190,7 @@ public static class ReleaseAssets
 
     /// <summary>Every file a release carries, in the order the release workflow attaches them.</summary>
     public static IReadOnlyList<string> Published { get; } =
-        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, PipedrivePlugin, HunterPlugin, AttioPlugin, NotionPlugin, Ui, Skills, .. Desktop, .. AptIndex];
+        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, PipedrivePlugin, HunterPlugin, AttioPlugin, NotionPlugin, PeopleDataLabsPlugin, Ui, Skills, .. Desktop, .. AptIndex];
 
     /// <summary>The archive a platform's release is published as.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The platform is not one this build publishes for.</exception>
