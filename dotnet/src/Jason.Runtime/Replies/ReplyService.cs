@@ -262,12 +262,12 @@ public sealed class ReplyService(JasonDbContext db, JournalWriter journal)
         if (reply is { SentAt: { } sentAt, Moment: { } sent })
         {
             return given is null || InboundSync.Instant(given.Value) == InboundSync.Instant(sent)
-                ? new Named(reply.Plugin, reply.Thread, ReadReply.NameAt(sentAt), sent)
+                ? new Named(reply.Plugin, reply.Thread, MessageName.Of(sentAt)!, sent)
                 : throw new ValidationException([new ErrorDetail("message_at", "conflict", "message_at is another moment than the read gives for the reply; leave it out, and the read's is recorded.")]);
         }
 
         return given is { } at
-            ? new Named(reply.Plugin, reply.Thread, ReadReply.NameAt(InboundSync.Instant(at)), at)
+            ? new Named(reply.Plugin, reply.Thread, MessageName.Of(InboundSync.Instant(at))!, at)
             : throw new ValidationException([new ErrorDetail("message_at", "required", "message_at is required beside this read, which gives no moment for the reply: the moment the reply arrived, in ISO-8601.")]);
     }
 

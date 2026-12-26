@@ -1372,7 +1372,11 @@ carries no `resumption`. `items` are the items
 the wait named, in the order it named them, each with its status and its result. The results travel
 within 1 MiB per wait: they are given in that order while the running size of their JSON fits, and from
 the first one that does not fit, every later result is left out and marked `result_omitted` — the id
-and the status are always there, and `workitem.get` reads a result left out. The first attempt the claim
+and the status are always there, and `workitem.get` reads a result left out. The result of a `conversation.get`
+or a `conversation.list` item is carried as a run is answered it: a message is named by its moment, `at-` and
+its `sent_at`, and a message's addresses and the thread's person are there where they are written plainly, as
+[runtime-api.md](runtime-api.md#how-a-program-authorises) says of each. The bound counts what is carried, and
+the stored result is whole. The first attempt the claim
 hands out after a release is recorded on the wait as the one it resumed; an attempt that retries after
 it is told the same, because the wait it follows is still the last one.
 
@@ -1426,10 +1430,12 @@ host that reads a stream of lines rather than plain text is given the same envel
 that stream, by its own framing, and nothing else is written: the host's section of
 [execution-profiles.md](execution-profiles.md) §12 says which.
 
-Every change to this envelope is additive — `cli_command` took it to version 2, `role_memory` to
+Every version of this envelope only added members — `cli_command` took it to version 2, `role_memory` to
 version 3, `memory_files`, with `role_memory`'s `project_id`, to version 4, `resumption` to
 version 5, `entry` to version 6, and `earlier_work` to version 7 — so a host written against an earlier version keeps working: it reads the fields
-it knows and ignores the rest.
+it knows and ignores the rest. The form of one member changed without a new version: from 0.53.2 a conversation read under
+`resumption` is carried as a run is answered it, so a host that takes a message's identifier, an address or a name from
+there finds the message named by its moment and, where an address or a name is not written plainly, none.
 
 ### Finding the API
 
@@ -1438,6 +1444,9 @@ file** it names — and it must read that file **before every call**, not once a
 per runtime instance: a child that outlives a restart finds the new instance and the new token by
 re-reading, and finishes the work it was launched for. A child that reports through the `jason` CLI
 gets this for free, because that is what the CLI does.
+
+A child that calls the API itself names its attempt in the `Jason-Attempt` header on every request, as `jason` does, and
+is answered as a run is ([runtime-api.md](runtime-api.md#how-a-program-authorises)).
 
 ## Reporting back
 
