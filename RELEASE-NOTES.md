@@ -35,7 +35,9 @@ out of the letter. It holds everything 0.53.1 does, which
   by its read.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 - **A written "stop" from an address none of your contacts holds goes on the do-not-contact list however the address is
-  spelled,** where it is an address its channel takes. Some were put to you as a question until now.
+  spelled,** where the conversation is none of your contacts' either and it is an address its channel takes. Some were put
+  to you as a question until now. Where a contact of yours writes it from another address, that contact is stopped, and
+  the other address is yours to add.
 - **A reply that asks to stop is recorded even where a letter of yours followed it.**
 - **An entry of the do-not-contact list is lifted by its id,** `jason suppression remove --entry`, beside the way by its
   channel and value.
@@ -64,6 +66,9 @@ out of the letter. It holds everything 0.53.1 does, which
 - **In a conversation of more than twenty messages Jason's own read holds the first twenty,** so the latest reply may not
   be in it. A role then reads on once, and where that does not reach the latest message, asks you.
   It asks you too where your provider does not say whether a later message is yours or theirs.
+- **Of two letters a person writes in a row, a role may judge one alone:** the later one where both came before Jason read
+  the conversation, the earlier one where the other came while a role was still at work on it. A "stop" in the other is
+  then not recorded: read such a conversation yourself.
 - **The other known issues of 0.53.1 stand,** as its notes tell them, but for the one about a "stop" from an address with
   unusual signs in it. You are still asked where the reply gives no address Jason can take, as on LinkedIn, where a
   provider gives a name.
