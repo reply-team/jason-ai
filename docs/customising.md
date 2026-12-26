@@ -117,10 +117,10 @@ refuses. `jason route list` shows what is in force. [Routing](routing.md) is the
 
 - A role skill you edited is kept and reported; `jason skills update --force`, which is yours to type, overwrites it with
   the release's text. The commands it types go on working: from 0.53.2 a role names a reply by the read Jason made of it,
-  `--read`, and a skill of 0.53.1 that names it by its moment records the same verdict. The parts worth taking from the new text are in
-  the responder's skill, the manager's and the manager's `entries/inbound_reply.md`, each place that records a verdict,
-  looks up who holds an address or changes the do-not-contact list; and, in every role, the part under "How this runtime
-  launched you".
+  `--read`, and a skill of 0.53.1 that names it by its moment records the same verdict. The parts worth taking from the
+  new text are in the responder's skill, the manager's and the manager's `entries/inbound_reply.md`, each place that
+  records a verdict, looks up who holds an address or changes the do-not-contact list; and, in every role, the part under
+  "How this runtime launched you".
 - A skill or a role of your own under a name a release ships — a folder no record of Jason's names — is left as it is,
   and every deployment and `jason status` name it: an agent asked to use that skill reads your folder, and the runtime
   teaches that role from yours. No flag writes over it. To have the release's, move or remove the folder, then run
