@@ -10,5 +10,4 @@ note per fact to the Attio person it concerns, found by the person's email addre
 the person's notes, so a line handed again writes nothing. It reads Jason by `contact.get` alone, never a reply's text, and
 changes or deletes nothing in Attio. For a message Jason sent, and only where you set it, it creates a person Attio does not
 hold (`create_persons`) and adds the person to a list (`list`). The token comes from `Plugins:Config:attio:token` or
-`ATTIO_ACCESS_TOKEN` and travels in the `Authorization` header. Proven against Attio's documentation only; what that leaves
-open is in [README.md](README.md).
+`ATTIO_ACCESS_TOKEN` and travels in the `Authorization` header.

@@ -37,8 +37,7 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   title or how sure the address is. A preview counts them for free, and Jason asks you before a search spends anything,
   unless you gave that audience an allowance. A search spends your own Hunter credits: 1 credit for every 10 addresses returned, rounded up for each company, so
   one person at each of 50 companies costs up to 50; from January 12, 2027 Hunter charges 1 credit an address for a search
-  filtered by seniority, job title or verification status. The plugin is proven against Hunter's documentation only, not yet
-  against the real service. `jason plugin install hunter` installs it, and
+  filtered by seniority, job title or verification status. `jason plugin install hunter` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hunter/README.md) gives the key, the grant
   and the route, which is set on the command line.
 - **An Attio plugin writes down what Jason did on the person in your CRM.** For each message Jason sent, each reply and
@@ -46,7 +45,7 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   email address: facts and the verdict, never a reply's text. It changes and deletes nothing there. Two settings are off
   until you turn them on, and act only for a message Jason sent: `create_persons` creates a person Attio does not hold, and
   `list` adds the person to a list you name. When a person is created, Attio by itself makes or matches a company from the
-  address's domain. The plugin is proven against Attio's documentation only, not yet against the real service.
+  address's domain.
   `jason plugin install attio` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
   scopes and the grants.
