@@ -61,8 +61,7 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   audience once you approve the search. A search spends your own credits, one for each person it returns and never more than
   the count you approved; people over the limit for one company are paid for and left out. There is no preview, since People
   Data Labs charges for a count. Its free plan gives no email addresses: an ordinary search on it stops after one credit and
-  says so. The plugin is proven against People Data Labs' documentation only, not yet against the real service.
-  `jason plugin install people-data-labs` installs it, and
+  says so. `jason plugin install people-data-labs` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
   the grant and the route, which is set on the command line.
 
