@@ -92,6 +92,33 @@ public sealed class StartFinishTests
         Assert.StartsWith(expected, summary, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The summary of every Start card names the connect strip where the host draws the page, whatever is left before Go:
+    /// an agent that can start, one that runs, and none yet. Where the model read no such words it often called no connect
+    /// strip. They stand after the card's facts, so the start the card strip reads Go by is as it was, and before the card
+    /// strip's own. A host that draws no page draws no strip under the card.
+    /// </summary>
+    [Theory]
+    [InlineData("draft", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")]
+    [InlineData("active", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")]
+    [InlineData("none", "{\"who\":\"Founders\"}")]
+    public async Task Every_start_card_names_the_connect_strip_in_its_summary_where_the_page_is_drawn(string status, string arguments)
+    {
+        const string Connect = " Right after this card, call mcp__jason__connect so the person can sign in to the provider or add an account under it.";
+        using var runtime = new StartRuntime();
+        var campaign = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+        campaign["status"] = status;
+        runtime.Answer("campaign.get", campaign.ToJsonString());
+        runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(("email", "active"))));
+        var call = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_start\",\"arguments\":" + arguments + "}}";
+
+        var drawn = (await runtime.TranscriptAsync(CardsRuntime.InitializeWithPage, call))[1]["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
+        var plain = (await runtime.TranscriptAsync(call))[0]["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
+
+        Assert.Equal(plain + Connect + Jason.Cli.Cards.CardTools.Strip, drawn);
+        Assert.DoesNotContain("mcp__jason__connect", plain, StringComparison.Ordinal);
+    }
+
     /// <summary>An active account only on a channel no usable plugin sends counts for nothing.</summary>
     [Fact]
     public async Task An_account_counts_only_on_a_channel_a_usable_plugin_sends()

@@ -511,19 +511,26 @@ test('a fill the engine reports only after one read found it is not sent: two re
 })
 
 test('a key is accounted before the engine settles it: reads made while it settles send nothing', async ($, on) => {
+  let reading: Promise<void> = Promise.resolve()
   const { clock, box, submitted, reads, press } = setUp(on, {
+    // The engine gives a hook 50 milliseconds of real time, this stand-in's among them, and skips one that takes longer:
+    // so the key settles once the two reads are done, or after 20 milliseconds on a machine too busy for them.
     duringEdit: async after => {
       box.text = after
-      await clock.advance(3 * pollMs)
+      reading = clock.advance(2 * pollMs)
+      await Promise.race([reading, new Promise(resolve => setTimeout(resolve, 20))])
     },
   })
   await card($)
   const before = reads()
-  await typed($, OPEN.slice(0, -1), '.')
+  // The text the key completes is a press as the bridge sends one, its stamp fresh: only the key's account holds it back.
+  const typedPress = press(OPEN)
+  await typed($, typedPress.slice(0, -1), typedPress.slice(-1))
+  await reading
   expect(reads()).toBeGreaterThan(before + 1)
   await clock.advance(10 * pollMs)
   expect(submitted).toEqual([])
-  expect(box.text).toBe(OPEN)
+  expect(box.text).toBe(typedPress)
 })
 
 test('a box the person typed into is not sent, even where it comes to read exactly a sentence', async ($, on) => {

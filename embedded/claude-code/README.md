@@ -4,7 +4,7 @@ The plugin that brings Jason's cards into a Claude Code conversation. The cards 
 MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
 the act is the person's own: the decide strip (Approve, Reject, a question's options), the connect strip, the
 agents strip (New agent, Refresh), the plugin strip (Install) and the card strip (a card's own buttons that send a
-sentence: Refresh, More, Review, Go, All plugins). It also sends the sentence of a row's Open from the message box: the
+sentence: Refresh, Needs you, Review, Go, More for a status, All plugins). It also sends the sentence of a row's Open from the message box: the
 composer bridge.
 
 Jason places and registers the plugin itself; nothing here is installed by hand.
@@ -321,12 +321,14 @@ the call's arguments and from the summary, the one part of the answer a hook is 
 
 - Today: Needs you ("Show the Needs you card.") and Refresh.
 - Agent report: Review where its summary counts something waiting, and Refresh, both with the call's `campaign_id`.
-- Needs you: More where its summary counts more than the ten rows a card lists beside the item it opened, and Refresh;
-  with a `campaign_id`, both for that agent. What decides an item is the decide strip's.
+- Needs you: Refresh, with a `campaign_id` for that agent. Where its summary counts more than the ten rows a card lists
+  beside the item it opened (`leavesSome`), the line adds "More waits than this card lists: ask the agent for the rest in
+  words.": the card asked for again would list the same ones. What decides an item is the decide strip's.
 - Start: Refresh, and Go. With no `campaign_id`, Go creates the agent proposed, where the call passed any of the plan's
   words; with one, Go starts that agent, only where the summary begins, to the character, as the server's does for a
   draft of that id that can be started (`STARTABLE_SUMMARY`, held to the server's own by a test of the CLI), never by a
-  search in the text. Signing in and adding an account are the connect strip's.
+  search in the text. Signing in and adding an account are the connect strip's, which the summary of every Start card
+  names where the host draws the page, after the card's facts and before this strip.
 - Agents: More for each of `draft`, `active` and `paused` the summary's last sentence names (`MORE_BY_STATUS`, held to
   the server's the same way). New agent and Refresh are the agents strip's.
 - Plugins: Refresh. The card of one plugin: All plugins. Install is the plugin strip's.
