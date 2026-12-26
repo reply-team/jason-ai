@@ -80,6 +80,14 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   `jason plugin install salesforce` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/salesforce/README.md) gives the sign-in, what
   granting `sf` allows, the settings and the grants.
+- **An Apollo plugin finds people and their work email addresses.** You give job titles, seniority, places, companies,
+  industries or company sizes, and [Apollo](https://www.apollo.io) gives the people who match, to land as a campaign's
+  audience once you approve the search. Counting them first is free. A search spends your own Apollo credits, one for each
+  person whose details it gets and never for more people than the count you approved. Every Apollo plan includes the API; a
+  free account has to be registered with a work email address. One search takes about 500 people at most, about 200 on a
+  free plan, and it takes no phone numbers. `jason plugin install apollo` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/apollo/README.md) gives the key, the grant
+  and the route, which is set on the command line.
 
 ## Upgrading from 0.53.2
 

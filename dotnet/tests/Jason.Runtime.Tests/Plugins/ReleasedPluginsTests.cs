@@ -40,6 +40,7 @@ public class ReleasedPluginsTests
     [InlineData("people-data-labs")]
     [InlineData("matrix")]
     [InlineData("salesforce")]
+    [InlineData("apollo")]
     public void The_build_carries_each_released_package_as_the_tree_holds_it(string id)
     {
         var tree = Path.Combine(RepositoryTree.Root(), "plugins", id);
@@ -71,7 +72,7 @@ public class ReleasedPluginsTests
             .Select(name => name[Prefix.Length..^Suffix.Length])
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["attio", "discord", "hubspot", "hunter", "journal-forwarder", "matrix", "notion", "ntfy", "people-data-labs", "pipedrive", "pushover", "reply", "resend-email", "salesforce", "slack", "teams", "telegram"], ReleasedPlugins.Embedded().Packages.Select(package => package.Id));
+        Assert.Equal(["apollo", "attio", "discord", "hubspot", "hunter", "journal-forwarder", "matrix", "notion", "ntfy", "people-data-labs", "pipedrive", "pushover", "reply", "resend-email", "salesforce", "slack", "teams", "telegram"], ReleasedPlugins.Embedded().Packages.Select(package => package.Id));
         Assert.Equal(published, ReleasedPlugins.Embedded().Packages.Select(package => package.Id));
     }
 
