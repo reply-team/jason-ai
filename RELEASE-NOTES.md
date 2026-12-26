@@ -39,6 +39,32 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   against the real service. `jason plugin install hunter` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hunter/README.md) gives the key, the grant
   and the route, which is set on the command line.
+- **An Attio plugin writes down what Jason did on the person in your CRM.** For each message Jason sent, each reply and
+  the verdict on it, each bounce and each opt-out, it adds one note to the person in [Attio](https://attio.com), found by
+  email address: facts and the verdict, never a reply's text. It changes and deletes nothing there. Two settings are off
+  until you turn them on, and act only for a message Jason sent: `create_persons` creates a person Attio does not hold, and
+  `list` adds the person to a list you name. When a person is created, Attio by itself makes or matches a company from the
+  address's domain. The plugin is proven against Attio's documentation only, not yet against the real service.
+  `jason plugin install attio` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
+  scopes and the grants.
+- **A Notion plugin keeps a database of the people who answered well.** A positive reply or a booked meeting makes one page
+  for the person in a [Notion](https://www.notion.com) database you name, found by email address, and each verdict on their
+  replies and an opt-out is a comment on that page: facts and the verdict, never a reply's text. It edits nothing, so after a
+  page is made only its comments grow: the name, the address, the company and the job title on it stay as they were, and no
+  column says where the conversation stands. The plugin is proven against Notion's documentation only, not yet against the
+  real service. `jason plugin install notion` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
+  database needs, the connection's capabilities, its token and the grants.
+- **A People Data Labs plugin finds people by who they are.** You give job titles, seniority, companies, industries, company
+  sizes or places, and [People Data Labs](https://www.peopledatalabs.com) gives the people who match, to land as a campaign's
+  audience once you approve the search. A search spends your own credits, one for each person it returns and never more than
+  the count you approved; people over the limit for one company are paid for and left out. There is no preview, since People
+  Data Labs charges for a count. Its free plan gives no email addresses: an ordinary search on it stops after one credit and
+  says so. The plugin is proven against People Data Labs' documentation only, not yet against the real service.
+  `jason plugin install people-data-labs` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
+  the grant and the route, which is set on the command line.
 
 ## Upgrading from 0.53.2
 
