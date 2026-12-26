@@ -63,6 +63,13 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   says so. `jason plugin install people-data-labs` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
   the grant and the route, which is set on the command line.
+- **A Matrix plugin posts Jason's notifications to a room.** It posts the same short pointer the other channels get, how many
+  things wait for you and where to look, to one [Matrix](https://matrix.org) room, on matrix.org or on a homeserver you
+  grant. The room must be unencrypted: the plugin asks before each message and posts nothing to an encrypted one. It works
+  with a homeserver that runs Synapse or Dendrite, and not with one that runs Tuwunel or Continuwuity. When the homeserver's
+  answer is lost, the same pointer may show twice. `jason plugin install matrix` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/matrix/README.md) gives the account, the
+  access token, the room's id and the grant.
 
 ## Upgrading from 0.53.2
 
