@@ -323,12 +323,24 @@ jason suppression remove --entry sup_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the an
 
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
    line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one. It finds
-   your verdict standing and reacts as that line's reaction says. Where the person chose `opt_out`, queue the responder
-   alone, with no new read: its item's `read` is the one the asking run judged the reply by, the `read` of that run's
-   brief, or the last one of its own that succeeded, under `created_work_items`. It goes through the stop's steps, the
-   register's entries where they are missing and the provider's half. Queue the read and a responder also
-   where a responder, or you, asked for Jason to be restarted and the person says it was, once you have done what the
-   restart kept you from. These are the only cases in which you queue a responder for a line whose responder has ended.
+   your verdict standing and reacts as that line's reaction says. Where your line says they asked to stop, picked by
+   the person or said in words, queue the responder alone, with no new read, and with the line's contact where it names
+   one. In its context `verdict` is your line, and `read` the read the question was about, which the question's
+   references name:
+
+```
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind ai_role --role responder --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --context '{"thread":"501","read":"wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE","verdict":"jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"}' --reason "a stop to carry out" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-stop-jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG
+```
+
+   Where the references name no read, it is the `read` in the asking item's brief or one under its `created_work_items`:
+   read each with `jason workitem get`, and take the one whose last `inbound` message was sent at your line's
+   `message_at`. Where none was, queue nothing, and ask the person, saying what is left: the provider's opt-out and, where
+   the line names nobody, the address. The responder goes through the stop's steps, the register's entries where they are
+   missing and the provider's half.
+
+   Queue the read and a responder also where a responder, or you, asked for Jason to be restarted and the person says it
+   was, once you have done what the restart kept you from. These are the only cases in which you queue a responder for a
+   line whose responder has ended.
 
 Every other answer stays as written: you draft nothing and act on nothing on the reply yourself. A draft written after
 your verdict waits for a person whatever standing approval exists, unless the line carries a person's answer through a

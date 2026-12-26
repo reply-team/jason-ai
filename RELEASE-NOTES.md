@@ -38,7 +38,8 @@ out of the letter. It holds everything 0.53.1 does, which
   spelled,** where it is an address its channel takes. Some were put to you as a question until now.
 - **A reply that asks to stop is recorded even where a letter of yours followed it.**
 - **A role judges a reply by every letter that came since the last one judged,** and reads the conversation once more where
-  one came while it waited to run. A "stop" in any of them is recorded.
+  one came while it waited to run. A "stop" in any of them is recorded, or put to you where somebody else in the
+  conversation wrote it.
 - **An entry of the do-not-contact list is lifted by its id,** `jason suppression remove --entry`, beside the way by its
   channel and value.
 - **A role reads a conversation in one plain form.** Each message is named by its moment, and an address or a name is

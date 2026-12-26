@@ -476,12 +476,12 @@ public partial class RoleSkillTests
         Assert.DoesNotContain("--decision", record, StringComparison.Ordinal);
 
         // Judged as the responder judges it, by every message since the last verdict.
-        Assert.Contains("Judge it by every `inbound` message sent after the latest `message_at` among the thread's verdicts: where one asks to stop, the reply asks to stop.", reply, StringComparison.Ordinal);
+        Assert.Contains("Judge it by every `inbound` message sent after the latest `message_at` among the thread's verdicts, looked up as the responder does, by the campaign and by the contact: where one asks to stop, the reply asks to stop. One exception, where the one that asks is not the last `inbound` message and the last does not ask too: on email, where the two `from` are not the same address, null included, record it with `--reaction escalate`, queue no responder, and ask the person who is to be stopped.", reply, StringComparison.Ordinal);
 
         // A stop is one verdict here, and its steps are the responder's, queued on it.
         Assert.Contains("they differ, the line is about another message: record nothing more, and ask the person.", reply, StringComparison.Ordinal);
         Assert.Contains("Where it names nobody, leave `--contact` out, and for a request to stop `--nature` too, since `opt_out` needs a contact:", reply, StringComparison.Ordinal);
-        Assert.Contains("where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above, with the item's `read` the one you recorded the verdict by: it finds your verdict standing. A stop's other steps, the register among them, are the responder's.", reply, StringComparison.Ordinal);
+        Assert.Contains("where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above, with the item's `read` the one you recorded the verdict by, and, where they asked to stop, a third key in its context, `verdict`, your line's `jrn_` id: it finds your verdict standing. A stop's other steps, the register among them, are the responder's.", reply, StringComparison.Ordinal);
     }
 
     /// <summary>

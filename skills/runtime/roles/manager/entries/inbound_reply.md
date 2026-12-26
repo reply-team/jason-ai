@@ -199,7 +199,11 @@ recorded a verdict that says a person wrote it. So where you read a reply that n
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
 that category's row gives, your own confidence, and `--nature` from what the reply is. Judge it by every `inbound`
-message sent after the latest `message_at` among the thread's verdicts: where one asks to stop, the reply asks to stop.
+message sent after the latest `message_at` among the thread's verdicts, looked up as the responder does, by the campaign
+and by the contact: where one asks to stop, the reply asks to stop. One exception, where the one that asks is not the
+last `inbound` message and the last does not ask too: on email, where the two `from` are not the same address, null
+included, record it with `--reaction escalate`, queue no responder, and ask the person who is to be stopped.
+
 `--read` is the read you read the reply in, and `--contact` the person the line names. Where it names nobody, leave
 `--contact` out, and for a request to stop `--nature` too, since `opt_out` needs a contact:
 
@@ -217,6 +221,6 @@ next page, whose `offset` is this one's plus the messages it returned, and recor
 At `read_names_no_reply` and at any other code, ask the person.
 
 Draft nothing yourself: where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above,
-with the item's `read` the one you recorded the verdict by: it finds your verdict standing. A stop's other
-steps, the register among them, are the responder's. Where a responder judges the reply after all, its verdict is the
-one that stands, and you record no second.
+with the item's `read` the one you recorded the verdict by, and, where they asked to stop, a third key in its context,
+`verdict`, your line's `jrn_` id: it finds your verdict standing. A stop's other steps, the register among them, are the
+responder's. Where a responder judges the reply after all, its verdict is the one that stands, and you record no second.

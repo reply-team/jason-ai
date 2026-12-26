@@ -39,9 +39,10 @@ line named, the `read` queued for you, and the thread's `moves`, each a line of 
 count, `move_count`, and the last one's moment, `last_activity_at` — identifiers and moments only, never a word anybody
 wrote.
 
-A brief without `inbound_reply` is a manager's hand-made item: take `thread` and `read` from its context as given, and
-the same branches on `read` apply. The `channel` comes from the read's result, and the person is the item's contact, or
-is found by the read, as below. Such a run's verdict is not authentic for a standing approval, so every draft it makes
+A brief without `inbound_reply` is a manager's hand-made item. Its context has up to three keys: `thread`; `read`, to
+which the same branches apply; and `verdict`, the `jrn_` id of a line that says they asked to stop, which is there only
+where that stop is yours to carry out. The `channel` comes from the read's result, and the person is the item's contact,
+or is found by the read, as below. Such a run's verdict is not authentic for a standing approval, so every draft it makes
 is asked.
 
 **This build reads a reply only through the provider.** A `provider_op` item naming `conversation.list` or
@@ -90,13 +91,14 @@ jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operat
 ```
 
 Do this once: where `earlier_work` lists a read of your own, make no other for it, and go on from that one. Where
-`move_count` is by then higher than the count in its key, and `last_activity_at` later than the `sent_at` of its last
-message, a further letter came: record what you judged all the same, and ask the person to look at the thread. Where that
-read ended without a result, do the same by the brief's read.
+`move_count` is by then higher than the count in its key, or than 1 where its key ends in none, and `last_activity_at`
+later than the `sent_at` of its last message, a further letter came that you have not read: record your verdict with
+`--reaction escalate`, draft nothing, and ask the person to look at the thread. A stop takes its own steps first. Where
+that read gave no result, ended or not, do the same by the brief's read.
 
 **When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next
-page, wait for it as for any read of your own, and go on from that one, with the messages of both. Its `offset` is this
-read's, plus the number of messages this read returned:
+page, wait for it as for any read of your own, and go on from that one. Its `offset` is this read's, plus the number of
+messages this read returned:
 
 ```
 jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.get --input '{"thread":{"external_id":"501"},"limit":20,"offset":20}' --reason "the thread is longer than the read" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-next
@@ -108,8 +110,9 @@ reply, and ask the person at once.
 **Nothing to answer when the latest message is your side's own.** The read's messages come oldest first; when the
 last one is `outbound`, the thread moved for something sent from this side — a step of the campaign, a reply Jason
 sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where an `inbound`
-message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one, without its
-`nature` or on a manager's hand-made item, go through the stop's steps.
+message no verdict has judged, as below, asks to stop, where an `opt_out` verdict stands on the last one without its
+`nature`, or where your item's context names that verdict's line as its `verdict`, go through the stop's steps, from the
+one the `act` line below names.
 
 **One verdict per reply, one draft per verdict.** Before you classify, read the thread's work and the verdicts on it:
 this person's items in this campaign that are open or have succeeded, the verdicts already recorded on the campaign's
@@ -121,14 +124,25 @@ by the line's `plugin`, `thread` and `message_at`. Where your item names nobody,
 jason workitem list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --status created --status awaiting_approval --status scheduled --status processing --status waiting --status succeeded
 jason workitem get wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRF
 jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classified
+jason journal list --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classified
 jason decision list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 ```
 
 The reply you are about is the last `inbound` message of the read, and you judge it by every `inbound` message sent after
-the latest `message_at` among the thread's verdicts: by all of them where the thread has none. Where any of these asks to
-stop, the reply asks to stop, whatever a later one says: go through the stop's steps, below, by the same read. A message
-at or before that moment is never judged again. Where the one that asks came `from` another sender than the last, do the
-first of the steps alone, and ask the person who is to be stopped.
+the latest `message_at` among the thread's verdicts; where you read on, the page before counts too. Where the thread has
+no verdict, judge it by all of them. A message at or before the latest verdict's moment is never judged again. The list
+by the contact shows this person's verdicts in every campaign, and counts for this too. Where your item names nobody, and
+the campaign's list shows no line of this thread and a `next_cursor`, type it again with `--cursor` before you say the
+thread has none. The last `inbound` message is judged all the same where no verdict of this campaign stands on it.
+
+**Where any of these messages asks to stop, the reply asks to stop, whatever a later one says.** Go through the stop's
+steps, below, by the same read. Where a later one takes it back or asks something, say so to the person in a question; an
+absence notice needs none.
+
+One exception, where the one that asks is not the last `inbound` message and the last does not ask too: in a thread whose
+`channel` is `email`, where the two `from` are not the same address, null included, do the first of the steps alone, with
+`--reaction escalate`, and ask the person who is to be stopped. Where the last one asks, all the steps are yours, whatever
+its `from` shows.
 
 A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and
 `message_at` — is the verdict, whoever recorded it and whatever stands on a later message: record nothing, and react as
@@ -226,7 +240,7 @@ brief's `moves`.
 
 - `read_not_succeeded`: the read has not ended, or ended without a result. Do what the branches on its `status` say, above.
 - `read_not_whole`: the thread is longer than the read. Read on, as above, and name that read.
-- `read_names_no_reply`: ask the person.
+- `read_names_no_reply`: ask the person; where a letter asks to stop, say that first, and that nothing is recorded yet.
 - `read_names_no_address`: the reply came with no address Jason can take. Where they asked to stop, go on to the next of
   the stop's steps; otherwise ask the person.
 - `read_not_a_conversation`: the id is not that of a read of this campaign. Type the read's.
@@ -314,8 +328,9 @@ jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "asked in a 
 
 5. Where that is refused and no contact took the verdict, ask the person: somebody asked to stop, Jason could not take
    their address from the reply, and the person has to add it to the do-not-contact list. Give the read in a
-   `--reference`. After `runtime_too_old`, ask for the restart instead. Where a contact took it, ask nothing: say in your
-   answer that the address the stop came from is not on the list.
+   `--reference`. After `runtime_too_old`, ask for the restart instead. Where it is refused
+   and a contact took the verdict, ask nothing: say in your answer that the address the stop came from is not on the
+   list. Where step 4 did not apply, there is nothing to say.
 
 **A run that has read a stop in the reply it judges never ends with nothing recorded and nobody asked.** Type each of
 these commands whole, one command in one call, on one line that begins with `jason`. Nothing goes before it: no variable,
@@ -379,14 +394,14 @@ Somebody who asked to stop is sent no answer: recording the stop is the whole of
 **Ask the person where the category escalates.** A question goes to the person through your own item; its id goes into
 your result's `decisions_raised`, and the outcome is `escalated`. The question names the category, in the category's own
 words, and the person and the campaign by name; the thread is reached by the `--reference` to your own item, whose
-brief names it. Everything you write for a person — a question, its options, an `--ask-person-note`, a reply item's
+brief names it; a second `--reference` names the read you judged the reply by. Everything you write for a person — a question, its options, an `--ask-person-note`, a reply item's
 `--reason` — names people, messages and campaigns in words; an identifier goes in the member made for it
 (`--reference`, `--contact`, the input), never in the text. It says what you would do and
 offers the answers a person can pick. It quotes nothing, and it retells nothing of the reply beyond what the category
 says.
 
 ```
-jason decision raise wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --attempt att_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --question "Marta Alvarez replied in the logistics campaign: they are not the one who decides this and name someone who is, a referral. Reach the person they named with a first message, or close the thread?" --option "reach the person they named" --option "close the thread" --reference work_item:wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "referral escalates by the base table"
+jason decision raise wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --attempt att_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --question "Marta Alvarez replied in the logistics campaign: they are not the one who decides this and name someone who is, a referral. Reach the person they named with a first message, or close the thread?" --option "reach the person they named" --option "close the thread" --reference work_item:wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reference work_item:wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "referral escalates by the base table"
 ```
 
 **Greet the person by the name Jason holds, and say when the thread names them otherwise.** The greeting in what you
