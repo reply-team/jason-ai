@@ -1,7 +1,7 @@
 // Pure: what the Start card says of its answer. The proposal's labels, the sending lines, the account rows, the draft's
 // status and how messages go are the words Jason Desktop's plan card, accounts card and status card write, taken from
 // the pure modules that keep them apart from markup; only what is left before Go, the line for an agent not yet created
-// or with no provider yet, the account each channel goes through, and the sentence Go puts into the composer are
+// or with no provider yet, the account each channel goes through, and the sentence Go sends are
 // the card's own. Every fact is Jason's own, as the server read it from the runtime: the provider's program is the
 // connect strip's, under the card.
 import { accountsWord, channelOf, isReady, statusWord } from '../console/accounts-words';
@@ -87,7 +87,10 @@ export function readyFacts(facts: StartFacts): ReadyFact[] {
     ];
 }
 
-/** Go as the card offers it: the sentence its button puts into the composer, or the line of what is missing. */
+/**
+ * Go as the card strip under the card offers it: the sentence its press sends, which the strip makes by the same rule (a
+ * test holds the two equal), or the line of what is missing, which the card draws.
+ */
 export interface Go {
     sentence: string | null;
     missing: string | null;

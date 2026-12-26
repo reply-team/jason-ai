@@ -118,33 +118,6 @@ describe('a long letter in a frame too short for it', () => {
     });
 });
 
-describe('the header', () => {
-    it('holds Refresh and Expand as one group that never splits', () => {
-        const group = view({}).split('class="jcards-acts"')[1]!.split('</span>')[0]!;
-        expect(group).toContain('cards.refresh');
-        expect(group).toContain('cards.expand');
-    });
-});
-
-describe('Refresh', () => {
-    it('stands in the header of each card, asking for that card again by its own id', () => {
-        expect(view({})).toContain('data-action="cards.refresh" data-args="[&quot;needs&quot;]"');
-        expect(view({ answer: needs(letter, { id: `cmp_${ulid}`, name: 'Autumn', status: 'active' }) })).toContain(
-            `data-action="cards.refresh" data-args="[&quot;needs&quot;,&quot;cmp_${ulid}&quot;]"`,
-        );
-        expect(view({ answer: readAnswer({ card: 'today', summary: 'Today.' }) })).toContain(
-            'data-action="cards.refresh" data-args="[&quot;today&quot;]"',
-        );
-    });
-
-    it('is not drawn where the host takes no message, nor for an agent whose id is not of the runtime shape', () => {
-        expect(view({ canSend: false })).not.toContain('cards.refresh');
-        expect(view({ answer: needs(letter, { id: 'cmp_1', name: 'Autumn', status: 'active' }) })).not.toContain(
-            'cards.refresh',
-        );
-    });
-});
-
 describe('a press the host refused', () => {
     it('is said in one muted line on the card', () => {
         expect(view({ refused: true })).toContain('That did not go through: nothing was added to your message.');

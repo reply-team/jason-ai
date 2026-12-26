@@ -441,7 +441,7 @@ internal static class StartCard
                     ? "Next: create the draft agent from the proposal, once the person says Go."
                     : account != true
                         ? "Next: the person adds an account with the buttons under the card (call mcp__jason__connect), then call show_start again."
-                        : "Next: the person presses Go on the card.");
+                        : "Next: the person presses Go under the card.");
         }
 
         foreach (var each in sending.OfType<JsonObject>())
