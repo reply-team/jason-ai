@@ -183,10 +183,10 @@ note, naming the touches.
 **Where the thread's last message is Jason's own, the hold was for nothing.** On a provider without events, the read
 can show that what moved the thread was a letter of this campaign's — a follow-up the provider sent later than Jason
 recorded — and nothing the person wrote. The runtime paused the person for it all the same, and nobody else continues
-them. Where an `opt_out` verdict stands on the last `inbound` message, or it asks to stop and no verdict stands on it, do
-not continue: end the line, as above. Otherwise continue the line, plan again what the hold took back — a letter the
-provider held for later, whose take-back the runtime queued, is created again for its moment — and say so in your note,
-naming the thread and the letter:
+them. Where an `opt_out` verdict stands on the last `inbound` message, or one sent after the latest `message_at` among the
+thread's verdicts asks to stop, do not continue: end the line, as above. Otherwise continue the line, plan again what the
+hold took back — a letter the provider held for later, whose take-back the runtime queued, is created again for its
+moment — and say so in your note, naming the thread and the letter:
 
 ```
 jason campaign continue-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "the thread moved for our own follow-up, not for a reply"
@@ -198,9 +198,10 @@ A reply that no responder judges is told to nobody: the person hears of a reply 
 recorded a verdict that says a person wrote it. So where you read a reply that no responder judged — the runtime raised
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
-that category's row gives, your own confidence, and `--nature` from what the reply is. `--read` is the read you read the
-reply in, and `--contact` the person the line names. Where it names nobody, leave `--contact` out, and for a request to
-stop `--nature` too, since `opt_out` needs a contact:
+that category's row gives, your own confidence, and `--nature` from what the reply is. Judge it by every `inbound`
+message sent after the latest `message_at` among the thread's verdicts: where one asks to stop, the reply asks to stop.
+`--read` is the read you read the reply in, and `--contact` the person the line names. Where it names nobody, leave
+`--contact` out, and for a request to stop `--nature` too, since `opt_out` needs a contact:
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged"

@@ -120,16 +120,20 @@ public partial class RoleSkillTests
         // The read of its own is the runtime's read, the same thread at the same page, under a key; the wait on it names it.
         var printed = SkillPack.PrintedCommands(SkillPack.Find("responder").File);
         var reads = printed.Where(line => line.Contains("--operation conversation.get", StringComparison.Ordinal)).ToList();
-        Assert.Equal(2, reads.Count);
+        Assert.Equal(3, reads.Count);
         var read = reads[0];
         Assert.Contains("--input '{\"thread\":{\"external_id\":\"501\"},\"limit\":20,\"offset\":0}'", read, StringComparison.Ordinal);
         Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-again", read, StringComparison.Ordinal);
         Assert.Equal(20, Jason.Runtime.Dispatch.Responder.ReadLimit);
         Assert.Single(printed, line => line.StartsWith("jason workitem wait ", StringComparison.Ordinal) && line.Contains("a read of my own", StringComparison.Ordinal));
 
-        // The other is the next page of a thread longer than the read, under a key of its own.
-        Assert.Contains("\"limit\":20,\"offset\":20}'", reads[1], StringComparison.Ordinal);
-        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-next", reads[1], StringComparison.Ordinal);
+        // The second is made where the thread moved after its read, which the brief counts, under a key that holds the count.
+        Assert.Contains("\"limit\":20,\"offset\":0}'", reads[1], StringComparison.Ordinal);
+        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-move-2", reads[1], StringComparison.Ordinal);
+
+        // The last is the next page of a thread longer than the read, under a key of its own.
+        Assert.Contains("\"limit\":20,\"offset\":20}'", reads[2], StringComparison.Ordinal);
+        Assert.Contains("--idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-next", reads[2], StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -296,7 +300,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains("there is no reply to answer: say so in your answer and create nothing.", skill, StringComparison.Ordinal);
-        Assert.Contains("One case is left: where the last `inbound` message asks to stop and no verdict stands on it, or an `opt_out` one stands without its `nature`, go through the stop's steps, as below.", skill, StringComparison.Ordinal);
+        Assert.Contains("One case is left: where an `inbound` message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one without its `nature`, go through the stop's steps.", skill, StringComparison.Ordinal);
         Assert.Contains("**When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next page,", skill, StringComparison.Ordinal);
         Assert.Contains(
             "Where that one has more too, or the last message's `direction` is `unknown`, you cannot tell the latest message: create no reply, and ask the person at once.",
@@ -400,6 +404,29 @@ public partial class RoleSkillTests
     }
 
     /// <summary>
+    /// A person may write twice before a role judges. Where the brief counts a move after the read was made, the thread is
+    /// read once more before anything is judged, once and no more; and the reply is judged by every message since the last
+    /// verdict, so a stop in any of them is the reply's.
+    /// </summary>
+    [Fact]
+    public void The_responder_reads_again_where_the_thread_moved_and_judges_by_every_message_since_the_last_verdict()
+    {
+        var skill = Flattened("responder");
+
+        Assert.Contains("**Where the thread moved after its read was made, read it once more, before you judge.** The brief's `move_count` is then more than 1, and the read's `has_more` is false. Make one more read, its key ending in that count,", skill, StringComparison.Ordinal);
+        Assert.Contains("Do this once: where `earlier_work` lists a read of your own, make no other for it, and go on from that one.", skill, StringComparison.Ordinal);
+        Assert.Contains("a further letter came: record what you judged all the same, and ask the person to look at the thread. Where that read ended without a result, do the same by the brief's read.", skill, StringComparison.Ordinal);
+        Assert.Contains("and you judge it by every `inbound` message sent after the latest `message_at` among the thread's verdicts: by all of them where the thread has none. Where any of these asks to stop, the reply asks to stop, whatever a later one says: go through the stop's steps, below, by the same read. A message at or before that moment is never judged again.", skill, StringComparison.Ordinal);
+        Assert.Contains("Where the one that asks came `from` another sender than the last, do the first of the steps alone, and ask the person who is to be stopped.", skill, StringComparison.Ordinal);
+
+        // The order: the thread is read whole before it is said to hold nothing to answer, and before it is judged.
+        var again = skill.IndexOf("**Where the thread moved after its read was made", StringComparison.Ordinal);
+        var nothing = skill.IndexOf("**Nothing to answer when", StringComparison.Ordinal);
+        var judged = skill.IndexOf("and you judge it by every `inbound` message", StringComparison.Ordinal);
+        Assert.True(again >= 0 && nothing > again && judged > nothing, $"the further read ({again}), nothing to answer ({nothing}), then the judgement ({judged})");
+    }
+
+    /// <summary>
     /// The read's id names the reply, so every run that reads it records the same one, and the role checks that the line is
     /// about the message it judged. What the read does not show is no reason to stop, and each refusal the runtime or the
     /// command line gives such a command has its step.
@@ -411,7 +438,7 @@ public partial class RoleSkillTests
 
         Assert.Contains("**The read's id is the reply's name.** Where a command below takes `--read`, give the `wi_` id of the read you read the reply in: the brief's `read`, or the one of your own you waited for.", skill, StringComparison.Ordinal);
         Assert.Contains("`null`, or an entry that is missing, says none was given, or not shown here, never that there is none. Go by `--read` all the same,", skill, StringComparison.Ordinal);
-        Assert.Contains("**Then compare the answer's `message_at` with the `sent_at` of the message you judged.**", skill, StringComparison.Ordinal);
+        Assert.Contains("**Then compare the answer's `message_at` with the `sent_at` of the read's last `inbound` message,** whichever message asked to stop.", skill, StringComparison.Ordinal);
         Assert.Contains("Where they differ, the line is about another message: record nothing more by this read, draft nothing, and ask the person, giving both moments.", skill, StringComparison.Ordinal);
 
         foreach (var refusal in new[]

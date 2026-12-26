@@ -15,7 +15,7 @@ build, because every skill's do.
 
 **The loop, in order.** Every run goes through these steps once, in this order, and stops where a step says to:
 
-1. Read the reply: the read your brief names.
+1. Read the reply: the read your brief names, and once more where the thread moved after it.
 2. Read the thread's work and the verdicts on it, so that a reply gets one verdict and one draft.
 3. Classify it by the categories and by the person's own rules.
 4. Record the verdict, before anything is done about it.
@@ -35,8 +35,9 @@ record and react as below, as for anybody.
 
 **What your brief gives you.** Your brief's `inbound_reply` is what the runtime wrote when the thread moved: the
 `plugin` the thread was read at, the provider's `thread` identifier, its `channel`, the `contact_id` of the person the
-line named, the `read` queued for you, and the thread's `moves`, each a line of the chronicle and its moment —
-identifiers and moments only, never a word anybody wrote.
+line named, the `read` queued for you, and the thread's `moves`, each a line of the chronicle and its moment, with their
+count, `move_count`, and the last one's moment, `last_activity_at` — identifiers and moments only, never a word anybody
+wrote.
 
 A brief without `inbound_reply` is a manager's hand-made item: take `thread` and `read` from its context as given, and
 the same branches on `read` apply. The `channel` comes from the read's result, and the person is the item's contact, or
@@ -80,11 +81,24 @@ sender's address from it. The read shows you an address or a name only where it 
 that is missing, says none was given, or not shown here, never that there is none. Go by `--read` all the same, and never
 type a sender's address, their name or a message's identifier.
 
+**Where the thread moved after its read was made, read it once more, before you judge.** The brief's `move_count` is then
+more than 1, and the read's `has_more` is false. Make one more read, its key ending in that count, wait for it as for any
+read of your own, and go on from that one:
+
+```
+jason workitem create cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind provider_op --operation conversation.get --input '{"thread":{"external_id":"501"},"limit":20,"offset":0}' --reason "the thread moved after it was read" --idempotency-key wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD-read-move-2
+```
+
+Do this once: where `earlier_work` lists a read of your own, make no other for it, and go on from that one. Where
+`move_count` is by then higher than the count in its key, and `last_activity_at` later than the `sent_at` of its last
+message, a further letter came: record what you judged all the same, and ask the person to look at the thread. Where that
+read ended without a result, do the same by the brief's read.
+
 **Nothing to answer when the latest message is your side's own.** The read's messages come oldest first; when the
 last one is `outbound`, the thread moved for something sent from this side — a step of the campaign, a reply Jason
-sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where the last `inbound`
-message asks to stop and no verdict stands on it, or an `opt_out` one stands without its `nature`, go through the stop's
-steps, as below.
+sent — and there is no reply to answer: say so in your answer and create nothing. One case is left: where an `inbound`
+message no verdict has judged, as below, asks to stop, or an `opt_out` verdict stands on the last one without its
+`nature`, go through the stop's steps.
 
 **When the read's `has_more` is true, read on.** It does not show you the latest message. Make one more read, of the next
 page, wait for it as for any read of your own, and go on from that one. Its `offset` is this read's, plus the number of
@@ -110,9 +124,15 @@ jason journal list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --kind reply_classi
 jason decision list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD
 ```
 
-The reply you are about is the last `inbound` message of the read. A verdict already standing on this
-message — the latest `reply_classified` line for the same `plugin`, `thread` and `message_at` — is the verdict, whoever
-recorded it: record nothing, and react as that line's reaction word says. Where none stands, classify it, as below.
+The reply you are about is the last `inbound` message of the read, and you judge it by every `inbound` message sent after
+the latest `message_at` among the thread's verdicts: by all of them where the thread has none. Where any of these asks to
+stop, the reply asks to stop, whatever a later one says: go through the stop's steps, below, by the same read. A message
+at or before that moment is never judged again. Where the one that asks came `from` another sender than the last, do the
+first of the steps alone, and ask the person who is to be stopped.
+
+A verdict already standing on this message — the latest `reply_classified` line for the same `plugin`, `thread` and
+`message_at` — is the verdict, whoever recorded it: record nothing, and react as that line's reaction word says. Where
+none stands, classify it, as below.
 
 - `draft`: where a `conversation.reply` citing a verdict on this message is open or has succeeded, the reply has its
   draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an
@@ -196,10 +216,11 @@ with — `act`, `draft`, `escalate` or `none` — and is `draft` whenever you wr
 approval exists; below `question_below` it is `escalate`. The reason names the rule you applied and never quotes or
 paraphrases the reply. The answer is the line, and its `id`, a `jrn_` id, is your result's `verdict`.
 
-**Then compare the answer's `message_at` with the `sent_at` of the message you judged.** They are one moment, however each
-is written. Where they differ, the line is about another message: record nothing more by this read, draft nothing, and
-ask the person, giving both moments. Where the read gives the message no `sent_at`, the record is refused at `message_at`:
-type it again with `--message-at` and the `at` of the last of the brief's `moves`.
+**Then compare the answer's `message_at` with the `sent_at` of the read's last `inbound` message,** whichever message asked
+to stop. They are one moment, however each is written. Where they differ, the line is about another message: record
+nothing more by this read, draft nothing, and ask the person, giving both moments. Where the read gives the message no
+`sent_at`, the record is refused at `message_at`: type it again with `--message-at` and the `at` of the last of the
+brief's `moves`.
 
 **What to do when a command with `--read` is refused:**
 

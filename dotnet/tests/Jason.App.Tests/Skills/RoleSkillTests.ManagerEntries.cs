@@ -449,7 +449,7 @@ public partial class RoleSkillTests
 
         Assert.Contains("**Where the thread's last message is Jason's own, the hold was for nothing.** On a provider without events", reply, StringComparison.Ordinal);
         Assert.Contains("a follow-up the provider sent later than Jason recorded", reply, StringComparison.Ordinal);
-        Assert.Contains("Where an `opt_out` verdict stands on the last `inbound` message, or it asks to stop and no verdict stands on it, do not continue: end the line, as above. Otherwise continue the line, plan again what the hold took back", reply, StringComparison.Ordinal);
+        Assert.Contains("Where an `opt_out` verdict stands on the last `inbound` message, or one sent after the latest `message_at` among the thread's verdicts asks to stop, do not continue: end the line, as above. Otherwise continue the line, plan again what the hold took back", reply, StringComparison.Ordinal);
         Assert.Contains("and say so in your note, naming the thread and the letter", reply, StringComparison.Ordinal);
         Assert.Contains(
             SkillPack.PrintedCommands(EntryFile("manager", "inbound_reply")),
@@ -474,6 +474,9 @@ public partial class RoleSkillTests
         Assert.Contains("--nature person ", record, StringComparison.Ordinal);
         Assert.Contains("--contact cnt_", record, StringComparison.Ordinal);
         Assert.DoesNotContain("--decision", record, StringComparison.Ordinal);
+
+        // Judged as the responder judges it, by every message since the last verdict.
+        Assert.Contains("Judge it by every `inbound` message sent after the latest `message_at` among the thread's verdicts: where one asks to stop, the reply asks to stop.", reply, StringComparison.Ordinal);
 
         // A stop is one verdict here, and its steps are the responder's, queued on it.
         Assert.Contains("they differ, the line is about another message: record nothing more, and ask the person.", reply, StringComparison.Ordinal);
