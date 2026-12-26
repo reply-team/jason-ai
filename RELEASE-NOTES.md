@@ -39,6 +39,15 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   against the real service. `jason plugin install hunter` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hunter/README.md) gives the key, the grant
   and the route, which is set on the command line.
+- **An Attio plugin writes down what Jason did on the person in your CRM.** For each message Jason sent, each reply and
+  the verdict on it, each bounce and each opt-out, it adds one note to the person in [Attio](https://attio.com), found by
+  email address: facts and the verdict, never a reply's text. It changes and deletes nothing there. Two settings are off
+  until you turn them on, and act only for a message Jason sent: `create_persons` creates a person Attio does not hold, and
+  `list` adds the person to a list you name. When a person is created, Attio by itself makes or matches a company from the
+  address's domain. The plugin is proven against Attio's documentation only, not yet against the real service.
+  `jason plugin install attio` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
+  scopes and the grants.
 
 ## Upgrading from 0.53.2
 
