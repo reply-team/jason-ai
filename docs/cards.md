@@ -99,7 +99,7 @@ Each card has Expand where the host can show it larger, which moves it into the 
 The buttons of a card never act, and few are left inside one. In Claude Code's desktop app a press inside a card reaches
 the conversation as an app's message, behind the app's own question, and your agent rightly does not take an app's words
 as yours. So every button that asks your agent for something stands on a strip right under the card, where one press
-sends its sentence as your own message (section 3): Refresh, Review, More, Go, New agent, All plugins and Install. What
+sends its sentence as your own message (section 3): Refresh, Review, Needs you, More for a status, Go, New agent, All plugins and Install. What
 stays inside a card is Expand, the Agents card's filters, the moves between its list and one agent, as the next part
 says, and Open on a row of the Today or Needs you card or of an Agent report in the pane. That Open puts a sentence of
 fixed words and the item's id into your message box, never a name or any text of a letter; shortly after a card was
@@ -251,8 +251,8 @@ the exception: they are drawn from the catalog all the same, and say that what i
 
 - **card**, right under every card: the buttons of that card which ask your agent for something, and one line that says
   what a press of each does. Under Today, Needs you, which shows the Needs you card, and Refresh. Under an Agent report,
-  Review where something waits in that agent, and Refresh. Under Needs you, Refresh, and More where more waits than the
-  card lists. Under Start, Refresh, and Go where the card proposes an agent, or shows a draft that can be started. Under
+  Review where something waits in that agent, and Refresh. Under Needs you, Refresh; where more waits than the card
+  lists, the line says to ask your agent for the rest in words. Under Start, Refresh, and Go where the card proposes an agent, or shows a draft that can be started. Under
   Agents, More for each status the card lists only part of, and otherwise your agent does not call it, since New agent
   and Refresh are the agents strip's. Under Plugins, Refresh; under one plugin, All plugins. It stands after the strip
   above that belongs to the same card, where there is one, and draws none of that strip's buttons again. A press sends
@@ -339,7 +339,7 @@ your go.
   that it would not move the view, so what brings the card there is not known. On Claude for Windows 19.39161.1
   (Claude Code 2.1.352), the card the strip's Refresh brings stands at the bottom of the view, above the message box,
   and the plugin cannot move a conversation row there: the app refuses it. A card drawn for a fresh answer, one whose
-  facts were read less than thirty seconds before, tries to scroll itself into view once: the card a Refresh, More,
+  facts were read less than thirty seconds before, tries to scroll itself into view once: the card a Refresh, Needs you,
   Review or Open on a row brings. A card handed again later, as when a conversation is reopened, and a move inside a
   card never move the view. Where the view does not follow, the new message and what it brings may be below the window
   until you scroll down.
