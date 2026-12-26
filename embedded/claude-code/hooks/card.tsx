@@ -10,6 +10,7 @@ import {
   actsOf, answerSentence, cardFrom, consentOf, GO_SENT, isGo, LATER_START, lineOf, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct,
 } from './card-core'
 import type { CardAct } from './card-core'
+import { callNumber } from './card-order'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 
@@ -25,8 +26,6 @@ export const CARD_TOOL = 'mcp__jason__card'
 
 const calls = atom({ plugin: 'jason', key: 'cardCalls' } as const, null, { shape: 'card-call-1' })
 const presses = atom({ plugin: 'jason', key: 'cardPresses' } as const, noPresses, { shape: 'card-presses-1' })
-/** How many calls of the cards the session made: each takes its number as it begins, before its answer. */
-const counted = atom({ plugin: 'jason', key: 'cardCount' } as const, 0, { shape: 'card-count-1' })
 /** The buttons of the last card asked for, whichever it was, with its call's number; null before any card's call. */
 const lastCard = atom({ plugin: 'jason', key: 'cardLast' } as const, null, { shape: 'card-last-1' })
 /** The Go of the last Start card asked for: its call's number, and whether its Go was sent. */
@@ -62,8 +61,7 @@ export const registerCard = (on: On, rows: RowWatch): void => {
   // replaces what a later call left.
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
-      let seq = 0
-      await update($, counted, held => (seq = held + 1)).catch(() => { seq = 0 })
+      const seq = await callNumber($)
       const result = await next(e)
       const card = cardFrom(tool)
       if (card === null || seq === 0) return result
