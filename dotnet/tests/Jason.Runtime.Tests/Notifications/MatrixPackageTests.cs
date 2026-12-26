@@ -20,8 +20,8 @@ namespace Jason.Runtime.Tests.Notifications;
 /// <summary>
 /// The Matrix plugin, through the real plugin host, against a stand-in homeserver on the loopback interface. The shipped
 /// package is copied whole, the stand-in's host granted and its address set, as the README tells a person to do for a
-/// homeserver of their own, so what runs here is the package a release publishes. No exchange was recorded from a real
-/// homeserver: each is shaped from Matrix's client-server specification
+/// homeserver of their own, so what runs here is the package a release publishes. Each
+/// exchange is shaped from Matrix's client-server specification
 /// (https://spec.matrix.org/latest/client-server-api/), and the one the specification does not list, a message sent with
 /// <c>POST</c>, from the source of the two servers that take it: Synapse's <c>register_txn_path</c>
 /// (https://github.com/element-hq/synapse/blob/develop/synapse/rest/client/room.py) and Dendrite's

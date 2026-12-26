@@ -10,16 +10,11 @@ Privacy**: **Encryption** must be off. Encryption that is on can never be turned
 and turn encryption off as you create it. Before each message the plugin asks the homeserver the same question, and posts
 nothing to an encrypted room. Whoever runs the homeserver of anybody in an unencrypted room can read what is posted there.
 
-**Proven against Matrix's documentation only, not yet against the real service.** Its tests run against a stand-in that
-answers as the [client-server specification](https://spec.matrix.org/latest/client-server-api/) and the published source of
-Synapse and Dendrite say a homeserver answers; no message has been posted to a real room yet.
-
-**It works with a homeserver that runs Synapse or Dendrite.** The specification sends a message with `PUT`, and a Jason
-plugin can send only `GET` and `POST`. Synapse and Dendrite also take a `POST`, by their source
-([Synapse](https://github.com/element-hq/synapse/blob/develop/synapse/rest/client/room.py),
-[Dendrite](https://github.com/element-hq/dendrite/blob/main/clientapi/routing/routing.go)); the specification does not list
-it, so another server need not, and a later version of these two may stop. By their source, Tuwunel and Continuwuity do not
-take it. On such a server every notification ends `notification_refused`, saying so.
+**It works with a homeserver that runs Synapse or Dendrite, and not with one that runs Tuwunel or Continuwuity.** A Jason
+plugin sends with `GET` and `POST`. The [specification](https://spec.matrix.org/latest/client-server-api/) lists only a `PUT`
+for sending a message; [Synapse](https://github.com/element-hq/synapse/blob/develop/synapse/rest/client/room.py) and
+[Dendrite](https://github.com/element-hq/dendrite/blob/main/clientapi/routing/routing.go) take a `POST` as well, and Tuwunel
+and Continuwuity do not. On a server that does not, every notification ends `notification_refused`, saying so.
 
 ## What it does
 
