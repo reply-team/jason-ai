@@ -113,7 +113,7 @@ From then on each new line of a granted kind becomes a task. Older facts come on
 |---|---|
 | `instance_url` | Required. Your org's own address. |
 | `target_org` | The alias `sf` knows the org by, where it is not the CLI's default org. An alias, never a username: a username has the form of an email address, and the plugin host logs the command line. `sf alias set my-org=<username>` makes one. It must be the org of `instance_url`. |
-| `create_leads` | `true` creates a missing lead ([below](#creating-leads)). Off when unset. |
+| `create_leads` | `true` creates a missing lead ([below](#creating-leads)), also for a person whose record the user signed in to `sf` cannot see. Off when unset. |
 | `task_status` | The status each task is saved with, one your org counts as closed. `Completed` when unset; an org that renamed that status needs its own word here. |
 
 Set each with `jason plugin set-config salesforce <key> --actor human:<Your name>`, which reads the value from standard
@@ -136,6 +136,8 @@ stands for it, and `[not provided]` for a missing company. No other kind creates
   Salesforce's code, such as `DUPLICATES_DETECTED`.
 - A create whose answer did not come, or was not clear, is not tried again, since that could make a second lead. It ends
   `salesforce_create_unconfirmed`: look for the lead, then rewind the kind to that line.
+- A contact or lead the user signed in to `sf` cannot see is not found, so a second record is made for that person. Before
+  you turn this on, sign `sf` in as a user who sees every contact and lead.
 - A lead made this way carries no note of an earlier opt-out, because that line was skipped while Salesforce held nobody.
 
 ## What becomes of each line
