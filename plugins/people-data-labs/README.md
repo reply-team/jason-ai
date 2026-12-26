@@ -3,11 +3,6 @@
 People found in the database of [People Data Labs](https://www.peopledatalabs.com) by job title, seniority, company,
 industry, company size and place, and landed as a campaign's audience.
 
-**Proven against People Data Labs' documentation only, not yet against the real service.** Its tests run against a stand-in
-that answers in the shapes [the Person Search reference](https://docs.peopledatalabs.com/docs/reference-person-search-api)
-gives; what that reference leaves open is listed under
-[Not yet proven](#not-yet-proven-against-a-real-people-data-labs-account).
-
 ## Before you search: what your plan gives back
 
 | Plan | What a person found comes with |
@@ -171,16 +166,5 @@ the people it already bought by People Data Labs' own identifiers, so as not to 
 typed for a filter's values goes in the query of a URL, which Jason does not log. The plugin writes no address, name, value
 of a definition or key to a log: only how many people were bought and kept.
 
-People Data Labs' identifier of a person is kept as theirs, and its record is kept beside them, with the fields above and
-no others; on a very large search some records are left out, never the people.
-
-## Not yet proven against a real People Data Labs account
-
-1. **That a search nobody matches is free and says the credits left.** The reference says both, in two places; if the
-   header were missing, the credits left would be shown as unknown.
-2. **That leaving out companies and people already bought works at the size of a large search.** The reference allows up to a
-   thousand identifiers and warns that very long queries may be limited one day.
-3. **That a title is matched as a phrase.** The query uses the text form of the title that the published field mapping has;
-   the reference shows no example with it.
-4. **That the free plan answers `true` for a withheld address** in a search, as it says for the fields in general.
-5. **That names and companies come back capitalised** as asked, with identifiers left as they are.
+People Data Labs' identifier of a person is kept as theirs. Its record of them is kept too: the names, job, company, place,
+profile and address it was asked for, and no more; on a very large search some records are left out, never the people.

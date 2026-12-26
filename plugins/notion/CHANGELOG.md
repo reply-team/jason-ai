@@ -9,5 +9,4 @@ of positive replies and booked conversations: a positive verdict makes the perso
 their email address, and each verdict and an opt-out is one comment on that page, looked for by its marker before it is
 written. It creates pages and adds comments, and edits and deletes nothing. It reads Jason by `contact.get` alone, never a
 reply's text. The token comes from `Plugins:Config:notion:token` or `NOTION_TOKEN`, the database from
-`Plugins:Config:notion:database`. Proven against Notion's published documentation only; what that leaves open is in
-[README.md](README.md).
+`Plugins:Config:notion:database`.
