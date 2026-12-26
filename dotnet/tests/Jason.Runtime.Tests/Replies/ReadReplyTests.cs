@@ -4,6 +4,7 @@ using Jason.Contracts.Ids;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Replies;
+using Jason.Runtime.Tests.Persistence;
 using static Jason.Runtime.Tests.Replies.ConversationReads;
 
 namespace Jason.Runtime.Tests.Replies;
@@ -319,6 +320,93 @@ public class ReadReplyTests
 
         Assert.Equal(reply, await ReplyOf(database, longer.PublicId, campaign));
         Assert.Equal(reply, await ReplyOf(database, unnamed.PublicId, campaign));
+    }
+
+    /// <summary>
+    /// The address the reply came from is the writer as the channel's own rule keeps one, whatever spelling the read holds, so
+    /// it is the text a contact's channel and the do-not-contact register are compared by.
+    /// </summary>
+    [Theory]
+    [InlineData("email", "marta@example.test", "marta@example.test")]
+    [InlineData("email", " Marta@Example.TEST ", "marta@example.test")]
+    [InlineData("email", "marta" + StoredBefore.Mark + "@example.test", "marta@example.test")]
+    [InlineData("email", "marta~ann@example.test", "marta~ann@example.test")]
+    [InlineData("email", "o'brien@example.test", "o'brien@example.test")]
+    [InlineData("email", "marta+spring@example.test", "marta+spring@example.test")]
+    [InlineData("email", "a|b@example.test", "a|b@example.test")]
+    [InlineData("email", "marta_ann@example.test", "marta_ann@example.test")]
+    [InlineData("email", "r&d@example.test", "r&d@example.test")]
+    [InlineData("email", "marta=ann@example.test", "marta=ann@example.test")]
+    [InlineData("email", "m\u00e4rta@example.test", "m\u00e4rta@example.test")]
+    [InlineData("email", "$marta@example.test", "$marta@example.test")]
+    [InlineData("email", "marta#2@example.test", "marta#2@example.test")]
+    [InlineData("email", "{marta}@example.test", "{marta}@example.test")]
+    [InlineData("email", "r&&d@example.test", "r&&d@example.test")]
+    [InlineData("email", "marta-ann@example.test", "marta-ann@example.test")]
+    [InlineData("email", "a`b@example.test", "a`b@example.test")]
+    [InlineData("email", "marta!@example.test", "marta!@example.test")]
+    [InlineData("email", "\"a;b\"@example.test", "\"a;b\"@example.test")]
+    [InlineData("email", "marta/ann@example.test", "marta/ann@example.test")]
+    [InlineData("email", "marta?@example.test", "marta?@example.test")]
+    [InlineData("linkedin", "https://uk.linkedin.com/in/Marta-Example/?trk=feed", "https://www.linkedin.com/in/marta-example")]
+    public async Task The_address_is_the_writer_as_the_channel_s_rule_keeps_one(string channel, string from, string address)
+    {
+        var reply = await FromAsync(channel, from);
+
+        Assert.Equal(channel, reply.Channel);
+        Assert.Equal(from, reply.From);
+        Assert.Equal(address, reply.Address);
+    }
+
+    /// <summary>
+    /// There is none where the writer is given by a name or not at all, where the text is not one address and nothing else,
+    /// and on a channel Jason has no rule for, whatever the text looks like.
+    /// </summary>
+    [Theory]
+    [InlineData("email", "Marta Example")]
+    [InlineData("email", "Marta Example <marta@example.test>")]
+    [InlineData("email", "marta@example.test, ada@example.test")]
+    [InlineData("email", "a;b@example.test")]
+    [InlineData("email", "marta@localhost")]
+    [InlineData("email", null)]
+    [InlineData("email", " ")]
+    [InlineData("linkedin", "Marta Example")]
+    [InlineData("linkedin", "marta@example.test")]
+    [InlineData("other", "marta@example.test")]
+    [InlineData("other", "Marta Example")]
+    public async Task There_is_no_address_where_the_writer_is_given_by_none_of_the_channel_s(string channel, string? from)
+    {
+        var reply = await FromAsync(channel, from);
+
+        Assert.Equal(from, reply.From);
+        Assert.Null(reply.Address);
+    }
+
+    /// <summary>A stored page that does not say its thread's channel gives no address, and still shows the reply.</summary>
+    [Theory]
+    [InlineData("""{"has_more":false,"messages":[{"direction":"inbound","from":"marta@example.test"}]}""")]
+    [InlineData("""{"has_more":false,"thread":{"channel":null},"messages":[{"direction":"inbound","from":"marta@example.test"}]}""")]
+    [InlineData("""{"has_more":false,"thread":{"channel":" "},"messages":[{"direction":"inbound","from":"marta@example.test"}]}""")]
+    public async Task A_page_that_does_not_say_its_channel_gives_no_address(string stored)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var campaign = await CampaignAsync(db);
+        var read = await SucceededAsync(db, campaign, JsonNode.Parse(stored), asStored: true);
+
+        var reply = await ReplyOf(database, read.PublicId, campaign);
+
+        Assert.Equal(("thr-1042", null), (reply.Thread, reply.Address));
+    }
+
+    /// <summary>The reply of a read whose thread is on this channel and whose last message is from this writer.</summary>
+    private static async Task<ReadReply> FromAsync(string channel, string? from)
+    {
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var campaign = await CampaignAsync(db);
+        var read = await SucceededAsync(db, campaign, PageFrom(channel, from));
+        return await ReplyOf(database, read.PublicId, campaign);
     }
 
     /// <summary>The rule asked as a request asks it: of the rows as they are stored, through a context of its own.</summary>

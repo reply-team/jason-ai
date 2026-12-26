@@ -54,6 +54,7 @@ public class RunAnswersGuardTests
         (Operations.SuppressionList, _ => new { }, null),
         (Operations.ContactGet, world => new { contact_id = world.Ingrid }, null),
         (Operations.ContactList, _ => new { }, null),
+        (Operations.ContactList, world => new { read = world.Read }, null),
 
         // Refused here for want of a provider: what the next two read at one is answered as it is stored, by decision.
         (Operations.ContactThreads, world => new { contact_id = world.Ingrid }, "contact_not_linked"),
@@ -112,6 +113,8 @@ public class RunAnswersGuardTests
         (Operations.ReplyRecord, world => world.Verdict(RunAnswersWorld.MarkedMessage), null),
         (Operations.JournalAppend, world => new { campaign_id = world.Campaign, kind = "observation", @new = new { seen = "one reply" } }, null),
         (Operations.SuppressionAdd, _ => new { channel = "email", value = RunAnswersWorld.MarkedAddress }, null),
+        (Operations.SuppressionRemove, world => new { entry_id = world.Entry, reason = "a mistake" }, null),
+        (Operations.SuppressionAdd, world => new { read = world.Read }, null),
         (Operations.SuppressionRemove, _ => new { channel = "email", value = RunAnswersWorld.MarkedAddress, reason = "a mistake" }, null),
         (Operations.WorkItemComplete, world => new { work_item_id = world.Running, attempt_id = world.Attempt, status = "succeeded", result = new { summary = "done" } }, null),
         (Operations.WorkItemWait, world => new { work_item_id = world.Waits, attempt_id = world.WaitsAttempt, until = RunAnswersWorld.Nine.AddDays(1) }, null),

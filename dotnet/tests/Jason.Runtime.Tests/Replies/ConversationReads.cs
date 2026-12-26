@@ -103,6 +103,14 @@ internal static class ConversationReads
         ["vendor"] = new JsonObject { ["ordering"] = "oldest_first" },
     };
 
+    /// <summary>A page of a thread on this channel that ends with a reply from this writer.</summary>
+    internal static JsonObject PageFrom(string channel, string? from)
+    {
+        var page = Page(Message("inbound", SentAt, from: from));
+        page["thread"]!["channel"] = channel;
+        return page;
+    }
+
     /// <summary>One message of a page, by whose it is and when it was sent.</summary>
     internal static JsonObject Message(string direction, string? sentAt, string? id = "<r1@mail.example.test>", string? from = "marta@example.test") => new()
     {

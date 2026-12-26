@@ -187,6 +187,7 @@ public static class OperationEndpoints
 
         using var document = JsonDocument.Parse(text, Bodies);
         caller?.Check(document.RootElement);
+        caller?.CheckRead(document.RootElement, typeof(TRequest));
         return document.Deserialize<TRequest>(RequestDialect) ?? throw new JsonException("The request body must be a JSON object.");
     }
 

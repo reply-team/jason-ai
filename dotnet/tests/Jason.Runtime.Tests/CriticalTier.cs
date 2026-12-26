@@ -68,14 +68,14 @@ internal static partial class CriticalTier
         [Family.P1] =  [  0,   0,   0,   0,  12,   0],
         [Family.P2] =  [  0,   6,   0,   0, 117,   0],
         [Family.P3] =  [  0,   0,   0,   0,   3,   0],
-        [Family.S1] =  [  0,   1,  11,   0,  73,   0],
+        [Family.S1] =  [  0,   1,  11,   0,  74,   0],
         [Family.S2] =  [  2,   1,  10,   0,  98,   0],
         [Family.S3] =  [  0,   3,   3,   9,  29,   0],
         [Family.S4] =  [  0,  30,   0,   0,   4,   0],
         [Family.S5] =  [  0,   0,   0,   0,  23,   0],
         [Family.S6] =  [  0,   0,   0,   0, 144,   0],
         [Family.R1] =  [  0,   0,  12,   9,  38,   0],
-        [Family.R2] =  [  0,  30,  10,   0,  28,   0],
+        [Family.R2] =  [  0,  30,  10,   0,  29,   0],
         [Family.R3] =  [  0,   1,  30,   0,  20,   0],
         [Family.R4] =  [  0,   0,   0,   8,   0,   0],
         [Family.R5] =  [  0,   0,   0,   9,   7,   0],
@@ -86,7 +86,7 @@ internal static partial class CriticalTier
         [Family.E1] =  [  0,   0,   0,   0,   1,   0],
         [Family.E2] =  [  1,   0,   0,   0,   0,   0],
         [Family.F1] =  [  0,   0,   9,   1,  14,   0],
-        [Family.F2] =  [  0,   0,   0,   0,   5,   0],
+        [Family.F2] =  [  0,   0,   0,   0,   6,   0],
         [Family.F3] =  [  1,   4,   2,   1,   6,   1],
         [Family.F4] =  [  2,   2,   4,   4,  11,   0],
         [Family.F5] =  [  0,   4,   2,   0,   1,   0],
@@ -120,7 +120,7 @@ internal static partial class CriticalTier
         (420, 4104, 7933, 940),   // Jason.Cli.Tests
         (110, 941, 4978, 141),    // Jason.Contracts.Tests
         (49, 310, 494, 55),       // Jason.PluginHost.Tests
-        (913, 7339, 15886, 1408), // Jason.Runtime.Tests
+        (916, 7339, 15886, 1408), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 

@@ -108,6 +108,9 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
 
     public string Report { get; private set; } = null!;
 
+    /// <summary>The register's entry for <see cref="MarkedAddress"/>, which the reply <see cref="Read"/> shows came from.</summary>
+    public string Entry { get; private set; } = null!;
+
     public string Project { get; private set; } = null!;
 
     /// <summary>The headers of a request from inside this world's run.</summary>
@@ -308,7 +311,7 @@ internal sealed class RunAnswersWorld : IAsyncDisposable
         await StoreAsync();
 
         // The register, through its own verbs: an entry that stands, and one that was put on it and taken off again.
-        await Api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = MarkedAddress, reason = "Asked not to be emailed.", actor = Ada }, Ct);
+        Entry = (await Api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = MarkedAddress, reason = "Asked not to be emailed.", actor = Ada }, Ct)).Id;
         await Api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = "zephyrine!left@example.com", actor = Ada }, Ct);
         await Api.PostOkAsync<SuppressionRemovedDto>(Operations.SuppressionRemove, new { channel = "email", value = "zephyrine!left@example.com", reason = "They asked to be written to again.", actor = Ada }, Ct);
         await Api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = "marta@example.com", actor = Ada }, Ct);

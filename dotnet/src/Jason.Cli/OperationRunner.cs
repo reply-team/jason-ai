@@ -31,6 +31,12 @@ public sealed record RunOptions(bool Human, Func<string, string?>? RenderHuman =
     /// printed body and the exit code stay what they are for every verb.
     /// </summary>
     public Action<RuntimeResponse>? AfterError { get; init; }
+
+    /// <summary>
+    /// An error response read by a verb that knows its cause better than the words it came in: the envelope to print in its
+    /// place, or null to print it as it is. The exit code stays what it is for every verb.
+    /// </summary>
+    public Func<RuntimeResponse, string?>? ErrorReadAs { get; init; }
 }
 
 /// <summary>
@@ -58,7 +64,7 @@ public static class OperationRunner
 
         if (!response.IsSuccess)
         {
-            CliErrors.Print(env.Out, options.Human, ExitCodes.ApiError, ErrorText(response));
+            CliErrors.Print(env.Out, options.Human, ExitCodes.ApiError, options.ErrorReadAs?.Invoke(response) ?? ErrorText(response));
             options.AfterError?.Invoke(response);
             return ExitCodes.ApiError;
         }

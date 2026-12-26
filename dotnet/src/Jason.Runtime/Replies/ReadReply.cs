@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Channels;
 using Jason.Contracts.Json;
 using Jason.Runtime.Dispatch;
 using Jason.Runtime.Domain;
@@ -39,13 +40,20 @@ namespace Jason.Runtime.Replies;
 /// <param name="Moment">The instant <paramref name="SentAt"/> names; null where that is.</param>
 /// <param name="From">
 /// Who wrote it as the provider says it: an address, or a display name where the channel has none, or null. What takes it
-/// for an address holds it to the channel's rule first.
+/// for an address takes <see cref="Address"/>, which holds it to the channel's rule.
 /// </param>
 public sealed record ReadReply(string Plugin, string Thread, string? Channel, string? SentAt, DateTimeOffset? Moment, string? From)
 {
     private const string Inbound = "inbound";
 
     private const string Outbound = "outbound";
+
+    /// <summary>
+    /// The address the reply came from: its writer as the channel's own rule keeps a value, which is the text a contact's
+    /// channel and the do-not-contact register are compared by, whatever spelling the read holds. Null where the writer is
+    /// given by no address the rule takes: by a display name, by another text or not at all, or on a channel without a rule.
+    /// </summary>
+    public string? Address => Channel is { } channel && ChannelRules.IsKnown(channel) ? ChannelRules.NormalizeValue(channel, From, out _) : null;
 
     /// <summary>
     /// The reply the read <paramref name="read"/> shows, or the refusal that says why it shows none.

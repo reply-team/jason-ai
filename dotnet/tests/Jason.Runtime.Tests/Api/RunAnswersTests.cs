@@ -250,6 +250,47 @@ public class RunAnswersTests
     }
 
     /// <summary>
+    /// What a read or an entry's id names is answered to a run by the same rule as what a channel and a value name: an
+    /// entry's value as the register shows it, and a contact's own record as it is stored. Outside a run each is whole.
+    /// </summary>
+    [Theory]
+    [InlineData(Operations.ContactList, RunAnswersWorld.MarkedAddress)]
+    [InlineData(Operations.SuppressionAdd, "not_shown")]
+    [InlineData(Operations.SuppressionRemove, "not_shown")]
+    public async Task What_a_read_or_an_entry_s_id_names_is_answered_by_the_one_rule(string operation, string shown)
+    {
+        await using var world = await RunAnswersWorld.StartAsync();
+        var holder = await AnswerAsync(world, Operations.ContactCreate, new { first_name = "Zoe", channels = new[] { new { channel = "email", value = RunAnswersWorld.MarkedAddress } } }, insideARun: false);
+
+        var inside = await AnswerAsync(world, operation, Request(world.Entry), insideARun: true);
+        Assert.Equal(operation != Operations.SuppressionRemove, (await AddressesAsync(world)).Contains(RunAnswersWorld.MarkedAddress));
+
+        // The entry the read makes, or finds: the lift above took the first one off.
+        var entry = await AnswerAsync(world, Operations.SuppressionAdd, new { read = world.Read }, insideARun: false);
+        var outside = await AnswerAsync(world, operation, Request((string)entry["id"]!), insideARun: false);
+
+        Assert.Equal((shown, RunAnswersWorld.MarkedAddress), (Value(inside), Value(outside)));
+        if (operation == Operations.SuppressionAdd)
+        {
+            Assert.Equal((world.Entry, world.Entry), ((string?)inside["id"], (string?)outside["id"]));
+        }
+
+        object Request(string id) => operation == Operations.SuppressionRemove ? new { entry_id = id, reason = "a mistake" } : new { read = world.Read };
+
+        string? Value(JsonObject answer)
+        {
+            if (operation != Operations.ContactList)
+            {
+                return (string?)answer["value"];
+            }
+
+            var found = Assert.Single(answer["items"]!.AsArray())!;
+            Assert.Equal((string?)holder["id"], (string?)found["id"]);
+            return (string?)found["channels"]![0]!["value"];
+        }
+    }
+
+    /// <summary>
     /// The journal inside a run: a line about the register shows its value as the register does, a verdict's names its
     /// reply by the moment it came where its own name for it is not plain, and every other line and member is as the line
     /// holds it.
