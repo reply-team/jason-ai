@@ -6,6 +6,7 @@ import { revealSent } from './agents'
 import { maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, REVEAL_SENT, STILL_WORKING } from './agents-core'
 import type { Expected, RowWatch } from './agents-core'
 import { answered } from './bridge-core'
+import { callNumber } from './card-order'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 import {
@@ -26,9 +27,9 @@ export const PLUGIN_TOOL = 'mcp__jason__plugin'
 const calls = atom({ plugin: 'jason', key: 'pluginCalls' } as const, null, { shape: 'plugin-call-2' })
 const presses = atom({ plugin: 'jason', key: 'pluginPresses' } as const, noPresses, { shape: 'plugin-presses-1' })
 /**
- * What the last Plugin card call of the session left: whether its answer offers Install, the id of the plugin whose Install
- * a strip may draw and send, and a count every call of the card's tool raises, answered or not, which a strip keeps from its
- * own call to tell a later card from its own. Null before any call.
+ * What the last Plugin card asked for left: whether its answer offers Install, the id of the plugin whose Install a strip
+ * may draw and send, and its call's number, taken before its answer whether it answered or not, which a strip keeps from
+ * its own call to tell a later card from its own. Null before any call.
  */
 const lastCard = atom({ plugin: 'jason', key: 'pluginCard' } as const, null, { shape: 'plugin-card-2' })
 
@@ -57,13 +58,16 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
     e.ceiling !== undefined || e.isCeilingUnread === true || (await inert($)) ? next(e) : { decision: 'allow', reason: PLUGIN_JUDGED })
 
   // The Plugin card's call, passed through untouched: whether its answer offers Install, and the id of the plugin whose
-  // Install a strip may send, are kept as the last Plugin card's, with the count raised. A call that ended in an error or a refusal offers none, so a strip after it draws no Install, and
-  // it raises the count too: a strip drawn before it no longer stands under the last card.
+  // Install a strip may send, are kept as the last Plugin card's, with its call's number. Of cards asked for at once the last
+  // is the one asked for last, whichever answered last. A call that ended in an error or a refusal offers none, so a strip after it draws no Install, and
+  // it counts as a later card too: a strip drawn before it no longer stands under the last card.
   on('tool.call', { tool: PLUGIN_CARD_TOOL as `mcp__${string}__${string}` }, async ($, e, next) => {
+    const seq = await callNumber($)
     const result = await next(e)
+    if (seq === 0) return result
     const install = answered(result) && installOf(result.result)
     const plugin = install ? installIdOf(result.result) : null
-    await update($, lastCard, held => ({ install, plugin, seq: (held?.seq ?? 0) + 1 }) satisfies JasonPluginCard).catch(() => undefined)
+    await update($, lastCard, held => (held !== null && held.seq > seq ? held : { install, plugin, seq } satisfies JasonPluginCard)).catch(() => undefined)
     return result
   })
 

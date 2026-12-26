@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-unwritten
+# Jason 0.54.0-rc.1
 
 Jason 0.54.0 holds everything 0.53.2 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.2/RELEASE-NOTES.md) tell.
