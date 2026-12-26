@@ -27,6 +27,8 @@ type Setting = {
   drop?: string
   /** What the next Plugin card's call answers: a result, an error, or a hook's refusal. */
   card?: { result?: unknown; error?: true; deny?: true }
+  /** A Plugin card's call made while this is set answers once it settles. */
+  hold?: Promise<void>
 }
 
 type Submitted = { text: string; asUser: boolean }
@@ -104,8 +106,9 @@ function setUp($: Kit, on: On, setting: Setting = {}) {
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   // The cards' server and the engine, played by the test: the Plugin card's call answers what the setting says at that moment,
   // as the engine hands a hook the answer of an MCP tool: the record of the call, with the text the model read beside it.
-  on('tool.call', { tool: PLUGIN_CARD_TOOL } as never, () => {
+  on('tool.call', { tool: PLUGIN_CARD_TOOL } as never, async () => {
     const card = setting.card ?? { result: desktopRecord() }
+    if (setting.hold !== undefined) await setting.hold
     if (card.deny === true) return { deny: 'a hook refused the card' } as never
     if (card.error === true) return { ref: 1, isError: true, result: 'The plugin catalog could not be read.', text: 'The plugin catalog could not be read.' } as never
     return { ref: 1, result: card.result, text: textOf(card.result) } as never
@@ -473,6 +476,32 @@ test('a press on an earlier strip after a later Plugin card sends nothing and sa
   await earlier.unmount()
   await later.unmount()
 })
+
+for (const later of ['answered', 'errored'] as const) {
+  test(`two Plugin cards asked for at once, the first answering last: Install is the later call's, which ${later}`, async ($, on) => {
+    const { submitted, setting, clock } = setUp($, on)
+    let release = (): void => {}
+    setting.card = { result: desktopRecord(offeredSummary('telegram')) }
+    setting.hold = new Promise<void>(resolve => { release = resolve })
+    const held = pluginCard($, 'toolu_card_1')
+    await clock.advance(1)
+    delete setting.hold
+    setting.card = later === 'answered' ? { result: desktopRecord(offeredSummary('slack')) } : { error: true }
+    await pluginCard($, 'toolu_card_2')
+    release()
+    await held
+    await call($)
+    const ui = await $.ui.mount(row('desktop'))
+    if (later === 'answered') {
+      await ui.press({ key: INSTALL })
+      expect(submitted).toEqual([{ text: 'Install the plugin slack.', asUser: true }])
+    } else {
+      expect(await keys(ui)).toEqual([])
+      expect(await texts(ui)).toEqual([NO_INSTALL])
+    }
+    await ui.unmount()
+  })
+}
 
 test('a press on a strip after a later Plugin card that errored sends nothing and says so', async ($, on) => {
   const { submitted, setting } = setUp($, on)
