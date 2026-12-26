@@ -183,10 +183,10 @@ note, naming the touches.
 **Where the thread's last message is Jason's own, the hold was for nothing.** On a provider without events, the read
 can show that what moved the thread was a letter of this campaign's — a follow-up the provider sent later than Jason
 recorded — and nothing the person wrote. The runtime paused the person for it all the same, and nobody else continues
-them. Where an `opt_out` verdict stands on the last `inbound` message, or it asks to stop and no verdict stands on it, do
-not continue: end the line, as above. Otherwise continue the line, plan again what the hold took back — a letter the
-provider held for later, whose take-back the runtime queued, is created again for its moment — and say so in your note,
-naming the thread and the letter:
+them. Where an `opt_out` verdict stands on the last `inbound` message, or one sent after the latest `message_at` among the
+thread's verdicts asks to stop, do not continue: end the line, as above. Otherwise continue the line, plan again what the
+hold took back — a letter the provider held for later, whose take-back the runtime queued, is created again for its
+moment — and say so in your note, naming the thread and the letter:
 
 ```
 jason campaign continue-contacts cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "the thread moved for our own follow-up, not for a reply"
@@ -198,9 +198,14 @@ A reply that no responder judges is told to nobody: the person hears of a reply 
 recorded a verdict that says a person wrote it. So where you read a reply that no responder judged — the runtime raised
 none for its thread (`thread_not_campaign_own`) and you raise none, or the responder for it never ran — record the
 verdict yourself, as the responder would: the category from what the reply says, `other` where none fits, the reaction
-that category's row gives, your own confidence, and `--nature` from what the reply is. `--read` is the read you read the
-reply in, and `--contact` the person the line names. Where it names nobody, leave `--contact` out, and for a request to
-stop `--nature` too, since `opt_out` needs a contact:
+that category's row gives, your own confidence, and `--nature` from what the reply is. Judge it by every `inbound`
+message sent after the latest `message_at` among the thread's verdicts, looked up as the responder does, by the campaign
+and by the contact: where one asks to stop, the reply asks to stop. One exception, where the one that asks is not the
+last `inbound` message and the last does not ask too: on email, where the two `from` are not the same address, null
+included, record it with `--reaction escalate`, queue no responder, and ask the person who is to be stopped.
+
+`--read` is the read you read the reply in, and `--contact` the person the line names. Where it names nobody, leave
+`--contact` out, and for a request to stop `--nature` too, since `opt_out` needs a contact:
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category interested --confidence 0.8 --reaction draft --nature person --reason "a reply no responder judged"
@@ -216,6 +221,6 @@ next page, whose `offset` is this one's plus the messages it returned, and recor
 At `read_names_no_reply` and at any other code, ask the person.
 
 Draft nothing yourself: where the reaction asks for an answer, or they asked to stop, queue the responder alone, as above,
-with the item's `read` the one you recorded the verdict by: it finds your verdict standing. A stop's other
-steps, the register among them, are the responder's. Where a responder judges the reply after all, its verdict is the
-one that stands, and you record no second.
+with the item's `read` the one you recorded the verdict by, and, where they asked to stop, a third key in its context,
+`verdict`, your line's `jrn_` id: it finds your verdict standing. A stop's other steps, the register among them, are the
+responder's. Where a responder judges the reply after all, its verdict is the one that stands, and you record no second.

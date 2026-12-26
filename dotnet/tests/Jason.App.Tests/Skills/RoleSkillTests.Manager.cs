@@ -618,7 +618,12 @@ public partial class RoleSkillTests
 
         Assert.Contains("Where the responder's guess was `opt_out` and the answer names another category, the register entries the runtime made for that person when the guess was recorded were made on a guess: remove each by its id, with a reason that names the decision.", skill, StringComparison.Ordinal);
         Assert.Contains("Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one.", skill, StringComparison.Ordinal);
-        Assert.Contains("where the answer is `opt_out`, it finds the register entries already there and goes on to the provider's half", skill, StringComparison.Ordinal);
+
+        // A person's word that it was a stop is carried by the read the question was about, so a letter that came after it changes nothing.
+        Assert.Contains("Where your line says they asked to stop, picked by the person or said in words, queue the responder alone, with no new read, and with the line's contact where it names one. In its context `verdict` is your line, and `read` the read the question was about, which the question's references name:", skill, StringComparison.Ordinal);
+        Assert.Contains("take the one whose last `inbound` message was sent at your line's `message_at`. Where none was, queue nothing, and ask the person, saying what is left: the provider's opt-out and, where the line names nobody, the address.", skill, StringComparison.Ordinal);
+        var carried = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.Contains("--role responder ", StringComparison.Ordinal) && line.StartsWith("jason workitem create ", StringComparison.Ordinal));
+        Assert.Matches("--context '\\{\"thread\":\"501\",\"read\":\"wi_[0-9A-Z]{26}\",\"verdict\":\"jrn_[0-9A-Z]{26}\"\\}'", carried);
         Assert.Contains("Every other answer stays as written: you draft nothing and act on nothing on the reply yourself.", skill, StringComparison.Ordinal);
         Assert.Contains("A draft written after your verdict waits for a person whatever standing approval exists, unless the line carries a person's answer through a decision: without one, its attempt is neither the run the runtime gave that reply nor a named person.", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("always waits", skill, StringComparison.Ordinal);
@@ -626,7 +631,7 @@ public partial class RoleSkillTests
         var removal = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason suppression remove ", StringComparison.Ordinal));
         Assert.Matches("^jason suppression remove --entry sup_[0-9A-Z]{26} --reason ", removal);
         Assert.Contains("one whose `value` says `not_shown` is removed the same way. `suppression_not_found` says the entry is off the list already: go on.", skill, StringComparison.Ordinal);
-        Assert.Contains("Do the same where a responder, or you, asked for Jason to be restarted and the person says it was, once you have done what the restart kept you from.", skill, StringComparison.Ordinal);
+        Assert.Contains("Queue the read and a responder also where a responder, or you, asked for Jason to be restarted and the person says it was, once you have done what the restart kept you from.", skill, StringComparison.Ordinal);
         Assert.Matches(@"--reason ""[^""]*dec_[0-9A-Z]{26}", removal);
 
         // The queueing the answer points at is the one the reply's entry prints for a line no responder names.
