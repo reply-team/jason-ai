@@ -145,7 +145,9 @@ when you offer it: its description, its state, whether it is placed here, and fo
 command that installs it where it is not placed here. Neither installs anything, and neither is the person's yes: you
 still ask in words, and run the command only on their yes, which may be the sentence the Install button under the card
 sends, drawn by the plugin strip (`mcp__jason__plugin`) you call right after a card whose summary says to: a yes only where the last Plugin card drawn showed Install and no other Plugin card drawn showed
-it for another plugin; otherwise ask which plugin, and install nothing before the answer. After either, say one sentence; the card shows the rest. Where they are not there, use
+it for another plugin; otherwise ask which plugin, and install nothing before the answer. After either, and after the plugin strip
+where you called it, call `card` (`mcp__jason__card`), which takes nothing and draws the card's other buttons under it,
+then say one sentence; the card shows the rest. Where they are not there, use
 the two commands above.
 
 A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one the

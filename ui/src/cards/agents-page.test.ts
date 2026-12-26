@@ -115,17 +115,15 @@ describe('the Agents card', () => {
         expect(page).toContain(`data-id="${id(1)}"`);
     });
 
-    it('says 3 of 60 for All and offers no More there, as All names no status', () => {
+    it('says 3 of 60 for All', () => {
         const page = view();
         expect(page).toContain('3 of 60');
-        expect(page).not.toContain('cards.agents');
     });
 
-    it('says 1 of 8 for a status and offers More, asking for the Agents card of that status', () => {
+    it('says 1 of 8 for a status, with no More of its own: it stands on the card strip under the card', () => {
         const page = view({ filter: 'paused' });
         expect(page).toContain('1 of 8');
-        expect(page).toContain('data-action="cards.agents" data-args="[&quot;paused&quot;]"');
-        expect(view({ filter: 'paused', canSend: false })).not.toContain('cards.agents');
+        expect(page).not.toContain('cards.agents');
     });
 
     it('starts on the status it was asked for', () => {
@@ -133,29 +131,9 @@ describe('the Agents card', () => {
         expect(page).toMatch(/aria-pressed="true"\s+data-filter="paused"/);
     });
 
-    it("has New agent and Refresh in its header, the agents strip's two sentences, whatever status it shows", () => {
-        for (const page of [view(), view({ answer: agents({ status: 'paused' }) }), view({ filter: 'draft' })]) {
-            const head = page.slice(page.indexOf('card-top'), page.indexOf('</div>', page.indexOf('card-top')));
-            expect(head).toMatch(
-                /<button class="btn sm card-read" type="button" data-action="cards\.new">\s*New agent\s*<\/button>/,
-            );
-            expect(head).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;]"');
-            expect(head.indexOf('cards.new')).toBeLessThan(head.indexOf('cards.refresh'));
-        }
-    });
-
-    it('draws neither where the host takes no message', () => {
-        const page = view({ canSend: false });
-        expect(page).not.toContain('cards.new');
-        expect(page).not.toContain('cards.refresh');
-    });
-
-    it('draws Refresh alone on a card that could not be read', () => {
-        const page = view({
-            answer: readAnswer({ card: 'agents', error: { code: 'runtime_unreachable', message: 'x' } }),
-        });
-        expect(page).not.toContain('cards.new');
-        expect(page).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;]"');
+    it('has no New agent and no Refresh of its own: they stand on the agents strip under the card', () => {
+        const page = view();
+        expect(page).not.toMatch(/New agent|Refresh/);
     });
 
     it('says 1000+ where the list had a further page', () => {

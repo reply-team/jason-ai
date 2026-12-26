@@ -142,7 +142,7 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
-    /// After a press whose sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for the
+    /// After a press whose sentence the plugin sent, of a card's own button or of a strip, the plugin waits for the
     /// row of the message and asks Claude Code to bring it to the top (<c>followSent</c> in
     /// <c>embedded/claude-code/hooks/agents-core.ts</c>), for at most the bound its code names. In Claude Code's desktop app on
     /// Windows, in December 2026's first week, the new card stood at the top of the view after those presses, while every
@@ -156,8 +156,8 @@ public partial class PageClaimsTests
     public void The_cards_page_says_the_view_follows_a_sent_press_as_it_was_seen_and_claims_no_cause()
     {
         var limits = Flat(Section(Page("docs", "cards.md"), "## 5. "));
-        Assert.Contains("After a press whose sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for your new message to be drawn, up to five seconds after a card's button and two after the strip's, and asks Claude Code to bring it to the top of the view.", limits, StringComparison.Ordinal);
-        Assert.Contains("Seen on Windows in Claude Code's desktop app in December 2026's first week: the new card then stood at the top of the view, after Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after the strip's Refresh, and the card stood at the top after Open and All agents inside the Agents card as well.", limits, StringComparison.Ordinal);
+        Assert.Contains("After a press whose sentence the plugin sent, of a card's own button or of a strip, the plugin waits for your new message to be drawn, up to five seconds after a card's button and two after a strip's, and asks Claude Code to bring it to the top of the view.", limits, StringComparison.Ordinal);
+        Assert.Contains("Seen on Windows in Claude Code's desktop app in December 2026's first week, when these buttons still stood in the cards: the new card then stood at the top of the view, after Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after the strip's Refresh, and the card stood at the top after Open and All agents inside the Agents card as well.", limits, StringComparison.Ordinal);
         Assert.Contains("On Claude for Windows 19.39161.1 (Claude Code 2.1.352), the card the strip's Refresh brings stands at the bottom of the view, above the message box, and the plugin cannot move a conversation row there: the app refuses it.", limits, StringComparison.Ordinal);
         Assert.DoesNotContain("Seen on Windows in Claude Code's desktop app: the new card then stands at the top of the view", limits, StringComparison.Ordinal);
         Assert.Contains("so what brings the card there is not known.", limits, StringComparison.Ordinal);

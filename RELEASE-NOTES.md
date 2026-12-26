@@ -26,7 +26,10 @@ Jason 0.54.0 holds everything 0.53.2 does, which
 
 ## What is new since 0.53.2
 
-- **The notes of this release are written as its changes land.**
+- **A card's buttons stand right under it, and one press is your own message.** In Claude Code's desktop app Refresh,
+  Review, More, Go and All plugins moved from inside Jason's cards to a strip under each: a press sends its sentence as
+  you, with no question from the app in between, and Go is your yes to the agent the card shows. Open on a row stays in
+  the card. [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 
 ## Upgrading from 0.53.2
 
