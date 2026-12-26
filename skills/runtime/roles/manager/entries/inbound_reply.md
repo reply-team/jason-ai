@@ -143,10 +143,10 @@ read, the responder and an `optout.record` go on. What becomes of the line is yo
 reply's verdict says which. Read the latest `reply_classified` line for the thread, as your skill's review says:
 
 - **A person wrote for themselves, or asked to stop** — nature `person`, other than `not_now`, or `opt_out`: end their line in this campaign.
-  One person may be here as more than one contact: ask who holds the address the reply came from, by the read the reply
-  was judged in, as below, and end the line of each contact it answers who is a member of this campaign. That read is the
-  `read` in the responder's brief, or the later one its result names under `created_work_items`. Where the list is
-  refused, end the line of the person the verdict names, and say so in your line. Their conversation goes on: an answer in
+  One person may be here as more than one contact: end the line of the person the verdict names, and of every other
+  member of this campaign who holds the address the reply came from. Ask for them by the read the reply was judged in, as
+  below: the `read` in the responder's brief, or the later one its result names under `created_work_items`. Where the list
+  is refused, say so in your line. Their conversation goes on: an answer in
   their thread is no touch, and ending the line never reaches it. Where they asked to stop, ending the line is the whole of your part: the
   register's entry and the provider's opt-out are the responder's, recorded with its verdict, or the person's own, and
   you put nothing on the register yourself.

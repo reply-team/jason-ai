@@ -160,6 +160,7 @@ public partial class RoleSkillTests
             "the question says that the register was written and the contact locked, and that an answer naming another category has the register's entries taken off but leaves the lock, which only a verdict the person records themselves lifts. Your summary says the register was written.",
             skill,
             StringComparison.Ordinal);
+        Assert.Contains("Where nobody is named, the stop's steps, below, put the address on the register, and the question says that no contact is locked.", skill, StringComparison.Ordinal);
         Assert.Contains("below `question_below` it is `escalate`", skill, StringComparison.Ordinal);
         Assert.Contains("at most ten, as many as a question holds, the most likely first, and `other` always among them", skill, StringComparison.Ordinal);
         Assert.Contains("A guess is never mirrored: the mirror follows a verdict that stands.", skill, StringComparison.Ordinal);
@@ -318,7 +319,7 @@ public partial class RoleSkillTests
 
         Assert.Contains("Somebody who asked to stop is sent no answer: recording the stop is the whole of what you do about that reply.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "4. Where no contact took the verdict, put the address on the do-not-contact list, whatever step 2 answered, a refusal included. This command's own answer decides, never the list's.",
+            "4. Where no contact took the verdict, put the address on the do-not-contact list, whatever step 2 answered, a refusal included. This command's own answer decides, never the list's. Name the verdict of step 1 in the reason; where it was refused, leave that part out.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -326,7 +327,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason \"asked in a reply to be taken off the list\"",
+            "jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason \"asked in a reply to be taken off the list, verdict jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG\"",
             SkillPack.PrintedCommands(SkillPack.Find("responder").File));
         Assert.Contains(RegisterReach, skill, StringComparison.Ordinal);
         Assert.Contains(
@@ -350,7 +351,7 @@ public partial class RoleSkillTests
         var skill = Flattened("responder");
 
         Assert.Contains("2. Ask who holds the address the reply came from. One person may be here as more than one contact.", skill, StringComparison.Ordinal);
-        Assert.Contains("3. Record the same verdict once more for each contact it answers that no line of yours names yet, with the same `--read`, that contact's id and `--nature opt_out`: one whole line for each contact.", skill, StringComparison.Ordinal);
+        Assert.Contains("3. Record the same verdict once more for each contact it answers that no line of this reply names yet, with the same `--read`, that contact's id and `--nature opt_out`: one whole line for each contact.", skill, StringComparison.Ordinal);
         Assert.Contains("A stop may so have a line for more than one person; the reply still counts once, and your result's `verdict` is the first line that names a contact, or your only one.", skill, StringComparison.Ordinal);
     }
 
@@ -371,7 +372,7 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "**A run that has read a stop never ends with nothing recorded and nobody asked.** Type each of these commands whole, one command in one call, on one line that begins with `jason`. Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out.",
+            "**A run that has read a stop in the reply it judges never ends with nothing recorded and nobody asked.** Type each of these commands whole, one command in one call, on one line that begins with `jason`. Nothing goes before it: no variable, no `C=cmp_…` line above it. Every id is written out.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -379,8 +380,8 @@ public partial class RoleSkillTests
             skill,
             StringComparison.Ordinal);
 
-        // A run that finds a stop's verdict with no contact on it takes the steps up again.
-        Assert.Contains("Where the line's category is `opt_out` and its `nature` is not, no contact is stopped yet: go through the stop's steps, below, all of them.", skill, StringComparison.Ordinal);
+        // A run that finds a stop's verdict standing takes the steps up where that line leaves them.
+        Assert.Contains("Where the line's category is `opt_out`, go through the stop's steps, below: from step 2 where its `nature` is `opt_out`, since other contacts may hold the address, and from step 1 where it is not.", skill, StringComparison.Ordinal);
 
         // The printed commands stand in the order of the steps.
         var at = new[]

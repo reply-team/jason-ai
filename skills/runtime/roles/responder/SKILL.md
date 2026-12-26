@@ -116,8 +116,8 @@ recorded it: record nothing, and react as that line's reaction word says. Where 
   draft: draft nothing, and say so in your summary, with the outcome `nothing`. One that `earlier_work` lists, made by an
   earlier run of your own work item, is that draft however it ended, a person's no and a send that may have gone out
   included: draft no other. Where there is none, write the draft under that line, naming it in `reply_verdict`.
-- `act`: do the act. Where the line's category is `opt_out` and its `nature` is not, no contact is stopped yet: go
-  through the stop's steps, below, all of them.
+- `act`: do the act. Where the line's category is `opt_out`, go through the stop's steps, below: from step 2 where its
+  `nature` is `opt_out`, since other contacts may hold the address, and from step 1 where it is not.
 - `escalate`: ask, unless a question about this thread is still open — its row's `thread` names it, or its words do —
   and where one is, the outcome is `nothing`.
 - `none`: nothing.
@@ -167,7 +167,8 @@ recorded from your own attempt, with no actor typed, never as `role:responder`: 
 attempt, and then no answer to your question can back a verdict. Below that line you write no draft and act on nothing,
 with one exception: where your best guess is `opt_out`, record that guess with `--nature opt_out --contact <their id>`,
 which puts them on the register at once, and leave the provider's `optout.record` and the proposed stop for the answer.
-Where nobody is named, the stop's steps, below, put the address on the register.
+Where nobody is named, the stop's steps, below, put the address on the register, and the question says that no contact is
+locked.
 The register is Jason's own and can be taken back, while a step sent to somebody who asked to stop cannot; the question
 says that the register was written and the contact locked, and that an answer naming another category has the
 register's entries taken off but leaves the lock, which only a verdict the person records themselves lifts. Your
@@ -274,7 +275,7 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y
 jason contact list --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE
 ```
 
-3. Record the same verdict once more for each contact it answers that no line of yours names yet, with the same `--read`,
+3. Record the same verdict once more for each contact it answers that no line of this reply names yet, with the same `--read`,
    that contact's id and `--nature opt_out`: one whole line for each contact.
 
 ```
@@ -282,20 +283,21 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --read wi_01JB6K8TQ2W9V4MZ0C3Y
 ```
 
 4. Where no contact took the verdict, put the address on the do-not-contact list, whatever step 2 answered, a refusal
-   included. This command's own answer decides, never the list's.
+   included. This command's own answer decides, never the list's. Name the verdict of step 1 in the reason; where it was
+   refused, leave that part out.
 
 ```
-jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "asked in a reply to be taken off the list"
+jason suppression add --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --reason "asked in a reply to be taken off the list, verdict jrn_01JB6K8TQ2W9V4MZ0C3Y7H5NRG"
 ```
 
 5. Where that is refused too, ask the person: somebody asked to stop, Jason could not take their address from the reply,
    and the person has to add it to the do-not-contact list. Give the read in a `--reference`. After `runtime_too_old`, ask
    for the restart instead.
 
-**A run that has read a stop never ends with nothing recorded and nobody asked.** Type each of these commands whole, one
-command in one call, on one line that begins with `jason`. Nothing goes before it: no variable, no `C=cmp_…` line above
-it. Every id is written out. **A command your host refused is typed again, once more, plainly:** the refusal is about its
-shape, not the work. An error `code` is Jason's own answer: read it.
+**A run that has read a stop in the reply it judges never ends with nothing recorded and nobody asked.** Type each of
+these commands whole, one command in one call, on one line that begins with `jason`. Nothing goes before it: no variable,
+no `C=cmp_…` line above it. Every id is written out. **A command your host refused is typed again, once more, plainly:**
+the refusal is about its shape, not the work. An error `code` is Jason's own answer: read it.
 
 A verdict with `--nature opt_out` and a contact is the whole of Jason's half: in the same act the runtime puts every
 address and profile the contact holds on the do-not-contact register, and from then on the claim refuses, in every

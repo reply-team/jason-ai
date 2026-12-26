@@ -292,7 +292,9 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr
 ```
 
    Where the person chose `opt_out` after a guess that was not, your line is the opt-out: with `--nature opt_out` and the
-   contact, the runtime puts every address and profile they hold on the register in the same act, and locks them.
+   contact, the runtime puts every address and profile they hold on the register in the same act, and locks them. Where
+   the first line names no contact, leave out `--contact` and `--nature`: the responder you queue in step 3 stops the
+   address.
 
 ```
 jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr-1042' --message at-2026-05-04T09:30:00.000Z --message-at 2026-05-04T09:30:00.000Z --contact cnt_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --category opt_out --confidence 1 --reaction act --nature opt_out --decision dec_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the person chose opt_out"
@@ -306,8 +308,8 @@ jason reply record cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --plugin mailbox --thread 'thr
 
 2. Where the responder's guess was `opt_out` and the answer names another category, the register entries the runtime
    made for that person when the guess was recorded were made on a guess: remove each by its id, with a reason that names
-   the decision. They are the entries whose reason names the guess's verdict id, as `jason suppression list` shows them,
-   each with its `sup_` id; one whose `value` says `not_shown` is removed the same way. `suppression_not_found` says the
+   the decision. They are the entries whose reason names a verdict the guess was recorded with, one line for each contact
+   or one that names none, as `jason suppression list` shows them, each with its `sup_` id; one whose `value` says `not_shown` is removed the same way. `suppression_not_found` says the
    entry is off the list already: go on. `runtime_too_old` says Jason was updated and not restarted: type no address in
    the id's place, and raise one question that asks the person to restart Jason.
    The register is only half of what the guess did: the contact stays locked, and the claim refuses every provider
@@ -322,8 +324,8 @@ jason suppression remove --entry sup_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason "the an
 3. Where the answered category's reaction is not `none`, queue the thread's read and a responder for it, exactly as for a
    line no responder names, in the `inbound_reply` entry: the file `entries/inbound_reply.md` beside this one. It finds your verdict standing and reacts as that line's reaction says; where the answer
    is `opt_out`, it finds the register entries already there and goes on to the provider's half. Do the same
-   where a responder asked for Jason to be restarted and the person says it was. These are the only cases in which you
-   queue a responder for a line whose responder has ended.
+   where a responder, or you, asked for Jason to be restarted and the person says it was, once you have done what the
+   restart kept you from. These are the only cases in which you queue a responder for a line whose responder has ended.
 
 Every other answer stays as written: you draft nothing and act on nothing on the reply yourself. A draft written after
 your verdict waits for a person whatever standing approval exists, unless the line carries a person's answer through a

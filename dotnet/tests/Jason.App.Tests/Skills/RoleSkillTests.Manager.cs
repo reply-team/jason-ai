@@ -221,10 +221,10 @@ public partial class RoleSkillTests
         var skill = FlattenedEntry("manager", "inbound_reply");
 
         Assert.Contains(
-            "One person may be here as more than one contact: ask who holds the address the reply came from, by the read the reply was judged in, as below, and end the line of each contact it answers who is a member of this campaign.",
+            "One person may be here as more than one contact: end the line of the person the verdict names, and of every other member of this campaign who holds the address the reply came from.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("Where the list is refused, end the line of the person the verdict names, and say so in your line.", skill, StringComparison.Ordinal);
+        Assert.Contains("Where the list is refused, say so in your line.", skill, StringComparison.Ordinal);
         Assert.Contains("jason contact list --read wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRE --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", skill, StringComparison.Ordinal);
     }
 
@@ -589,6 +589,9 @@ public partial class RoleSkillTests
             Assert.Contains(option + " ", printed, StringComparison.Ordinal);
         }
 
+        // A stop needs a contact; where the first line names none, the responder's steps stop the address.
+        Assert.Contains("Where the first line names no contact, leave out `--contact` and `--nature`: the responder you queue in step 3 stops the address.", skill, StringComparison.Ordinal);
+
         // The answer is carried by naming the question it answers, which the runtime checks against the category recorded.
         Assert.Contains("Name the answered question with `--decision`, so that the line carries the person's answer", skill, StringComparison.Ordinal);
         Assert.Contains("the option they chose is the category you record, word for word, and the question was raised by the run that recorded the verdict on this reply", skill, StringComparison.Ordinal);
@@ -623,7 +626,7 @@ public partial class RoleSkillTests
         var removal = SkillPack.PrintedCommands(SkillPack.Find("manager").File).Single(line => line.StartsWith("jason suppression remove ", StringComparison.Ordinal));
         Assert.Matches("^jason suppression remove --entry sup_[0-9A-Z]{26} --reason ", removal);
         Assert.Contains("one whose `value` says `not_shown` is removed the same way. `suppression_not_found` says the entry is off the list already: go on.", skill, StringComparison.Ordinal);
-        Assert.Contains("Do the same where a responder asked for Jason to be restarted and the person says it was.", skill, StringComparison.Ordinal);
+        Assert.Contains("Do the same where a responder, or you, asked for Jason to be restarted and the person says it was, once you have done what the restart kept you from.", skill, StringComparison.Ordinal);
         Assert.Matches(@"--reason ""[^""]*dec_[0-9A-Z]{26}", removal);
 
         // The queueing the answer points at is the one the reply's entry prints for a line no responder names.
