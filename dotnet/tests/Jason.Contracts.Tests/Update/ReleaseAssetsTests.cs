@@ -81,17 +81,17 @@ public class ReleaseAssetsTests
 
     /// <summary>
     /// Every file a release carries, in the order the workflow attaches them: the three archives, the feed and its
-    /// checksums, the two install scripts, the sixteen plugins' packages, the UI's and the skills', and the desktop's
+    /// checksums, the two install scripts, the seventeen plugins' packages, the UI's and the skills', and the desktop's
     /// thirteen: the Windows installer with its blockmap and feed, each Mac architecture's dmg, zip and the zip's blockmap,
     /// the Mac feed, and Linux's deb and AppImage with the feed that names both; then the apt repository's four index
-    /// files, Packages, Release, InRelease and Release.gpg. Forty-two, and a forty-third is a decision rather than a
+    /// files, Packages, Release, InRelease and Release.gpg. Forty-three, and a forty-fourth is a decision rather than a
     /// drift.
     /// </summary>
     [Fact]
     [Critical(Family.I1, "the release's asset set")]
-    public void A_release_publishes_exactly_these_forty_two_files() =>
+    public void A_release_publishes_exactly_these_forty_three_files() =>
         Assert.Equal(
-            ["jason-win-x64.zip", "jason-linux-x64.tar.gz", "jason-osx-arm64.tar.gz", "manifest.json", "checksums.txt", "install.sh", "install.ps1", "jason-plugin-reply.zip", "jason-plugin-journal-forwarder.zip", "jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-hubspot.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip", "jason-plugin-resend-email.zip", "jason-plugin-pipedrive.zip", "jason-plugin-hunter.zip", "jason-plugin-attio.zip", "jason-plugin-notion.zip", "jason-plugin-people-data-labs.zip", "jason-plugin-matrix.zip", "jason-ui.zip", "jason-skills.zip",
+            ["jason-win-x64.zip", "jason-linux-x64.tar.gz", "jason-osx-arm64.tar.gz", "manifest.json", "checksums.txt", "install.sh", "install.ps1", "jason-plugin-reply.zip", "jason-plugin-journal-forwarder.zip", "jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-hubspot.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip", "jason-plugin-resend-email.zip", "jason-plugin-pipedrive.zip", "jason-plugin-hunter.zip", "jason-plugin-attio.zip", "jason-plugin-notion.zip", "jason-plugin-people-data-labs.zip", "jason-plugin-matrix.zip", "jason-plugin-salesforce.zip", "jason-ui.zip", "jason-skills.zip",
                 "jason-desktop-windows-x64-setup.exe", "jason-desktop-windows-x64-setup.exe.blockmap", "latest.yml",
                 "jason-desktop-macos-arm64.dmg", "jason-desktop-macos-arm64.zip", "jason-desktop-macos-arm64.zip.blockmap",
                 "jason-desktop-macos-x64.dmg", "jason-desktop-macos-x64.zip", "jason-desktop-macos-x64.zip.blockmap", "latest-mac.yml",

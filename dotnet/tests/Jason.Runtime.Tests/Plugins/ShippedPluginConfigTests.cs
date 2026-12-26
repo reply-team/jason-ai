@@ -64,6 +64,13 @@ public sealed partial class ShippedPluginConfigTests
             new("room", false, true, null, null),
             new("homeserver", false, false, null, null),
         ],
+        ["salesforce"] =
+        [
+            new("instance_url", false, true, null, null),
+            new("target_org", false, false, null, null),
+            new("create_leads", false, false, null, null, "true,false"),
+            new("task_status", false, false, null, null),
+        ],
         ["reply"] = [],
     };
 
