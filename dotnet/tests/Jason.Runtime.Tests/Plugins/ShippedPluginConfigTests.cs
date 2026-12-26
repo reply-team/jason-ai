@@ -57,6 +57,7 @@ public sealed partial class ShippedPluginConfigTests
             new("list", false, false, null, null),
         ],
         ["notion"] = [new("token", true, true, "NOTION_TOKEN", null), new("database", false, true, null, null)],
+        ["people-data-labs"] = [new("api_key", true, true, "PDL_API_KEY", null)],
         ["reply"] = [],
     };
 

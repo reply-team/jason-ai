@@ -263,7 +263,7 @@ public sealed class PluginAssetTests
 
     /// <summary>The register's row for the plugins' packages as release assets, as it stands.</summary>
     private const string PluginAssetDecision =
-        "| DEC-INSTALL-002 | The Reply plugin, from 0.30.0 on the journal forwarder, from 0.32.0 on ntfy, Slack and Telegram, from 0.52.5 on Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive, and from 0.54.0 on Hunter, Attio and Notion ship as release assets: every release publishes `jason-plugin-<id>.zip` for each, the files of `plugins/<id>` at the tag at the archive's root, "
+        "| DEC-INSTALL-002 | The Reply plugin, from 0.30.0 on the journal forwarder, from 0.32.0 on ntfy, Slack and Telegram, from 0.52.5 on Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive, and from 0.54.0 on Hunter, Attio, Notion and People Data Labs ship as release assets: every release publishes `jason-plugin-<id>.zip` for each, the files of `plugins/<id>` at the tag at the archive's root, "
         + "each built once and listed in `checksums.txt`, and named in the manifest's `plugins` with its version, file name, content digest and the digest of every version its list records, "
         + "never among the manifest's artifacts, which are platforms. "
         + "Installing one is `jason plugin install <id>`: download, verify against `checksums.txt` and the manifest's content digest, unpack into the plugins directory; "
