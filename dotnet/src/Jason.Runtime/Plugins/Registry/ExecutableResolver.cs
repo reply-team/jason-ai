@@ -16,8 +16,9 @@ namespace Jason.Runtime.Plugins.Registry;
 /// </summary>
 /// <param name="Path">The program that is actually started, so a reader who knows only this keeps telling the truth.</param>
 /// <param name="Launch">
-/// What goes on the command line before anything the plugin asks for: empty for an ordinary program, the entry
-/// script for a resolved npm shim, where the program is the interpreter that runs it.
+/// What goes on the command line before anything the plugin asks for: empty for an ordinary program, for a
+/// resolved npm shim, where the program is the interpreter, the entry script, always last, after the one node option a
+/// shim may carry.
 /// </param>
 public sealed record ResolvedExecutable(
     string Name, string? Path, IReadOnlyList<string> Launch, string? Version, string? MinVersion, ManifestProblem? Problem);
@@ -107,9 +108,9 @@ public sealed partial class ExecutableResolver(ISearchPath searchPath)
         var path = ProblemPath(index);
 
         // Where the thing being checked actually lives. With an interpreter the resolved path is node's own
-        // directory, which tells a vendor CLI nothing about where its package is.
+        // directory, which tells a vendor CLI nothing about where its package is; the entry script, the last word of the launch, does.
         var home = resolved.Launch.Count > 0
-            ? Path.GetDirectoryName(resolved.Launch[0])!
+            ? Path.GetDirectoryName(resolved.Launch[^1])!
             : Path.GetDirectoryName(resolved.Path)!;
         // A version check is a system program's answer, read in the console's code page as it is written.
         var start = ChildProcess.StartInfo(resolved.Path, ChildKind.SystemToolWithInput);

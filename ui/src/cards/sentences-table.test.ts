@@ -8,10 +8,12 @@ import {
     whisperSentences,
     whisperView,
 } from '../../../embedded/claude-code/hooks/sentences';
+import { actsOf, sentenceOfAct, STARTABLE_SUMMARY } from '../../../embedded/claude-code/hooks/card-core';
 import { bundleOf, openList, openReport, type MoveHost } from './agents-move';
 import { readAnswer } from './answer';
 import type { ToolResult } from './bridge';
 import { sentenceOf, stamped } from './press';
+import { goOf } from './start-model';
 
 // The table of the cards' closed sentences lives in Claude Code's plugin, whose composer bridge sends a box that reads
 // exactly one of them. This holds the page's presses and that table to each other: every press is driven with every
@@ -120,13 +122,37 @@ describe("the cards' closed sentences, one table", () => {
             ).toBe(true);
     });
 
-    it("makes no strip's sentence: Install is the plugin strip's under the card, never a press of the card's page", () => {
+    it("makes no strip's sentence: every button but Open stands on a strip under the card", () => {
         const strip = sentenceTable.filter((line) => line.kind === 'strip');
-        expect(strip.map((line) => line.name)).toEqual(['install-plugin']);
-        expect(made).not.toContain('Install the plugin telegram.');
+        expect(strip.map((line) => line.name)).toEqual(
+            expect.arrayContaining(['go-create', 'go-start', 'more', 'review', 'refresh-today', 'install-plugin']),
+        );
         for (const line of strip)
             for (const sentence of made) expect(line.pattern.test(sentence), sentence).toBe(false);
-        expect(isCardSentence('Install the plugin telegram.')).toBe(false);
+    });
+
+    it("draws Go under the Start card by the rule the card's own answer gives", () => {
+        // What the strip reads: the call's arguments, and the summary the server writes for the same answer.
+        const start = (over: Record<string, unknown>) => {
+            const answer = readAnswer({ card: 'start', summary: 'Start.', channels: ['email'], ...over });
+            if (answer?.card !== 'start') throw new Error('not start');
+            return goOf(answer.start).sentence;
+        };
+        const go = (args: Record<string, unknown>, summary: string) =>
+            actsOf('start', args, summary)
+                .filter((each) => each.words === 'Go')
+                .map((each) => sentenceOfAct(each.name, each.value))[0] ?? null;
+        const campaign = { id: cmp, name: 'Autumn', status: 'draft', said: null };
+        const ready = { provider: { connected: true, name: 'Reply' }, account: true, draft: true };
+        const startable = STARTABLE_SUMMARY.replace('{id}', cmp).replace('{plugin}', 'reply');
+        const none = 'Start: no agent is created yet.';
+        expect(start({ campaign, ready })).toBe(`Go: start the agent ${cmp}.`);
+        expect(go({ campaign_id: cmp }, startable)).toBe(start({ campaign, ready }));
+        expect(go({ campaign_id: cmp }, `Start: the agent ${cmp} is draft.`)).toBe(
+            start({ campaign, ready: { ...ready, account: false } }),
+        );
+        for (const plan of [{ who: 'Founders' }, { channels: 'Email' }, {}])
+            expect(go(plan, none), JSON.stringify(plan)).toBe(start({ campaign: null, plan }));
     });
 
     it('matches no sentence with anything before or after it', () => {
@@ -144,11 +170,6 @@ describe("the cards' closed sentences, one table", () => {
                 sentence.toLowerCase(),
             ])
                 expect(isCardSentence(changed), JSON.stringify(changed)).toBe(false);
-    });
-
-    it("holds the Agents card's header to the agents strip's two sentences, word for word", () => {
-        expect(made).toContain('I want a new agent: a new campaign set up with me. Tell me where to begin.');
-        expect(made).toContain('Show the Agents card again.');
     });
 });
 

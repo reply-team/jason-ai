@@ -134,13 +134,12 @@ function tileView(tile: TodayTile): Html {
 }
 
 function waiting(facts: TodayFacts, now: number, canSend: boolean): Html | null {
-    const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now);
-    return waitingList(shown, rest, canSend, true);
+    return waitingList(waitingRows(facts.waiting, facts.waitingMore, now).shown, canSend);
 }
 
 /** "Waiting for your decision": the rows as Desktop's needs card lists them, each opened by asking for it. */
-function waitingList(shown: readonly WaitingLine[], rest: number, canSend: boolean, more: boolean): Html | null {
-    const rows = rowsView({ shown: [...shown], rest }, canSend, null, more);
+function waitingList(shown: readonly WaitingLine[], canSend: boolean): Html | null {
+    const rows = rowsView(shown, canSend);
     return rows === null
         ? null
         : html`<div class="card-lab">Waiting for your decision</div>
@@ -300,7 +299,7 @@ function sendingBlock(facts: StartFacts): Html | null {
         ${accounts.map((line) => html`<div class="card-line">${line}</div>`)}`;
 }
 
-function start(facts: StartFacts, view: View): Html {
+function start(facts: StartFacts): Html {
     const go = goOf(facts);
     const record = html`<div class="card-lab">On record now</div>
         ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)}`;
@@ -313,20 +312,7 @@ function start(facts: StartFacts, view: View): Html {
               ${accountsBlock(facts)} ${sendingBlock(facts)}`;
     return html`${body} ${modesBlock(facts)}
         ${
-            go.sentence !== null && view.canSend
-                ? html`<div class="ask-a">
-                      <button
-                          class="btn sm p"
-                          type="button"
-                          ${facts.campaign === null ? act('cards.go', 'create') : act('cards.go', 'start', facts.campaign.id)}
-                      >
-                          Go
-                      </button>
-                  </div>`
-                : null
-        }
-        ${
-            // What Go waits for stands where the button would, apart from How messages go.
+            // What Go waits for, apart from How messages go; Go itself stands on the card strip under the card.
             go.missing === null
                 ? null
                 : html`<div class="ask-a jcards-waits-for"><span class="meta">${go.missing}</span></div>`
@@ -346,7 +332,7 @@ const countView = (count: AgentCount): Html =>
 
 /**
  * The Agent report: Desktop's status card with numbers. The pill and the sentence, Now, the last 30 days with the days
- * of Contacted and Replied, the rate and the bounce line, how messages go, and what waits with Review; in the pane, what
+ * of Contacted and Replied, the rate and the bounce line, how messages go, and what waits; in the pane, what
  * waits listed row by row.
  */
 function agent(facts: AgentFacts, view: View): Html {
@@ -384,24 +370,10 @@ function agent(facts: AgentFacts, view: View): Html {
                 : html`<ul class="card-rows card-needs jcards-waits">
                       <li class="card-item">
                           <span class="card-name">${report.needs}</span>
-                          ${
-                              report.review && view.canSend && isId('campaign', facts.campaign.id)
-                                  ? html`<button
-                                        class="btn sm card-open"
-                                        type="button"
-                                        ${act('cards.review', facts.campaign.id)}
-                                    >
-                                        Review
-                                    </button>`
-                                  : null
-                          }
                       </li>
                   </ul>`
         }
-        ${
-            // Review asks for this agent's items already; Today's More would ask for every agent's.
-            view.wide ? waitingList(report.rows, report.rest, view.canSend, false) : null
-        }`;
+        ${view.wide ? waitingList(report.rows, view.canSend) : null}`;
 }
 
 /** A number of a row: a dash where it was not read; Waiting on you stands out where it is more than none. */
@@ -451,8 +423,8 @@ function agentsRow(line: AgentsLine, view: View): Html {
 
 /**
  * The Agents card: the agents in all and the people waiting on the person; a filter for All and for each status an agent
- * has, switched inside the card; the rows of the filter chosen; "4 of 19" where it counts more than it shows, with More
- * for a status; and the window Contacted and Replied count.
+ * has, switched inside the card; the rows of the filter chosen; "4 of 19" where it counts more than it shows; and the
+ * window Contacted and Replied count.
  */
 function agentsCard(facts: AgentsFacts, view: View): Html {
     const filter = filterOf(facts, view.filter ?? null);
@@ -500,14 +472,7 @@ function agentsCard(facts: AgentsFacts, view: View): Html {
                       </div>
                       <div class="meta jcards-agents-foot">
                           <span>${agentsWindow(facts)}</span>
-                          ${shown.line === null ? null : html`<span class="jcards-shown">${shown.line}</span>`}
-                          ${
-                              shown.more !== null && view.canSend
-                                  ? html`<button class="card-more" type="button" ${act('cards.agents', shown.more)}>
-                                        More
-                                    </button>`
-                                  : null
-                          }
+                          ${shown === null ? null : html`<span class="jcards-shown">${shown}</span>`}
                       </div>`
         }`;
 }
@@ -525,8 +490,8 @@ function body(answer: Answer, view: View): Html {
     if (answer.card === 'agent') return agent(answer.agent, view);
     if (answer.card === 'agents') return agentsCard(answer.agents, view);
     if (answer.card === 'plugins') return pluginsView(answer.plugins);
-    if (answer.card === 'plugin') return pluginView(answer.plugin, view.canSend);
-    return start(answer.start, view);
+    if (answer.card === 'plugin') return pluginView(answer.plugin);
+    return start(answer.start);
 }
 
 /** The whole page: the card's frame, with Jason's mark, its header, "As of" and "Expand", and its body. */
@@ -552,20 +517,6 @@ export function pageView(view: View): Html {
         view.canExpand && !view.wide && failure === null && answer !== null && answer.error === null
             ? html`<button class="btn sm ghost card-read" type="button" ${act('cards.expand')}>Expand</button>`
             : null;
-    // Refresh asks for the same card again by a fixed sentence, with the card's own id where it has one.
-    const again = answer === null || !view.canSend ? null : refreshArgs(answer);
-    const refresh =
-        again === null
-            ? null
-            : html`<button class="btn sm ghost card-read" type="button" ${act('cards.refresh', ...again)}>
-                  Refresh
-              </button>`;
-    // New agent stands in the Agents card's header before Refresh: a new campaign set up with the person, asked for by
-    // the agents strip's own sentence. Only on a card that was read.
-    const create =
-        answer?.card === 'agents' && answer.error === null && view.canSend
-            ? html`<button class="btn sm card-read" type="button" ${act('cards.new')}>New agent</button>`
-            : null;
     // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
     const kind = answer?.card === 'start' ? ' chat-proposal' : '';
     // The way back from one agent's report to the list, inside the card's own frame: no message is sent; where the move
@@ -581,13 +532,7 @@ export function pageView(view: View): Html {
             <span class="card-head">${head}</span>
             ${pill === null ? null : html`<span class="pillc card-state ${pill.tone}">${pill.state}</span>`}
             ${Number.isNaN(at) || !Number.isNaN(listRead) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`}
-            ${
-                // New agent, Refresh and Expand are one group: at the right end of the title's line where it fits, else whole on
-                // a line of its own, right-aligned.
-                create === null && refresh === null && expand === null
-                    ? null
-                    : html`<span class="jcards-acts">${create} ${refresh} ${expand}</span>`
-            }
+            ${expand === null ? null : html`<span class="jcards-acts">${expand}</span>`}
         </div>
         ${
             Number.isNaN(listRead)
@@ -609,28 +554,4 @@ export function pageView(view: View): Html {
                 : null
         }
     </div>`;
-}
-
-/** What Refresh asks for: the card's name, and its agent's id where it is one agent's; null where that id is not of the runtime's shape. */
-function refreshArgs(answer: Answer): [string] | [string, string] | null {
-    const agentOf = (card: string, id: string | null | undefined): [string, string] | null =>
-        isId('campaign', id) ? [card, id] : null;
-    switch (answer.card) {
-        case 'today':
-            return ['today'];
-        case 'agent':
-            return answer.error === null ? agentOf('agent', answer.agent.campaign.id) : null;
-        case 'needs':
-            return answer.needs.campaign === null ? ['needs'] : agentOf('needs', answer.needs.campaign.id);
-        case 'start':
-            return answer.start.campaign === null ? ['start'] : agentOf('start', answer.start.campaign.id);
-        case 'agents':
-            return ['agents'];
-        // The Plugins card by fixed words; the card of one entry has All plugins instead, since a sentence never carries
-        // a plugin's id, which is the catalog's text.
-        case 'plugins':
-            return ['plugins'];
-        case 'plugin':
-            return null;
-    }
 }

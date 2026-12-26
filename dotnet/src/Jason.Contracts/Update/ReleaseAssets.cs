@@ -109,6 +109,18 @@ public static class ReleaseAssets
     public const string PipedrivePlugin = "jason-plugin-pipedrive.zip";
 
     /// <summary>
+    /// The Hunter plugin's package: the files of <c>plugins/hunter</c> at the release's tag, at the archive's root,
+    /// published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install hunter</c>.
+    /// </summary>
+    public const string HunterPlugin = "jason-plugin-hunter.zip";
+
+    /// <summary>
+    /// The Attio plugin's package: the files of <c>plugins/attio</c> at the release's tag, at the archive's root,
+    /// published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install attio</c>.
+    /// </summary>
+    public const string AttioPlugin = "jason-plugin-attio.zip";
+
+    /// <summary>
     /// The UI's package: the build <c>npm run package</c> makes from <c>ui/</c> at the release's tag, with the release's
     /// version in its <c>manifest.json</c>. <c>jason ui install</c> places it as the default UI.
     /// </summary>
@@ -166,7 +178,7 @@ public static class ReleaseAssets
 
     /// <summary>Every file a release carries, in the order the release workflow attaches them.</summary>
     public static IReadOnlyList<string> Published { get; } =
-        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, PipedrivePlugin, Ui, Skills, .. Desktop, .. AptIndex];
+        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, PipedrivePlugin, HunterPlugin, AttioPlugin, Ui, Skills, .. Desktop, .. AptIndex];
 
     /// <summary>The archive a platform's release is published as.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The platform is not one this build publishes for.</exception>

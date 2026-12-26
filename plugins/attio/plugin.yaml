@@ -1,0 +1,52 @@
+manifest_version: 1
+id: attio
+version: 1.0.0
+kind: subscriber
+name: Attio
+description: Adds a note to the Attio person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes and deletes nothing in Attio; where you turn it on, it creates a person for a message Jason sent, and adds that person to a list you name.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/attio
+contracts:
+  protocol: [1]
+capabilities:
+  http:
+    # Attio's API, the one server its reference names for every workspace.
+    hosts: [api.attio.com]
+  env:
+    # The token, read with host.env where Plugins:Config:attio:token says nothing, and sent in the Authorization header.
+    # A secret never belongs in this file.
+    variables: [ATTIO_ACCESS_TOKEN]
+  # contact.get, to find the person's email address. The read family opens no conversation: contact.threads and
+  # contact.thread are never granted, so a reply's text cannot be read.
+  api: [read]
+# The facts about a person this package writes down, one note each. The person narrows them by the grant
+# (Plugins:Grants:attio:Subscriptions).
+subscriptions:
+  - message_sent_observed
+  - provider_send_observed
+  - message_bounce_observed
+  - inbound_reply_observed
+  - reply_classified
+  - suppression_added
+limits:
+  timeout_ms: 120000
+  # The host counts what a run allocates, every answer read and parsed among it, not what it holds. A person's notes can
+  # be long pasted threads, each answered twice over (as plain text and as markdown), read 50 at a page and eight pages at
+  # most, each page up to the host's cap on an answer (4 MiB by default). 512 is the most a default installation allows
+  # (Plugins:Limits:MaxMemoryMb).
+  memory_mb: 512
+# The settings the code reads with host.config, for jason plugin list to say which are set and which are missing. A value
+# is the person's, under Plugins:Config:attio or in the granted variable, never in this file.
+config:
+  - key: token
+    label: Access token
+    help: An access token of your Attio workspace, which an admin makes under Workspace settings, Developers, with the scopes the README lists.
+    secret: true
+    required: true
+    variable: ATTIO_ACCESS_TOKEN
+  - key: create_persons
+    label: Create missing persons
+    help: When true, a message Jason sent by any channel, to someone whose email address Attio holds no person for, creates a person at that address. Attio may then make or match a company from the address's domain. Off when unset.
+    values: ["true", "false"]
+  - key: list
+    label: List
+    help: The slug or the ID of an Attio list of people. Each person Jason sent a message to is added to it once, where the person is not in it already. No list when unset.
