@@ -1,0 +1,106 @@
+manifest_version: 1
+id: apollo
+version: 1.0.0
+kind: provider
+name: Apollo
+description: Finds people in Apollo's database by job title, seniority, place, company, industry and company size, gets their work email addresses, and lands them as a campaign's audience. Counting an audience is free; each person taken costs one Apollo credit.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/apollo
+contracts:
+  protocol: [1]
+  operations: [1]
+# A search ends inside its call, so it answers `finished` and the runtime never makes a status read or a cancel of it. They
+# are listed because a plugin that searches lists them. audience.filter_values is left out: Apollo's API lists no values for
+# its filters.
+operations: [audience.preview, audience.search, audience.search_status, audience.search_cancel, audience.availability]
+entry:
+  module: main.js
+  function: invoke
+capabilities:
+  http:
+    # Apollo's API, the one host its reference names.
+    hosts: [api.apollo.io]
+  env:
+    # The key, read with host.env where Plugins:Config:apollo:api_key says nothing, and sent in the x-api-key header.
+    # A secret never belongs in this file.
+    variables: [APOLLO_API_KEY]
+# No `timeout_ms`: a package's own limit can only lower what an operation asks for. The host counts what a run allocates
+# and not what it holds, four megabytes for each answer it reads among it, and a search reads up to sixty.
+limits:
+  memory_mb: 512
+# What a person may ask for, each key one filter of Apollo's people search
+# (https://docs.apollo.io/reference/people-api-search).
+audience_definition:
+  schema:
+    type: object
+    additionalProperties: false
+    anyOf:
+      - { required: [job_titles] }
+      - { required: [seniorities] }
+      - { required: [places] }
+      - { required: [company_domains] }
+      - { required: [industries] }
+      - { required: [company_sizes] }
+      - { required: [company_places] }
+    properties:
+      job_titles:
+        description: People who hold any of these job titles now. Similar titles are not taken, so name each one you want.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+      seniorities:
+        description: People at any of these levels now, by Apollo's names. c_suite is a chief officer.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: [owner, founder, c_suite, partner, vp, head, director, manager, senior, entry, intern] }
+      places:
+        description: People who live in any of these places, a city, a US state or a country, such as chicago, california or ireland.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+      company_domains:
+        description: People Apollo connects with any of these companies, as their employer now or before. Each is a web domain, such as example.com, with no https:// and no path.
+        type: array
+        minItems: 1
+        maxItems: 50
+        uniqueItems: true
+        items: { type: string, maxLength: 253, pattern: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$" }
+      industries:
+        description: People whose company is in any of these industries, exactly as Apollo writes them, such as information technology & services or hospital & health care. A value Apollo does not know finds nobody.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+      company_sizes:
+        description: People whose company has a headcount in any of these bands.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+"] }
+      company_places:
+        description: People whose company has its headquarters in any of these places, a city, a US state or a country.
+        type: array
+        minItems: 1
+        maxItems: 25
+        uniqueItems: true
+        items: { type: string, maxLength: 200, pattern: "[^\\s]" }
+  keys:
+    job_titles: { side: person }
+    seniorities: { side: person }
+    places: { side: person }
+    company_domains: { side: company }
+    industries: { side: company }
+    company_sizes: { side: company }
+    company_places: { side: company }
+config:
+  - key: api_key
+    label: API key
+    help: An Apollo API key, from Settings, Integrations, API Keys in Apollo. Every person a search takes spends one of the account's credits.
+    secret: true
+    required: true
+    variable: APOLLO_API_KEY
