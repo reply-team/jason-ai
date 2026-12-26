@@ -719,7 +719,7 @@ is the update's: the check says the runtime is draining for the update, and its 
 resume in the middle of it. A dispatcher the settings turn off (`Dispatcher:Enabled`) is said there and never failed.
 
 `plugin_package` compares each plugin package the release you run publishes — today the Reply plugin's, the journal
-forwarder's, ntfy's, Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's — with the package
+forwarder's, ntfy's, Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's, Pipedrive's, Hunter's and Attio's — with the package
 of that id installed, by content digest, offline: the runtime carries its release's package and asks no network. An
 earlier release's package fails it: a package manager's upgrade replaces the executable and leaves
 `~/.jason/plugins/reply` as it was, and so does an update whose `plugins:` line says the package was not replaced. Its

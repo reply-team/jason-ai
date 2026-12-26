@@ -39,6 +39,10 @@
     <None Include="../../../plugins/resend-email/**" LinkBase="Fixtures/plugins/resend-email" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Pipedrive subscriber, linked the same way. -->
     <None Include="../../../plugins/pipedrive/**" LinkBase="Fixtures/plugins/pipedrive" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Attio subscriber, linked the same way. -->
+    <None Include="../../../plugins/attio/**" LinkBase="Fixtures/plugins/attio" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Hunter provider, linked the same way. -->
+    <None Include="../../../plugins/hunter/**" LinkBase="Fixtures/plugins/hunter" CopyToOutputDirectory="PreserveNewest" />
     <!-- The one table of LinkedIn profile links, which the migration that re-keys stored links is fed. -->
     <Compile Include="../Jason.Contracts.Tests/Channels/LinkedInKeyVectors.cs" Link="LinkedInKeyVectors.cs" />
   </ItemGroup>
