@@ -407,8 +407,8 @@ follows the `?`, so the key is not in them.
 
 A failure of a line is one `subscription_failed` journal line (`jason journal list --kind subscription_failed`), which
 names the kind, the line, the plugin, the class, the code and the attempts. It never carries the URL, the token, the file's
-path or anything the receiver answered. A failure that is permanent ends the chain at this plugin for that line, and the kind
-moves on to its next line; a transient one is tried again after a wait that doubles.
+path or anything the receiver answered. A permanent failure is final for that line: the plugins after this one still get it, and the kind
+moves on to its next line. A transient one is tried again after a wait that doubles.
 
 | Outcome | When |
 |---|---|
@@ -433,11 +433,11 @@ repeat is expected and the receiver drops it.
 journal: each line goes to the plugins one after another, in plugin-id order, which is alphabetical by the plugin's id, unless
 `Subscriptions:Order:<kind>` says otherwise
 ([docs/plugins.md](../../docs/plugins.md), section 16). So where this plugin and another, a CRM plugin for one, are granted
-the same kind, a failure ends the chain for that line at the plugin that failed: a line a plugin before this one failed is
-withheld from it, and one this plugin failed, a receiver that is down or a file that is full once its retries are spent,
-is withheld from every plugin after it, until the kind is rewound to that line, which hands it to
-the whole chain again from the first plugin. `jason subscription runs --kind <kind>` shows only the plugins that ran, so
-a line withheld from this plugin shows no `journal-forwarder` envelope.
+the same kind, one's failure keeps the line from no other: a line a plugin before this one failed still comes to it, and
+one this plugin failed, a receiver that is down or a file that is full once its retries are spent, still goes to every
+plugin after it, which waits while Jason tries this one again. To bring a line back to the plugin that failed it, rewind
+the kind to that line, which hands it to the whole chain again from the first plugin.
+`jason subscription runs --kind <kind>` shows how each plugin ended.
 
 ## What it cannot do
 

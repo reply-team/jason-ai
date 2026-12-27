@@ -247,18 +247,18 @@ package the plugins in force do not hold whatever the reload answers; then run `
 ceiling.
 
 A transient failure is tried again later, by the subscription's wait, by default three times
-(`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
-chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the status and the
+(`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, it is
+final for that line: Jason writes a `subscription_failed` line and the kind moves on to its next line. A message names the status and the
 step only, never the token, an address or HubSpot's own words.
 
 **Beside another subscriber.** Every plugin granted a kind shares that kind's one chain and its one position in the
 journal: each line goes to the plugins one after another, in plugin-id order, which is alphabetical by the plugin's id, unless
 `Subscriptions:Order:<kind>` says otherwise
-([docs/plugins.md](../../docs/plugins.md), section 16). A failure ends the chain for that line at the plugin that
-failed: a line this plugin failed is withheld from every plugin after it, and a line a plugin before it failed is
-withheld from this one, until the kind is rewound to that line, which hands it to the whole chain again from the first plugin.
-`jason subscription runs --kind <kind>` shows only the plugins that ran, so a line withheld from this plugin shows no `hubspot`
-envelope; a line whose note was already written is found and not written twice.
+([docs/plugins.md](../../docs/plugins.md), section 16). One plugin's failure keeps the line from no other: a line this
+plugin failed still goes to every plugin after it, and a line a plugin before it failed still comes to this one, though
+while Jason tries a transient failure again the plugins after it wait. To bring a line back to the plugin that failed it,
+rewind the kind to that line, which hands it to the whole chain again from the first plugin.
+`jason subscription runs --kind <kind>` shows how each plugin ended. A line whose note was already written is found and not written twice.
 
 **A token that stops working loses the lines until you mend it.** While the token is missing (`hubspot_token_missing`),
 refused (`hubspot_unauthorized`, after it expired or was rotated) or short of a scope (`hubspot_forbidden`), and while

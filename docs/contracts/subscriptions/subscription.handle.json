@@ -1,7 +1,7 @@
 {
   "id": "subscription.handle",
   "version": 1,
-  "intent": "Take one journal line of a kind the plugin subscribes to, after the runtime wrote it, with the envelope the previous handler of the kind's chain returned, and answer the envelope for the next. What the line records is already done; nothing a handler answers changes it.",
+  "intent": "Take one journal line of a kind the plugin subscribes to, after the runtime wrote it, with the envelope as the handlers before it in the kind's chain left it, and answer the envelope for the next. What the line records is already done; nothing a handler answers changes it.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -18,7 +18,7 @@
       },
       "envelope": {
         "type": "object",
-        "description": "What the previous handler of the chain returned; an empty object for the first handler, and for every handler when a line is handed out afresh."
+        "description": "What the last handler before this one that succeeded returned: a handler that failed leaves the envelope as it stood before it. An empty object where none did, so always for the first handler, a line handed out afresh included."
       },
       "attempt": {
         "type": "integer",
@@ -34,7 +34,7 @@
     "properties": {
       "envelope": {
         "type": "object",
-        "description": "Handed as it stands to the next handler of the chain, and kept with the chain's run when this handler is the last."
+        "description": "Handed as it stands to the next handler of the chain, and kept with the chain's run when no handler after this one succeeds."
       }
     },
     "required": ["envelope"],
@@ -49,7 +49,7 @@
     "Is invoked under the line's kind as its operation word, so one main.js tells the kinds it subscribes to apart as a provider tells its operations apart.",
     "Answers {\"envelope\": {...}} and nothing else: an object, the empty object included, handed as it stands to the next handler; the runtime never reads inside it.",
     "Pins nothing: an answer with external_ids is refused as subscription_answer_invalid.",
-    "Fails with codes of its own under one of the five classes; only transient is tried again, by the same handler with the envelope as it stood before it, and every other class ends the chain at that handler for that line.",
+    "Fails with codes of its own under one of the five classes; only transient is tried again, by the same handler with the envelope as it stood before it, while the handlers after it wait, and every other class is final for that handler and that line: the handlers after it are handed the line with the envelope as it stood before the one that failed.",
     "Takes a line at least once: a line may be handed out again after a restart, with attempt above 1, so an effect a handler causes is one it can tell it already caused.",
     "Reads and writes Jason only through host.call, by the families of the Runtime API its grant names; what it writes is not handed to another handler as a new line."
   ]

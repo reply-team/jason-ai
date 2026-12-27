@@ -160,8 +160,8 @@ With a list named, a message Jason sent also says `"list": "added"` or `"list": 
 | `attio_check_incomplete` | permanent | The person has 400 notes or more, more than the check reads, so no note was written; or is in 1,000 list entries or more, so no entry was added. |
 | `runtime_answer_lost`, `runtime_timeout` | transient | Jason's answer to the read of the person was lost or late; the read is safe to repeat. |
 
-A transient failure is tried again later, by default three times; then, like every other failure, the line's chain ends with
-a `subscription_failed` line and the kind moves on. Nothing notifies you of it: look with
+A transient failure is tried again later, by default three times; then, like every other failure, it is
+final for that line: Jason writes a `subscription_failed` line and the kind moves on. Nothing notifies you of it: look with
 `jason journal list --kind subscription_failed`. After you mended the cause, bring the lines back:
 
 ```sh
@@ -169,8 +169,8 @@ jason subscription rewind --kind <kind> --line <jrn_id of the first failed line>
 ```
 
 A line whose note was already written is found and not written twice. Every plugin granted a kind shares its chain, in
-plugin-id order unless `Subscriptions:Order:<kind>` says otherwise, and a failure withholds that line from the plugins after
-it ([docs/plugins.md](../../docs/plugins.md), section 16).
+plugin-id order unless `Subscriptions:Order:<kind>` says otherwise; a line this plugin failed still goes to the plugins after
+it, and the rewind hands it to all of them again ([docs/plugins.md](../../docs/plugins.md), section 16).
 
 The plugin asks for 512 MiB of memory, since the host counts everything a run reads, a person's notes among it; that is the
 most a default installation allows (`Plugins:Limits:MaxMemoryMb`), and an installation with a lower ceiling refuses the

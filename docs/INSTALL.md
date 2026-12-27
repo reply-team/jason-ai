@@ -753,8 +753,8 @@ installation. `jason plugin list` says which kinds each plugin declares and whic
 `plugin_grants` names each plugin, an unavailable one included, that asks for a capability and is granted nothing of
 it, with the keys under `Plugins:Grants:<id>` that would grant it — `reply is granted nothing it asks for under Exec.`
 It quotes a plugin's id and those keys and never what the manifest asks for, and it never decides `ready`: such a
-plugin runs without what it is not granted. Where one that is granted a journal kind fails on a line for want of a grant,
-the line ends there: the subscribers after it in the kind's order are not handed it, and the check names them. Once it is
+plugin runs without what it is not granted, and nothing else stops. Where one that is granted a journal kind fails on a
+line for want of a grant, the line goes on to the kind's other subscribers. Once it is
 granted, `jason subscription rewind` hands the kind's lines again, to every subscriber of the kind, from a line or a moment
 a person names. `jason plugin list --human` says what each asks
 for and the `jason plugin grant` command that grants it, in force at once. A variable the manifest declares as the

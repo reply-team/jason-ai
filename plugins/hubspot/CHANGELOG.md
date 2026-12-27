@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.7
+
+Words only. The README's "Beside another subscriber" says that a line one plugin of a shared chain failed still goes to the plugins after it, as Jason does from 0.54.0, and that a rewind brings it back to the one that failed. What the plugin does is unchanged.
+
 ## 1.1.6
 
 Words only. The README's "Beside another subscriber" says the order of a shared chain as plugin-id order, alphabetical by the plugin's id, and no longer lists Jason's own packages, so a package added later leaves it true. What the plugin does is unchanged.

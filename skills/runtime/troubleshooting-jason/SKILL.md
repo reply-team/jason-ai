@@ -430,11 +430,13 @@ jason journal list --kind subscription_failed --human
 - **`waiting_on` names a plugin.** The kind is waiting, not failing: a member of its chain loaded `unavailable` and the
   kind stays at its line until a reload makes it available or takes it out of the chain. Nothing is written for it.
   Read why the plugin is unavailable as state 10 does, then `jason plugin reload`.
-- **A `subscription_failed` line.** It is the lasting record of one chain that ended at one handler for one line:
+- **A `subscription_failed` line.** It is the lasting record of one handler that failed for good on one line:
   `{kind, line, plugin_id, class, code, attempts}`, never the envelope or the failure's message. `transient` is tried
-  again by the runtime up to its limit before the line is written; every other class ends the chain there, and the kind
-  moves on to its next line. The code is the handler's own, a host rule's (a refused host, `docs/plugins.md` §9) or the protocol's, so say whose it is before explaining it; the plugin's README explains the plugin's own. `jason subscription
-  runs --kind <kind>` shows each handler's outcome for the chains of that kind, newest first; those records are kept by
+  again by the runtime up to its limit, the plugins after it waiting, before the line is written; every other class is
+  final at once. The plugins after it are handed the line all the same, a second one that failed has a
+  `subscription_failed` line of its own, and the kind moves on to its next line. So only the plugin the line names missed it. The code is the handler's own, a host rule's (a refused host, `docs/plugins.md` §9) or the protocol's, so say whose it is before explaining it; the plugin's README explains the plugin's own. `jason subscription
+  runs --kind <kind>` shows each handler's outcome for the chains of that kind, newest first, a chain being `failed` where any
+  handler failed and its `failure` naming the first; those records are kept by
   count for each kind, so an old one may be gone while its `subscription_failed` line stays.
 - **A line handed twice.** Delivery is at least once: after a restart a chain runs again from its first handler, and a
   handler that was handed the line before sees `attempt` above 1, as it does after a transient retry (`attempt` counts
@@ -446,8 +448,8 @@ jason journal list --kind subscription_failed --human
 **A rewind is a person's act.** `jason subscription rewind --kind <kind> (--line <jrn_id> | --since <moment>)` moves a
 kind's cursor back so its chain hands lines again, to just before the named line (a line of that kind) or the first line written at or after
 the moment; it is refused without `--actor human:<Name>`, and never goes forward. A moment needs its offset
-(`2026-11-05T09:00:00Z`): one without is answered `invalid` at `since`, naming the form. A rewind may hand a line again
-that was already handled, and a subscriber causing an effect twice is the case to warn about first. It supersedes a
+(`2026-11-05T09:00:00Z`): one without is answered `invalid` at `since`, naming the form. A rewind hands each line
+to every subscriber of the kind, those that took it already included, and a subscriber causing an effect twice is the case to warn about first. It supersedes a
 chain in flight for that kind and writes its own `subscription_cursor_rewound` line. Offer it with that consequence
 and wait for the person; never run it to see whether it helps.
 

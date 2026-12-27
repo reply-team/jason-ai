@@ -279,18 +279,18 @@ package the plugins in force do not hold whatever the reload answers; then run `
 ceiling.
 
 A transient failure is tried again later, by the subscription's wait, by default three times
-(`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
-chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the step and the
+(`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, it is
+final for that line: Jason writes a `subscription_failed` line and the kind moves on to its next line. A message names the step and the
 status only, never the token, an address or Pipedrive's own words.
 
 **Beside another subscriber.** Every plugin granted a kind shares that kind's one chain and its one position in the
 journal: each line goes to the plugins one after another, in plugin-id order, which is alphabetical by the plugin's id, unless
 `Subscriptions:Order:<kind>` says otherwise
-([docs/plugins.md](../../docs/plugins.md), section 16). A failure ends the chain for that line at the plugin that
-failed: a line a plugin before this one failed is withheld from it, and one this plugin failed from every plugin after
-it, until the kind is rewound to that line, which hands it to the whole chain again from the first plugin.
-`jason subscription runs --kind <kind>` shows only the plugins that ran, so a line withheld from this plugin shows no
-`pipedrive` envelope; a line whose note was already written is found and not written twice.
+([docs/plugins.md](../../docs/plugins.md), section 16). One plugin's failure keeps the line from no other: a line a plugin
+before this one failed still comes to it, and one this plugin failed still goes to every plugin after it, though while Jason
+tries a transient failure again the plugins after it wait. To bring a line back to the plugin that failed it, rewind the
+kind to that line, which hands it to the whole chain again from the first plugin.
+`jason subscription runs --kind <kind>` shows how each plugin ended. A line whose note was already written is found and not written twice.
 
 **The daily budget is the company's.** Pipedrive gives each company a daily budget of request tokens, "30,000 base tokens
 × subscription plan multiplier × number of seats", shared by every user and every integration of the company and reset

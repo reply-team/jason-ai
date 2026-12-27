@@ -38,11 +38,11 @@ public sealed record SubscriptionRunsRequest(string? Kind, int? Limit, string? C
 
 /// <summary>
 /// The record of the chain started for one line: how each handler ended, as the runner wrote it, how the chain ended,
-/// and the envelope the last handler returned.
+/// and the envelope as the last handler left it.
 /// </summary>
 /// <param name="Handlers">Each invocation of a handler for the line, in order: <c>plugin_id</c>, <c>started_at</c>, and once it ended <c>outcome</c>, <c>code</c> and <c>duration_ms</c>.</param>
-/// <param name="Failure">Which handler ended the chain, and how; null unless the chain failed.</param>
-/// <param name="Envelope">The envelope the last handler returned; null while the chain runs and where it did not succeed.</param>
+/// <param name="Failure">The first handler that failed for good, and how; null unless one did. <c>handlers</c> holds the others' outcomes.</param>
+/// <param name="Envelope">The envelope the last handler that succeeded returned, whether or not another failed; null while the chain runs, where none succeeded, and where it was superseded.</param>
 public sealed record SubscriptionRunDto(
     string Id,
     string Kind,
@@ -54,7 +54,7 @@ public sealed record SubscriptionRunDto(
     SubscriptionFailureDto? Failure,
     JsonObject? Envelope);
 
-/// <summary>The handler that ended a chain: the plugin, the class it ended with, and the code.</summary>
+/// <summary>A handler that failed in a chain: the plugin, the class it ended with, and the code.</summary>
 public sealed record SubscriptionFailureDto(string PluginId, string Class, string Code);
 
 /// <summary>

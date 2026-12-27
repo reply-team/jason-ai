@@ -29,7 +29,8 @@ namespace Jason.Runtime.Plugins.Subscriptions;
 /// <remarks>
 /// <para>
 /// A turn of a kind takes its lines one at a time, at most <see cref="LinesPerTurn"/>, and hands each line to every member
-/// of the kind's chain in the order the load froze, each handler given the envelope the one before returned. Each line's
+/// of the kind's chain in the order the load froze, each handler given the envelope the one before returned; a handler that
+/// failed for good returned none, so the one after it is given the envelope as it stood before it. Each line's
 /// start reads the kind's position afresh, and its end moves the position only where it still stands as that read found
 /// it — the same row at the same revision; otherwise the line's record is superseded and the turn ends. A move under a
 /// turn is therefore seen at the next line, never later.
@@ -38,8 +39,11 @@ namespace Jason.Runtime.Plugins.Subscriptions;
 /// Delivery is at least once: a handler entry is written before its child starts, so a stop, a crash or a backoff that
 /// outlives the runtime leaves a record the next start takes up and runs from the first handler, and each handler is
 /// told by <c>attempt</c> how many times it has been handed the line. A transient failure is tried again after a backoff
-/// that holds no child; every other failure, and a transient one whose retries are spent, ends the chain for that line
-/// with one <c>subscription_failed</c> line, and the kind moves on. A line a plugin wrote, or one about work a plugin
+/// that holds no child, and the handlers after it wait; every other failure, and a transient one whose retries are spent,
+/// is that handler's own: the handlers after it are handed the line, and the chain's end says one
+/// <c>subscription_failed</c> line for each handler that failed in the pass that reached it, in the transaction that moves
+/// the position. A failure met before a stop is not said by itself, since the next start runs that handler again and says
+/// how it then ended. A line a plugin wrote, or one about work a plugin
 /// created, is passed over: a handler's own acts never start another chain.
 /// </para>
 /// <para>
@@ -445,7 +449,7 @@ public sealed class SubscriptionRunner(
         {
             flight.Paused = null;
             tally.Lines++;
-            var end = await ChainAsync(resumed.Chain, resumed.Handler, resumed.Envelope, ct).ConfigureAwait(false);
+            var end = await ChainAsync(resumed.Chain, resumed.Handler, resumed.Envelope, resumed.Failures, ct).ConfigureAwait(false);
             if (end.Paused is not null)
             {
                 return (new SubscriptionTurn(kind, tally.Lines, tally.Skipped, SubscriptionTurn.Backoff), end.Paused);
@@ -516,7 +520,7 @@ public sealed class SubscriptionRunner(
 
             tally.Lines++;
             var chain = await StartAsync(db, snapshot, members, cursor, batch[0].Id, ct).ConfigureAwait(false);
-            var end = await ChainAsync(chain, 0, [], ct).ConfigureAwait(false);
+            var end = await ChainAsync(chain, 0, [], [], ct).ConfigureAwait(false);
             if (end.Paused is not null)
             {
                 return (new SubscriptionTurn(kind, tally.Lines, tally.Skipped, SubscriptionTurn.Backoff), end.Paused);
@@ -623,9 +627,13 @@ public sealed class SubscriptionRunner(
         return new Chain(snapshot, members, runId, lineId, entry.PublicId, line, cursor.Id, kind, cursor.Revision, bound);
     }
 
-    /// <summary>Runs the chain from the handler given, handed the envelope as it stood before that handler.</summary>
-    private async Task<ChainEnd> ChainAsync(Chain chain, int from, JsonObject envelope, CancellationToken ct)
+    /// <summary>
+    /// Runs the chain from the handler given to its last, handed the envelope as it stood before that handler and the
+    /// failures of the handlers before it. A handler that failed for good adds one and leaves the envelope as it was.
+    /// </summary>
+    private async Task<ChainEnd> ChainAsync(Chain chain, int from, JsonObject envelope, IReadOnlyList<Failure> before, CancellationToken ct)
     {
+        List<Failure> failures = [.. before];
         for (var index = from; index < chain.Members.Count; index++)
         {
             var pluginId = chain.Members[index];
@@ -708,7 +716,7 @@ public sealed class SubscriptionRunner(
                         return ChainEnd.Ended(superseded: true);
                     }
 
-                    return ChainEnd.Waiting(new Paused(chain, index, envelope, due));
+                    return ChainEnd.Waiting(new Paused(chain, index, envelope, failures, due));
                 }
             }
 
@@ -717,14 +725,13 @@ public sealed class SubscriptionRunner(
                 return ChainEnd.Ended(superseded: true);
             }
 
-            var final = new Failure(pluginId, Word(failure.Value), code!, attempt);
-            return ChainEnd.Ended(!await EndAsync(db, scope.ServiceProvider.GetRequiredService<JournalWriter>(), chain, null, final, ct).ConfigureAwait(false));
+            failures.Add(new Failure(pluginId, Word(failure.Value), code!, attempt));
         }
 
         await using (var scope = scopes.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
-            return ChainEnd.Ended(!await EndAsync(db, scope.ServiceProvider.GetRequiredService<JournalWriter>(), chain, envelope, null, ct).ConfigureAwait(false));
+            return ChainEnd.Ended(!await EndAsync(db, scope.ServiceProvider.GetRequiredService<JournalWriter>(), chain, envelope, failures, ct).ConfigureAwait(false));
         }
     }
 
@@ -761,11 +768,13 @@ public sealed class SubscriptionRunner(
 
     /// <summary>
     /// A line's chain ends in one transaction: the position moves past the line where it still stands as the line's start
-    /// read it, and the record ends succeeded or failed — or superseded where the position moved, saying no failure. A
-    /// record another writer already ended ends nothing, and the turn ends.
+    /// read it, and the record ends succeeded, or failed where any handler failed, with the first failure in its columns and
+    /// one journal line for each — or superseded where the position moved, saying no failure. The envelope is kept as it
+    /// stood after the last handler, unless none succeeded. A record another writer already ended ends nothing, and the
+    /// turn ends.
     /// </summary>
     /// <returns>Whether the position moved.</returns>
-    private async Task<bool> EndAsync(JasonDbContext db, JournalWriter journal, Chain chain, JsonObject? envelope, Failure? failure, CancellationToken ct)
+    private async Task<bool> EndAsync(JasonDbContext db, JournalWriter journal, Chain chain, JsonObject envelope, IReadOnlyList<Failure> failures, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -777,10 +786,11 @@ public sealed class SubscriptionRunner(
                 .SetProperty(row => row.UpdatedAt, now), ct)
             .ConfigureAwait(false) == 1;
 
-        var status = !moved ? SubscriptionRunStatus.Superseded : failure is null ? SubscriptionRunStatus.Succeeded : SubscriptionRunStatus.Failed;
-        var kept = moved ? envelope : null;
-        var recorded = moved ? failure : null;
-        var (failedPlugin, failedClass, failedCode) = (recorded?.PluginId, recorded?.Class, recorded?.Code);
+        var status = !moved ? SubscriptionRunStatus.Superseded : failures.Count == 0 ? SubscriptionRunStatus.Succeeded : SubscriptionRunStatus.Failed;
+        var kept = moved && failures.Count < chain.Members.Count ? envelope : null;
+        IReadOnlyList<Failure> recorded = moved ? failures : [];
+        var first = recorded.Count > 0 ? recorded[0] : null;
+        var (failedPlugin, failedClass, failedCode) = (first?.PluginId, first?.Class, first?.Code);
         var ended = await db.SubscriptionRuns
             .Where(run => run.Id == chain.RunId && run.Status == SubscriptionRunStatus.Running)
             .ExecuteUpdateAsync(set => set
@@ -798,7 +808,7 @@ public sealed class SubscriptionRunner(
             return false;
         }
 
-        if (recorded is not null)
+        foreach (var failure in recorded)
         {
             journal.Append(
                 db,
@@ -810,18 +820,20 @@ public sealed class SubscriptionRunner(
                 {
                     ["kind"] = chain.Kind,
                     ["line"] = chain.LinePublicId,
-                    ["plugin_id"] = recorded.PluginId,
-                    ["class"] = recorded.Class,
-                    ["code"] = recorded.Code,
-                    ["attempts"] = recorded.Attempts,
+                    ["plugin_id"] = failure.PluginId,
+                    ["class"] = failure.Class,
+                    ["code"] = failure.Code,
+                    ["attempts"] = failure.Attempts,
                 });
+
+            // Saved one by one, so the lines stand in the journal in the chain's order.
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }
 
         await tx.CommitAsync(ct).ConfigureAwait(false);
-        if (recorded is not null)
+        foreach (var failure in recorded)
         {
-            ChainFailed(logger, chain.Kind, chain.LinePublicId, recorded.PluginId, recorded.Class, recorded.Code, null);
+            ChainFailed(logger, chain.Kind, chain.LinePublicId, failure.PluginId, failure.Class, failure.Code, null);
         }
 
         return moved;
@@ -932,8 +944,8 @@ public sealed class SubscriptionRunner(
         long Revision,
         int Bound);
 
-    /// <summary>A chain waiting out a backoff: the handler to run again, the envelope as it stood before it, and when.</summary>
-    private sealed record Paused(Chain Chain, int Handler, JsonObject Envelope, DateTimeOffset Due);
+    /// <summary>A chain waiting out a backoff: the handler to run again, the envelope as it stood before it, the failures of the handlers before it, and when.</summary>
+    private sealed record Paused(Chain Chain, int Handler, JsonObject Envelope, IReadOnlyList<Failure> Failures, DateTimeOffset Due);
 
     private sealed record Failure(string PluginId, string Class, string Code, int Attempts);
 

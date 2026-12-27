@@ -997,7 +997,7 @@ public static partial class DoctorComposer
     /// <summary>One handler's turn in a chain: who, when, how it ended and how long it took — the record's other members never.</summary>
     private sealed record HandlerShown(string PluginId, DateTimeOffset? StartedAt, string? Outcome, string? Code, long? DurationMs);
 
-    /// <summary>The handler a failed chain stopped at, by its failure's class and code.</summary>
+    /// <summary>The first handler that failed in a chain, by its failure's class and code.</summary>
     private sealed record FailureShown(string PluginId, string Class, string Code);
 
     /// <summary>

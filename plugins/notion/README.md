@@ -150,8 +150,8 @@ subscription_failed` lists them. Mend the cause, then hand the lines out again f
 jason subscription rewind --kind <kind> --line <jrn_id of the first failed line> --actor human:<Your name>
 ```
 
-A failure also withholds that line from the plugins after this one in the kind's chain, which run in plugin-id order unless
-`Subscriptions:Order:<kind>` says otherwise ([docs/plugins.md](../../docs/plugins.md), section 16).
+The plugins after this one in the kind's chain get the line all the same, and the rewind hands it to every plugin of the
+chain again. They run in plugin-id order unless `Subscriptions:Order:<kind>` says otherwise ([docs/plugins.md](../../docs/plugins.md), section 16).
 
 ## One page, one comment
 

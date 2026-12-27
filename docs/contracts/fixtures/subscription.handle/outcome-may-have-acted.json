@@ -1,7 +1,7 @@
 {
   "operation": "subscription.handle",
   "version": 1,
-  "case": "the handler cannot tell whether its write landed: the chain ends, and the line is not handed to it again",
+  "case": "the handler cannot tell whether its write landed: the failure is final for this handler, which is not tried again, and the handlers after it are handed the line",
   "outcome": {
     "protocol_version": 1,
     "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",

@@ -158,7 +158,7 @@ public sealed class SubscriberScreenExchangesTests
         Assert.Equal([SubscriptionRunStatus.Succeeded, SubscriptionRunStatus.Succeeded], skipped.Items.Select(each => each.Status));
         Assert.Equal("skipped", skipped.Items[0].Envelope!["hubspot"]!["outcome"]!.GetValue<string>());
 
-        // HubSpot refuses the token: the next line's chain ends at the plugin, permanent, and the kind moves on.
+        // HubSpot refuses the token: the plugin fails the next line for good, and the kind moves on.
         hubspot.Override = _ => FakeHubSpot.Error(401, "INVALID_AUTHENTICATION", "Authentication credentials not found.");
         await api.PostOkAsync<SuppressionDto>(Operations.SuppressionAdd, new { channel = "email", value = Other, actor = Ada }, Ct);
         await api.Resolve<SubscriptionRunner>().RunNextAsync(Suppression, Ct);
@@ -320,6 +320,7 @@ public sealed class SubscriberScreenExchangesTests
         await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "shared-chain-failed", new { }, Ct);
         var failed = await RecordRunsAsync("shared-chain-failed", SubscriptionRunStatus.Failed);
         Assert.Equal(new SubscriptionFailureDto(Forwarder, "permanent", "forwarder_refused"), failed.Failure);
+        Assert.Equal("written", failed.Envelope![Id]!["outcome"]!.GetValue<string>());
         Assert.Equal([(Id, "succeeded"), (Forwarder, "transient"), (Forwarder, "permanent")], failed.Handlers.Select(each => (each!["plugin_id"]!.GetValue<string>(), each["outcome"]!.GetValue<string>())));
 
         // The receiver takes posts again, and the kind's lines are sent again: the cursor stands where it stood once they are.

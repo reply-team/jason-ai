@@ -52,7 +52,7 @@ public static class SubscriptionCommands
     {
         var command = new Command(
             "runs",
-            "List the records of one kind's chains, the newest first: the line each was started for, how each handler ended, how the chain ended, and the envelope the last handler returned.");
+            "List the records of one kind's chains, the newest first: the line each was started for, how each handler ended, how the chain ended, the first handler that failed where any did, and the envelope the last handler that succeeded returned.");
         var kind = KindOption();
         var limit = VerbOptions.Limit();
         var cursor = VerbOptions.Cursor();
