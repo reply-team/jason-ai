@@ -254,6 +254,70 @@ public sealed class ServerWordsTests
         Assert.Equal(question, card["opened"]!["question"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// Where more waits than the page lists, the Needs you card's summary tells the agent, which is handed more rows than
+    /// the page draws, where the page stops, how many wait, and which rows the person has not seen: a request for the rest
+    /// is then answered with them. Where the page lists every item it says nothing of it. The opened item is one of those
+    /// that wait and stands apart from the listed ones.
+    /// </summary>
+    [Theory]
+    [InlineData(10, true, false, null)]
+    [InlineData(11, true, false, " Of the 12 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 1 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10.")]
+    [InlineData(13, true, false, " Of the 14 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10.")]
+    [InlineData(9, false, false, null)]
+    [InlineData(10, false, false, " Of the 11 that wait, the card lists 10 in the conversation, and the person has not seen the other 1 there. Asked for the rest, give those: this answer's rows after the first 10.")]
+    [InlineData(59, true, false, " Of the 60 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 49 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10, and past this answer's 50 rows what `jason approval list` and `jason decision list` hold.")]
+    [InlineData(13, true, true, " Of the 14+ that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3+ there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10, and past this answer's 14 rows what `jason approval list` and `jason decision list` hold.")]
+    public async Task Where_more_waits_than_the_needs_you_card_lists_its_summary_says_what_the_person_has_not_seen(int approvals, bool opens, bool further, string? said)
+    {
+        using var runtime = new CardsRuntime();
+        var list = JsonNode.Parse(CopyPromptTests.Fixture("approval.list", "needs-two"))!;
+        var one = list["items"]![0]!;
+        list["items"] = new JsonArray([.. Enumerable.Range(1, approvals).Select(at =>
+        {
+            var item = one.DeepClone();
+            item["id"] = $"apr_many_{at}";
+            return item;
+        })]);
+        list["next_cursor"] = further ? "next" : null;
+        runtime.Answer("approval.list", list.ToJsonString());
+        if (!opens)
+        {
+            // Each of the first items was decided since the lists were read, so none is opened.
+            foreach (var (operation, fixture, status) in new[] { ("decision.get", "needs-question", "answered"), ("approval.get", "needs-reply", "approved") })
+            {
+                var settled = JsonNode.Parse(CopyPromptTests.Fixture(operation, fixture))!;
+                settled["status"] = status;
+                runtime.Answer(operation, settled.ToJsonString());
+            }
+        }
+
+        var card = (await runtime.TranscriptAsync(Call("show_needs", "{}")))[0]["result"]!["structuredContent"]!;
+
+        Assert.Equal(opens, card["opened"] is not null);
+        var summary = card["summary"]!.GetValue<string>();
+        if (said is null)
+        {
+            Assert.DoesNotContain("the person has not seen", summary, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains(said, summary, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// How many waiting items the page lists is one number in three places: the page draws them (<c>cardRows</c>), the
+    /// server says it to the agent, and the card strip tells the person by it that more waits. Held equal here.
+    /// </summary>
+    [Fact]
+    public void The_page_the_server_and_the_card_strip_count_the_listed_rows_alike()
+    {
+        var root = CopyPromptTests.RepositoryRoot();
+        Assert.Contains($"export const cardRows = {NeedsCard.ListedRows};", File.ReadAllText(Path.Combine(root, "ui", "src", "console", "card-model.ts")), StringComparison.Ordinal);
+        Assert.Contains($"const rowsListed = {NeedsCard.ListedRows}\n", File.ReadAllText(Path.Combine(root, "embedded", "claude-code", "hooks", "card-core.ts")).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
     /// <summary>The opened letter's preview does not repeat the letter: the contract's summary sentence holds it whole.</summary>
     [Fact]
     public async Task The_passed_preview_drops_its_summary()

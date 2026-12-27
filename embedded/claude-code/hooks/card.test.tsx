@@ -130,6 +130,8 @@ test('under Needs you Refresh stands alone, and the line says to ask for the res
     ['show_needs', {}, '10 approvals wait for your decision.', ''],
     ['show_needs', {}, `11 approvals wait for your decision.${opened}`, ''],
     ['show_needs', {}, `6 approvals and 6 questions wait for your decision.${opened}`, REST],
+    // The server's own words where more waits, which tell the agent what the person has not seen.
+    ['show_needs', {}, `13 approvals and 1 question wait for your decision. Of the 14 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10.${opened}`, REST],
     ['show_needs', { campaign_id: CMP }, `2+ questions wait for your decision in the agent ${CMP}.`, REST],
     // Another card's line never says it: Today has its own button for what waits.
     ['show_today', {}, '14 approvals wait for your decision.', ''],

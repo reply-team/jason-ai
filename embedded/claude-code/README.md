@@ -323,7 +323,9 @@ the call's arguments and from the summary, the one part of the answer a hook is 
 - Agent report: Review where its summary counts something waiting, and Refresh, both with the call's `campaign_id`.
 - Needs you: Refresh, with a `campaign_id` for that agent. Where its summary counts more than the ten rows a card lists
   beside the item it opened (`leavesSome`), the line adds "More waits than this card lists: ask the agent for the rest in
-  words.": the card asked for again would list the same ones. What decides an item is the decide strip's.
+  words.": the card asked for again would list the same ones. The card's summary tells the
+  agent the same, how many wait and which of its rows the person has not seen, by the one number a test of the CLI holds
+  equal in the page, the server and this strip. What decides an item is the decide strip's.
 - Start: Refresh, and Go. With no `campaign_id`, Go creates the agent proposed, where the call passed any of the plan's
   words; with one, Go starts that agent, only where the summary begins, to the character, as the server's does for a
   draft of that id that can be started (`STARTABLE_SUMMARY`, held to the server's own by a test of the CLI), never by a
