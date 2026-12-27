@@ -327,7 +327,7 @@ internal static class AgentsCard
     /// <summary>
     /// The listed agents by their ids, each with its people and those waiting on the person, and nothing else of it: a name is
     /// somebody's words. Past <see cref="Numbered"/> it names the agent with the most people of <paramref name="all"/>, every
-    /// agent the card is about, and the command that reads the rest. Null where the numbers were not read.
+    /// agent the card is about, or at a tie says how many share the number, and the command that reads the rest. Null where the numbers were not read.
     /// </summary>
     private static string? Numbers(List<Agent> listed, List<Agent> all)
     {
@@ -343,8 +343,12 @@ internal static class AgentsCard
             return $"Those listed, by id: {said}.";
         }
 
-        var most = all.Where(agent => agent.People is not null).MaxBy(agent => agent.People)!;
-        return string.Create(CultureInfo.InvariantCulture, $"The first {Numbered} listed, by id: {said}. Of all of them {most.Id} has the most people, {most.People}; `jason campaign summary` reads the others.");
+        var highest = all.Max(agent => agent.People);
+        var most = all.Where(agent => agent.People == highest).ToList();
+        var which = most.Count == 1
+            ? string.Create(CultureInfo.InvariantCulture, $"{most[0].Id} has the most people, {highest}")
+            : string.Create(CultureInfo.InvariantCulture, $"{most.Count} share the most people, {highest} each");
+        return string.Create(CultureInfo.InvariantCulture, $"The first {Numbered} listed, by id: {said}. Of all of them {which}; `jason campaign summary` reads the others.");
     }
 
     /// <summary>The statuses the card can be asked for by name of which it lists fewer agents than it counted.</summary>

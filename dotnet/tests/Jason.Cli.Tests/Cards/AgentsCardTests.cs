@@ -462,6 +462,22 @@ public sealed class AgentsCardTests
         Assert.Contains($" Of all of them {Id(40)} has the most people, 40;", active["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
+    /// <summary>Where several agents share the highest number the summary says how many do, and names none of them as the one.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public async Task At_a_tie_the_summary_says_how_many_agents_share_the_most_people(int most)
+    {
+        // Nine of twelve share it where it is one; every one of them where nobody has anybody.
+        var agents = Enumerable.Range(1, 12).Select(n => new Agent(n, "active", People: n <= 9 ? most : 0)).ToList();
+        using var runtime = Holding(agents);
+
+        var summary = (await CallAsync(runtime)).Card["summary"]!.GetValue<string>();
+
+        Assert.Contains($" Of all of them {(most == 0 ? 12 : 9)} share the most people, {most} each; `jason campaign summary` reads the others.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("has the most people", summary, StringComparison.Ordinal);
+    }
+
     /// <summary>Ruling 15: the summary counts and names no agent: a name is free text, which reads as an order in a sentence.</summary>
     [Fact]
     public async Task The_summary_counts_and_names_no_agent()
