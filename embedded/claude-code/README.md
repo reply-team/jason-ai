@@ -307,12 +307,24 @@ test of the UI holds that no press does, and the composer bridge never sends it 
 
 ## The card strip
 
-The model calls `mcp__jason__card` (no input) right after a card, after the strip that belongs to the same card where
-there is one; each card's summary says so in a host that draws its page, but for two: the Agents card's names it only
-where a status has more agents than the card lists, and the Plugin card's is read whole by the plugin strip, so the
-tool's description says it there. It is called once for each card, before the next one is asked for, since it draws the
-last card's buttons alone: each summary that names it says so, and every card's description says to show cards one at a
-time. The buttons it draws are those that stood inside the cards. In Claude Code's desktop
+**One card, one strip.** Claude Code's desktop app folds a run of two or more tool calls into one line, "Used jason 2
+times", and a folded strip hides its buttons. So a card's summary names one strip tool, never two (a guard of the CLI's
+tests holds it), and says to call it alone, never in one batch with another tool call, and to write one sentence to the
+person before any further call, which ends the run; the strips' descriptions and answers say the same. Where another strip
+belongs to the card, that strip draws this one's buttons in its own row: connect under Start, decide under a Needs you card
+with an item to decide, agents under Agents, plugin under a card that offers Install. Under every other card, a Needs you
+card with nothing to decide and a plugin's card with no Install among them, the model calls `mcp__jason__card` (no input).
+
+In another strip's row the buttons are a group (`cardGroupFixed` at that strip's call, `cardGroupDrawn` in its row, both in
+`hooks/card.tsx`), drawn by the same code, on the same press record and under the same one Go, and only where the last card
+drawn is the one that strip belongs to. The two groups do not hang on each other: the group is kept before the strip reads
+anything of its own, so a missing Reply CLI, an installation that cannot be found or a read that fails leaves Go and Refresh
+standing, and a group that cannot be read leaves the strip. A press in the group does nothing for a second after the other
+strip's last press or act, since that may have moved the row. Under Start the group stands above the accounts, so a sign-in,
+which redraws what is below it, never moves Go; elsewhere it stands below the strip's own buttons.
+
+A strip is called once for each card, before the next one is asked for, since it draws the last card's buttons: each summary
+says so, and every card's description says to show cards one at a time. The buttons the card strip draws are those that stood inside the cards. In Claude Code's desktop
 app a press inside a card reaches the conversation as an app's message, behind the app's own consent; a strip's press is
 the person's own message, in one press. The cards draw none of them.
 
@@ -332,7 +344,7 @@ the call's arguments and from the summary, the one part of the answer a hook is 
   words; with one, Go starts that agent, only where the summary begins, to the character, as the server's does for a
   draft of that id that can be started (`STARTABLE_SUMMARY`, held to the server's own by a test of the CLI), never by a
   search in the text. Signing in and adding an account are the connect strip's, which the summary of every Start card
-  names where the host draws the page, after the card's facts and before this strip.
+  names where the host draws the page, after the card's facts.
 - Agents: More for each of `draft`, `active` and `paused` the summary's last sentence names (`MORE_BY_STATUS`, held to
   the server's the same way). New agent and Refresh are the agents strip's.
 - Plugins: Refresh. The card of one plugin: All plugins. Install is the plugin strip's.

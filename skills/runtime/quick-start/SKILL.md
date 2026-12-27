@@ -117,12 +117,13 @@ question tool, with the recommended choice first.
 **Where your host draws Jason's cards.** Where the tool `show_start` is there (in Claude Code,
 `mcp__plugin_jason_jason__show_start`), the plan message is its Start card: after the reads of step 2, call it with the
 campaign's id and the plan in four parts, `who`, `offer`, `written_as` and `channels`, and right after it call `connect`
-(in Claude Code, `mcp__jason__connect`), which takes nothing. Then call `card` (`mcp__jason__card`), which takes nothing
-and draws Go under the card where the agent can be started. The card draws the plan, the accounts Jason's route can send
+(in Claude Code, `mcp__jason__connect`), which takes nothing and draws the account buttons and, where the agent can
+be started, Go. Call it alone, never in one batch with another tool call, and write your words to the person before any
+further one. The card draws the plan, the accounts Jason's route can send
 from on each channel, what is on record and how messages go; the connect strip under it shows whether the provider is signed
 in and the accounts' own state, so write none of either again; your words
 beside it are one sentence on what was made, the project and the campaign as drafts whose names are the person's to
-change, then exactly "Say what to change, or say go." Neither the card nor a strip signs in, connects or starts
+change, then exactly "Say what to change, or say go." Neither the card nor the strip signs in, connects or starts
 anything: a sign-in and an added account are the person's own presses on the connect strip, and their go is still their
 word: in Claude Code's desktop app a press of Go under the card sends it as their own message, which is their go;
 elsewhere they say it in words. Where your host refuses the `connect` call (Claude

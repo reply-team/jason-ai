@@ -590,7 +590,9 @@ With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing, 
 days across every campaign and what waits for the person. Right after either, call `card` (in Claude Code,
 `mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what
 waits. It draws the last card's alone, so for two campaigns show one card, call `card`, and only then show the next and
-call it again. Then say one sentence, and write none of the card's numbers again. Neither the cards nor that strip acts: a press
+call it again. Call it by itself, never beside another tool call: Claude Code's desktop app folds tool calls made
+in a run into one line, which hides the buttons. Then write one sentence before any further tool call, and write none of
+the card's numbers again. Neither the cards nor that strip acts: a press
 sends a sentence as the person's message, which you answer as their words, and what waits is
 then opened on the Needs you card as `approvals-and-questions` says. Where
 neither tool is there, or it answers in text only, the reads above are the answer.
@@ -598,8 +600,8 @@ neither tool is there, or it answers in text only, the reads above are the answe
 A person who asks which agents there are, or for the list of them, is shown the Agents card the same way, with
 `show_agents` (in Claude Code, `mcp__plugin_jason_jason__show_agents`), which takes nothing, or one status, `draft`,
 `active` or `paused`, to list only those. Right after it call `mcp__jason__agents`, which takes nothing and draws New
-agent and Refresh under the card for the person to press; where the card's summary says it lists only part of a status,
-call `mcp__jason__card` after it. Then say one sentence, and write none of the card's numbers
+agent and Refresh under the card for the person to press, and More for a status the card lists only part of. Call it
+by itself too. Then write one sentence before any further tool call, and write none of the card's numbers
 again. Open on a row shows that agent inside the card and All agents on its report brings the list back, and neither
 sends a message; in Claude Code's desktop app the view on screen comes with the person's next message while the card is
 fresh, within ten minutes of its call, by the agent's id alone, so "this one" is that agent; past them, or with no view
