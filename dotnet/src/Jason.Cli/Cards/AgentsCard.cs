@@ -126,7 +126,7 @@ internal static class AgentsCard
         var card = new JsonObject
         {
             ["card"] = "agents",
-            ["summary"] = Summary(read ? agents.Count : null, more, counts, waiting, contacted, replied, status, status is null ? Beyond(counts, ordered) : []),
+            ["summary"] = Summary(read ? agents.Count : null, more, counts, waiting, contacted, replied, status, status is null ? Beyond(counts, ordered) : [], Numbers(ordered, [.. agents.Where(agent => status is null || agent.Status == status)])),
             ["as_of"] = CardReads.Moment(now),
             ["zone"] = zoneName,
             ["window"] = new JsonObject { ["since"] = CardReads.Moment(since), ["until"] = CardReads.Moment(now), ["days"] = AgentCard.Days },
@@ -278,7 +278,7 @@ internal static class AgentsCard
     /// The model's sentence: counts only, never a name, which is free text: "3 agents: 1 active, 1 paused, 1 draft; 4 people
     /// waiting on you. In the last 30 days 16 contacted and 4 replied."
     /// </summary>
-    private static string Summary(int? agents, bool more, List<(string Status, int Agents)> counts, int? waiting, int? contacted, int? replied, string? status, IReadOnlyList<string> beyond)
+    private static string Summary(int? agents, bool more, List<(string Status, int Agents)> counts, int? waiting, int? contacted, int? replied, string? status, IReadOnlyList<string> beyond, string? numbers)
     {
         if (agents is not { } all)
         {
@@ -307,6 +307,11 @@ internal static class AgentsCard
             said.Add($"The card lists the {status} ones.");
         }
 
+        if (numbers is not null)
+        {
+            said.Add(numbers);
+        }
+
         said.Add(Strip);
         if (beyond.Count > 0)
         {
@@ -314,6 +319,32 @@ internal static class AgentsCard
         }
 
         return string.Join(' ', said);
+    }
+
+    /// <summary>How many of the listed agents the summary gives by id.</summary>
+    private const int Numbered = 10;
+
+    /// <summary>
+    /// The listed agents by their ids, each with its people and those waiting on the person, and nothing else of it: a name is
+    /// somebody's words. Past <see cref="Numbered"/> it names the agent with the most people of <paramref name="all"/>, every
+    /// agent the card is about, and the command that reads the rest. Null where the numbers were not read.
+    /// </summary>
+    private static string? Numbers(List<Agent> listed, List<Agent> all)
+    {
+        var read = listed.Where(agent => agent.People is not null && agent.Waiting is not null).ToList();
+        if (read.Count == 0)
+        {
+            return null;
+        }
+
+        var said = string.Join("; ", read.Take(Numbered).Select(agent => string.Create(CultureInfo.InvariantCulture, $"{agent.Id}, {CardFacts.Count(agent.People!.Value, "person", "people")}, {agent.Waiting} waiting")));
+        if (read.Count <= Numbered)
+        {
+            return $"Those listed, by id: {said}.";
+        }
+
+        var most = all.Where(agent => agent.People is not null).MaxBy(agent => agent.People)!;
+        return string.Create(CultureInfo.InvariantCulture, $"The first {Numbered} listed, by id: {said}. Of all of them {most.Id} has the most people, {most.People}; `jason campaign summary` reads the others.");
     }
 
     /// <summary>The statuses the card can be asked for by name of which it lists fewer agents than it counted.</summary>

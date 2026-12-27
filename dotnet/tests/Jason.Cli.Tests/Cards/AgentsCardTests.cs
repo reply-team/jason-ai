@@ -434,6 +434,34 @@ public sealed class AgentsCardTests
         Assert.Contains("refused this installation's token", result["content"]![0]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Which agent has the most people, or the most waiting, is answered from the summary: each listed agent by its id with
+    /// both numbers and nothing else of it, ten at most, in the card's order. Past ten it names the agent with the most
+    /// people of all, which may stand further down, and the command that reads the rest. Without it the agent goes looking
+    /// after the card.
+    /// </summary>
+    [Fact]
+    public async Task The_summary_gives_each_listed_agent_s_people_and_waiting_by_id_ten_at_most()
+    {
+        using var few = Holding([new(1, "active", Waiting: 2, People: 5), new(2, "active", Waiting: 1, People: 1), new(3, "draft", People: 40)]);
+        Assert.Contains(
+            $" Those listed, by id: {Id(1)}, 5 people, 2 waiting; {Id(2)}, 1 person, 1 waiting; {Id(3)}, 40 people, 0 waiting. Right after",
+            (await CallAsync(few)).Card["summary"]!.GetValue<string>(),
+            StringComparison.Ordinal);
+
+        var many = Enumerable.Range(1, 70).Select(n => new Agent(n, n <= 40 ? "active" : "paused", Waiting: 70 - n, People: n)).ToList();
+        using var runtime = Holding(many);
+        var (_, card) = await CallAsync(runtime);
+        var summary = card["summary"]!.GetValue<string>();
+        var named = string.Join("; ", card["rows"]!.AsArray().Take(10).Select(row => $"{row!["id"]!.GetValue<string>()}, {(row["people"]!.GetValue<int>() == 1 ? "1 person" : $"{row["people"]!.GetValue<int>()} people")}, {row["waiting"]!.GetValue<int>()} waiting"));
+        Assert.Contains($" The first 10 listed, by id: {named}. Of all of them {Id(70)} has the most people, 70; `jason campaign summary` reads the others.", summary, StringComparison.Ordinal);
+        Assert.Equal(11, summary.Split("cmp_").Length - 1);
+
+        // Asked for one status, it is said of that status's agents.
+        var (_, active) = await CallAsync(runtime, "{\"status\":\"active\"}");
+        Assert.Contains($" Of all of them {Id(40)} has the most people, 40;", active["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
     /// <summary>Ruling 15: the summary counts and names no agent: a name is free text, which reads as an order in a sentence.</summary>
     [Fact]
     public async Task The_summary_counts_and_names_no_agent()
@@ -450,13 +478,14 @@ public sealed class AgentsCardTests
         var (_, card) = await CallAsync(runtime);
 
         Assert.Equal(
-            "4 agents: 2 active, 1 paused, 1 draft; 4 people waiting on you. In the last 30 days 12 contacted and 3 replied." + Strip,
+            "4 agents: 2 active, 1 paused, 1 draft; 4 people waiting on you. In the last 30 days 12 contacted and 3 replied."
+            + $" Those listed, by id: {Id(1)}, 0 people, 3 waiting; {Id(2)}, 0 people, 1 waiting; {Id(3)}, 0 people, 0 waiting; {Id(4)}, 0 people, 0 waiting." + Strip,
             card["summary"]!.GetValue<string>());
         Assert.Equal(Name, card["rows"]![0]!["name"]!.GetValue<string>());
 
         using var one = Holding([new(1, "active", Waiting: 1, Name: Name)]);
         Assert.Equal(
-            "1 agent: 1 active; 1 person waiting on you. In the last 30 days 0 contacted and 0 replied." + Strip,
+            $"1 agent: 1 active; 1 person waiting on you. In the last 30 days 0 contacted and 0 replied. Those listed, by id: {Id(1)}, 0 people, 1 waiting." + Strip,
             (await CallAsync(one)).Card["summary"]!.GetValue<string>());
 
         using var none = Holding([]);
