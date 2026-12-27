@@ -191,11 +191,21 @@ public sealed class ServerWordsTests
         Assert.Equal(7, tools.Count);
         Assert.All(tools, tool => Assert.Contains("call mcp__jason__card", tool!["description"]!.GetValue<string>(), StringComparison.Ordinal));
 
+        // An agent that drew two cards for one message often called the strip for one of them alone: every tool says, before
+        // a card is asked for, to show them one at a time, and every summary, after it, to call the strip for each.
+        Assert.All(tools, tool => Assert.EndsWith(" Where you show more than one card, show them one at a time: ask for the next only once this one's strips are called.", tool!["description"]!.GetValue<string>(), StringComparison.Ordinal));
+
         foreach (var answer in await runtime.PageTranscriptAsync(asked))
         {
             var result = answer["result"]!;
             var summary = result["structuredContent"]!["summary"]!.GetValue<string>();
-            Assert.EndsWith(CardTools.Strip, summary, StringComparison.Ordinal);
+
+            // Only a card another strip may stand under says to call that one first.
+            var another = result["structuredContent"]!["card"]!.GetValue<string>() == "needs" ? ", and after any other strip named here," : ",";
+            Assert.EndsWith(
+                $" Right after this card{another} call mcp__jason__card so the person's own buttons for the card stand under it. Call it once for each card whose words name it, right after that card and before you ask for the next one, also where you called it for an earlier card: it draws the last card's buttons alone.",
+                summary,
+                StringComparison.Ordinal);
             Assert.Equal(summary, result["content"]![0]!["text"]!.GetValue<string>());
         }
 

@@ -589,7 +589,8 @@ and its Agent report card draws these same reads: where its people stand now, th
 With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing, the Today card draws the last fourteen
 days across every campaign and what waits for the person. Right after either, call `card` (in Claude Code,
 `mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what
-waits. Then say one sentence, and write none of the card's numbers again. Neither the cards nor that strip acts: a press
+waits. It draws the last card's alone, so for two campaigns show one card, call `card`, and only then show the next and
+call it again. Then say one sentence, and write none of the card's numbers again. Neither the cards nor that strip acts: a press
 sends a sentence as the person's message, which you answer as their words, and what waits is
 then opened on the Needs you card as `approvals-and-questions` says. Where
 neither tool is there, or it answers in text only, the reads above are the answer.

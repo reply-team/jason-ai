@@ -36,7 +36,8 @@ const DESCRIPTION = [
   'after the Agents card only where its summary says to. It takes nothing and reads nothing but the last card\'s own',
   'call. In Claude Code\'s desktop app the person\'s own buttons for that card then stand right under it, such as Refresh,',
   'Review, or Go under a Start card. A press sends one fixed sentence as the person\'s own message, which you answer as if',
-  'they had typed it. The strip creates, starts, changes and runs nothing itself.',
+  'they had typed it. Call it once for each card, before the next one is asked for: it draws the last card\'s buttons alone.',
+  'The strip creates, starts, changes and runs nothing itself.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const

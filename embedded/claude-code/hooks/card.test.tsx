@@ -101,6 +101,7 @@ test('the tool is registered at the session start, not deferred, takes nothing, 
   expect(cardTool.isDeferred).toBe(false)
   expect(cardTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
   expect(cardTool.description).toContain('Call this right after any of Jason\'s cards')
+  expect(cardTool.description).toContain('Call it once for each card, before the next one is asked for: it draws the last card\'s buttons alone.')
 })
 
 test('each card\'s buttons and the sentence each sends', () => {

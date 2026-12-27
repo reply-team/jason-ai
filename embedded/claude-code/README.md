@@ -310,7 +310,9 @@ test of the UI holds that no press does, and the composer bridge never sends it 
 The model calls `mcp__jason__card` (no input) right after a card, after the strip that belongs to the same card where
 there is one; each card's summary says so in a host that draws its page, but for two: the Agents card's names it only
 where a status has more agents than the card lists, and the Plugin card's is read whole by the plugin strip, so the
-tool's description says it there. The buttons it draws are those that stood inside the cards. In Claude Code's desktop
+tool's description says it there. It is called once for each card, before the next one is asked for, since it draws the
+last card's buttons alone: each summary that names it says so, and every card's description says to show cards one at a
+time. The buttons it draws are those that stood inside the cards. In Claude Code's desktop
 app a press inside a card reaches the conversation as an app's message, behind the app's own consent; a strip's press is
 the person's own message, in one press. The cards draw none of them.
 

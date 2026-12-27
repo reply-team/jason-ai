@@ -115,7 +115,7 @@ public sealed class StartFinishTests
         var drawn = (await runtime.TranscriptAsync(CardsRuntime.InitializeWithPage, call))[1]["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
         var plain = (await runtime.TranscriptAsync(call))[0]["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
 
-        Assert.Equal(plain + Connect + Jason.Cli.Cards.CardTools.Strip, drawn);
+        Assert.Equal(plain + Connect + Jason.Cli.Cards.CardTools.StripAfterOthers, drawn);
         Assert.DoesNotContain("mcp__jason__connect", plain, StringComparison.Ordinal);
     }
 

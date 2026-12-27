@@ -57,7 +57,16 @@ internal sealed class CardTools(CliEnvironment env)
     /// agents strip's; the summary of the card of one plugin is read whole by the plugin strip, so its tool's description
     /// alone names this one.
     /// </summary>
-    internal const string Strip = $" Right after this card, and after any other strip named here, call {StripTool} so the person's own buttons for the card stand under it.";
+    internal const string Strip = $" Right after this card, call {StripTool} {StripWhy}";
+
+    /// <summary>The same for a card another strip stands under too, the Start card and the Needs you card: that one first.</summary>
+    internal const string StripAfterOthers = $" Right after this card, and after any other strip named here, call {StripTool} {StripWhy}";
+
+    /// <summary>What the call is for, and that each card has its own: the strip draws the last card's buttons, so one called once for two cards leaves one without.</summary>
+    private const string StripWhy = "so the person's own buttons for the card stand under it. Call it once for each card whose words name it, right after that card and before you ask for the next one, also where you called it for an earlier card: it draws the last card's buttons alone.";
+
+    /// <summary>What every card's description ends with, read before a card is asked for: a card's strips stand under it only where they are called before the next card.</summary>
+    private const string OneAtATime = " Where you show more than one card, show them one at a time: ask for the next only once this one's strips are called.";
 
     /// <summary>The Start card's next step before the card strip's, at every Start card: the person's sign-in and accounts, under it.</summary>
     private const string ConnectStrip = " Right after this card, call mcp__jason__connect so the person can sign in to the provider or add an account under it.";
@@ -226,15 +235,20 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
-        return Result(name == Agents ? answer : WithStrip(answer, name == Start ? ConnectStrip : string.Empty));
+        return Result(name == Agents ? answer : WithStrip(answer, name switch
+        {
+            Start => ConnectStrip + StripAfterOthers,
+            Needs => StripAfterOthers,
+            _ => Strip,
+        }));
     }
 
-    /// <summary>The card with its summary naming the strip given, where one is, and then the card strip, for a client that draws the page; any other answer as it is.</summary>
-    private CardAnswer WithStrip(CardAnswer answer, string before = "")
+    /// <summary>The card with its summary followed by the words given, which name its strips, for a client that draws the page; any other answer as it is.</summary>
+    private CardAnswer WithStrip(CardAnswer answer, string words)
     {
         if (DrawsPage && answer.Card is { } card)
         {
-            card["summary"] = card["summary"]!.GetValue<string>() + before + Strip;
+            card["summary"] = card["summary"]!.GetValue<string>() + words;
         }
 
         return answer;
@@ -276,7 +290,7 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
-        return Result(name == Plugins ? WithStrip(answer) : answer);
+        return Result(name == Plugins ? WithStrip(answer, Strip) : answer);
     }
 
     private static JsonObject Result(CardAnswer answer)
@@ -407,7 +421,7 @@ internal sealed class CardTools(CliEnvironment env)
         {
             ["name"] = name,
             ["title"] = title,
-            ["description"] = description,
+            ["description"] = description + OneAtATime,
             ["inputSchema"] = schema,
             ["annotations"] = new JsonObject
             {
