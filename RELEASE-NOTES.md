@@ -19,9 +19,9 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-rc.3
+# Jason 0.54.0-rc.4
 
-Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's record. It holds everything 0.53.3 does, which
+Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.3 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
 
 ## What is new since 0.53.3
