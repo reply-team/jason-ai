@@ -255,14 +255,15 @@ public sealed class ServerWordsTests
 
         var drawn = Summary((await runtime.PageTranscriptAsync(Call(tool, arguments)))[0]);
         Assert.Equal([$"mcp__jason__{strip}"], Strips(drawn));
-        Assert.Contains("alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.", drawn, StringComparison.Ordinal);
+        Assert.Contains("alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking.", drawn, StringComparison.Ordinal);
 
         Assert.InRange(Strips(Summary((await runtime.TranscriptAsync(Call(tool, arguments)))[0])).Length, 0, 1);
     }
 
     /// <summary>
-    /// The descriptions are read before a card is asked for: each names the strips its answer may name, and says to call the
-    /// one it names alone, and to show cards one at a time.
+    /// The descriptions are read before a card is asked for: each names the strips its answer may name, and says to do the
+    /// ask's other work first, so that the card, its strip and the words to the person come last, to call the strip alone, and
+    /// to show cards one at a time.
     /// </summary>
     [Fact]
     public async Task Every_card_s_description_names_its_strips_and_says_to_call_the_one_its_answer_names_alone()
@@ -289,7 +290,7 @@ public sealed class ServerWordsTests
                 strips[tool["name"]!.GetValue<string>()].Select(each => $"mcp__jason__{each}"),
                 System.Text.RegularExpressions.Regex.Matches(description, "mcp__jason__[a-z]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Value));
             Assert.EndsWith(
-                " Call the one strip its answer names alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. Where you show more than one card, show them one at a time: ask for the next only once this one's strip is called.",
+                " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where you need its answer to go on. Call the one strip its answer names alone, never in one batch with another tool call, then write one sentence to the person as text, not only in your thinking. Show several cards one at a time, each with its strip, all of them last.",
                 description,
                 StringComparison.Ordinal);
         }

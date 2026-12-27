@@ -115,7 +115,7 @@ question tool, with the recommended choice first.
   the Accounts page. Then say: "It can be done later."
 
 **Where your host draws Jason's cards.** Where the tool `show_start` is there (in Claude Code,
-`mcp__plugin_jason_jason__show_start`), the plan message is its Start card: after the reads of step 2, call it with the
+`mcp__plugin_jason_jason__show_start`), the plan message is its Start card: after the reads of step 2 and any other work of the turn, call it with the
 campaign's id and the plan in four parts, `who`, `offer`, `written_as` and `channels`, and right after it call `connect`
 (in Claude Code, `mcp__jason__connect`), which takes nothing and draws the account buttons and, where the agent can
 be started, Go. Call it alone, never in one batch with another tool call, and write your words to the person before any

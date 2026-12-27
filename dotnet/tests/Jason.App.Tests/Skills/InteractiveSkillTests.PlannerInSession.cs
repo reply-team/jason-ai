@@ -732,7 +732,7 @@ public partial class InteractiveSkillTests
         var skill = Flattened("planner-in-session");
         Assert.Contains("`show_start`, which Claude Code names `mcp__plugin_jason_jason__show_start`", skill, StringComparison.Ordinal);
         Assert.Contains("the strip tool `connect`, `mcp__jason__connect` in Claude Code", skill, StringComparison.Ordinal);
-        Assert.Contains("which draws the account buttons and, where the agent can be created or started, Go. Make that call by itself, and before you call anything else write one sentence:", skill, StringComparison.Ordinal);
+        Assert.Contains("which draws the account buttons and, where the agent can be created or started, Go. Whatever else the turn needs comes before the card. Make that call by itself, and before you call anything else write one sentence:", skill, StringComparison.Ordinal);
         Assert.Contains("it records nothing and agrees nothing for anybody.", skill, StringComparison.Ordinal);
         Assert.Contains("in Claude Code's desktop app a press of Go under the card sends its sentence as their own message, which is their go; elsewhere they say it in words.", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("only fills their composer", skill, StringComparison.Ordinal);

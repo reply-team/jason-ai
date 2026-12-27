@@ -312,7 +312,8 @@ test of the UI holds that no press does, and the composer bridge never sends it 
 **One card, one strip.** Claude Code's desktop app folds a run of two or more tool calls into one line, "Used jason 2
 times", and a folded strip hides its buttons. So a card's summary names one strip tool, never two (a guard of the CLI's
 tests holds it), and says to call it alone, never in one batch with another tool call, and to write one sentence to the
-person before any further call, which ends the run; the strips' descriptions and answers say the same. Where another strip
+person before any further call, which ends the run. Every card's description says to do the ask's other work first, so that the card, its strip and the
+words come last in the turn and no tool call follows the strip; the strips' descriptions and answers say the same. Where another strip
 belongs to the card, that strip draws this one's buttons in its own row: connect under Start, decide under a Needs you card
 with an item to decide, agents under Agents, plugin under a card that offers Install. Under every other card, a Needs you
 card with nothing to decide and a plugin's card with no Install among them, the model calls `mcp__jason__card` (no input).

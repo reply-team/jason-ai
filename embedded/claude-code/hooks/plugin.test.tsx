@@ -54,7 +54,7 @@ const plugin = (change: Record<string, unknown> = {}, entry: Record<string, unkn
 
 /** The summary the card's server wrote in the desktop app for a ready plugin of Jason's own not placed here, verbatim but the id. */
 const offeredSummary = (id = 'telegram'): string =>
-  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin ${id}." as the person's message: that sentence names ${id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. The card installs nothing.`
+  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin ${id}." as the person's message: that sentence names ${id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking. The card installs nothing.`
 
 /** The summaries the card's server writes, in a host that draws its page, where the card offers no Install. */
 const PLACED_SUMMARY = 'telegram is ready and one of Jason\'s own, and it is placed here: 1.0.0, the version the catalog lists. The card installs nothing.'
@@ -138,7 +138,7 @@ const row = (surface: Surface, id = 'toolu_1', tool = TOOL, flags: Flags = {}) =
 // All plugins, the card strip's button, stands in this strip's row too, with its own line: these read the strip's own part
 // alone, and `card.test.tsx` holds the two together.
 const ALSO_SAID = ' All plugins is under this call too: a press sends the person\'s own message, which you answer as if they had typed it.'
-const SAID_LAST = ' Write one sentence to the person before any further tool call; the card shows the rest.'
+const SAID_LAST = ' Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.'
 const ALSO = 'A press sends its words as your message: All plugins shows the Plugins card.'
 const texts = async (ui: { findAll: (q: { type: string }) => Promise<{ text: string }[]> }) => (await ui.findAll({ type: 'Text' })).map(each => each.text).filter(each => each !== ALSO)
 const keys = async (ui: { findAll: (q: { type: string }) => Promise<{ key?: string }[]> }) => (await ui.findAll({ type: 'Button' })).map(each => each.key).filter(each => each !== 'card:all-plugins')
@@ -346,7 +346,7 @@ test('on the desktop app, after a Plugin card that offers Install: one line and 
   const { ran } = setUp($, on)
   await pluginCard($)
   const answer = await said($)
-  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin telegram.", which you answer as the card\'s summary says. All plugins is under this call too: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call; the card shows the rest.')
+  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin telegram.", which you answer as the card\'s summary says. All plugins is under this call too: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual([LINE])
   expect(await keys(ui)).toEqual([INSTALL])
@@ -432,7 +432,7 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
     setUp($, on, { surfaces: [surface] })
     await pluginCard($)
-    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install (in the desktop app its press would send "Install the plugin telegram."): the person says in words whether to install. Write one sentence to the person before any further tool call; the card shows the rest.')
+    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install (in the desktop app its press would send "Install the plugin telegram."): the person says in words whether to install. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toEqual([NO_BUTTONS])
     expect(await keys(ui)).toEqual([])

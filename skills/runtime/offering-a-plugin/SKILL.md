@@ -82,7 +82,7 @@ the one sentence below. Where the tool is not there, the sentence alone.
   and install nothing before the answer.
 
   That strip draws All plugins too. Under a Plugin card whose summary does not name it, call `mcp__jason__card` instead,
-  which takes nothing and draws All plugins alone. Call the one or the other alone, never in one batch with another tool
+  which takes nothing and draws All plugins alone. The card comes after any other work the ask needs. Call the one or the other alone, never in one batch with another tool
   call, and write one sentence to the person before any further tool call.
 
   Then the plugin still has nothing granted and nothing goes to it: its grants follow, and then, for a provider, its

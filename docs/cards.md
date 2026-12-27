@@ -209,11 +209,12 @@ the exception: they are drawn from the catalog all the same, and say that what i
 One card has one strip, right under it. Claude Code's desktop app folds tool calls your agent makes in a run into one line,
 "Used jason 2 times", say, and a strip folded into it shows no button until you open the line. So where a strip of its own
 belongs to a card, under Start, Needs you, Agents and a plugin you can install, that one strip draws all the card's
-buttons, those of the **card** strip below among them, and your agent is told to call it alone, never beside another tool
-call, and to write you a sentence before it does anything else. The two groups in one strip stand apart: where the accounts
-cannot be read, or are not read within five seconds where Go is drawn, Go and Refresh still stand. A press in one group may
-move the row, so for a second after it no button of the other acts. While a sign-in runs, which may take minutes, Go stays
-live: a press of it is your yes then too.
+buttons, those of the **card** strip below among them, and your agent is told to call it alone, never beside another
+tool call, to write you a sentence before it does anything else, and to do what else you asked for before the card, so
+that the card comes last. The two groups in one strip stand apart: where the accounts cannot be read, or are not read
+within five seconds where Go is drawn, Go and Refresh still stand. A press in one group may move the row, so for a
+second after it no button of the other acts. While a sign-in runs, which may take minutes, Go stays live: a press of
+it is your yes then too.
 
 - **decide**, right under the Needs you card: for the item the card opened whole, a letter, a reply or a question, one
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records

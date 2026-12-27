@@ -1510,7 +1510,7 @@ public sealed class PluginsCardTests
             + "That press sends the sentence \"Install the plugin reply.\" as the person's message: that sentence names reply and is the person's yes "
             + "to installing it, whatever other Plugin cards showed, so install it with no question. "
             + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
-            + "ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. The card installs nothing.",
+            + "ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 

@@ -1613,7 +1613,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id", skill, StringComparison.Ordinal);
         Assert.Contains("With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing,", skill, StringComparison.Ordinal);
         Assert.Contains("Then write one sentence before any further tool call, and write none of the card's numbers again.", skill, StringComparison.Ordinal);
-        Assert.Contains("Right after either, call `card` (in Claude Code, `mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what waits. It draws the last card's alone, so for two campaigns show one card, call `card`, and only then show the next and call it again. Call it by itself, never beside another tool call:", skill, StringComparison.Ordinal);
+        Assert.Contains("Right after either, call `card` (in Claude Code, `mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what waits. It draws the last card's alone, so for two campaigns show one card, call `card`, and only then show the next and call it again. Finish any other work the ask needs before the first card, so that the cards, their strips and your words come last. Call it by itself, never beside another tool call:", skill, StringComparison.Ordinal);
         Assert.Contains("Where neither tool is there, or it answers in text only, the reads above are the answer.", skill, StringComparison.Ordinal);
     }
 

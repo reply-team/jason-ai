@@ -590,7 +590,8 @@ With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing, 
 days across every campaign and what waits for the person. Right after either, call `card` (in Claude Code,
 `mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what
 waits. It draws the last card's alone, so for two campaigns show one card, call `card`, and only then show the next and
-call it again. Call it by itself, never beside another tool call: Claude Code's desktop app folds tool calls made
+call it again. Finish any other work the ask needs before the first card, so that the cards, their strips and your words
+come last. Call it by itself, never beside another tool call: Claude Code's desktop app folds tool calls made
 in a run into one line, which hides the buttons. Then write one sentence before any further tool call, and write none of
 the card's numbers again. Neither the cards nor that strip acts: a press
 sends a sentence as the person's message, which you answer as their words, and what waits is

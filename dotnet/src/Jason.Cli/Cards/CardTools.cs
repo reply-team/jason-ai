@@ -56,7 +56,7 @@ internal sealed class CardTools(CliEnvironment env)
     /// into one line, which hides the strip's buttons, and a sentence to the person ends the run; and once for each card,
     /// since a strip draws the last card's buttons.
     /// </summary>
-    internal const string Alone = " Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. Each card has its own call: make it before you ask for the next card, also where you called it for an earlier one.";
+    internal const string Alone = " Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking. Each card has its own call: make it before you ask for the next card, also where you called it for an earlier one.";
 
     /// <summary>
     /// What the summary of a card no other strip belongs to ends with, for a client that draws the page: the card strip. One
@@ -68,8 +68,12 @@ internal sealed class CardTools(CliEnvironment env)
     /// <summary>What the summary of every Start card ends with: the one strip that draws the account buttons, Refresh, and Go where it stands.</summary>
     internal const string StartStrip = $" Right after this card, call mcp__jason__connect: under the card it draws the buttons to sign in to the provider or add an account, Refresh, and Go where the agent can be created or started.{Alone}";
 
-    /// <summary>What every card's description ends with, read before a card is asked for: a card's strip stands open under it only where it is called alone and before the next card.</summary>
-    private const string OneAtATime = " Call the one strip its answer names alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. Where you show more than one card, show them one at a time: ask for the next only once this one's strip is called.";
+    /// <summary>
+    /// What every card's description ends with, read before a card is asked for. A strip stands open where no tool call follows
+    /// it in the turn, so the ask's other work comes first and the card last; a card whose answer the work itself needs is
+    /// shown when it is needed.
+    /// </summary>
+    private const string CardLast = " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where you need its answer to go on. Call the one strip its answer names alone, never in one batch with another tool call, then write one sentence to the person as text, not only in your thinking. Show several cards one at a time, each with its strip, all of them last.";
 
     /// <summary>The Start card's next step before the card strip's, at every Start card: the person's sign-in and accounts, under it.</summary>
     private const string ConnectStrip = " Right after this card, call mcp__jason__connect so the person can sign in to the provider or add an account under it.";
@@ -426,7 +430,7 @@ internal sealed class CardTools(CliEnvironment env)
         {
             ["name"] = name,
             ["title"] = title,
-            ["description"] = description + OneAtATime,
+            ["description"] = description + CardLast,
             ["inputSchema"] = schema,
             ["annotations"] = new JsonObject
             {

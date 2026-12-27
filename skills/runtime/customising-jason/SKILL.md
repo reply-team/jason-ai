@@ -147,7 +147,7 @@ still ask in words, and run the command only on their yes, which may be the sent
 sends, drawn by the plugin strip (`mcp__jason__plugin`) you call right after a card whose summary says to: a yes only where the last Plugin card drawn showed Install and no other Plugin card drawn showed
 it for another plugin; otherwise ask which plugin, and install nothing before the answer. After either, call the one strip
 its summary names, the plugin strip or `card` (`mcp__jason__card`), which takes nothing and draws the card's buttons under
-it: alone, never in one batch with another tool call. Then write one sentence before any further tool call; the card shows
+it: alone, never in one batch with another tool call, and after any other work the ask needs, so the card comes last. Then write one sentence before any further tool call; the card shows
 the rest. Where they are not there, use
 the two commands above.
 

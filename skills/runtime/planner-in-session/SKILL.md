@@ -295,7 +295,7 @@ Where your host has `show_start`, which Claude Code names `mcp__plugin_jason_jas
 propose may stand on its Start card rather than in a paragraph: once the campaign exists, give it the campaign's id and
 the plan's four words, `who`, `offer`, `written_as` and `channels`, in the person's terms, and follow it with the strip
 tool `connect`, `mcp__jason__connect` in Claude Code, which draws the account buttons and, where the agent can be created or
-started, Go. Make that call by itself, and before you call anything else write one sentence: why this direction, the pilot,
+started, Go. Whatever else the turn needs comes before the card. Make that call by itself, and before you call anything else write one sentence: why this direction, the pilot,
 and what would change your course. The card shows your proposal beside what Jason holds now; it records nothing and
 agrees nothing for anybody. A press on the connect strip is the person signing in or adding an account themselves, and
 the direction is agreed by their go: in Claude Code's desktop app a press of Go under the card sends its sentence as

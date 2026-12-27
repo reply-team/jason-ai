@@ -209,7 +209,7 @@ test('every sentence a strip alone sends is made by one: the card strip\'s by na
 test('under a card: one line that says what each press does, its buttons keyed, with no hotkey, autoFocus or action', async ($, on) => {
   const { ran } = setUp($, on)
   await card($, 'show_today')
-  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call; the card shows the rest.')
+  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual(['A press sends its words as your message: Needs you shows what waits for your decision, Refresh draws this card again.'])
   expect(await keys(ui)).toEqual(['card:more', 'card:refresh-today'])

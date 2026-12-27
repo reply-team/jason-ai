@@ -199,7 +199,7 @@ export const LATER_START = 'This is no longer the last Start card, so Go was not
 export const GO_SENT = 'Go was already sent for this card. Ask the agent to show the Start card again to send another.'
 
 /** What every strip's answer ends with: a sentence keeps the strip out of a run of tool calls, which the app folds away. */
-export const ONE_SENTENCE = 'Write one sentence to the person before any further tool call; the card shows the rest.'
+export const ONE_SENTENCE = 'Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.'
 
 /** What the strip of each card draws of the card's own, as the model is told of it where it is missing. */
 const ownOf: Readonly<Partial<Record<CardName, readonly [string, string]>>> = {
@@ -223,7 +223,7 @@ export function alsoHere(acts: readonly CardAct[], desktop: boolean): string {
 
 /** What the model is told at its call: which buttons stand under it, or why none is drawn. */
 export function answerSentence(desktop: boolean, acts: readonly CardAct[]): string {
-  if (!desktop) return 'This session is not open in Claude Code\'s desktop app, so no buttons are drawn under this call: the person says in words what they want next. Write one sentence to the person before any further tool call; the card shows the rest.'
-  if (acts.length === 0) return 'The last card drawn has no button for this strip, so none is drawn under this call: the person says in words what they want next. Write one sentence to the person before any further tool call; the card shows the rest.'
-  return `${acts.map(act => act.words).join(', ')} ${acts.length === 1 ? 'is' : 'are'} under this call in Claude Code's desktop app: a press sends the person's own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call; the card shows the rest.`
+  if (!desktop) return 'This session is not open in Claude Code\'s desktop app, so no buttons are drawn under this call: the person says in words what they want next. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.'
+  if (acts.length === 0) return 'The last card drawn has no button for this strip, so none is drawn under this call: the person says in words what they want next. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.'
+  return `${acts.map(act => act.words).join(', ')} ${acts.length === 1 ? 'is' : 'are'} under this call in Claude Code's desktop app: a press sends the person's own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.`
 }

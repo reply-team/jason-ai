@@ -1303,7 +1303,7 @@ test('after a Start card one call draws both groups, Go and Refresh above the ac
   const said = await call($)
   expect(said).toContain('are under this call in Claude Code\'s desktop app.')
   expect(said).toContain('Go, Refresh are under this call too: a press sends the person\'s own message, which you answer as if they had typed it.')
-  expect(said.endsWith('Write one sentence to the person before any further tool call; the card shows the rest.')).toBe(true)
+  expect(said.endsWith('Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.')).toBe(true)
   const ui = await $.ui.mount(row('desktop'))
   expect((await texts(ui))[0]).toBe(GO_LINE)
   expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
