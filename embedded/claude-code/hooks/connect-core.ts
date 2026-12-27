@@ -667,6 +667,9 @@ export const morePending = (facts: Facts): string | null => {
 /** What a row says whose call this session never recorded, or whose call did not go through. */
 export const NO_CALL = 'These buttons belonged to a call this session does not hold: ask for the Start card again.'
 
+/** What the answer ends with where the Reply CLI is to be installed, updated or started and the strip called again. */
+export const REPAIR_OR_END = ' Do that now, or end with a short line of text to the person that says so.'
+
 /** What the strip says where the read of the accounts failed whole: Go and Refresh, which stand apart, are not touched by it. */
 export const NOT_READ = 'The account buttons could not be drawn: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 

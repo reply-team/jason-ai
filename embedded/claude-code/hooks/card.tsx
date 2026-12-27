@@ -42,7 +42,8 @@ const DESCRIPTION = [
   'as Refresh or Review. A press sends one fixed sentence as the person\'s own message, which you answer as if they had',
   'typed it. Call it once for each card, before the next one is asked for: it draws the last card\'s buttons alone.',
   'The strip creates, starts, changes and runs nothing itself.',
-  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -154,14 +155,18 @@ async function fix($: EngineInterface, requestId: string, card: CardName | null)
 // The card's own buttons inside another strip's row, for the card that strip belongs to. Neither function ever throws:
 // where this group cannot be read the other strip stands alone, and the other way round.
 
-/** Keeps the buttons of the last card, where it is `card`, at that strip's call `requestId`; answers what its model is told of them. */
-export async function cardGroupFixed($: EngineInterface, requestId: string, card: CardName, desktop: boolean): Promise<string> {
+/** What a strip's model is told of the group: its words, whether it is drawn, and whether another card took its place. */
+export type CardGroup = { readonly said: string; readonly drawn: boolean; readonly gone: boolean }
+
+/** Keeps the buttons of the last card, where it is `card`, at that strip's call `requestId`. */
+export async function cardGroupFixed($: EngineInterface, requestId: string, card: CardName, desktop: boolean): Promise<CardGroup> {
   try {
     const last = await read($, lastCard)
     const acts = await fix($, requestId, card)
-    return (desktop && last !== null && last.card !== card ? notHere(card) : '') + alsoHere(acts, desktop)
+    const gone = desktop && last !== null && last.card !== card
+    return { said: (gone ? notHere(card) : '') + alsoHere(acts, desktop), drawn: desktop && acts.length > 0, gone }
   } catch {
-    return alsoHere([], desktop)
+    return { said: '', drawn: false, gone: false }
   }
 }
 

@@ -367,7 +367,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it instead of the two lists:", skill, StringComparison.Ordinal);
         Assert.Contains("Right after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the `decide` member of `show_needs`'s answer exactly as it is, `{\"items\":[{\"id\",\"mark\"}]}`, and only when it holds an item, and write one sentence;", skill, StringComparison.Ordinal);
         Assert.Contains("It is empty when nothing is marked, and then `decide` is not called:", skill, StringComparison.Ordinal);
-        Assert.Contains("Where that member holds none, call `card` instead (in Claude Code, `mcp__jason__card`), which takes nothing and draws Refresh under the card. Do any other work the ask needs before the card, so that the card, its strip and your sentence come last.", skill, StringComparison.Ordinal);
+        Assert.Contains("Where that member holds none, call `card` instead (in Claude Code, `mcp__jason__card`), which takes nothing and draws Refresh under the card. Do any other work the ask needs before the card, so that the card, its strip and your sentence come last. Call the card and the strip each alone, never beside another tool call:", skill, StringComparison.Ordinal);
         Assert.Contains("The rows carry no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its Open.", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("each id with its mark", skill, StringComparison.Ordinal);
         Assert.Contains("\"Show the approval apr_… in the Needs you card.\"", skill, StringComparison.Ordinal);

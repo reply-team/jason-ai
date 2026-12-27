@@ -53,10 +53,10 @@ internal sealed class CardTools(CliEnvironment env)
 
     /// <summary>
     /// How the strip a summary names is called: alone, since Claude Code's desktop app folds two or more tool calls in a run
-    /// into one line, which hides the strip's buttons, and a sentence to the person ends the run; and once for each card,
-    /// since a strip draws the last card's buttons.
+    /// into one line, which hides the strip's buttons, so the strip is the turn's last call; and once for each card, since a
+    /// strip draws the last card's buttons.
     /// </summary>
-    internal const string Alone = " Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking. Each card has its own call: make it before you ask for the next card, also where you called it for an earlier one.";
+    internal const string Alone = " Call it alone, never in one batch with another tool call, and let it be the turn's last call: a further one hides its buttons. Only another card the person asked for comes next, with its own call of its strip, be it the same tool. End with a short line of text to the person.";
 
     /// <summary>
     /// What the summary of a card no other strip belongs to ends with, for a client that draws the page: the card strip. One
@@ -73,7 +73,7 @@ internal sealed class CardTools(CliEnvironment env)
     /// it in the turn, so the ask's other work comes first and the card last; a card whose answer the work itself needs is
     /// shown when it is needed.
     /// </summary>
-    private const string CardLast = " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where you need its answer to go on. Call the one strip its answer names alone, never in one batch with another tool call, then write one sentence to the person as text, not only in your thinking. Show several cards one at a time, each with its strip, all of them last.";
+    private const string CardLast = " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where the work itself needs the card. Call the card alone, then alone the one strip its answer names, never in one batch with another tool call: a call after the strip hides its buttons. End with a short line of text to the person. Show several cards one at a time, each with its strip, all of them last.";
 
     /// <summary>The Start card's next step before the card strip's, at every Start card: the person's sign-in and accounts, under it.</summary>
     private const string ConnectStrip = " Right after this card, call mcp__jason__connect so the person can sign in to the provider or add an account under it.";
@@ -116,12 +116,12 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Today,
                 "Today",
-                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced; all but bounced with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Right after it, call mcp__jason__card so the person can open what waits or refresh the card with one press under it. Read-only. After that call, write one sentence; the card shows the rest.",
+                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced; all but bounced with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Right after it, call mcp__jason__card so the person can open what waits or refresh the card with one press under it. Read-only. After that call, end with a short line; the card shows the rest.",
                 []),
             Tool(
                 Agent,
                 "Agent report",
-                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity with Contacted and Replied by day, how its messages are decided, and what waits in it. Call it when the person asks how one agent or campaign is doing. Right after it, call mcp__jason__card so the person can review what waits in the agent or refresh the card with one press under it. Read-only. After that call, write one sentence; the card shows the rest.",
+                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity with Contacted and Replied by day, how its messages are decided, and what waits in it. Call it when the person asks how one agent or campaign is doing. Right after it, call mcp__jason__card so the person can review what waits in the agent or refresh the card with one press under it. Read-only. After that call, end with a short line; the card shows the rest.",
                 new JsonObject { ["campaign_id"] = Property("The agent's campaign id, cmp_...") },
                 "campaign_id"),
             Tool(
@@ -148,7 +148,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Agents,
                 "Agents",
-                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. A status the card lists only part of has a button of its own there. Read-only. After that call, write one sentence; the card shows the rest.",
+                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. A status the card lists only part of has a button of its own there. The card is for the person to see: an id or a fact you need yourself you read with `jason campaign list`, and never ask the person for. Read-only. After that call, end with a short line; the card shows the rest.",
                 new JsonObject
                 {
                     ["status"] = new JsonObject
@@ -161,13 +161,13 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Plugins,
                 "Plugins",
-                "Show the Plugins card: every entry of the plugin store's catalog, with its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, and which plugins are placed here. Call it when the person asks what Jason connects to or which plugins there are. It reads the catalog from Jason's own address and asks the runtime which plugins it has loaded; nothing the person said is sent. Right after it, call mcp__jason__card so the person can refresh the card with one press under it. Read-only: it installs nothing. After that call, write one sentence; the card shows the rest.",
+                "Show the Plugins card: every entry of the plugin store's catalog, with its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, and which plugins are placed here. Call it when the person asks what Jason connects to or which plugins there are. It reads the catalog from Jason's own address and asks the runtime which plugins it has loaded; nothing the person said is sent. Right after it, call mcp__jason__card so the person can refresh the card with one press under it. Read-only: it installs nothing. After that call, end with a short line; the card shows the rest.",
                 [],
                 openWorld: true),
             Tool(
                 Plugin,
                 "Plugin",
-                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here with the version placed, and for a ready plugin of Jason's own the one command that installs it where it is not placed here, or the one that updates it where the catalog lists a newer version. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing. Right after it, where its summary says to, call mcp__jason__plugin so the person can install the plugin with one press under the card, and otherwise mcp__jason__card, so they can open the Plugins card from there; the person's yes is asked in words, or is the sentence that press sends, as its summary says. After that call, write one sentence; the card shows the rest.",
+                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here with the version placed, and for a ready plugin of Jason's own the one command that installs it where it is not placed here, or the one that updates it where the catalog lists a newer version. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing. Right after it, where its summary says to, call mcp__jason__plugin so the person can install the plugin with one press under the card, and otherwise mcp__jason__card, so they can open the Plugins card from there; the person's yes is asked in words, or is the sentence that press sends, as its summary says. After that call, end with a short line; the card shows the rest.",
                 new JsonObject { ["plugin_id"] = Property("The plugin's id, as the catalog names it, such as reply.") },
                 openWorld: true,
                 "plugin_id"),

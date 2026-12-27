@@ -5,10 +5,11 @@ import type { JasonConnectCall } from '../types'
 import {
   actsFrom, actsOf, actWords, answerSentence, CHECK_READS, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
   NO_BUTTONS_HERE, NO_CALL, NOT_READ, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
-  outOfTime, readFacts, sentences, shownLine, startReadLimitMs, stateLine, unlistedLines,
+  outOfTime, readFacts, REPAIR_OR_END, sentences, shownLine, startReadLimitMs, stateLine, unlistedLines,
 } from './connect-core'
 import type { Act, Facts, Press, Tools } from './connect-core'
 import type { RowWatch } from './agents-core'
+import { closing } from './card-core'
 import { cardGroupDrawn, cardGroupFixed, cardGroupPressed, cardGoStands } from './card'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
@@ -41,7 +42,8 @@ const DESCRIPTION = [
   'signs in or connects nothing itself; never run those steps yourself. Above them stand Refresh and, where the agent can be',
   'created or started, Go, whose press sends the person\'s own go as their message. You are told in one sentence when the person',
   'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
-  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -173,7 +175,11 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
     if (unset === null && facts === null) unset = NOT_READ
     const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(facts, { unset, desktop, here }) + also }
+    const said = answerSentence(facts, { unset, desktop, here }) + also.said
+    // A program to install, update or start first, and this call to make again: never said to be the turn's last.
+    if (facts !== null && ['missing', 'unrun', 'below'].includes(facts.program)) return { result: said + REPAIR_OR_END }
+    const own = desktop && here && facts !== null && actsOf(facts).length > 0
+    return { result: said + closing((own || also.drawn) && !also.gone) }
   }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

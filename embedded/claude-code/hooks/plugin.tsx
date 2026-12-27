@@ -6,6 +6,7 @@ import { revealSent } from './agents'
 import { maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, pressesFrom, REVEAL_SENT, STILL_WORKING } from './agents-core'
 import type { Expected, RowWatch } from './agents-core'
 import { answered } from './bridge-core'
+import { closing } from './card-core'
 import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { callNumber } from './card-order'
 import { inert } from './connect'
@@ -40,7 +41,8 @@ const DESCRIPTION = [
   'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one sentence as the',
   'person\'s own message, "Install the plugin <id>." with the id of the plugin that card shows, which you answer as the',
   'card\'s summary says. All plugins stands beside it. The strip installs, changes and runs nothing itself.',
-  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -83,7 +85,9 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
     const call: JasonPluginCall = { install: card?.install === true, plugin: card?.plugin ?? null, seq: card?.seq ?? 0, line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     const desktop = surfaces.some(isDecidingSurface)
-    return { result: answerSentence(desktop, call.install, call.plugin) + (await cardGroupFixed($, e.tool_use_id, 'plugin', desktop)) }
+    const also = await cardGroupFixed($, e.tool_use_id, 'plugin', desktop)
+    const drawn = also.drawn || (desktop && call.install && installSentenceOf(call.plugin) !== null)
+    return { result: answerSentence(desktop, call.install, call.plugin) + also.said + closing(drawn && !also.gone) }
   }).catch(() => ({ deny: 'The plugin strip could not be drawn. The person says in words whether to install the plugin.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

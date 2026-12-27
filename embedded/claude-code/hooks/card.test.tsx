@@ -102,7 +102,7 @@ test('the tool is registered at the session start, not deferred, takes nothing, 
   expect(cardTool.isDeferred).toBe(false)
   expect(cardTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
   expect(cardTool.description).toContain('Call this right after one of Jason\'s cards whose words name it.')
-  expect(cardTool.description).toContain('Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.')
+  expect(cardTool.description).toContain('Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the buttons.')
   expect(cardTool.description).toContain('Call it once for each card, before the next one is asked for: it draws the last card\'s buttons alone.')
 })
 
@@ -209,7 +209,7 @@ test('every sentence a strip alone sends is made by one: the card strip\'s by na
 test('under a card: one line that says what each press does, its buttons keyed, with no hotkey, autoFocus or action', async ($, on) => {
   const { ran } = setUp($, on)
   await card($, 'show_today')
-  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.')
+  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. The buttons stand under the card now: let this be the turn\'s last tool call, since a further one hides them. Only another card the person asked for comes next, with its own strip. End with a short line of text to the person; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual(['A press sends its words as your message: Needs you shows what waits for your decision, Refresh draws this card again.'])
   expect(await keys(ui)).toEqual(['card:more', 'card:refresh-today'])
@@ -399,7 +399,9 @@ for (const failed of [{ error: true }, { deny: true }] as const) {
     await card($, 'show_today')
     answers.next = failed
     await card($, 'show_plugins')
-    expect(await call($)).toContain('has no button for this strip')
+    const said = await call($)
+    expect(said).toContain('has no button for this strip')
+    expect(said).not.toContain('buttons stand')
     const ui = await $.ui.mount(row('desktop'))
     expect(await keys(ui)).toEqual([])
     expect(await texts(ui)).toEqual([NO_ACTS])
@@ -411,7 +413,9 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
     setUp($, on, { surfaces: [surface] })
     await card($, 'show_today')
-    expect(await call($)).toContain('is not open in Claude Code\'s desktop app')
+    const said = await call($)
+    expect(said).toContain('is not open in Claude Code\'s desktop app')
+    expect(said).not.toContain('buttons stand')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toEqual([NO_BUTTONS_HERE])
     expect(await keys(ui)).toEqual([])
@@ -500,6 +504,8 @@ for (const [strip, name, args, summary, buttons] of beside) {
     const told = await other($, strip, 'toolu_2')
     expect(told).not.toContain('under this call too')
     // The model is told which are missing and how they come back; no history of cards is kept.
+    // It is told to show the card again, so it is never told that this is the turn's last call.
+    expect(told).not.toContain('last tool call')
     expect(told).toContain('not drawn here, because another card was asked for after the')
     const after = await $.ui.mount(rowOf(strip, 'toolu_2'))
     expect(await own(after)).toEqual([])

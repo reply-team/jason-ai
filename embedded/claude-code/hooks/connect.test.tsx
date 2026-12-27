@@ -1132,7 +1132,8 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
     'signs in or connects nothing itself; never run those steps yourself. Above them stand Refresh and, where the agent can be',
     'created or started, Go, whose press sends the person\'s own go as their message. You are told in one sentence when the person',
     'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
-    'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+    'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+    'buttons. End with a short line of text to the person.',
   ].join(' '))
 })
 
@@ -1303,7 +1304,7 @@ test('after a Start card one call draws both groups, Go and Refresh above the ac
   const said = await call($)
   expect(said).toContain('are under this call in Claude Code\'s desktop app.')
   expect(said).toContain('Go, Refresh are under this call too: a press sends the person\'s own message, which you answer as if they had typed it.')
-  expect(said.endsWith('Write one sentence to the person before any further tool call, as text, not only in your thinking; the card shows the rest.')).toBe(true)
+  expect(said.endsWith('The buttons stand under the card now: let this be the turn\'s last tool call, since a further one hides them. Only another card the person asked for comes next, with its own strip. End with a short line of text to the person; the card shows the rest.')).toBe(true)
   const ui = await $.ui.mount(row('desktop'))
   expect((await texts(ui))[0]).toBe(GO_LINE)
   expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
@@ -1544,4 +1545,32 @@ test('Go stays live while an account act runs, past the act\'s first second', as
   signing.release()
   await signIn
   await ui.unmount()
+})
+
+test('the answer says the buttons stand, and that the call is the turn\'s last, only where that is so', async ($, on) => {
+  const setting: Setting = {}
+  const replies: { current: Replies } = { current: signedIn }
+  setUp(on, replies, setting)
+  const LAST = 'The buttons stand under the card now: let this be the turn\'s last tool call'
+  expect(await call($, 'toolu_1')).toContain(LAST)
+  // No button at all: another computer with no Start card drawn.
+  setting.info = { isHosted: true }
+  const elsewhere = await call($, 'toolu_2')
+  expect(elsewhere).not.toContain('buttons stand')
+  expect(elsewhere.endsWith('End with a short line of text to the person; the card shows the rest.')).toBe(true)
+  // A Reply CLI to install or update first, and the call to make again: never said to be the last.
+  delete setting.info
+  replies.current = { ...signedIn, '--version': { exitCode: 0, stdout: '0.1.0' } }
+  const old = await call($, 'toolu_3')
+  expect(old).toContain('then call this tool again. Do that now, or end with a short line of text to the person that says so.')
+  expect(old).not.toContain('last tool call')
+})
+
+test('on another computer Go stands with no account button, and the answer says that buttons stand', async ($, on) => {
+  setUp(on, { current: signedIn }, { info: { isHosted: true } })
+  await startCard($, on)
+  const said = await call($)
+  expect(said).toContain('No account buttons are drawn')
+  expect(said).toContain('Go, Refresh are under this call too')
+  expect(said).toContain('The buttons stand under the card now')
 })

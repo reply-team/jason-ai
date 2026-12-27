@@ -76,9 +76,8 @@ Claude Code's desktop app, and elsewhere puts it into their message box for them
 `show_needs` with that item's id, and `decide` after it again where its `decide` member holds
 the item. It draws Refresh under the decisions too. Where that member holds none, call `card` instead (in Claude Code,
 `mcp__jason__card`), which takes nothing and draws Refresh under the card. Do any other work the ask needs before
-the card, so that the card, its strip and your sentence come last. Call the one or the other, alone, never beside
-another tool call, and write that sentence before any further tool call: Claude Code's desktop app folds tool
-calls made in a run into one line, which hides the buttons. The card is not an act, and the strip does not decide either: its buttons
+the card, so that the card, its strip and your sentence come last. Call the card and the strip each alone, never beside
+another tool call: Claude Code's desktop app folds tool calls made in a run into one line, which hides the buttons. The card is not an act, and the strip does not decide either: its buttons
 are the person's, and a press records their decision under their name at once, with no model in between. So never say
 that the card or the strip approved, rejected or answered anything, never call `decide` as a way of deciding, and never
 record a second time what a press recorded: read the item again instead. Where your host refuses the `decide` call

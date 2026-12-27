@@ -117,7 +117,8 @@ test('the tool is registered at the session start, not deferred, and its descrip
     'sentence as the person\'s own message, which you answer as if they had typed it: New agent asks for a new agent to',
     'be set up with them, Refresh asks for the Agents card again. Where the card lists only part of a status, More for that',
     'status stands beside them. The strip creates, changes and runs nothing itself.',
-    'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+    'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+    'buttons. End with a short line of text to the person.',
   ].join(' '))
 })
 

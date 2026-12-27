@@ -179,7 +179,7 @@ public sealed class ServerWordsTests
     /// <summary>
     /// Claude Code's desktop app folds a run of two or more tool calls into one line, and a folded strip hides its buttons:
     /// so every card has one strip. No summary names more than one strip tool, where the host draws the page each names the
-    /// one of its card, and each says to call it alone and to write a sentence before any further call. A host that draws no
+    /// one of its card, and each says to call it alone and last in the turn. A host that draws no
     /// page draws no strip, and there a summary still names no second one.
     /// </summary>
     [Theory]
@@ -255,7 +255,7 @@ public sealed class ServerWordsTests
 
         var drawn = Summary((await runtime.PageTranscriptAsync(Call(tool, arguments)))[0]);
         Assert.Equal([$"mcp__jason__{strip}"], Strips(drawn));
-        Assert.Contains("alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking.", drawn, StringComparison.Ordinal);
+        Assert.Contains("alone, never in one batch with another tool call, and let it be the turn's last call: a further one hides its buttons. Only another card the person asked for comes next, with its own call of its strip, be it the same tool. End with a short line of text to the person.", drawn, StringComparison.Ordinal);
 
         Assert.InRange(Strips(Summary((await runtime.TranscriptAsync(Call(tool, arguments)))[0])).Length, 0, 1);
     }
@@ -290,7 +290,7 @@ public sealed class ServerWordsTests
                 strips[tool["name"]!.GetValue<string>()].Select(each => $"mcp__jason__{each}"),
                 System.Text.RegularExpressions.Regex.Matches(description, "mcp__jason__[a-z]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Value));
             Assert.EndsWith(
-                " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where you need its answer to go on. Call the one strip its answer names alone, never in one batch with another tool call, then write one sentence to the person as text, not only in your thinking. Show several cards one at a time, each with its strip, all of them last.",
+                " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where the work itself needs the card. Call the card alone, then alone the one strip its answer names, never in one batch with another tool call: a call after the strip hides its buttons. End with a short line of text to the person. Show several cards one at a time, each with its strip, all of them last.",
                 description,
                 StringComparison.Ordinal);
         }

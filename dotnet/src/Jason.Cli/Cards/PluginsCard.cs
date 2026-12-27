@@ -231,7 +231,7 @@ internal static class PluginsCard
                 + $"that sentence names {entry.Id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. "
                 + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
                 + "ask which plugin, naming those the cards showed, and install nothing before the answer. "
-                + $"Call {StripTool} alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking."
+                + $"Call {StripTool} alone, never in one batch with another tool call, and let it be the turn's last call: a further one hides its buttons. Only another card the person asked for comes next, with its own call of its strip, be it the same tool. End with a short line of text to the person."
             : string.Empty;
         card["summary"] = $"{state} {here}{button} {NoAct}";
         return CardAnswer.Of(card);

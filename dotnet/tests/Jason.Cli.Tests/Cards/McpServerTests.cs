@@ -130,7 +130,9 @@ public sealed class McpServerTests
         Assert.Null(agents["inputSchema"]!["required"]);
         Assert.Equal(["status"], agents["inputSchema"]!["properties"]!.AsObject().Select(pair => pair.Key));
         Assert.Equal(["draft", "active", "paused"], agents["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(each => each!.GetValue<string>()));
-        Assert.Contains("Read-only. After that call, write one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        // An agent drew this card only to look up an id on its way to another card.
+        Assert.Contains("an id or a fact you need yourself you read with `jason campaign list`, and never ask the person for.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("Read-only. After that call, end with a short line; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
 
         // The catalog's two cards: the list takes nothing; one entry takes its id. Both read the web, and say so.
         var plugins = tools[5]!;
@@ -1510,7 +1512,7 @@ public sealed class PluginsCardTests
             + "That press sends the sentence \"Install the plugin reply.\" as the person's message: that sentence names reply and is the person's yes "
             + "to installing it, whatever other Plugin cards showed, so install it with no question. "
             + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
-            + "ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call, as text, not only in your thinking. The card installs nothing.",
+            + "ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and let it be the turn's last call: a further one hides its buttons. Only another card the person asked for comes next, with its own call of its strip, be it the same tool. End with a short line of text to the person. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 

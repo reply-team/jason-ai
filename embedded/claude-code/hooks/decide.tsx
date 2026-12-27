@@ -9,6 +9,7 @@ import {
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import type { RowWatch } from './agents-core'
+import { closing } from './card-core'
 import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
 import type { ProcessRun } from './installation'
@@ -42,7 +43,8 @@ const DESCRIPTION = [
   'It decides nothing and is read-only: only the person\'s press decides, and you are never told of a press;',
   'read the items again later to learn what was decided. An item passed without its mark, or whose text changed',
   'since the card, gets no button. Do not call it for items the card did not show. Refresh stands under the decisions.',
-  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = {
@@ -124,7 +126,11 @@ export const registerDecide = (on: On, rows: RowWatch): void => {
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     // Where the session draws as the model calls: the sentence names buttons only where the desktop app draws them.
     const desktop = surfaces.some(isDecidingSurface)
-    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence, desktop }) + also }
+    const may = desktop && account !== null && installation.ok
+    const some = may && blocks.some(block => block.kind === 'open')
+    // With none open the answer asks for the card again, so this call is not the turn's last.
+    const again = may && !some
+    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence, desktop }) + also.said + closing((some || also.drawn) && !also.gone && !again) }
   }).catch(() => ({ deny: 'The decide strip could not be drawn. The person decides in words, as the approvals-and-questions skill says.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

@@ -7,6 +7,7 @@ import {
   followSent, pressAt, pressEnded, pressesFrom, REVEAL_SENT, revealLine, revealWaitMs, STILL_WORKING,
 } from './agents-core'
 import type { Act, Expected, RowWatch } from './agents-core'
+import { closing } from './card-core'
 import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
@@ -29,7 +30,8 @@ const DESCRIPTION = [
   'sentence as the person\'s own message, which you answer as if they had typed it: New agent asks for a new agent to',
   'be set up with them, Refresh asks for the Agents card again. Where the card lists only part of a status, More for that',
   'status stands beside them. The strip creates, changes and runs nothing itself.',
-  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -107,7 +109,8 @@ export const registerAgents = (on: On, rows: RowWatch): void => {
     const call: JasonAgentsCall = { line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     const desktop = surfaces.some(isDecidingSurface)
-    return { result: answerSentence(desktop) + (await cardGroupFixed($, e.tool_use_id, 'agents', desktop)) }
+    const also = await cardGroupFixed($, e.tool_use_id, 'agents', desktop)
+    return { result: answerSentence(desktop) + also.said + closing(desktop && !also.gone) }
   }).catch(() => ({ deny: 'The agents strip could not be drawn. The person asks in words for a new agent or for the Agents card again.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

@@ -707,7 +707,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("Where the tool `show_start` is there (in Claude Code, `mcp__plugin_jason_jason__show_start`), the plan message is its Start card:", skill, StringComparison.Ordinal);
         Assert.Contains("right after it call `connect` (in Claude Code, `mcp__jason__connect`), which takes nothing", skill, StringComparison.Ordinal);
         Assert.Contains("The card draws the plan, the accounts Jason's route can send from on each channel, what is on record and how messages go; the connect strip under it shows whether the provider is signed in and the accounts' own state, so write none of either again;", skill, StringComparison.Ordinal);
-        Assert.Contains("which takes nothing and draws the account buttons and, where the agent can be started, Go. Call it alone, never in one batch with another tool call, and write your words to the person before any further one.", skill, StringComparison.Ordinal);
+        Assert.Contains("which takes nothing and draws the account buttons and, where the agent can be started, Go. Call it alone, never in one batch with another tool call, as the turn's last call, and end with your words to the person.", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("The card draws Reply's sign-in", skill, StringComparison.Ordinal);
         Assert.Contains("Neither the card nor the strip signs in, connects or starts anything:", skill, StringComparison.Ordinal);
         Assert.Contains("their go is still their word: in Claude Code's desktop app a press of Go under the card sends it as their own message, which is their go; elsewhere they say it in words.", skill, StringComparison.Ordinal);
@@ -732,7 +732,7 @@ public partial class InteractiveSkillTests
         var skill = Flattened("planner-in-session");
         Assert.Contains("`show_start`, which Claude Code names `mcp__plugin_jason_jason__show_start`", skill, StringComparison.Ordinal);
         Assert.Contains("the strip tool `connect`, `mcp__jason__connect` in Claude Code", skill, StringComparison.Ordinal);
-        Assert.Contains("which draws the account buttons and, where the agent can be created or started, Go. Whatever else the turn needs comes before the card. Make that call by itself, and before you call anything else write one sentence:", skill, StringComparison.Ordinal);
+        Assert.Contains("which draws the account buttons and, where the agent can be created or started, Go. Whatever else the turn needs comes before the card. Make that call by itself and the last of the turn, and close with one sentence:", skill, StringComparison.Ordinal);
         Assert.Contains("it records nothing and agrees nothing for anybody.", skill, StringComparison.Ordinal);
         Assert.Contains("in Claude Code's desktop app a press of Go under the card sends its sentence as their own message, which is their go; elsewhere they say it in words.", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("only fills their composer", skill, StringComparison.Ordinal);

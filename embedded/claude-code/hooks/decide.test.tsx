@@ -981,3 +981,15 @@ test('for a second after Refresh, the card\'s own button, is pressed nothing is 
   await refreshed
   await ui.unmount()
 })
+
+test('the answer calls itself the turn\'s last only where buttons stand, never where it asks for the card again', async ($, on) => {
+  const { world } = setUp(on)
+  const asked = async (id: string, items: unknown[]): Promise<string> =>
+    String(((await $.tool.call({ tool: TOOL, tool_use_id: id, items } as never)) as { result?: unknown }).result)
+  const item = await marked(world.approvals[APR_1]!)
+  expect(await asked('toolu_1', [item])).toContain('let this be the turn\'s last tool call')
+  world.approvals[APR_1]!['status'] = 'approved'
+  const none = await asked('toolu_2', [item])
+  expect(none).toContain('call show_needs again for what waits')
+  expect(none).not.toContain('last tool call')
+})
