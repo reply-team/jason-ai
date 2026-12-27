@@ -12,8 +12,14 @@ namespace Jason.Cli.Cards;
 /// </summary>
 internal static class NeedsCard
 {
-    /// <summary>How many rows the card lists; the rest are counted.</summary>
+    /// <summary>How many rows the card carries; the rest are counted.</summary>
     public const int Rows = 50;
+
+    /// <summary>
+    /// How many of those rows the page draws in the conversation, beside the item it opened: the page's <c>cardRows</c> and
+    /// the card strip's <c>rowsListed</c>, held equal by a test. The agent is handed every row the card carries.
+    /// </summary>
+    public const int ListedRows = 10;
 
     /// <summary>How many rows, at most, are read to find the first that still waits when no item is named.</summary>
     private const int WalkRows = 5;
@@ -108,7 +114,7 @@ internal static class NeedsCard
         // The agent by its id: its name is free text, a member of the object where it reads as data.
         var where = campaign is null ? string.Empty : $" in the agent {CardFacts.Text(campaign["id"]) ?? "whose id was not read"}";
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
-        summary += note;
+        summary += note + Unseen(rows, opened, CardFacts.More(approvals) || CardFacts.More(questions));
         if (opened is not null)
         {
             var id = CardFacts.Text(opened["id"]);
@@ -139,6 +145,30 @@ internal static class NeedsCard
                     : new JsonArray(),
             },
         });
+    }
+
+    /// <summary>
+    /// Where more waits than the page lists: how many it lists of how many, that the person has not seen the others, and
+    /// which rows of this answer they are, so that a request for the rest is answered with them; empty where the page lists
+    /// every item. The page draws the opened item apart and lists the others in the rows' order.
+    /// </summary>
+    private static string Unseen(List<JsonObject> rows, JsonObject? opened, bool further)
+    {
+        var openedId = CardFacts.Text(opened?["id"]);
+        var apart = openedId is not null && rows.Any(row => CardFacts.Text(row["id"]) == openedId);
+        var unseen = rows.Count - (apart ? 1 : 0) - ListedRows;
+        if (unseen <= 0)
+        {
+            return string.Empty;
+        }
+
+        var plus = further ? "+" : string.Empty;
+        var carried = Math.Min(rows.Count, Rows);
+        return string.Create(CultureInfo.InvariantCulture, $" Of the {rows.Count}{plus} that wait, the card lists {ListedRows} in the conversation{(apart ? " beside the item it opened" : string.Empty)}, and the person has not seen the other {unseen}{plus} there.")
+            + string.Create(CultureInfo.InvariantCulture, $" Asked for the rest, give those: this answer's rows{(apart ? ", the opened item left out," : string.Empty)} after the first {ListedRows}")
+            + (further || rows.Count > Rows
+                ? string.Create(CultureInfo.InvariantCulture, $", and past this answer's {carried} rows what `jason approval list` and `jason decision list` hold.")
+                : ".");
     }
 
     /// <summary>

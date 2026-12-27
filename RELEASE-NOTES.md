@@ -19,9 +19,9 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-rc.1
+# Jason 0.53.3-rc.1
 
-Jason 0.54.0 holds everything 0.53.2 does, which
+Jason 0.53.3 is a short release about Jason's cards in Claude Code's desktop app. It holds everything 0.53.2 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.2/RELEASE-NOTES.md) tell.
 
 ## What is new since 0.53.2
@@ -30,7 +30,19 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   Review, More, Go and All plugins moved from inside Jason's cards to a strip under each: a press sends its sentence as
   you, with no question from the app in between, and Go is your yes to the agent the card shows. Open on a row stays in
   the card. [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
+- **Go is sent once for each Start card, and only under the last one.** The line over it names the agent it starts.
+- **Every Start card comes with its sign-in strip,** so an account can be added right where an agent is about to start.
+- **Needs you says when more waits than it lists.** Ask the agent for the rest in words, and it gives the items the card
+  did not list.
+
+## Fixed since 0.53.2
+
+- **Install under a Plugin card is always that card's.** Where two Plugin cards were asked for at once, it could name the
+  other plugin.
+- **A plugin starts a program npm installed on Windows even where its author runs it with node's `--no-deprecation`.** Such a
+  program was refused.
 
 ## Upgrading from 0.53.2
 
 - **The database does not change.**
+- **Open a new session in Claude Code after the update:** the strips under the cards are set up when a session starts.
