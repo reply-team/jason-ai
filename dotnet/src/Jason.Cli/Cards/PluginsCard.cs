@@ -69,6 +69,10 @@ internal static class PluginsCard
     /// <summary>The plugin strip's tool, as the model sees the one Claude Code's plugin registers.</summary>
     public const string StripTool = "mcp__jason__plugin";
 
+    /// <summary>Whether a card's summary has the model call the plugin strip: a host that draws the page, and Install offered.</summary>
+    public static bool OffersInstall(JsonObject? card) =>
+        CardFacts.Text(card?["card"]) == "plugin" && CardFacts.Text(card?["summary"])?.Contains(StripTool, StringComparison.Ordinal) == true;
+
     /// <summary>The words every summary ends with: the card is no act.</summary>
     private const string NoAct = "The card installs nothing.";
 
@@ -131,7 +135,7 @@ internal static class PluginsCard
         said.Add(placedHere is { } count
             ? string.Create(CultureInfo.InvariantCulture, $"{count} of them {(count == 1 ? "is" : "are")} placed here.")
             : PlacedSaid(placed));
-        said.Add("show_plugin with an entry's id shows the card of one. " + NoAct);
+        said.Add("show_plugin with an entry's id shows the card of one; `jason plugin search` gives the ids. " + NoAct);
         card["summary"] = string.Join(' ', said);
         return CardAnswer.Of(card);
     }
@@ -226,7 +230,8 @@ internal static class PluginsCard
                 + $"That press sends the sentence \"{InstallSentence.Replace("{id}", entry.Id, StringComparison.Ordinal)}\" as the person's message: "
                 + $"that sentence names {entry.Id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. "
                 + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
-                + "ask which plugin, naming those the cards showed, and install nothing before the answer."
+                + "ask which plugin, naming those the cards showed, and install nothing before the answer. "
+                + $"Call {StripTool} alone, never in one batch with another tool call, and let it be the turn's last call: a further one hides its buttons. Only another card the person asked for comes next, with its own call of its strip, be it the same tool. End with a short line of text to the person."
             : string.Empty;
         card["summary"] = $"{state} {here}{button} {NoAct}";
         return CardAnswer.Of(card);

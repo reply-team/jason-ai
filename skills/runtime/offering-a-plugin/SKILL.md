@@ -81,8 +81,9 @@ the one sentence below. Where the tool is not there, the sentence alone.
   the Plugin cards drawn in this conversation showed Install for more than one plugin: name the plugins the cards showed,
   and install nothing before the answer.
 
-  After any Plugin card, and after that strip where you called it, call `mcp__jason__card`, which takes nothing and draws
-  All plugins under the card.
+  That strip draws All plugins too. Under a Plugin card whose summary does not name it, call `mcp__jason__card` instead,
+  which takes nothing and draws All plugins alone. The card comes after any other work the ask needs. Call the one or the other alone, never in one batch with another tool
+  call, as the turn's last call, and end with one sentence to the person.
 
   Then the plugin still has nothing granted and nothing goes to it: its grants follow, and then, for a provider, its
   route, as `customising-jason` says, or, for a notification plugin such as Slack, never a route but its channel in the

@@ -225,12 +225,12 @@ test('the answer to the model names buttons only where they are drawn, and never
   expect(answerSentence([open], able)).toMatch(/buttons for this item are under this call, in Claude Code's desktop app\./)
   expect(answerSentence([open, open, shut], able)).toMatch(/2 items are under this call.* 1 of them has none/)
   expect(answerSentence([shut], able)).toMatch(/None of these has a button.*show_needs/)
-  expect(answerSentence([open], { account: null, installation: null, desktop: true })).toMatch(/No buttons are drawn.*in words/)
+  expect(answerSentence([open], { account: null, installation: null, desktop: true })).toMatch(/No buttons to decide with are drawn.*in words/)
   expect(answerSentence([open], { account: 'ada', installation: 'Jason is not set up for this plugin.', desktop: true }))
-    .toMatch(/No buttons are drawn: Jason is not set up for this plugin\..*in words/)
+    .toMatch(/No buttons to decide with are drawn: Jason is not set up for this plugin\..*in words/)
   // A session the desktop app does not draw has no buttons anywhere: the sentence never points at any.
   expect(answerSentence([open], { account: 'ada', installation: null, desktop: false }))
-    .toMatch(/^No buttons are drawn: this session is not open in Claude Code's desktop app\..*in words/)
+    .toMatch(/^No buttons to decide with are drawn: this session is not open in Claude Code's desktop app\..*in words/)
   for (const blocks of [[open], [shut], []]) {
     for (const gate of [able, { account: null, installation: null, desktop: true }, { ...able, desktop: false }]) {
       const sentence = answerSentence(blocks, gate)

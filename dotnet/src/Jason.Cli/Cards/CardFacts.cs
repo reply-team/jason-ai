@@ -79,14 +79,17 @@ internal static class CardFacts
 
     /// <summary>A row's title, cut to <see cref="TitleLength"/> characters with an ellipsis where it was cut.</summary>
     /// <remarks>The cut never ends inside a character of two units: half of one would ride as a replacement character.</remarks>
-    public static string? Cut(string? title)
+    public static string? Cut(string? title) => Cut(title, TitleLength);
+
+    /// <summary>A text cut to <paramref name="length"/> characters by the same rule.</summary>
+    public static string? Cut(string? title, int length)
     {
-        if (title is null || title.Length <= TitleLength)
+        if (title is null || title.Length <= length)
         {
             return title;
         }
 
-        var kept = TitleLength - 3;
+        var kept = length - 3;
         if (char.IsHighSurrogate(title[kept - 1]))
         {
             kept--;

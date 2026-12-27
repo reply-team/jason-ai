@@ -108,10 +108,20 @@ nothing.
 The model calls `mcp__jason__connect` (no input) right after the Start card. The Start card draws Jason's own facts:
 which plugin the campaign's sends are routed to, and the accounts Jason reads for the campaign. What is the provider
 program's own lives here alone: whether the Reply CLI is installed, whether the Reply account Jason uses is signed in,
-its connections made and not finished yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers
+its connections made and not finished yet, and the buttons of Jason Desktop's Reply card. Above them the row draws Go and
+Refresh, the card strip's ("One card, one strip", below). The tool reads and answers
 the model one sentence; it signs in and connects nothing.
 
-The strip is about one Reply account, the one Jason Desktop's Reply card outside its Accounts page shows: the profile
+The strip is about one Reply account. Under a Start card drawn for an agent it is the one that agent's sends go through:
+the strip runs the installation's own `jason route resolve` for that campaign's `message.send` on each channel and takes
+the profile the route's binding names, email's, or LinkedIn's where Reply sends LinkedIn alone; a route to `reply` that
+names none follows the profile the Reply CLI is set to. The campaign is the one the card was drawn for, by its id, held to
+an id's shape and kept with the call, so Check again and every act stay with it. The name comes from Jason's answer alone,
+never from the model or a card's text, and goes to a run as one argument of at most 64 characters. Where LinkedIn goes
+through another Reply account, a line names that one and Add LinkedIn is not drawn. Where a route could not be read, the
+strip says "Which Reply account this agent sends through could not be read." and draws Check again alone.
+
+With no agent, or one whose sends go through no Reply account, it is the one Jason Desktop's Reply card outside its Accounts page shows: the profile
 Jason's global default route names; for a global default to `reply` whose binding names no profile, the profile the
 Reply CLI is set to (`reply profile list --json`), which that route follows; with no global default to `reply`, the
 profile `default`. The strip learns it at each read from the installation's own `jason route list`, run as the decide
@@ -153,7 +163,7 @@ could not be read, then the buttons:
 - none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
-  button is drawn while one runs. The busy mark is the moment the act began, read as free past the longest act, so a
+  account button is drawn while one runs (Go and Refresh, below, stay). The busy mark is the moment the act began, read as free past the longest act, so a
   press that never reached its end cannot hold the strip. For a second after an act ended, by the engine's clock, a
   press of any button, Check again's and Add LinkedIn's included, starts nothing and leaves the row as it stands: the
   row drawn again may hold another button under the pointer, and a double click's second click must not press it;
@@ -194,7 +204,8 @@ Start card. The tool reads nothing and runs nothing; it records that the call wa
 the model one sentence saying where the person's buttons are, or that none are drawn.
 
 Under the call's row: one line ("A press sends its words as your message: New agent starts setting one up, Refresh
-draws this list again.") and two buttons, New agent and Refresh. The card itself has neither.
+draws this list again.") and two buttons, New agent and Refresh, and under them More for a status the card lists only part
+of, the card strip's ("One card, one strip", below). The card itself has none of them.
 
 A press sends one fixed sentence as the person's own message, with `$.prompt.submit({ text, asUser: true, consent })`:
 read bare, as if the person had typed it, and, since the press is theirs and made in the button's own handler, a turn
@@ -277,8 +288,8 @@ why none is drawn.
 
 Under the call's row: one line ("A press sends its words as your message: Install asks the agent to install the plugin
 this card shows.") and one button, Install, keyed `plugin:install`, drawn only where the last Plugin card drawn before
-the call offered Install and named its plugin; where it offered none, or none was drawn, a line says so and no button is
-drawn. A press sends one sentence, "Install the plugin <id>.", with the id fixed at the strip's call and held again to an
+the call offered Install and named its plugin; where it offered none, or none was drawn, a line says so and no Install is
+drawn. All plugins, the card strip's, stands under either ("One card, one strip", below). A press of Install sends one sentence, "Install the plugin <id>.", with the id fixed at the strip's call and held again to an
 id's shape (`installSentenceOf`), with `$.prompt.submit({ text, asUser: true, consent })`, the consent saying only that
 the person pressed the strip's Install, and does nothing else: it installs nothing, starts no program, reads and writes no
 file, and writes nothing in Jason. The sentence carries the id and no other word of the catalog: no name, description or
@@ -307,28 +318,56 @@ test of the UI holds that no press does, and the composer bridge never sends it 
 
 ## The card strip
 
-The model calls `mcp__jason__card` (no input) right after a card, after the strip that belongs to the same card where
-there is one; each card's summary says so in a host that draws its page, but for two: the Agents card's names it only
-where a status has more agents than the card lists, and the Plugin card's is read whole by the plugin strip, so the
-tool's description says it there. The buttons it draws are those that stood inside the cards. In Claude Code's desktop
+**One card, one strip.** Claude Code's desktop app folds a run of two or more tool calls into one line, "Used jason 2
+times", and a folded strip hides its buttons. So a card's summary names one strip tool, never two (a guard of the CLI's
+tests holds it), and says to call it alone, never in one batch with another tool call, as the turn's last
+call. Every card's description says to do the ask's other work first, so that the card, its strip and the
+words come last in the turn and no tool call follows the strip; the strips' descriptions say the same, and so does a strip's
+answer where its buttons stand, but for another card the person asked for, which comes next with its own strip (`closing` in
+`hooks/card-core.ts`); where none stand, or the card is to be shown again, the answer never says that they do. Where another strip
+belongs to the card, that strip draws this one's buttons in its own row: connect under Start, decide under a Needs you card
+with an item to decide, agents under Agents, plugin under a card that offers Install. Under every other card, a Needs you
+card with nothing to decide and a plugin's card with no Install among them, the model calls `mcp__jason__card` (no input).
+
+In another strip's row the buttons are a group (`cardGroupFixed` at that strip's call, `cardGroupDrawn` in its row, both in
+`hooks/card.tsx`), drawn by the same code, on the same press record and under the same one Go, and only where the last card
+drawn is the one that strip belongs to. The two groups do not hang on each other: the group is kept before the strip reads
+anything of its own, so a missing Reply CLI, an installation that cannot be found or a read that fails leaves Go and Refresh
+standing, and a group that cannot be read leaves the strip. Where another card was asked for between the strip's card and
+its call, the group is not drawn, and the strip's answer says so and to show the card again: no history of cards is kept. A row is drawn once its call ends, so where Go is drawn the
+read of the accounts has five seconds in all (`startReadLimitMs` in `hooks/connect-core.ts`): past them the strip says the
+accounts were not read, and offers Check again where the account buttons are drawn, which reads them with no such bound, and Go and Refresh stand. At the call
+the last four runs, both channels' accounts and connections, are made side by side once the sign-in is read; a press makes
+one run at a time. A press in the group does nothing for a second after the other
+strip's last press or act, since that may have moved the row, and no button of the other strip acts while a press in the
+group is under way or for a second after it (`cardGroupPressed`). While a sign-in or a connect runs, which may take minutes,
+Go and Refresh stay live but for that act's first second: they have their own one press at a time. Under Start the group stands above the accounts, so a sign-in,
+which redraws what is below it, never moves Go; elsewhere it stands below the strip's own buttons.
+
+A strip is called once for each card, before the next one is asked for, since it draws the last card's buttons: each summary
+says so, and every card's description says to show cards one at a time. The buttons the card strip draws are those that stood inside the cards. In Claude Code's desktop
 app a press inside a card reaches the conversation as an app's message, behind the app's own consent; a strip's press is
 the person's own message, in one press. The cards draw none of them.
 
 The tool reads nothing the model passes. The module hears each of the seven cards' calls by its full name, passes it
 through untouched, and where it answered keeps the buttons of that card as the last card's (`actsOf` in
 `hooks/card-core.ts`); a call that errored or was refused leaves none. The strip's call fixes them. They are read from
-the call's arguments and from the summary, the one part of the answer a hook is given in the desktop app:
+the call's arguments and from the summary, read from the text, from the card's data as JSON or from the result whole
+(`summaryOf`). A summary is enough to work from and points at nothing only the data holds: the decide strip's input stands in it whole, the
+opened item's id and mark, and what is to be read is named by an id or a command (a guard of the CLI's tests holds it):
 
 - Today: Needs you ("Show the Needs you card.") and Refresh.
 - Agent report: Review where its summary counts something waiting, and Refresh, both with the call's `campaign_id`.
 - Needs you: Refresh, with a `campaign_id` for that agent. Where its summary counts more than the ten rows a card lists
   beside the item it opened (`leavesSome`), the line adds "More waits than this card lists: ask the agent for the rest in
-  words.": the card asked for again would list the same ones. What decides an item is the decide strip's.
+  words.": the card asked for again would list the same ones. The card's summary tells the
+  agent the same, how many wait and which of its rows the person has not seen, by the one number a test of the CLI holds
+  equal in the page, the server and this strip. What decides an item is the decide strip's.
 - Start: Refresh, and Go. With no `campaign_id`, Go creates the agent proposed, where the call passed any of the plan's
   words; with one, Go starts that agent, only where the summary begins, to the character, as the server's does for a
   draft of that id that can be started (`STARTABLE_SUMMARY`, held to the server's own by a test of the CLI), never by a
   search in the text. Signing in and adding an account are the connect strip's, which the summary of every Start card
-  names where the host draws the page, after the card's facts and before this strip.
+  names where the host draws the page, after the card's facts.
 - Agents: More for each of `draft`, `active` and `paused` the summary's last sentence names (`MORE_BY_STATUS`, held to
   the server's the same way). New agent and Refresh are the agents strip's.
 - Plugins: Refresh. The card of one plugin: All plugins. Install is the plugin strip's.
@@ -563,7 +602,7 @@ and its verdict on the model's call of a strip's tool is not stable: a refused c
 the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its five tools
 that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
 Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
-installation's own program); the connect strip's run never reads its input and only runs `jason route list`, through
+installation's own program); the connect strip's run never reads its input and only runs `jason route list` and `jason route resolve`, through
 the same program, and the Reply CLI's own read verbs (`--version`, `profile list`, `auth status`, `account list`,
 `account pending`), and what those do to their own sign-in is the CLI's; the agents, plugin and card strips' runs
 never read their input and run nothing. Each run fixes what its row draws, and every decision, sign-in, connected mailbox or LinkedIn account

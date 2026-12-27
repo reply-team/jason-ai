@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, ProcessRunResult } from 'claude-code'
 
+import { revealWaitMs } from './agents-core'
 import { connectTool } from './connect'
-import { actWaitMs, NO_BUTTONS_HERE } from './connect-core'
+import { actWaitMs, NO_BUTTONS_HERE, NOT_READ } from './connect-core'
 import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 
 // The connect strip. Every child process stands in: a fake `reply` answers by its arguments, the opener records its
@@ -37,6 +38,13 @@ const routes = (fallback: unknown): Answer => ({
   exitCode: 0,
   stdout: json({ routing_snapshot_id: 'rts_1', plugin_snapshot_id: 'snp_1', global: { default: fallback, operations: {}, channels: {} }, campaigns: [] }),
 })
+
+/** What `jason route resolve` prints: the runtime's answer (docs/api/fixtures/route.resolve/) for a campaign's sends on a channel. */
+const through = (binding: unknown, plugin = 'reply'): Answer => ({
+  exitCode: 0,
+  stdout: json({ operation: 'message.send', campaign_id: 'cmp_5', plugin_id: plugin, plugin_status: 'valid', scope: 'campaign', binding, usable: true, problems: [] }),
+})
+const noRoute: Answer = { exitCode: 1, stdout: json({ error: { code: 'no_route', message: 'No route sends it.', retryable: false } }) }
 
 /** A profile's sign-in and lists as the Reply CLI answers them, signed in as `username`. */
 const signedInAs = (profile: string, username: string): Replies => ({
@@ -105,6 +113,8 @@ type Setting = {
   profiles?: Record<string, Replies>
   /** What the installation's `jason route list` answers, or `deny` where it cannot be started; a global default to `reply` naming the account unless said. */
   routes?: Answer | 'deny'
+  /** What its `jason route resolve` answers for a campaign's sends on each channel; no route on either unless said. */
+  sends?: { email?: Answer; linkedin?: Answer }
   /** What `reply profile list --json` answers; the account and the current profile, the current one current, unless said. */
   profileList?: Answer
 }
@@ -157,6 +167,11 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
     const fallback: Answer = { exitCode: 1, stderr: json({ error: { code: 'not_stood_in' } }) }
     if (argv[0] === jason) {
       const said = argv.slice(1).join(' ') === 'route list' ? setting.routes ?? routes({ plugin_id: 'reply', binding: { profile: account } }) : fallback
+      const resolved = /^route resolve --campaign (\S+) --operation message\.send --channel (email|linkedin)$/.exec(argv.slice(1).join(' '))
+      if (resolved !== null) {
+        const answer = setting.sends?.[resolved[2] as 'email' | 'linkedin'] ?? noRoute
+        return { value: { exitCode: answer.exitCode, stdout: answer.stdout ?? '', stderr: answer.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+      }
       if (said === 'deny') return { deny: 'spawn jason ENOENT' }
       return { value: { exitCode: said.exitCode, stdout: said.stdout ?? '', stderr: said.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
@@ -295,7 +310,7 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
     expect(said).toContain('the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toContain('Reply account “default”: not signed in.')
-    expect(await texts(ui)).toContain('No buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.')
+    expect(await texts(ui)).toContain('No account buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.')
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
     await ui.unmount()
   })
@@ -381,8 +396,8 @@ test('a channel the Reply account lacks says so in Desktop\'s words and offers n
   })
   const said = await call($)
   expect(said).toContain('This Reply account has no LinkedIn.')
+  expect(said).not.toContain('could not be read')
   expect(replyArgs()).toContain('--profile default account pending --channel email --json')
-  expect(replyArgs()).not.toContain('--profile default account pending --channel linkedin --json')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toContain('This Reply account has no LinkedIn.')
   expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:check'])
@@ -768,7 +783,7 @@ test('while one act runs no button is drawn in any row, and the strip says it is
 // --- The zone critics' rulings: this machine, this program, the link, the program's words ----------------------------
 
 const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
-const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+const NOT_HERE = 'No account buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 for (const [named, setting] of [
   ['a hosted session', { info: { isHosted: true } }],
@@ -1123,13 +1138,16 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
   expect(tool).toEqual(connectTool)
   expect(connectTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
   expect(connectTool.description).toBe([
-    'Call this right after show_start drew the Start card. It reads the Reply account Jason uses, its default, in the',
-    'Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
+    'Call this right after show_start drew the Start card. It reads the Reply account the card\'s agent sends through, or',
+    'Jason\'s default where there is none, in the Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
     'and the connections made and not finished yet. In Claude Code\'s',
     'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
     'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
-    'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
+    'signs in or connects nothing itself; never run those steps yourself. Above them stand Refresh and, where the agent can be',
+    'created or started, Go, whose press sends the person\'s own go as their message. You are told in one sentence when the person',
     'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
+    'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+    'buttons. End with a short line of text to the person.',
   ].join(' '))
 })
 
@@ -1276,4 +1294,409 @@ test('E23: PATHEXT is read in its PathExt spelling: with .CMD first, the npm shi
   })
   await call($)
   expect(runs[0]?.argv).toEqual(['C:\\tools\\node.exe', 'C:\\tools\\node_modules\\reply-cli\\dist\\index.js', '--version'])
+})
+
+// Go and Refresh, the card strip's buttons, stand in this strip's row, above the accounts: the Start card has one strip.
+
+const START = 'mcp__plugin_jason_jason__show_start'
+/** The Start card's call that proposes an agent, as the model makes it: its strip offers Go. */
+async function startCard($: { tool: { call: (input: never) => Promise<unknown> } }, on: On, plan: Record<string, unknown> = { who: 'Founders' }): Promise<void> {
+  on('tool.call', { tool: START } as never, () => ({ ref: 1, result: [{ type: 'text', text: 'Start: no agent is created yet.' }], text: 'Start: no agent is created yet.' }) as never)
+  await $.tool.call({ tool: START, tool_use_id: 'toolu_card', ...plan } as never)
+}
+/** Go pressed where it sends: no transcript row is drawn here, so the view's wait for one runs to its end. */
+async function goPressed(ui: { press: (q: { key: string }) => Promise<unknown> }, clock: { advance: (ms: number) => Promise<void> }): Promise<void> {
+  const pressed = ui.press({ key: 'card:go-create' })
+  await clock.advance(revealWaitMs)
+  await pressed
+}
+const GO_LINE = 'A press sends its words as your message: Go is your yes to creating the agent proposed here, Refresh draws this card again.'
+
+test('after a Start card one call draws both groups, Go and Refresh above the accounts, and the model is told of both', async ($, on) => {
+  const { prompts, clock } = setUp(on, { current: signedIn })
+  await startCard($, on)
+  const said = await call($)
+  expect(said).toContain('are under this call in Claude Code\'s desktop app.')
+  expect(said).toContain('Go, Refresh are under this call too: a press sends the person\'s own message, which you answer as if they had typed it.')
+  expect(said.endsWith('The buttons stand under the card now: let this be the turn\'s last tool call, since a further one hides them. Only another card the person asked for comes next, with its own strip. End with a short line of text to the person; the card shows the rest.')).toBe(true)
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await texts(ui))[0]).toBe(GO_LINE)
+  expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
+  await goPressed(ui, clock)
+  expect(prompts).toEqual(['Go: create this agent as proposed.'])
+  await ui.unmount()
+})
+
+test('where the Reply CLI is missing, or the installation names no Jason, or the read fails whole, Go and Refresh still stand', async ($, on) => {
+  const setting: Setting = {}
+  const env = { USER: 'robin', get PATH(): string { if (failing) throw new Error('the environment cannot be read'); return '/usr/local/bin:/usr/bin' } }
+  let failing = false
+  const files: Record<string, string> = {}
+  setUp(on, { current: signedIn }, Object.assign(setting, { env, files }))
+  await startCard($, on)
+  for (const [at, how] of ['missing', 'unset', 'failed'].entries()) {
+    if (how === 'unset') setting.installation = null
+    if (how === 'failed') { delete setting.installation; failing = true }
+    expect(await call($, `toolu_${at}`), how).toContain('Go, Refresh are under this call too')
+    const ui = await $.ui.mount(row('desktop', `toolu_${at}`))
+    expect((await keys(ui)).slice(0, 2), how).toEqual(['card:go-create', 'card:refresh-start'])
+    if (how === 'failed') expect(await texts(ui)).toContain(NOT_READ)
+    await ui.unmount()
+  }
+})
+
+test('a sign-in pressed holds Go for a second after it ends, and the accounts\' own second is as it was', async ($, on) => {
+  const replies = { current: signedIn }
+  const { prompts, clock } = setUp(on, replies)
+  await startCard($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'connect:check' })
+  const told = prompts.length
+  await ui.press({ key: 'card:go-create' })
+  await clock.advance(actWaitMs - 1)
+  await ui.press({ key: 'card:go-create' })
+  expect(prompts).toHaveLength(told)
+  await clock.advance(1)
+  await goPressed(ui, clock)
+  expect(prompts.slice(told)).toEqual(['Go: create this agent as proposed.'])
+  await ui.unmount()
+})
+
+test('with no Start card drawn last the strip draws the accounts alone', async ($, on) => {
+  setUp(on, { current: signedIn })
+  expect(await call($)).not.toContain('under this call too')
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await keys(ui)).filter(each => each?.startsWith('card:'))).toEqual([])
+  await ui.unmount()
+})
+
+test('under a Start card a slow Reply CLI holds Go back five seconds at most: the accounts are said not read, with Check again', async ($, on) => {
+  let release = (): void => {}
+  let reached = (): void => {}
+  const asked = new Promise<void>(resolve => { reached = resolve })
+  const hold = { args: '--profile default auth status --json', until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() }
+  const setting: Setting = { hold }
+  const { clock, prompts, runs } = setUp(on, { current: signedIn }, setting)
+  await startCard($, on)
+  let said: string | null = null
+  const calling = call($).then(answer => { said = answer })
+  await asked
+  await clock.advance(4_999)
+  expect(said).toBeNull()
+  await clock.advance(1)
+  await calling
+  // No culprit is named: what hung may be the Reply CLI or Jason's own read of its routes.
+  const LATE = 'The accounts were not read within five seconds.'
+  expect(said).toContain(LATE)
+  expect(said).toContain('Go, Refresh are under this call too')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await keys(ui)).toEqual(['card:go-create', 'card:refresh-start', 'connect:check'])
+  expect(await texts(ui)).toContain(LATE)
+  expect(await texts(ui)).toContain('Check again reads them.')
+  // The late answer writes nothing over the row and starts no further run; Check again reads the accounts whole, with no
+  // such bound.
+  delete setting.hold
+  const made = runs.length
+  const drawn = await texts(ui)
+  release()
+  await clock.advance(60_000)
+  expect(runs).toHaveLength(made)
+  expect(await texts(ui)).toEqual(drawn)
+  await ui.press({ key: 'connect:check' })
+  expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
+  expect(prompts).toHaveLength(1)
+  await ui.unmount()
+})
+
+test('on another computer the late read is said with no Check again, which is not drawn there', async ($, on) => {
+  const slow = heldRun('--profile default auth status --json')
+  const { clock } = setUp(on, { current: signedIn }, { hold: slow.hold, info: { isHosted: true } })
+  await startCard($, on)
+  const calling = call($)
+  await slow.asked
+  await clock.advance(5_000)
+  const said = await calling
+  expect(said).toContain('The accounts were not read within five seconds. No account buttons are drawn:')
+  expect(said).not.toContain('Check again')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await keys(ui)).toEqual(['card:go-create', 'card:refresh-start'])
+  expect(await texts(ui)).toContain('The accounts were not read within five seconds.')
+  expect((await texts(ui)).join(' ')).not.toContain('Check again')
+  slow.release()
+  await ui.unmount()
+})
+
+for (const [where, plan, surfaces] of [
+  ['the Start card offers no Go', {}, ['desktop']],
+  ['the session is not open in the desktop app', { who: 'Founders' }, ['terminal']],
+] as const) {
+  test(`where no Go is drawn (${where}) the read of the accounts is given its own longer limits`, async ($, on) => {
+    const slow = heldRun('--profile default auth status --json')
+    const { clock } = setUp(on, { current: signedIn }, { hold: slow.hold, surfaces })
+    await startCard($, on, plan)
+    let said: string | null = null
+    const calling = call($).then(answer => { said = answer })
+    await slow.asked
+    await clock.advance(20_000)
+    expect(said).toBeNull()
+    slow.release()
+    await calling
+    expect(said).toContain('Reply account “default”: signed in.')
+  })
+}
+
+test('with no Start card drawn last the read of the accounts has no such bound: nothing waits for it', async ($, on) => {
+  let release = (): void => {}
+  let reached = (): void => {}
+  const asked = new Promise<void>(resolve => { reached = resolve })
+  const { clock } = setUp(on, { current: signedIn }, { hold: { args: '--profile default auth status --json', until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() } })
+  let said: string | null = null
+  const calling = call($).then(answer => { said = answer })
+  await asked
+  await clock.advance(20_000)
+  expect(said).toBeNull()
+  release()
+  await calling
+  expect(said).toContain('are under this call in Claude Code\'s desktop app.')
+})
+
+const FOUR = ['account list --channel email --json', 'account list --channel linkedin --json', 'account pending --channel email --json', 'account pending --channel linkedin --json']
+  .map(args => `--profile default ${args}`)
+/** A run of the Reply CLI held until the test lets it go, and the moment it was made. */
+function heldRun(args: string) {
+  let release = (): void => {}
+  let reached = (): void => {}
+  const asked = new Promise<void>(resolve => { reached = resolve })
+  return { asked, release: () => release(), hold: { args, until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() } }
+}
+
+test('at the call, once the sign-in is read, both channels\' accounts and links are asked for side by side, before the first answers', async ($, on) => {
+  const first = heldRun(FOUR[0]!)
+  const { replyArgs } = setUp(on, { current: signedIn }, { hold: first.hold })
+  const calling = call($)
+  await first.asked
+  await new Promise(resolve => setTimeout(resolve, 0))
+  // The runs before them need each other's answers, so they are made one after another.
+  expect(replyArgs()).toEqual(['--version', '--profile default auth status --json', ...FOUR])
+  first.release()
+  expect(await calling).toContain('connection')
+})
+
+test('what the four come to does not hang on which ends first: the order of the rows and what could not be read are as asked', async ($, on) => {
+  const slow = heldRun(FOUR[2]!)
+  const replies = { current: { ...signedIn, 'account pending --channel linkedin --json': { exitCode: 1, stderr: json({ error: { code: 'store.read' } }) } } }
+  setUp(on, replies, { hold: slow.hold })
+  const calling = call($)
+  await slow.asked
+  await new Promise(resolve => setTimeout(resolve, 0))
+  slow.release()
+  await calling
+  const ui = await $.ui.mount(row('desktop'))
+  const late = await texts(ui)
+  await ui.unmount()
+  expect(late).toContain('LinkedIn links still waiting could not be read. Check again.')
+  expect(late).not.toContain('Email links still waiting could not be read. Check again.')
+})
+
+test('Check again makes one run at a time, as every act does', async ($, on) => {
+  const setting: Setting = {}
+  const { replyArgs } = setUp(on, { current: signedIn }, setting)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const made = replyArgs().length
+  const first = heldRun(FOUR[0]!)
+  setting.hold = first.hold
+  const pressed = ui.press({ key: 'connect:check' })
+  await first.asked
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(replyArgs().slice(made)).toEqual(['--version', '--profile default auth status --json', FOUR[0]!])
+  first.release()
+  await pressed
+  expect(replyArgs().slice(made)).toEqual(['--version', '--profile default auth status --json', ...FOUR])
+  await ui.unmount()
+})
+
+test('for a second after Go or Refresh is pressed no account button acts, Add LinkedIn and its name field among them', async ($, on) => {
+  const { replyArgs, clock } = setUp(on, { current: signedIn })
+  await startCard($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const refreshed = async (then: () => Promise<unknown>): Promise<void> => {
+    const pressed = ui.press({ key: 'card:refresh-start' })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await then()
+    await clock.advance(actWaitMs - 1)
+    await then()
+    await clock.advance(revealWaitMs)
+    await pressed
+  }
+  const made = replyArgs().length
+  await refreshed(() => ui.press({ key: 'connect:check' }))
+  await refreshed(() => ui.press({ key: 'connect:add-gmail' }))
+  await refreshed(() => ui.press({ key: 'connect:add-linkedin' }))
+  expect(await ui.find({ type: 'Input', key: 'connect:linkedin-name' })).toBeUndefined()
+  // Past the second the field opens, and it is held the same way.
+  await ui.press({ key: 'connect:add-linkedin' })
+  await refreshed(() => ui.input({ key: 'connect:linkedin-name', text: 'Robin' }))
+  expect(replyArgs()).toHaveLength(made)
+  await ui.press({ key: 'connect:check' })
+  expect(replyArgs().length).toBeGreaterThan(made)
+  await ui.unmount()
+})
+
+test('Go stays live while an account act runs, past the act\'s first second', async ($, on) => {
+  const signing = heldRun('--profile default auth login')
+  const { prompts, clock } = setUp(on, { current: { ...signedOut, 'auth login': { exitCode: 0 } } }, { hold: signing.hold })
+  await startCard($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const signIn = ui.press({ key: 'connect:sign-in' })
+  await signing.asked
+  await clock.advance(actWaitMs)
+  await goPressed(ui, clock)
+  expect(prompts).toEqual(['Go: create this agent as proposed.'])
+  signing.release()
+  await signIn
+  await ui.unmount()
+})
+
+test('the answer says the buttons stand, and that the call is the turn\'s last, only where that is so', async ($, on) => {
+  const setting: Setting = {}
+  const replies: { current: Replies } = { current: signedIn }
+  setUp(on, replies, setting)
+  const LAST = 'The buttons stand under the card now: let this be the turn\'s last tool call'
+  expect(await call($, 'toolu_1')).toContain(LAST)
+  // No button at all: another computer with no Start card drawn.
+  setting.info = { isHosted: true }
+  const elsewhere = await call($, 'toolu_2')
+  expect(elsewhere).not.toContain('buttons stand')
+  expect(elsewhere.endsWith('End with a short line of text to the person; the card shows the rest.')).toBe(true)
+  // A Reply CLI to install or update first, and the call to make again: never said to be the last.
+  delete setting.info
+  replies.current = { ...signedIn, '--version': { exitCode: 0, stdout: '0.1.0' } }
+  const old = await call($, 'toolu_3')
+  expect(old).toContain('then call this tool again. Do that now, or end with a short line of text to the person that says so.')
+  expect(old).not.toContain('last tool call')
+})
+
+test('on another computer Go stands with no account button, and the answer says that buttons stand', async ($, on) => {
+  setUp(on, { current: signedIn }, { info: { isHosted: true } })
+  await startCard($, on)
+  const said = await call($)
+  expect(said).toContain('No account buttons are drawn')
+  expect(said).toContain('Go, Refresh are under this call too')
+  expect(said).toContain('The buttons stand under the card now')
+})
+
+// Under a Start card of an agent the strip is about the Reply account that agent's sends go through, as Jason's own
+// `route resolve` answers it: never a name the model wrote or a card's text holds.
+
+const AGENT = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+const resolves = ['email', 'linkedin'].map(channel => ['/opt/jason/jason', 'route', 'resolve', '--campaign', AGENT, '--operation', 'message.send', '--channel', channel])
+/** Two accounts the Reply CLI holds: `dev`, the agent's, and `default`, another. */
+const dev = (setting: Setting = {}): Setting => ({
+  account: 'dev', current: 'default', profiles: { default: signedInAs('default', 'other@example.test'), li: signedInAs('li', 'li@example.test') },
+  routes: routes(null), sends: { email: through({ profile: 'dev' }), linkedin: through({ profile: 'dev' }) }, ...setting,
+})
+
+test('under a Start card every read and every act is of the account the agent sends through, and the line names it', async ($, on) => {
+  const replies = { current: signedInAs('dev', 'ada@example.test') }
+  const { replyArgs, jasonRuns } = setUp(on, replies, dev())
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Reply account “dev”: signed in.')
+  expect(jasonRuns().map(run => run.argv)).toEqual(resolves)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain('Reply account “dev”: signed in as ada@example.test.')
+  await ui.press({ key: 'connect:add-gmail' })
+  await ui.unmount()
+  const runs = replyArgs().filter(args => args !== '--version')
+  expect(runs).toContain('--profile dev account connect --channel email --provider gmail --json')
+  for (const args of runs) expect(args).toMatch(/^--profile dev /)
+})
+
+test('signed out, Sign in is of that account; Check again asks Jason afresh, so a route changed since is followed', async ($, on) => {
+  const setting = dev()
+  const { replyArgs, clock } = setUp(on, { current: { ...signedOutAs('dev'), 'auth login': { exitCode: 0 } } }, setting)
+  await startCard($, on, { campaign_id: AGENT })
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'connect:sign-in' })
+  expect(replyArgs()).toContain('--profile dev auth login')
+  await clock.advance(actWaitMs)
+  setting.sends = { email: through({ profile: 'li' }), linkedin: through({ profile: 'li' }) }
+  await ui.press({ key: 'connect:check' })
+  expect(await texts(ui)).toContain('Reply account “li”: signed in as li@example.test.')
+  await ui.unmount()
+})
+
+for (const [named, sends, profile] of [
+  ['no route sends the agent\'s messages', {}, 'default'],
+  ['another plugin sends them', { email: through({ profile: 'dev' }, 'smtp') }, 'default'],
+  ['Reply sends them and the route names no account, so the one the Reply CLI is set to', { email: through(null) }, 'li'],
+  ['Reply sends LinkedIn alone', { linkedin: through({ profile: 'dev' }) }, 'dev'],
+] as const) {
+  test(`which account the strip is about, where ${named}: ${profile}`, async ($, on) => {
+    setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends, current: 'li' }))
+    await startCard($, on, { campaign_id: AGENT })
+    expect(await call($)).toContain(`Reply account “${profile}”: signed in.`)
+  })
+}
+
+test('where the agent\'s route could not be read the strip says so, runs nothing of any account and offers Check again alone', async ($, on) => {
+  const failed: Answer = { exitCode: 3, stderr: 'Jason is not running. Start it with jason runtime start.' }
+  const { replyArgs, jasonRuns } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends: { email: through({ profile: 'dev' }), linkedin: failed } }))
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Which Reply account this agent sends through could not be read.')
+  expect(replyArgs()).toEqual(['--version'])
+  // Jason's default is never read in its place.
+  expect(jasonRuns().map(run => run.argv)).toEqual(resolves)
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await keys(ui)).filter(key => key?.startsWith('connect:'))).toEqual(['connect:check'])
+  await ui.unmount()
+})
+
+test('where email and LinkedIn go through two accounts the strip is about email\'s, names LinkedIn\'s, and adds no LinkedIn account to the wrong one', async ($, on) => {
+  const { replyArgs } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends: { email: through({ profile: 'dev' }), linkedin: through({ profile: 'li' }) } }))
+  await startCard($, on, { campaign_id: AGENT })
+  const OTHER = 'This agent’s LinkedIn messages go through Reply account “li”: sign it in and connect it on Jason Desktop’s Accounts page.'
+  expect(await call($)).toContain(OTHER)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain(OTHER)
+  expect((await keys(ui)).filter(key => key?.startsWith('connect:'))).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:check'])
+  expect(replyArgs().filter(args => args.includes('--profile li'))).toEqual([])
+  await ui.unmount()
+})
+
+test('an account\'s name is one argument whatever words it holds, and one of another shape reaches no run', async ($, on) => {
+  const odd = 'work --profile default'
+  const setting = dev({ account: odd, sends: { email: through({ profile: odd }) } })
+  const { runs, replyArgs } = setUp(on, { current: signedInAs(odd, 'ada@example.test') }, setting)
+  await startCard($, on, { campaign_id: AGENT })
+  await call($, 'toolu_1')
+  const named = runs.filter(run => run.argv.includes('--profile'))
+  expect(named.length).toBeGreaterThan(0)
+  for (const run of named) expect(run.argv.slice(1, 3)).toEqual(['--profile', odd])
+  for (const [at, bad] of ['a\nb', '  ', 'x'.repeat(65)].entries()) {
+    setting.sends = { email: through({ profile: bad }) }
+    const made = replyArgs().length
+    await call($, `toolu_bad_${at}`)
+    expect(replyArgs().slice(made), JSON.stringify(bad)).toEqual(['--version'])
+  }
+})
+
+test('a campaign\'s id of another shape, as a model may write one, is asked of nobody: Jason\'s default, as with no agent', async ($, on) => {
+  const { jasonRuns } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev())
+  await startCard($, on, { campaign_id: `${AGENT} --operation x`, who: 'Founders' })
+  expect(await call($)).toContain('Reply account “default”')
+  expect(jasonRuns().map(run => run.argv.slice(1).join(' '))).toEqual(['route list'])
+})
+
+test('an account of an agent whose name begins with a hyphen goes through as the value of --profile, as with the default', async ($, on) => {
+  const { runs } = setUp(on, { current: signedInAs('-dev', 'ada@example.test') }, dev({ account: '-dev', sends: { email: through({ profile: '-dev' }), linkedin: through({ profile: '-dev' }) } }))
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Reply account “-dev”: signed in.')
+  const named = runs.filter(run => run.argv.includes('--profile'))
+  expect(named).toHaveLength(5)
+  for (const run of named) expect(run.argv.slice(1, 3)).toEqual(['--profile', '-dev'])
 })

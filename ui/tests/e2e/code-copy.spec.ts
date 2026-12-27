@@ -49,22 +49,28 @@ test('Copy code is centred on a block of one line and stays at the top right of 
     await expect(blocks).toHaveCount(2);
     await expect(blocks.first().getByRole('button', { name: 'Copy code' })).toBeVisible();
 
-    const placed = (index: number) =>
-        blocks.nth(index).evaluate((block) => {
-            const pre = block.querySelector('pre')!.getBoundingClientRect();
-            const button = block.querySelector('button')!.getBoundingClientRect();
-            return {
-                fromTop: button.top - pre.top,
-                fromMiddle: button.top + button.height / 2 - (pre.top + pre.height / 2),
-                fromRight: pre.right - button.right,
-                height: pre.height,
-            };
-        });
-    const one = await placed(0);
-    const five = await placed(1);
-    expect(five.height, 'the second block is the taller').toBeGreaterThan(one.height * 2);
-    expect(Math.abs(one.fromMiddle), `one line: ${JSON.stringify(one)}`).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(five.fromTop - one.fromTop), `five lines: ${JSON.stringify(five)}`).toBeLessThanOrEqual(0.5);
-    expect(five.fromMiddle, 'five lines: above the middle').toBeLessThan(-five.height / 4);
-    expect(Math.abs(five.fromRight - one.fromRight), 'the same right edge').toBeLessThanOrEqual(0.5);
+    // Both blocks are measured in one evaluate, so in one layout, and again until it holds: the answer may still be laid out
+    // when it first shows. A layout that stays wrong fails at the end of the five seconds.
+    const placed = () =>
+        blocks.evaluateAll((all) =>
+            all.map((block) => {
+                const pre = block.querySelector('pre')!.getBoundingClientRect();
+                const button = block.querySelector('button')!.getBoundingClientRect();
+                return {
+                    fromTop: button.top - pre.top,
+                    fromMiddle: button.top + button.height / 2 - (pre.top + pre.height / 2),
+                    fromRight: pre.right - button.right,
+                    height: pre.height,
+                };
+            }),
+        );
+    await expect(async () => {
+        const [one, five] = await placed();
+        if (one === undefined || five === undefined) throw new Error('the answer does not hold two code blocks');
+        expect(five.height, 'the second block is the taller').toBeGreaterThan(one.height * 2);
+        expect(Math.abs(one.fromMiddle), `one line: ${JSON.stringify(one)}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(five.fromTop - one.fromTop), `five lines: ${JSON.stringify(five)}`).toBeLessThanOrEqual(0.5);
+        expect(five.fromMiddle, 'five lines: above the middle').toBeLessThan(-five.height / 4);
+        expect(Math.abs(five.fromRight - one.fromRight), 'the same right edge').toBeLessThanOrEqual(0.5);
+    }).toPass({ timeout: 5000 });
 });

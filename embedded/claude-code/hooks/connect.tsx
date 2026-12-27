@@ -3,11 +3,14 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonConnectCall } from '../types'
 import {
-  actsFrom, actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
-  NO_BUTTONS_HERE, NO_CALL, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
-  readFacts, sentences, shownLine, stateLine, unlistedLines,
+  actsFrom, actsOf, actWords, answerSentence, CHECK_READS, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
+  NO_BUTTONS_HERE, NO_CALL, NOT_READ, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
+  outOfTime, readFacts, REPAIR_OR_END, sentences, shownLine, startReadLimitMs, stateLine, unlistedLines,
 } from './connect-core'
-import type { Act, Press, Tools } from './connect-core'
+import type { Act, Facts, Press, Tools } from './connect-core'
+import type { RowWatch } from './agents-core'
+import { closing } from './card-core'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed, cardGoStands } from './card'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
@@ -25,19 +28,22 @@ export const CONNECT = 'connect'
 export const CONNECT_TOOL = 'mcp__jason__connect'
 
 // A call stored by an earlier shape (one whose facts name no Reply account, say) reads as no call: no button.
-const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-3' })
+const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-4' })
 // The act under way and the end of the last one, since connect-busy-3; a mark of an earlier shape reads as none.
 const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, noActs, { shape: 'connect-busy-3' })
 const told = atom({ plugin: 'jason', key: 'connectTold' } as const, null, { shape: 'connect-told-1' })
 
 const DESCRIPTION = [
-  'Call this right after show_start drew the Start card. It reads the Reply account Jason uses, its default, in the',
-  'Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
+  'Call this right after show_start drew the Start card. It reads the Reply account the card\'s agent sends through, or',
+  'Jason\'s default where there is none, in the Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
   'and the connections made and not finished yet. In Claude Code\'s',
   'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
   'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
-  'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
+  'signs in or connects nothing itself; never run those steps yourself. Above them stand Refresh and, where the agent can be',
+  'created or started, Go, whose press sends the person\'s own go as their message. You are told in one sentence when the person',
   'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -110,16 +116,44 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
   }
 }
 
+/**
+ * The read of the accounts at the model's call. The row is drawn once the call ends, and where it draws Go too,
+ * there (`bounded`) the read is given `startReadLimitMs` in all: past it the accounts are said not read, with Check again,
+ * and nothing the program answers later is written over the row. Null where the read failed whole.
+ */
+async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean, campaign: string | null): Promise<Facts | null> {
+  if (!bounded) return toolsOn($, platform).then(tools => readFacts(tools, true, campaign)).catch(() => null)
+  // Past the bound the read starts no further run: the one under way ends by its own limit, and what it says is let go.
+  let over = false
+  const until = <A extends readonly unknown[], R>(run: (...given: A) => Promise<R>) => async (...given: A): Promise<R> => {
+    if (over) throw new Error('the read of the accounts is over')
+    return run(...given)
+  }
+  const reading = toolsOn($, platform)
+    .then(tools => readFacts({ ...tools, run: until(tools.run), jason: until(tools.jason) }, true, campaign))
+    .catch(() => null)
+  const ended = typeof AbortController === 'function' ? new AbortController() : null
+  // A clock that cannot wait bounds nothing: the read's own limits then stand alone.
+  const late = $.clock.sleep(startReadLimitMs, ended === null ? undefined : { signal: ended.signal })
+    .then(() => outOfTime, () => new Promise<never>(() => {}))
+  try {
+    return await Promise.race([reading, late])
+  } finally {
+    over = true
+    ended?.abort()
+  }
+}
+
 /** The tool as register.ts registers it at the session's start. */
 export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false } as const
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const CONNECT_JUDGED =
-  'Jason\'s connect strip only reads which Reply account Jason uses and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card; it signs in and connects nothing.'
+  'Jason\'s connect strip only reads which Reply account the card\'s agent sends through, or Jason\'s default, and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card: Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn and Check again, which act only when pressed, and Go and Refresh, each of which only sends a fixed sentence as the person\'s message. It signs in and connects nothing itself.'
 
-export const registerConnect = (on: On): void => {
+export const registerConnect = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
-  // below never reads its input, and it only reads Jason's routes (`jason route list`) and the Reply CLI (`--version`,
+  // below never reads its input, and it only reads Jason's routes (`jason route list`, `jason route resolve`) and the Reply CLI (`--version`,
   // `profile list`, `auth status`, `account list`, `account pending`) and fixes what the row draws; a sign-in and a
   // connected mailbox or LinkedIn account are the person's own presses. Never in a person's place: this event is raised
   // only where the classifier would be asked, after every rule, hook and check a person may answer. An organization's
@@ -131,13 +165,21 @@ export const registerConnect = (on: On): void => {
   // The model's call: the program read once, the facts kept for the row to draw. Reads only.
   on('tool.run', { tool: CONNECT_TOOL }, async ($, e) => {
     if (await inert($)) return { deny: 'The connect strip is not available in this session.' }
-    const [{ platform }, surfaces, here] = await Promise.all([$.session.info(), $.session.surfaces(), onThisMachine($)])
+    const desktop = (await $.session.surfaces()).some(isDecidingSurface)
+    // Kept before the accounts are read, so Go and Refresh stand whatever that read comes to.
+    const also = await cardGroupFixed($, e.tool_use_id, 'start', desktop)
+    const [{ platform }, here] = await Promise.all([$.session.info(), onThisMachine($)])
     const installation = await installationIn($, platform as Platform | undefined)
-    const unset = installation.ok ? null : installation.sentence
-    const facts = unset === null ? await readFacts(await toolsOn($, platform as Platform | undefined)) : null
-    const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
+    let unset = installation.ok ? null : installation.sentence
+    const facts = unset === null ? await factsFor($, platform as Platform | undefined, desktop && (await cardGoStands($, e.tool_use_id)), also.campaign) : null
+    if (unset === null && facts === null) unset = NOT_READ
+    const call: JasonConnectCall = { unset, facts, line: null, naming: false, here, campaign: also.campaign }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(facts, { unset, desktop: surfaces.some(isDecidingSurface), here }) }
+    const said = answerSentence(facts, { unset, desktop, here }) + also.said
+    // A program to install, update or start first, and this call to make again: never said to be the turn's last.
+    if (facts !== null && ['missing', 'unrun', 'below'].includes(facts.program)) return { result: said + REPAIR_OR_END }
+    const own = desktop && here && facts !== null && actsOf(facts).length > 0
+    return { result: said + closing((own || also.drawn) && !also.gone) }
   }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -147,10 +189,16 @@ export const registerConnect = (on: On): void => {
     const { Box, Text, Button, Input } = $.ui.resolve(e)
     const member = memberOf(calls, e)
     const call = await read($, member)
+    // Go and Refresh, above the accounts: a sign-in redraws what stands below them and never moves Go under the pointer.
+    const own = await cardGroupDrawn($, e, rows, async () => {
+      const acts = actsFrom(await read($, busy))
+      return Math.max(acts.began, acts.ended)
+    })
     if (call === null || call.unset !== null || call.facts === null) {
       return (
         <Box flexDirection="column">
           {row}
+          {own}
           <Box flexDirection="column" paddingX={1}>
             <Text dimColor>{call?.unset ?? NO_CALL}</Text>
           </Box>
@@ -168,6 +216,8 @@ export const registerConnect = (on: On): void => {
     // computer the session runs on. Any of them gone, it runs nothing.
     const mayPress = async (surface: string): Promise<boolean> => {
       if (!isDecidingSurface(surface) || (await inert($))) return false
+      // Go and Refresh stand above in this row, and a press there may have moved it: for a second after one, nothing here acts.
+      if (await cardGroupPressed($)) return false
       const { platform } = await $.session.info()
       const installation = await installationIn($, platform as Platform | undefined)
       if (!installation.ok) {
@@ -206,7 +256,7 @@ export const registerConnect = (on: On): void => {
         // the person sees above the button.
         const account = (await read($, member))?.facts?.account ?? null
         await update($, member, held => (held === null ? held : { ...held, line: null }))
-        const done = await perform(await toolsOn($, platform as Platform | undefined), press, account)
+        const done = await perform(await toolsOn($, platform as Platform | undefined), press, account, call.campaign)
         await update($, member, held => (held === null ? held : { ...held, facts: done.facts ?? held.facts, line: done.line, naming: false }))
         // Check again alone is told only when its sentence differs from the last one told: four presses that find the
         // same are one turn, not four. Any other act that ran (a sign-in, an add that made a link) clears the mark, so
@@ -263,8 +313,10 @@ export const registerConnect = (on: On): void => {
     return (
       <Box flexDirection="column">
         {row}
+        {own}
         <Box flexDirection="column" paddingX={1}>
           <Text bold>{stateLine(facts)}</Text>
+          {facts.notRead.includes('time') && acts.includes('check') ? <Text dimColor>{CHECK_READS}</Text> : null}
           {facts.pending.slice(0, pendingShown).map((each, place) => {
             const shown = pendingWords(each)
             return (

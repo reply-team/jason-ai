@@ -146,6 +146,26 @@ export function defaultProfileOf(result: Ran): { profile: string } | 'unnamed' |
   return named === null ? 'unnamed' : { profile: named }
 }
 
+/**
+ * From `jason route resolve` for one campaign's sends on a channel: the profile of the Reply account they go through,
+ * `unnamed` where the route to `reply` names none and so follows the one the Reply CLI is set to, `other` where another
+ * plugin sends them or no route does. Null where it was not read.
+ */
+export function sendingProfileOf(result: Ran): { profile: string } | 'unnamed' | 'other' | null {
+  const raw = objectOf(result.stdout)
+  if (result.exit !== 0) {
+    const error = raw?.['error']
+    return typeof error === 'object' && error !== null && (error as Record<string, unknown>)['code'] === 'no_route' ? 'other' : null
+  }
+  const plugin = text(raw?.['plugin_id'])
+  if (plugin === null) return null
+  if (plugin !== 'reply') return 'other'
+  const binding = raw?.['binding']
+  const named = typeof binding === 'object' && binding !== null && !Array.isArray(binding) ? (binding as Record<string, unknown>)['profile'] : null
+  // A blank name is no name to follow another account by: it is kept, and refused by its shape.
+  return typeof named === 'string' ? { profile: named } : 'unnamed'
+}
+
 /** accounts.ts:43-59 (`readProfiles`): the profile `reply profile list --json` says the Reply CLI is set to, or null. */
 export function currentProfileOf(result: Ran): string | null {
   if (result.exit !== 0) return null
@@ -272,7 +292,7 @@ export function readPending(stdout: string): Pending[] | null {
 }
 
 const nothing: Omit<Facts, 'program'> = {
-  refused: null, version: null, account: null, notRead: [], unheld: false, nameRefused: false, signedIn: false, user: null, absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0,
+  refused: null, version: null, account: null, linkedInAccount: null, notRead: [], unheld: false, nameRefused: false, signedIn: false, user: null, absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0,
 }
 
 /**
@@ -281,6 +301,37 @@ const nothing: Omit<Facts, 'program'> = {
  * `--profile` whatever it begins with, and Jason Desktop takes whatever name a route gives (accounts.ts `profileOf`).
  */
 export const takenName = (name: string): boolean => name.trim() !== '' && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name)
+
+/** The longest name a route's binding takes for a profile (the Reply package's binding schema). */
+const profileLimit = 64
+
+/** Which account the strip is about, and LinkedIn's where the campaign sends that through another; null where it was not read. */
+type About = { readonly account: string; readonly linkedIn: string | null } | null
+
+/**
+ * The Reply account a campaign's sends go through, learned afresh from Jason's own `route resolve` for each channel: email's,
+ * or LinkedIn's where Reply sends LinkedIn alone. `none` where Reply sends neither: the strip is then about Jason's default.
+ */
+async function sendingAccountOf(tools: Tools, launch: Extract<Launch, { kind: 'found' }>, campaign: string, together: boolean): Promise<About | 'none'> {
+  const resolving = async (channel: Channel) => {
+    try {
+      const result = await tools.jason(['jason', 'route', 'resolve', '--campaign', campaign, '--operation', 'message.send', '--channel', channel])
+      return sendingProfileOf({ exit: result.exitCode, stdout: result.stdout, stderr: result.stderr })
+    } catch {
+      return null
+    }
+  }
+  const begun = together ? channels.map(resolving) : []
+  const found = []
+  for (const [at, channel] of channels.entries()) found.push(await (begun[at] ?? resolving(channel)))
+  if (found.includes(null)) return null
+  if (found.every(each => each === 'other')) return 'none'
+  const current = found.includes('unnamed') ? currentProfileOf(await ran(tools, launch, ['profile', 'list', '--json'], replyActLimitMs)) : null
+  if (found.includes('unnamed') && current === null) return null
+  const [email = null, linkedIn = null] = found.map(each => (each === 'unnamed' ? current : typeof each === 'object' ? each?.profile ?? null : null))
+  const account = email ?? linkedIn
+  return account === null ? null : { account, linkedIn: linkedIn !== null && linkedIn !== account ? linkedIn : null }
+}
 
 /**
  * The profile of the Reply account the strip is about, learned afresh: Jason's global default from the installation's
@@ -300,12 +351,20 @@ async function accountOf(tools: Tools, launch: Extract<Launch, { kind: 'found' }
   return currentProfileOf(await ran(tools, launch, ['profile', 'list', '--json'], replyActLimitMs))
 }
 
+/** The facts of a read not done in time: nothing is known of the accounts, and Check again alone is offered. */
+export const outOfTime: Facts = { ...nothing, program: 'current', notRead: ['time'] }
+
 /**
  * One read of the program, as Desktop's Reply card reads it (setup.ts:1036-1124, `#reply`): its version; for a current
  * program, which Reply account Jason uses and its sign-in; and for one signed in, each channel and its connections
  * waiting to be finished. A program below the minimum is asked nothing of an account, as Desktop asks it nothing.
+ *
+ * `together`, at the model's call, makes the last four runs, both channels' accounts and connections, side by side: none
+ * needs another's answer, and the row waits for them all. They may find the sign-in due for a refresh at once; the Reply
+ * CLI refreshes it one process at a time, from the oldest version the strip takes on. A press makes one run at a time.
+ * `campaign`, the agent of the Start card above, makes it a read of the account that agent sends through.
  */
-export async function readFacts(tools: Tools): Promise<Facts> {
+export async function readFacts(tools: Tools, together = false, campaign: string | null = null): Promise<Facts> {
   const launch = await tools.find()
   if (launch.kind === 'missing') return { ...nothing, program: 'missing' }
   if (launch.kind === 'refused') return { ...nothing, program: 'refused', refused: launch.sentence }
@@ -314,30 +373,38 @@ export async function readFacts(tools: Tools): Promise<Facts> {
   if (said.exit === -1) return { ...nothing, program: 'unrun' }
   const version = versionIn(said.stdout)
   if (version === null || !versionAtLeast(version, replyMinimumVersion)) return { ...nothing, program: 'below', version }
-  const account = await accountOf(tools, launch)
+  const sending = campaign === null ? 'none' : await sendingAccountOf(tools, launch, campaign, together)
+  if (sending === null) return { ...nothing, program: 'current', version, notRead: ['sending'] }
+  const account = sending === 'none' ? await accountOf(tools, launch) : sending.account
   if (account === null) return { ...nothing, program: 'current', version, notRead: ['account'] }
-  if (!takenName(account)) return { ...nothing, program: 'current', version, nameRefused: true }
+  const linkedInAccount = sending === 'none' ? null : sending.linkedIn
+  if (!takenName(account) || (sending !== 'none' && account.length > profileLimit)) return { ...nothing, program: 'current', version, nameRefused: true }
   const status = await ran(tools, launch, asAccount(account, ['auth', 'status', '--json']), replyActLimitMs)
   const ending = status.exit === 2 ? endingOf(status) : null
   // A profile the Reply CLI does not hold is not signed in: Jason Desktop makes it at its own sign-in.
-  if (ending?.kind === 'refused' && ending.code === unheldCode) return { ...nothing, program: 'current', version, account, unheld: true }
+  if (ending?.kind === 'refused' && ending.code === unheldCode) return { ...nothing, program: 'current', version, account, linkedInAccount, unheld: true }
   const auth = readAuth(status)
-  if (auth === null) return { ...nothing, program: 'current', version, account, notRead: ['auth'] }
-  const facts = { ...nothing, program: 'current', version, account, signedIn: auth.signedIn, user: auth.user } as const
+  if (auth === null) return { ...nothing, program: 'current', version, account, linkedInAccount, notRead: ['auth'] }
+  const facts = { ...nothing, program: 'current', version, account, linkedInAccount, signedIn: auth.signedIn, user: auth.user } as const
   if (!auth.signedIn) return facts
   const absent: Channel[] = []
   const unread: Channel[] = []
   const pending: Pending[] = []
   const pendingUnread: Channel[] = []
   // One read per channel: without --channel a channel the plan or role lacks fails the whole command.
-  for (const channel of channels) {
-    const listed = channelRead(await ran(tools, launch, asAccount(account, ['account', 'list', '--channel', channel, '--json']), replyActLimitMs))
+  const listing = (channel: Channel) => ran(tools, launch, asAccount(account, ['account', 'list', '--channel', channel, '--json']), replyActLimitMs)
+  const waiting = (channel: Channel) => ran(tools, launch, asAccount(account, pendingArguments(channel)), replyActLimitMs)
+  // Begun together, and read below in the channels' own order, whichever ends first; `ran` never rejects.
+  const lists = together ? channels.map(listing) : []
+  const waits = together ? channels.map(waiting) : []
+  for (const [at, channel] of channels.entries()) {
+    const listed = channelRead(await (lists[at] ?? listing(channel)))
     if (listed === 'absent') absent.push(channel)
     else if (listed === 'unread') unread.push(channel)
   }
-  for (const channel of channels) {
+  for (const [at, channel] of channels.entries()) {
     if (absent.includes(channel) || unread.includes(channel)) continue
-    const ending = endingOf(await ran(tools, launch, asAccount(account, pendingArguments(channel)), replyActLimitMs))
+    const ending = endingOf(await (waits[at] ?? waiting(channel)))
     const rows = ending.kind === 'done' ? readPending(ending.stdout) : null
     // A read that failed is said, never drawn as none waiting.
     if (rows === null) pendingUnread.push(channel)
@@ -486,9 +553,14 @@ export function pendingWords(row: Pending): { name: string; state: string; pill:
 /** connect.ts:1721-1722. */
 export const pendingHint = 'A link here is not shown again: connect the mailbox or LinkedIn account again to make a new link.'
 
+/** What the strip says, and the model is told, where the card's agent sends LinkedIn through another Reply account. */
+export const otherLinkedIn = (profile: string): string =>
+  `This agent’s LinkedIn messages go through ${replyAccount(profile)}: sign it in and connect it on Jason Desktop’s Accounts page.`
+
 /** connect.ts:334-352 (`unlisted`): one line for each channel that was not listed, then each whose links still waiting were not read. */
 export function unlistedLines(facts: Facts): string[] {
   return [
+    ...(facts.linkedInAccount === null ? [] : [otherLinkedIn(facts.linkedInAccount)]),
     ...facts.absent.map(channel => `This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`),
     ...facts.unread.map(channel => `${channel === 'linkedin' ? 'LinkedIn accounts' : 'Mailboxes'} could not be read. Check again.`),
     ...facts.pendingUnread.map(channel => `${channel === 'linkedin' ? 'LinkedIn' : 'Email'} links still waiting could not be read. Check again.`),
@@ -500,12 +572,24 @@ export function unlistedLines(facts: Facts): string[] {
 /** connect.ts:1571: what the strip says where which Reply account Jason uses could not be read. */
 export const ACCOUNT_UNREAD = 'Which Reply account is the default could not be read.'
 
+/** The same under a Start card, of the account its agent sends through. */
+export const SENDING_UNREAD = 'Which Reply account this agent sends through could not be read.'
+
 /** What the strip says where the Reply account Jason uses has a name it does not take (`takenName`); `TOLD`, to the model. */
 export const ACCOUNT_NAME_REFUSED = 'The Reply account Jason uses has a name that is blank or holds a control character or a line break, which cannot be shown here, so nothing is run for it. Sign it in and connect its mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
 const ACCOUNT_NAME_REFUSED_TOLD = 'The Reply account Jason uses has a name that is blank or holds a control character or a line break, which cannot be shown here, so nothing is run for it. The person signs it in and connects its mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
 
+/** How long the read of the accounts may hold back a row that draws Go too, all its runs together. */
+export const startReadLimitMs = 5_000
+
+/** What the strip says where that read was not done in time, naming no culprit: the Reply CLI or Jason's own read of its routes. */
+export const OUT_OF_TIME = 'The accounts were not read within five seconds.'
+
+/** Beside it, only where Check again is drawn. */
+export const CHECK_READS = 'Check again reads them.'
+
 /** The line for facts that name no account: its name refused, or which it is not read; `told`, as the model is told it. */
-const noAccount = (facts: Facts, told: boolean): string => (!facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)
+const noAccount = (facts: Facts, told: boolean): string => (facts.notRead.includes('time') ? OUT_OF_TIME : facts.notRead.includes('sending') ? SENDING_UNREAD : !facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)
 
 /** What the strip says under a Reply account the Reply CLI does not hold; `told`, what the model is told. */
 export const UNHELD = 'Sign it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.'
@@ -550,7 +634,8 @@ export function actsOf(facts: Facts): readonly Act[] {
   if (!facts.signedIn) return ['sign-in', 'check']
   const acts: Act[] = []
   if (!facts.absent.includes('email')) acts.push('add-gmail', 'add-outlook')
-  if (!facts.absent.includes('linkedin')) acts.push('add-linkedin')
+  // An agent that sends LinkedIn through another account gets no button that would add one to this account.
+  if (!facts.absent.includes('linkedin') && facts.linkedInAccount === null) acts.push('add-linkedin')
   acts.push('check')
   return acts
 }
@@ -568,10 +653,10 @@ export const actWords: Readonly<Record<Act, string>> = {
 export const finishInBrowser = 'Finish in your browser, then Check again.'
 
 /** What the strip says in place of its buttons on a surface that draws none. */
-export const NO_BUTTONS_HERE = 'No buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+export const NO_BUTTONS_HERE = 'No account buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 /** What the strip says on the desktop app where the session does not run on the computer in front of the person. */
-export const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+export const NOT_HERE = 'No account buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 /** What the strip says under its buttons: which computer's browser a link opens in. */
 export const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
@@ -646,9 +731,15 @@ export const morePending = (facts: Facts): string | null => {
 /** What a row says whose call this session never recorded, or whose call did not go through. */
 export const NO_CALL = 'These buttons belonged to a call this session does not hold: ask for the Start card again.'
 
+/** What the answer ends with where the Reply CLI is to be installed, updated or started and the strip called again. */
+export const REPAIR_OR_END = ' Do that now, or end with a short line of text to the person that says so.'
+
+/** What the strip says where the read of the accounts failed whole: Go and Refresh, which stand apart, are not touched by it. */
+export const NOT_READ = 'The account buttons could not be drawn: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+
 /** The one sentence the model is answered with: the program's state, and where the person's buttons are. */
 export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean; readonly here: boolean }): string {
-  if (gate.unset !== null || facts === null) return `No buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
+  if (gate.unset !== null || facts === null) return `No account buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
   const never = 'You are told in a sentence when the person signs in or checks again; never run these steps yourself.'
   if (facts.program === 'missing') {
     return `The Reply CLI is not installed: install it with ${installCommand} (it needs Node.js and npm), then call this tool again.`
@@ -656,7 +747,7 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   if (facts.program === 'unrun') {
     return `${unrunSentence} If it is not installed, install it with ${installCommand} (it needs Node.js and npm); then call this tool again.`
   }
-  if (facts.program === 'refused') return `${stateLine(facts)} No buttons are drawn.`
+  if (facts.program === 'refused') return `${stateLine(facts)} No account buttons are drawn.`
   if (facts.program === 'below') {
     return `The Reply CLI ${facts.version ?? '(its version could not be read)'} is older than ${replyMinimumVersion}, the oldest Jason uses: update it with ${installCommand}, then call this tool again.`
   }
@@ -665,10 +756,10 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   const absent = facts.absent.map(channel => ` This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`).join('')
   // The model is told the Reply account and whether it is signed in, never as whom: the login stays in the drawing.
   const said = facts.account === null ? noAccount(facts, true) : `${replyAccount(facts.account)}: ${accountState(facts, true)}`
-  const state = `${said}${waiting}${absent}`
+  const state = `${said}${waiting}${absent}${facts.linkedInAccount === null ? '' : ` ${otherLinkedIn(facts.linkedInAccount)}`}`
   const elsewhere = 'the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
-  if (!gate.desktop) return `${state} No buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`
-  if (!gate.here) return `${state} No buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; ${elsewhere}`
+  if (!gate.desktop) return `${state} No account buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`
+  if (!gate.here) return `${state} No account buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; ${elsewhere}`
   const what = actsOf(facts).length === 1 ? 'checking again'
     : facts.signedIn ? 'connecting a Gmail or Outlook mailbox or a LinkedIn account to it and checking again' : 'signing it in and checking again'
   return `${state} The person's own buttons, ${what}, are under this call in Claude Code's desktop app. ${never}`
@@ -752,7 +843,7 @@ export type Press = { readonly act: Exclude<Act, 'add-linkedin'> } | { readonly 
  * browser, so it tells nothing until the person checks again. An act is made as `account`, the Reply account the row it
  * was pressed in names, never one the row does not show; with none named it runs nothing.
  */
-export async function perform(tools: Tools, press: Press, account: string | null): Promise<Performed> {
+export async function perform(tools: Tools, press: Press, account: string | null, campaign: string | null = null): Promise<Performed> {
   let step: Step
   try {
     if (press.act === 'check') step = { line: null, reread: true }
@@ -771,7 +862,7 @@ export async function perform(tools: Tools, press: Press, account: string | null
   let facts: Facts | null = null
   if (step.reread) {
     try {
-      facts = await readFacts(tools)
+      facts = await readFacts(tools, false, campaign)
     } catch {
       facts = null
     }

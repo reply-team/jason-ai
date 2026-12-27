@@ -89,8 +89,14 @@ export type JasonConnectFacts = {
    * is could not be read.
    */
   readonly account: string | null
-  /** What could not be read: `account`, which Reply account Jason uses; `auth`, that account's sign-in. */
-  readonly notRead: readonly ('account' | 'auth')[]
+  /**
+   * What could not be read: `account`, which Reply account Jason uses; `sending`, which one the card's agent
+   * sends through; `auth`, that account's sign-in; `time`, anything of
+   * them within the time a row that draws Go too may wait.
+   */
+  readonly notRead: readonly ('account' | 'sending' | 'auth' | 'time')[]
+  /** The account the card's agent sends LinkedIn through, where it is another than `account`; null otherwise. */
+  readonly linkedInAccount: string | null
   /** The Reply CLI holds no profile of the account's name (its `usage.profile`): not signed in, and no sign-in here. */
   readonly unheld: boolean
   /**
@@ -123,6 +129,8 @@ export type JasonConnectCall = {
   readonly line: string | null
   /** The LinkedIn account's name field is open. */
   readonly naming: boolean
+  /** The agent of the Start card the strip was called under, by its id: every read and act is of the account it sends through. */
+  readonly campaign: string | null
   /** The session ran on the computer in front of the person at the call, as far as its facts could say. */
   readonly here: boolean
 }
@@ -173,8 +181,8 @@ export type JasonPluginCard = { readonly install: boolean; readonly plugin: stri
 /** One button of a card: its sentence's name, the agent's id or the status the sentence carries, and the button's words. */
 export type JasonCardAct = { readonly name: string; readonly value: string | null; readonly words: string }
 
-/** What the last card asked for left: its buttons, whether more waits than it lists, its call's number, and for a Start card that number as its Go's; 0 for any other card. */
-export type JasonCardLast = { readonly acts: readonly JasonCardAct[]; readonly rest: boolean; readonly go: number; readonly seq: number }
+/** What the last card asked for left: which card it is, its buttons, whether more waits than it lists, its call's number, and for a Start card that number as its Go's; 0 for any other card. */
+export type JasonCardLast = { readonly card: string; readonly acts: readonly JasonCardAct[]; readonly rest: boolean; readonly go: number; readonly seq: number }
 
 /** One call of the strip, its card's buttons fixed when the model made it. */
 export type JasonCardCall = {

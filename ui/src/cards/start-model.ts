@@ -88,7 +88,7 @@ export function readyFacts(facts: StartFacts): ReadyFact[] {
 }
 
 /**
- * Go as the card strip under the card offers it: the sentence its press sends, which the strip makes by the same rule (a
+ * Go as the strip under the card offers it: the sentence its press sends, which the strip makes by the same rule (a
  * test holds the two equal), or the line of what is missing, which the card draws.
  */
 export interface Go {
