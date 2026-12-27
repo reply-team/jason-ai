@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type AgentsFacts } from './answer';
-import {
-    agentsFilters,
-    agentsHead,
-    agentsLines,
-    agentsSentence,
-    agentsShown,
-    agentsWindow,
-    filterOf,
-} from './agents-model';
+import { agentsFilters, agentsHead, agentsLines, agentsShown, agentsWindow, filterOf } from './agents-model';
 
 const ulid = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G${String(n).padStart(4, '0')}`;
 const id = (n: number) => `cmp_${ulid(n)}`;
@@ -137,26 +129,26 @@ describe('the rows', () => {
         expect(line).toMatchObject({ state: 'Paused', tone: 'amber', project: 'Default', name: 'Agent 2' });
     });
 
-    it('say how many are shown of the filter count, and offer More only for a status', () => {
+    it('say how many are shown of the filter count', () => {
         const facts = agents();
-        expect(agentsShown(facts, 'all')).toEqual({ line: '4 of 19', more: null });
-        expect(agentsShown(facts, 'paused')).toEqual({ line: '1 of 9', more: 'paused' });
+        expect(agentsShown(facts, 'all')).toEqual('4 of 19');
+        expect(agentsShown(facts, 'paused')).toEqual('1 of 9');
         const whole = agents({
             statuses: [{ status: 'active', agents: 2 }],
             agents: 2,
             rows: [row(1, 'active'), row(4, 'active')],
         });
-        expect(agentsShown(whole, 'all')).toEqual({ line: null, more: null });
-        expect(agentsShown(whole, 'active')).toEqual({ line: null, more: null });
+        expect(agentsShown(whole, 'all')).toBeNull();
+        expect(agentsShown(whole, 'active')).toBeNull();
     });
 
-    it('offer no More for a status the card cannot be asked for', () => {
+    it('are said for a status the card cannot be asked for too', () => {
         const facts = agents({ statuses: [{ status: 'ending', agents: 3 }], agents: 3, rows: [] });
-        expect(agentsShown(facts, 'ending')).toEqual({ line: '0 of 3', more: null });
+        expect(agentsShown(facts, 'ending')).toEqual('0 of 3');
     });
 
     it('say 50 of 1000+ where the list had a further page', () => {
-        expect(agentsShown(agents({ agents: 1000, agents_more: true }), 'all').line).toBe('4 of 1000+');
+        expect(agentsShown(agents({ agents: 1000, agents_more: true }), 'all')).toBe('4 of 1000+');
     });
 });
 
@@ -171,11 +163,5 @@ describe('the header and the window', () => {
 
     it('names the window where Contacted and Replied stand', () => {
         expect(agentsWindow(agents())).toBe('Contacted and Replied: the last 30 days');
-    });
-});
-
-describe('the sentences', () => {
-    it('are fixed words and an id or a closed status', () => {
-        expect(agentsSentence('paused')).toBe('Show the Agents card for the status paused.');
     });
 });

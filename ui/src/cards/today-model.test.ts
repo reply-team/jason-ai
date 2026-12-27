@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { feedKinds } from '../console/feed';
 import { readAnswer, type TodayFacts, type WaitingRow } from './answer';
-import { headline, moreSentence, openSentence, recentRows, sparkline, todayTiles, waitingRows } from './today-model';
+import { headline, openSentence, recentRows, sparkline, todayTiles, waitingRows } from './today-model';
 
 const days = (values: number[]) =>
     values.map((value, at) => ({ start: new Date(Date.UTC(2026, 10, 16 + at)).toISOString(), value }));
@@ -215,14 +215,6 @@ describe('the sentences the page puts into the composer', () => {
         );
         expect(openSentence({ kind: 'approval', id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01' })).toBe(
             'Show the approval apr_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
-        );
-    });
-
-    it('asks for the Needs you card whole', () => {
-        expect(moreSentence()).toBe('Show the Needs you card.');
-        // On a card of one agent, the agent by its id alone: its name never reaches the composer.
-        expect(moreSentence('cmp_01ARZ3NDEKTSV4RRFFQ69G5F01')).toBe(
-            'Show the Needs you card for the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01.',
         );
     });
 });

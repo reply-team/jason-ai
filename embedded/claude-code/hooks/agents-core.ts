@@ -222,6 +222,6 @@ export async function followSent(
 /** What the model is told at its call. */
 export function answerSentence(desktop: boolean): string {
   return desktop
-    ? 'New agent and Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Say one sentence; the card shows the rest.'
-    : 'This session is not open in Claude Code\'s desktop app, so no buttons are drawn under this call: the person asks in words for a new agent or for the Agents card again. Say one sentence; the card shows the rest.'
+    ? 'New agent and Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it.'
+    : 'This session is not open in Claude Code\'s desktop app, so no buttons are drawn under this call: the person asks in words for a new agent or for the Agents card again.'
 }

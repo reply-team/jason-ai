@@ -1924,7 +1924,7 @@ internal static partial class StatusChecks
         var resolved = found.Outcome switch
         {
             ProgramLookupOutcome.NpmShim =>
-                $"'{providerCli}' resolves to {Listed(found.File!)}, npm's shim, which runs {found.Launch[0]} with {program}.",
+                $"'{providerCli}' resolves to {Listed(found.File!)}, npm's shim, which runs {found.Launch[^1]} with {program}.",
             _ when !string.Equals(found.File, program, StringComparison.OrdinalIgnoreCase) =>
                 $"'{providerCli}' resolves to {Listed(found.File!)}, npm's shim, which starts {program}.",
             _ => $"'{providerCli}' resolves to {Listed(found.File!)}.",

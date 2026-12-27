@@ -183,7 +183,7 @@ const answers: Record<string, unknown>[] = [
         placed_unread: order,
         update_command: order,
     },
-    // A ready plugin of Jason's own not placed here, whose Install is the plugin strip's: All plugins carries no word of it.
+    // A ready plugin of Jason's own not placed here: Install and All plugins are the strips', under the card.
     {
         card: 'plugin',
         summary: order,
@@ -236,6 +236,7 @@ describe('every sentence a button puts into the composer', () => {
                 listed: () => moved++,
             },
         );
+        const drawn = new Set<string>();
         let pressed = 0;
         let moved = 0;
         for (const structured of answers)
@@ -256,12 +257,15 @@ describe('every sentence a button puts into the composer', () => {
                 for (const filter of filters)
                     for (const [action, args] of pressesIn(markupOf(pageView({ ...view, filter })))) {
                         pressed++;
+                        drawn.add(action);
                         presses[action]?.(args);
                     }
             }
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(pressed).toBeGreaterThan(20);
         expect(moved).toBeGreaterThan(2);
+        // Open on a row of what waits is the one button that sends; every other is the page's own.
+        expect([...drawn].sort()).toEqual(['cards.expand', 'cards.filter', 'cards.list', 'cards.open', 'cards.report']);
         expect(sent.length).toBeGreaterThan(10);
         // Each is a closed sentence with the press's stamp after it, which the bridge takes off before it sends.
         const sentences = sent.map((text) => pressOf(text)?.sentence ?? text);

@@ -31,8 +31,6 @@ export interface AgentReport {
     modes: { kind: string; mode: string }[];
     /** What waits in this agent, in the needs card's count line; null where it was not read. */
     needs: string | null;
-    /** Whether something waits, so Review has something to show. */
-    review: boolean;
     rows: WaitingLine[];
     rest: number;
 }
@@ -100,12 +98,7 @@ export function agentReport(facts: AgentFacts, now: number): AgentReport {
                 : waiting === 0 && !further
                   ? t('dash.decide.none')
                   : `${needsLine({ count: needs.approvals, more: needs.approvalsMore }, { count: needs.questions, more: needs.questionsMore })}.`,
-        review: waiting > 0 || further,
         rows: shown,
         rest,
     };
 }
-
-/** What Review puts into the composer: the agent is asked to show what waits in this agent in the Needs you card. */
-export const reviewSentence = (campaignId: string): string =>
-    `Show what waits in the agent ${campaignId} in the Needs you card.`;

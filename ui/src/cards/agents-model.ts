@@ -1,18 +1,9 @@
 // Pure: what the Agents card says of its answer. Its filters, All first and then each status an agent has in the order
 // the answer gives them, each with its count over every agent; its rows, those the answer carried of the filter chosen,
-// with the status in the agent list's own word and tone; "50 of N" where a filter counts more agents than the rows
-// carried, with More for a status the card can be asked for; and the sentences its buttons put into the composer, fixed
-// words and an id or a closed status alone.
+// with the status in the agent list's own word and tone; and "50 of N" where a filter counts more agents than the rows
+// carried. More for a status, New agent and Refresh stand on the strips under the card.
 import { statusPill, type Tone } from '../console/live';
 import type { AgentsFacts } from './answer';
-
-/** The statuses the card can be asked for by name: what `show_agents` takes. */
-const askable = ['draft', 'active', 'paused'] as const;
-
-export type Askable = (typeof askable)[number];
-
-/** Whether a value is a status the card can be asked for: a closed word, nothing else. */
-export const isAskable = (value: unknown): value is Askable => askable.some((each) => each === value);
 
 /** One filter of the card: its key (`all` or a status), its word and its count, with a plus beyond the list read. */
 export interface AgentsFilter {
@@ -73,20 +64,13 @@ export function agentsLines(facts: AgentsFacts, filter: string): AgentsLine[] {
         });
 }
 
-/**
- * "4 of 19" where the filter counts more agents than the rows it shows, and the status More asks for, where the card
- * can be asked for that status; All has no status to name, so it has no More.
- */
-export function agentsShown(facts: AgentsFacts, filter: string): { line: string | null; more: Askable | null } {
+/** "4 of 19" where the filter counts more agents than the rows it shows; null where it shows them all. */
+export function agentsShown(facts: AgentsFacts, filter: string): string | null {
     const shown = agentsLines(facts, filter).length;
     const total =
         filter === 'all' ? facts.agents : (facts.statuses.find((each) => each.status === filter)?.agents ?? null);
     const beyond = filter === 'all' && facts.agentsMore;
-    if (total === null || (shown >= total && !beyond)) return { line: null, more: null };
-    return {
-        line: `${shown} of ${counted(total, beyond)}`,
-        more: filter !== 'all' && isAskable(filter) ? filter : null,
-    };
+    return total === null || (shown >= total && !beyond) ? null : `${shown} of ${counted(total, beyond)}`;
 }
 
 /** The line under the title, as the picture has it: "19 in all · 19 people wait on you". */
@@ -99,12 +83,3 @@ export function agentsHead(facts: AgentsFacts): string {
 
 /** Where Contacted and Replied are drawn, the window they count. */
 export const agentsWindow = (facts: AgentsFacts): string => `Contacted and Replied: the last ${facts.days} days`;
-
-/** What More puts into the composer: the Agents card of the status it names, beyond the rows carried. */
-export const agentsSentence = (status: Askable): string => `Show the Agents card for the status ${status}.`;
-
-/**
- * What New agent in the Agents card's header puts into the composer: the agents strip's own sentence under the card,
- * word for word, which the skills answer with the set-up that ends at the Start card.
- */
-export const newAgentSentence = 'I want a new agent: a new campaign set up with me. Tell me where to begin.';

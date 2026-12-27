@@ -237,10 +237,6 @@ describe('3. Go only where it is true', () => {
             sentence: 'Go: start the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01.',
             missing: null,
         });
-        expect(page({})).toContain(
-            'data-action="cards.go" data-args="[&quot;start&quot;,&quot;cmp_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"',
-        );
-        expect(page({})).not.toContain('Go: start Payments');
     });
 
     it("no agent yet with a proposal: the proposal's sentence", () => {

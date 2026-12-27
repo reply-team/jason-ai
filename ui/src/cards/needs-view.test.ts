@@ -145,9 +145,7 @@ describe('the Needs you card', () => {
         const inline = page(null, {}, { rows: many });
         const pane = page(null, { wide: true }, { rows: many });
         expect(inline.match(/cards\.open/g)).toHaveLength(10);
-        expect(inline).toContain('More in Needs you');
         expect(pane.match(/cards\.open/g)).toHaveLength(14);
-        expect(pane).not.toContain('More in Needs you');
     });
 
     it('puts each labelled line of the letter on the card with its words', () => {
@@ -211,22 +209,6 @@ describe('the Needs you card', () => {
         const drawn = page({ ...letter, preview: { ...letter.preview, reach: { value: 'one_person' } } });
         expect(drawn).toContain('class="needs-facts"');
         expect(drawn.split('class="needs-facts"')[1]).toMatch(/one|person/i);
-    });
-
-    it('on a card asked for one agent, More asks for that agent by its id alone', () => {
-        const many = Array.from({ length: 12 }, (_, at) => ({
-            kind: 'approval',
-            id: `apr_01ARZ3NDEKTSV4RRFFQ69G5F${at + 10}`,
-            operation: 'message.send',
-            to: 'Someone',
-        }));
-        const drawn = page(
-            null,
-            {},
-            { rows: many, campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn', status: 'active' } },
-        );
-        // The agent by its id alone: its name never travels with the press.
-        expect(drawn).toContain('data-action="cards.more" data-args="[&quot;cmp_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"');
     });
 
     it('says why a LinkedIn message is a new letter, in Desktop words for its because', () => {
