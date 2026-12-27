@@ -67,7 +67,7 @@ public sealed record SubscriptionContract(
 
     /// <summary>
     /// Whether a handler that failed is invoked again for the same line: only where it failed transiently, with the
-    /// envelope as it stood before it. Every other class ends the chain at that handler.
+    /// envelope as it stood before it. Every other class is final for that handler, and the ones after it are handed the line.
     /// </summary>
     public static bool Retriable(FailureClass failureClass) => failureClass == FailureClass.Transient;
 }

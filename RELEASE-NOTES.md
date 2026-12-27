@@ -19,31 +19,79 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.53.3-rc.2
+# Jason 0.54.0-rc.3
 
-Jason 0.53.3 is a short release about Jason's cards in Claude Code's desktop app. It holds everything 0.53.2 does, which
-[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.2/RELEASE-NOTES.md) tell.
+Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's record. It holds everything 0.53.3 does, which
+[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
 
-## What is new since 0.53.2
+## What is new since 0.53.3
 
-- **A card's buttons stand right under it, and one press is your own message.** In Claude Code's desktop app Refresh,
-  Review, More, Go and All plugins moved from inside Jason's cards to a strip under each: a press sends its sentence as
-  you, with no question from the app in between, and Go is your yes to the agent the card shows. Open on a row stays in
-  the card. [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
-- **Go is sent once for each Start card, and only under the last one.** The line over it names the agent it starts.
-- **Every card has one strip with all its buttons.** Under Start it holds Go, Refresh and the buttons that sign in and
-  add an account.
-- **Needs you says when more waits than it lists.** Ask the agent for the rest in words, and it gives the items the card
-  did not list.
+- **A Hunter plugin finds the people for a campaign.** You give the web domains of the companies, and
+  [Hunter](https://hunter.io) gives the people it knows there with their work email addresses, by department, seniority, job
+  title or how sure the address is. A preview counts them for free, and Jason asks you before a search spends anything,
+  unless you gave that audience an allowance. A search spends your own Hunter credits: 1 credit for every 10 addresses returned, rounded up for each company, so
+  one person at each of 50 companies costs up to 50; from January 12, 2027 Hunter charges 1 credit an address for a search
+  filtered by seniority, job title or verification status. `jason plugin install hunter` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hunter/README.md) gives the key, the grant
+  and the route, which is set on the command line.
+- **An Attio plugin writes down what Jason did on the person in your CRM.** For each message Jason sent, each reply and
+  the verdict on it, each bounce and each opt-out, it adds one note to the person in [Attio](https://attio.com), found by
+  email address: facts and the verdict, never a reply's text. It changes and deletes nothing there. Two settings are off
+  until you turn them on, and act only for a message Jason sent: `create_persons` creates a person Attio does not hold, and
+  `list` adds the person to a list you name. When a person is created, Attio by itself makes or matches a company from the
+  address's domain.
+  `jason plugin install attio` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
+  scopes and the grants.
+- **A Notion plugin keeps a database of the people who answered well.** A positive reply or a booked meeting makes one page
+  for the person in a [Notion](https://www.notion.com) database you name, found by email address, and each verdict on their
+  replies and an opt-out is a comment on that page: facts and the verdict, never a reply's text. It edits nothing, so after a
+  page is made only its comments grow: the name, the address, the company and the job title on it stay as they were, and no
+  column says where the conversation stands. `jason plugin install notion` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
+  database needs, the connection's capabilities, its token and the grants.
+- **A People Data Labs plugin finds people by who they are.** You give job titles, seniority, companies, industries, company
+  sizes or places, and [People Data Labs](https://www.peopledatalabs.com) gives the people who match, to land as a campaign's
+  audience once you approve the search. A search spends your own credits, one for each person it returns and never more than
+  the count you approved; people over the limit for one company are paid for and left out. There is no preview, since People
+  Data Labs charges for a count. Its free plan gives no email addresses: an ordinary search on it stops after one credit and
+  says so. `jason plugin install people-data-labs` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
+  the grant and the route, which is set on the command line.
+- **A Matrix plugin posts Jason's notifications to a room.** It posts the same short pointer the other channels get, how many
+  things wait for you and where to look, to one [Matrix](https://matrix.org) room, on matrix.org or on a homeserver you
+  grant. The room must be unencrypted: the plugin asks before each message and posts nothing to an encrypted one. It works
+  with a homeserver that runs Synapse or Dendrite, and not with one that runs Tuwunel or Continuwuity. When the homeserver's
+  answer is lost, the same pointer may show twice. `jason plugin install matrix` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/matrix/README.md) gives the account, the
+  access token, the room's id and the grant.
+- **A Salesforce plugin logs what Jason did as tasks in your CRM.** Each message Jason sent, each reply and the verdict on it,
+  each bounce and each opt-out becomes one completed task on the person's contact in
+  [Salesforce](https://www.salesforce.com), or on their open lead: facts only, never a reply's text. It changes no field you
+  set, deletes nothing, and creates a missing lead only where you turn that on. The sign-in stays in the Salesforce CLI,
+  `sf` 2.136.8 or later, which on Windows is installed with npm; your org's edition must allow the API.
+  `jason plugin install salesforce` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/salesforce/README.md) gives the sign-in, what
+  granting `sf` allows, the settings and the grants.
+- **An Apollo plugin finds people and their work email addresses.** You give job titles, seniority, places, companies,
+  industries or company sizes, and [Apollo](https://www.apollo.io) gives the people who match, to land as a campaign's
+  audience once you approve the search. Counting them first is free. A search spends your own Apollo credits, one for each
+  person whose details it gets and never for more people than the count you approved. Every Apollo plan includes the API; a
+  free account has to be registered with a work email address. One search takes about 500 people at most, about 200 on a
+  free plan, and it takes no phone numbers. `jason plugin install apollo` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/apollo/README.md) gives the key, the grant
+  and the route, which is set on the command line.
+- **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
+  facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
+  the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
+  plugins after it still wait.
+- **The journal forwarder's README shows how to start an n8n workflow and fill a Google Sheet.** A Webhook node takes each line Jason writes
+  of the kinds you grant; a row in a sheet comes through n8n or through a script in the sheet.
 
-## Fixed since 0.53.2
-
-- **Install under a Plugin card is always that card's.** Where two Plugin cards were asked for at once, it could name the
-  other plugin.
-- **A plugin starts a program npm installed on Windows even where its author runs it with node's `--no-deprecation`.** Such a
-  program was refused.
-
-## Upgrading from 0.53.2
+## Upgrading from 0.53.3
 
 - **The database does not change.**
-- **Open a new session in Claude Code after the update:** the strips under the cards are set up when a session starts.
+- **Lines an earlier Jason kept from a plugin do not come by themselves.** Where a plugin before it had failed, hand them
+  again with `jason subscription rewind --kind <kind> --line <jrn_id> --actor human:<Your name>`; every plugin told that
+  kind gets them again. A subscriber you wrote that reads what an earlier plugin put in the envelope has to allow for it
+  missing: that plugin may have failed.

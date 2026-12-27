@@ -68,12 +68,15 @@ package look like one edited here, so `jason status` would not say it was left b
 of each version the Reply package has had from 0.9.0 on, and of the earlier versions a release published, in
 [`plugins/reply.digests`](../plugins/reply.digests), and of each version the journal forwarder's has had, from the 1.0.0
 that 0.29.0 shipped in its tree, in [`plugins/journal-forwarder.digests`](../plugins/journal-forwarder.digests); ntfy's,
-Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
+Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's, Pipedrive's, Hunter's, Attio's, Notion's, People Data Labs', Matrix's, Salesforce's and Apollo's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
 the 1.0.0 that 0.2.0 shipped in its tree, [`plugins/slack.digests`](../plugins/slack.digests),
 [`plugins/telegram.digests`](../plugins/telegram.digests), [`plugins/discord.digests`](../plugins/discord.digests),
 [`plugins/hubspot.digests`](../plugins/hubspot.digests), [`plugins/pushover.digests`](../plugins/pushover.digests),
-[`plugins/teams.digests`](../plugins/teams.digests), [`plugins/resend-email.digests`](../plugins/resend-email.digests) and
-[`plugins/pipedrive.digests`](../plugins/pipedrive.digests).
+[`plugins/teams.digests`](../plugins/teams.digests), [`plugins/resend-email.digests`](../plugins/resend-email.digests),
+[`plugins/pipedrive.digests`](../plugins/pipedrive.digests), [`plugins/hunter.digests`](../plugins/hunter.digests),
+[`plugins/attio.digests`](../plugins/attio.digests), [`plugins/notion.digests`](../plugins/notion.digests),
+[`plugins/people-data-labs.digests`](../plugins/people-data-labs.digests), [`plugins/matrix.digests`](../plugins/matrix.digests),
+[`plugins/salesforce.digests`](../plugins/salesforce.digests) and [`plugins/apollo.digests`](../plugins/apollo.digests).
 
 ## 3. The manifest
 
@@ -414,11 +417,11 @@ address alone; neither installs anything, and Install, a button right under the 
 sentence of fixed words as the person's own message ([docs/cards.md](cards.md)).
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
-with `JASON_DATA_DIR`). Eleven packages of this repository are also published with every release: the Reply
+with `JASON_DATA_DIR`). Eighteen packages of this repository are also published with every release: the Reply
 plugin from 0.11.0 on as `jason-plugin-reply.zip`, the journal forwarder from 0.30.0 on as
 `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`,
 `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive
-from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, laid out the same way, and the release's
+from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, and Hunter, Attio, Notion, People Data Labs, Matrix, Salesforce and Apollo from 0.54.0 on as `jason-plugin-hunter.zip`, `jason-plugin-attio.zip`, `jason-plugin-notion.zip`, `jason-plugin-people-data-labs.zip`, `jason-plugin-matrix.zip`, `jason-plugin-salesforce.zip` and `jason-plugin-apollo.zip`, laid out the same way, and the release's
 `manifest.json`
 names each with the content digest of the tree it unpacks to. `jason plugin install <id>`
 installs a package the release you run publishes: it downloads the file the manifest names, from that
@@ -1585,8 +1588,9 @@ says what each operation maps onto, what the provider will not answer, and which
 checked against a live account; its `modules/errors.js` is the whole error table written as data, so
 the mapping can be read rather than traced through code.
 
-There is no shorter published example of a canonical operation: the stand-in package the runtime's own tests
-drive against a stand-in vendor program is a test fixture, and it is not published. For the shape of a package
+`plugins/hunter/` is the shorter one: the six audience operations over a provider's HTTP API, with its key read from a
+setting, every request made in `modules/http.js` beside the table of what each refusal means, and a declared
+`audience_definition`. For the shape of a package
 alone — a manifest, a grant, one call and every outcome its contract defines — `plugins/ntfy/` is the smallest
 complete one, though it implements the delivery contract (§14) rather than an operation.
 
@@ -2372,13 +2376,13 @@ what it may answer; this section says how the runtime runs the chains.
 
 **What it is handed.** `operation` is the line's kind, so one `main.js` tells the kinds it subscribes to apart as a
 provider tells its operations apart; `input` is `{ line, envelope, attempt }`: the line as `journal.list` returns it,
-the envelope the handler before it returned — the empty object for the first — and how many times this plugin has been
+the envelope the last handler before it that succeeded returned — the empty object where none did, so for the first — and how many times this plugin has been
 handed this line in this chain's record, this time included; a rewind opens a new chain, which counts from 1 again. The correlation id is the line's id, and the context names no campaign, work item
 or attempt. A handler granted a Runtime API family (§9) carries a door for the line, and reads and writes Jason through
 `host.call` (§6).
 
 **What it answers.** `{ result: { envelope } }`: an object, handed as it stands to the next handler and kept with the
-chain's run when this handler is the last. It pins no identifier, and an envelope longer than
+chain's run when no handler after this one succeeds. It pins no identifier, and an envelope longer than
 `Subscriptions:EnvelopeBytes` — 64 KiB unless set otherwise, in bytes of the compact JSON the runtime writes to the handler — is refused against the handler
 that returned it, as `subscription_envelope_too_large`; an answer of any other shape is `subscription_answer_invalid`.
 
@@ -2391,7 +2395,9 @@ run at once across every kind. Each handler is given the contract's own timeout 
 
 **At least once.** The runtime records each handler's start before the child exists and its outcome after it ends, so a
 runtime stopped in the middle of a chain writes nothing more, and the next start runs the chain for the same line again
-from its first handler, each handler that was handed the line before seeing `attempt` above 1. An effect a handler
+from its first handler, each handler that was handed the line before seeing `attempt` above 1. A handler that had failed
+for good is passed over: its failure stands, and is said when the chain ends, also where the plugin has left the chain
+meanwhile. Only a rewind hands it the line again. An effect a handler
 causes is one it can tell it already caused. A turn that cannot finish for a reason of the runtime's own is logged, once
 for as long as the same failure repeats, and the kind holds no child and is not offered again, from the same line, until
 a wait has passed: `Subscriptions:RetryBackoffSeconds` after the first such turn, doubled after each one in a row and
@@ -2403,10 +2409,15 @@ which offers the kind at once, and it is not `in_flight.retry_at`, which is a ha
 `Subscriptions:TransientRetries` times — 3 unless set otherwise. The first wait is `Subscriptions:RetryBackoffSeconds` —
 30 unless set otherwise, the same number that paces a turn that could not finish — and each one after doubles it, held
 to an hour; a chain waiting out its backoff holds no child, so other kinds run meanwhile, and the kind waits at that
-line. Every other class, and a transient one whose retries are spent, ends the chain at that handler, for that line: the
-handlers after it are not invoked, the runtime writes one `subscription_failed` line naming the kind, the line, the
-plugin, the class, the code and the attempts — never the envelope or the failure's message — and the kind moves on to
-its next line. A chain that ends well writes no journal line.
+line, the handlers after this one with it. Every other class, and a transient one whose retries are spent, is final for
+that handler and that line, and keeps the line from nobody: the handlers after it are handed the line, with the envelope
+as it stood before the one that failed. When the last handler has ended, the runtime writes one `subscription_failed` line
+for each handler that failed, naming the kind, the line, the plugin, the class, the code and the attempts — never the
+envelope or the failure's message — and the kind moves on to its next line. A chain whose handlers all succeed writes no
+journal line. To hand a line again to the one that failed, a person rewinds the kind, which hands it to every handler
+again; a rewind ends the chain it
+overtakes, which writes nothing more and hands the line to no further handler. Where a load leaves the kind with no subscriber in the middle of a chain,
+nobody hands the line again, so the failures it had are written.
 
 **A plugin that cannot run.** A member of a chain that loaded `unavailable` keeps its place (§16), and its kind waits at
 the line it reached, logged once for each load, until a reload makes the plugin available or takes it out of the chain.
@@ -2428,9 +2439,10 @@ over whoever wrote it, but what the role creates afterwards — new work items, 
 is the role's own work, handed out as any work is.
 
 **The record.** The runtime keeps a record of each chain it started — its line, each handler's attempts and outcomes,
-and the envelope the last one returned — and keeps `Subscriptions:RunRecordsPerKind` of them for each kind, 1000 unless
+the first failure where any handler failed, which makes the whole record `failed`, and the envelope the last handler that
+succeeded returned, none where no handler did — and keeps `Subscriptions:RunRecordsPerKind` of them for each kind, 1000 unless
 set otherwise; the oldest beyond that are deleted when the kind's next chain starts, and a chain in flight is never
-deleted. The lasting record of a failure is its `subscription_failed` line. The numbers under `Subscriptions` apply
+deleted. The lasting record of each failure is its `subscription_failed` line. The numbers under `Subscriptions` apply
 live; the order is read at a start and at each reload (§16).
 
 **The smallest complete subscriber.** [`plugins/journal-forwarder`](../plugins/journal-forwarder/README.md) is a

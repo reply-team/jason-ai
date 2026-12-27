@@ -151,7 +151,7 @@ public sealed class SubscriptionContractTests
 
     /// <summary>
     /// Only a transient failure is tried again, by the same handler with the envelope as it stood before it; every other
-    /// class ends the chain at that handler. An ambiguous end is not repeated by the runtime: the handler's own
+    /// class is final for that handler. An ambiguous end is not repeated by the runtime: the handler's own
     /// <c>attempt</c> is how it tells a repeat apart, and a repeat comes only from a restart or a rewind.
     /// </summary>
     [Theory]
