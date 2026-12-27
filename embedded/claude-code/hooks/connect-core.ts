@@ -519,8 +519,11 @@ const ACCOUNT_NAME_REFUSED_TOLD = 'The Reply account Jason uses has a name that 
 /** How long the read of the accounts may hold back a row that draws Go too, all its runs together. */
 export const startReadLimitMs = 5_000
 
-/** What the strip says where that read was not done in time; the model is told the same. */
-export const OUT_OF_TIME = 'The Reply CLI did not answer within five seconds, so its accounts were not read: Check again reads them.'
+/** What the strip says where that read was not done in time, naming no culprit: the Reply CLI or Jason's own read of its routes. */
+export const OUT_OF_TIME = 'The accounts were not read within five seconds.'
+
+/** Beside it, only where Check again is drawn. */
+export const CHECK_READS = 'Check again reads them.'
 
 /** The line for facts that name no account: its name refused, or which it is not read; `told`, as the model is told it. */
 const noAccount = (facts: Facts, told: boolean): string => (facts.notRead.includes('time') ? OUT_OF_TIME : !facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)

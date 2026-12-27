@@ -177,9 +177,9 @@ export async function cardGroupPressed($: EngineInterface): Promise<boolean> {
   return isBusyAt(began, now) || (now >= last && now - last < agentsWaitMs)
 }
 
-/** Whether a group was kept for the call `requestId`: its row then draws the card's own buttons too. */
-export async function cardGroupStands($: EngineInterface, requestId: string): Promise<boolean> {
-  return drawable(await read($, memberOf(calls, { requestId })).catch(() => null)).length > 0
+/** Whether a Go was kept for the call `requestId`: its row then draws Go, which a slow read must not hold back. */
+export async function cardGoStands($: EngineInterface, requestId: string): Promise<boolean> {
+  return drawable(await read($, memberOf(calls, { requestId })).catch(() => null)).some(act => isGo(act.name))
 }
 
 /** The group to draw in that strip's row, or null where there is none; `besides` is the moment of that strip's last press. */

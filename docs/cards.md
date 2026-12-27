@@ -211,7 +211,7 @@ One card has one strip, right under it. Claude Code's desktop app folds tool cal
 belongs to a card, under Start, Needs you, Agents and a plugin you can install, that one strip draws all the card's
 buttons, those of the **card** strip below among them, and your agent is told to call it alone, never beside another tool
 call, and to write you a sentence before it does anything else. The two groups in one strip stand apart: where the accounts
-cannot be read, or the Reply CLI does not answer within five seconds, Go and Refresh still stand. A press in one group may
+cannot be read, or are not read within five seconds where Go is drawn, Go and Refresh still stand. A press in one group may
 move the row, so for a second after it no button of the other acts. While a sign-in runs, which may take minutes, Go stays
 live: a press of it is your yes then too.
 

@@ -1285,9 +1285,9 @@ test('E23: PATHEXT is read in its PathExt spelling: with .CMD first, the npm shi
 
 const START = 'mcp__plugin_jason_jason__show_start'
 /** The Start card's call that proposes an agent, as the model makes it: its strip offers Go. */
-async function startCard($: { tool: { call: (input: never) => Promise<unknown> } }, on: On): Promise<void> {
+async function startCard($: { tool: { call: (input: never) => Promise<unknown> } }, on: On, plan: Record<string, unknown> = { who: 'Founders' }): Promise<void> {
   on('tool.call', { tool: START } as never, () => ({ ref: 1, result: [{ type: 'text', text: 'Start: no agent is created yet.' }], text: 'Start: no agent is created yet.' }) as never)
-  await $.tool.call({ tool: START, tool_use_id: 'toolu_card', who: 'Founders' } as never)
+  await $.tool.call({ tool: START, tool_use_id: 'toolu_card', ...plan } as never)
 }
 /** Go pressed where it sends: no transcript row is drawn here, so the view's wait for one runs to its end. */
 async function goPressed(ui: { press: (q: { key: string }) => Promise<unknown> }, clock: { advance: (ms: number) => Promise<void> }): Promise<void> {
@@ -1371,12 +1371,14 @@ test('under a Start card a slow Reply CLI holds Go back five seconds at most: th
   expect(said).toBeNull()
   await clock.advance(1)
   await calling
-  const LATE = 'The Reply CLI did not answer within five seconds, so its accounts were not read: Check again reads them.'
+  // No culprit is named: what hung may be the Reply CLI or Jason's own read of its routes.
+  const LATE = 'The accounts were not read within five seconds.'
   expect(said).toContain(LATE)
   expect(said).toContain('Go, Refresh are under this call too')
   const ui = await $.ui.mount(row('desktop'))
   expect(await keys(ui)).toEqual(['card:go-create', 'card:refresh-start', 'connect:check'])
   expect(await texts(ui)).toContain(LATE)
+  expect(await texts(ui)).toContain('Check again reads them.')
   // The late answer writes nothing over the row and starts no further run; Check again reads the accounts whole, with no
   // such bound.
   delete setting.hold
@@ -1391,6 +1393,43 @@ test('under a Start card a slow Reply CLI holds Go back five seconds at most: th
   expect(prompts).toHaveLength(1)
   await ui.unmount()
 })
+
+test('on another computer the late read is said with no Check again, which is not drawn there', async ($, on) => {
+  const slow = heldRun('--profile default auth status --json')
+  const { clock } = setUp(on, { current: signedIn }, { hold: slow.hold, info: { isHosted: true } })
+  await startCard($, on)
+  const calling = call($)
+  await slow.asked
+  await clock.advance(5_000)
+  const said = await calling
+  expect(said).toContain('The accounts were not read within five seconds. No account buttons are drawn:')
+  expect(said).not.toContain('Check again')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await keys(ui)).toEqual(['card:go-create', 'card:refresh-start'])
+  expect(await texts(ui)).toContain('The accounts were not read within five seconds.')
+  expect((await texts(ui)).join(' ')).not.toContain('Check again')
+  slow.release()
+  await ui.unmount()
+})
+
+for (const [where, plan, surfaces] of [
+  ['the Start card offers no Go', {}, ['desktop']],
+  ['the session is not open in the desktop app', { who: 'Founders' }, ['terminal']],
+] as const) {
+  test(`where no Go is drawn (${where}) the read of the accounts is given its own longer limits`, async ($, on) => {
+    const slow = heldRun('--profile default auth status --json')
+    const { clock } = setUp(on, { current: signedIn }, { hold: slow.hold, surfaces })
+    await startCard($, on, plan)
+    let said: string | null = null
+    const calling = call($).then(answer => { said = answer })
+    await slow.asked
+    await clock.advance(20_000)
+    expect(said).toBeNull()
+    slow.release()
+    await calling
+    expect(said).toContain('Reply account “default”: signed in.')
+  })
+}
 
 test('with no Start card drawn last the read of the accounts has no such bound: nothing waits for it', async ($, on) => {
   let release = (): void => {}

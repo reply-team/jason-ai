@@ -322,9 +322,9 @@ In another strip's row the buttons are a group (`cardGroupFixed` at that strip's
 drawn is the one that strip belongs to. The two groups do not hang on each other: the group is kept before the strip reads
 anything of its own, so a missing Reply CLI, an installation that cannot be found or a read that fails leaves Go and Refresh
 standing, and a group that cannot be read leaves the strip. Where another card was asked for between the strip's card and
-its call, the group is not drawn, and the strip's answer says so and to show the card again: no history of cards is kept. A row is drawn once its call ends, so under a Start card the
+its call, the group is not drawn, and the strip's answer says so and to show the card again: no history of cards is kept. A row is drawn once its call ends, so where Go is drawn the
 read of the accounts has five seconds in all (`startReadLimitMs` in `hooks/connect-core.ts`): past them the strip says the
-accounts were not read and offers Check again, which reads them with no such bound, and Go and Refresh stand. At the call
+accounts were not read, and offers Check again where the account buttons are drawn, which reads them with no such bound, and Go and Refresh stand. At the call
 the last four runs, both channels' accounts and connections, are made side by side once the sign-in is read; a press makes
 one run at a time. A press in the group does nothing for a second after the other
 strip's last press or act, since that may have moved the row, and no button of the other strip acts while a press in the

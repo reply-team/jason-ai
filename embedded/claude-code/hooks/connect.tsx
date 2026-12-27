@@ -3,13 +3,13 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonConnectCall } from '../types'
 import {
-  actsFrom, actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
+  actsFrom, actsOf, actWords, answerSentence, CHECK_READS, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
   NO_BUTTONS_HERE, NO_CALL, NOT_READ, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
   outOfTime, readFacts, sentences, shownLine, startReadLimitMs, stateLine, unlistedLines,
 } from './connect-core'
 import type { Act, Facts, Press, Tools } from './connect-core'
 import type { RowWatch } from './agents-core'
-import { cardGroupDrawn, cardGroupFixed, cardGroupPressed, cardGroupStands } from './card'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed, cardGoStands } from './card'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
@@ -115,8 +115,8 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
 }
 
 /**
- * The read of the accounts at the model's call. The row is drawn once the call ends, and under a Start card it draws Go too,
- * so there (`bounded`) the read is given `startReadLimitMs` in all: past it the accounts are said not read, with Check again,
+ * The read of the accounts at the model's call. The row is drawn once the call ends, and where it draws Go too,
+ * there (`bounded`) the read is given `startReadLimitMs` in all: past it the accounts are said not read, with Check again,
  * and nothing the program answers later is written over the row. Null where the read failed whole.
  */
 async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean): Promise<Facts | null> {
@@ -169,7 +169,7 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
     const [{ platform }, here] = await Promise.all([$.session.info(), onThisMachine($)])
     const installation = await installationIn($, platform as Platform | undefined)
     let unset = installation.ok ? null : installation.sentence
-    const facts = unset === null ? await factsFor($, platform as Platform | undefined, await cardGroupStands($, e.tool_use_id)) : null
+    const facts = unset === null ? await factsFor($, platform as Platform | undefined, desktop && (await cardGoStands($, e.tool_use_id))) : null
     if (unset === null && facts === null) unset = NOT_READ
     const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
@@ -310,6 +310,7 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
         {own}
         <Box flexDirection="column" paddingX={1}>
           <Text bold>{stateLine(facts)}</Text>
+          {facts.notRead.includes('time') && acts.includes('check') ? <Text dimColor>{CHECK_READS}</Text> : null}
           {facts.pending.slice(0, pendingShown).map((each, place) => {
             const shown = pendingWords(each)
             return (
