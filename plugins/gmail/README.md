@@ -84,6 +84,7 @@ jason route set --campaign <cmp_id> --operation sender.list --plugin gmail --act
 | `sender_mismatch` | the approved letter names another address than the mailbox set now |
 | `invalid_channel_value` | the person's address is not one plain ASCII address |
 | `provider_call_failed` | Gmail refused the letter, or curl could not be used; the message says which, with the server's code |
+| `provider_call_failed`, "built without SMTP or IMAP" | your `curl` has no mail protocols: install the full `curl` package, then run `jason plugin reload` |
 
 **A lost answer is not a second letter.** Every attempt of a letter carries the same Message-ID, and a repeat searches the mailbox
 for it before it sends. A letter you deleted for good in between is not found, and goes again.
@@ -91,5 +92,5 @@ for it before it sends. A letter you deleted for good in between is not found, a
 ## What leaves the machine, and what is kept
 
 The letter goes to Gmail's servers, and the sign-in with it. The letter's Message-ID, which the person receives, holds Jason's
-identifiers for the work item, the campaign and the contact, and the domain of your address. Jason keeps that Message-ID as the
+identifiers for the work item, the campaign and the contact, a short digest of your address, and its domain. Jason keeps that Message-ID as the
 letter's reference. The plugin writes no address, name, subject, text or password to a log.

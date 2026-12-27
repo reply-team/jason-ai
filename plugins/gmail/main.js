@@ -3,10 +3,11 @@
 //
 // A letter's Message-ID is made of Jason's own identifiers: the work item, the campaign and the contact. So every attempt of a
 // send carries the same one, a repeat finds the letter an earlier attempt sent, and an answer names, in its References, whose
-// letter it answers. Nothing is stored, and no address stands in an identifier.
+// letter it answers (modules/mark.js). Nothing is stored, and no address stands in an identifier.
 
 import * as curl from "./modules/curl.js";
 import * as mail from "./modules/mail.js";
+import * as mark from "./modules/mark.js";
 
 // The one mailbox, as sender.list names it and a send names its sender.
 const MAILBOX = "mailbox";
@@ -16,8 +17,6 @@ const SEND_SECONDS = 45;
 
 // How long after a lost attempt began a letter the mailbox does not show yet may still appear in it.
 const SETTLES_MS = 60000;
-
-const MARK = /^<wi_[0-9A-Z]{26}\.cmp_[0-9A-Z]{26}\.(cnt_[0-9A-Z]{26})@[A-Za-z0-9.-]+>$/;
 
 const TROUBLES = {
   lost: { class: "ambiguous", code: "provider_answer_lost", says: "Gmail gave no answer after it was handed the letter, so it may have gone" },
@@ -34,7 +33,7 @@ const TROUBLES = {
   refused: { class: "permanent", code: "provider_call_failed", says: "Gmail or curl refused the call" },
   certificate: { class: "permanent", code: "provider_call_failed", says: "the server's certificate could not be verified, so nothing was handed over" },
   not_started: { class: "permanent", code: "provider_call_failed", says: "curl did not start" },
-  no_mail: { class: "permanent", code: "provider_call_failed", says: "this curl speaks no SMTP or no IMAP: install the full curl package" },
+  no_mail: { class: "permanent", code: "provider_call_failed", says: "the curl on this computer cannot send or read mail, because it was built without SMTP or IMAP: install the full curl package, then run `jason plugin reload`" },
 };
 
 function fail(kind, code, message, ids) {
@@ -138,8 +137,7 @@ function send(input, context) {
   }
 
   const ids = { contact: person.id };
-  const domain = mine.address.slice(mine.address.lastIndexOf("@") + 1);
-  const id = "<" + input.idempotency_key + "." + input.campaign.id + "." + person.id + "@" + domain + ">";
+  const id = mark.make(input.idempotency_key, input.campaign.id, person.id, mine.address);
   if (id.length > 256) {
     fail("permanent", "provider_call_failed", "the mailbox's domain is too long; nothing was sent");
   }
@@ -206,8 +204,8 @@ function alreadySent(mine, id, context, ids) {
 
 // The letter to follow, as the mailbox holds it: one this plugin sent, to this person at this address.
 function thread(mine, reference, person, to, ids) {
-  const mark = MARK.exec(reference);
-  if (mark === null || mark[1] !== person.id) {
+  const letter = mark.read(reference, mine.address);
+  if (letter === null || letter.contact !== person.id) {
     fail("permanent", "follows_not_found", "the letter to follow is not one this plugin sent to this person; nothing was sent", ids);
   }
   const mailbox = lettersMailbox(mine, ids);
@@ -228,7 +226,7 @@ function thread(mine, reference, person, to, ids) {
   if (subject === null) {
     fail("permanent", "follows_not_placed", "the subject of the letter to follow could not be read; nothing was sent", ids);
   }
-  const earlier = (mail.field(answer.text, "References") || "").split(/\s+/).filter((each) => MARK.test(each) && each !== reference);
+  const earlier = (mail.field(answer.text, "References") || "").split(/\s+/).filter((each) => mark.read(each, mine.address) !== null && each !== reference);
   return { id: reference, subject, references: [...earlier.slice(-10), reference] };
 }
 

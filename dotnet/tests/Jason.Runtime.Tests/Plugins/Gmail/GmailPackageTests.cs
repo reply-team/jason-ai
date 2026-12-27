@@ -84,7 +84,7 @@ public sealed class GmailPackageTests : IDisposable
         var result = await InvokeAsync(api, Send, Letter(subject: subject, body: text));
 
         var item = ReplyOperations.Succeeded(Send, result)["items"]![0]!;
-        var id = $"<{First}.{Campaign}.{Contact}@gmail.example>";
+        var id = $"<{First}.{Campaign}.{Contact}.1636f913@gmail.example>";
         Assert.Equal(("sent", id, id), ((string?)item["status"], (string?)item["reference"], (string?)item["message"]!["external_id"]));
         var run = Assert.Single(Runs);
         Assert.Equal(["-q", "-K", "-"], run["args"]!.AsArray().Select(arg => (string?)arg));
@@ -266,7 +266,7 @@ public sealed class GmailPackageTests : IDisposable
         var repeat = await InvokeAsync(api, Send, Letter(), attempt: 2, unsettledSince: DateTimeOffset.UtcNow);
 
         Assert.Equal(("provider_answer_lost", FailureClass.Ambiguous), (lost.Code, lost.Class));
-        Assert.Equal($"<{First}.{Campaign}.{Contact}@gmail.example>", Reference(repeat));
+        Assert.Equal($"<{First}.{Campaign}.{Contact}.1636f913@gmail.example>", Reference(repeat));
         Assert.Single(Sends);
     }
 
@@ -315,6 +315,11 @@ public sealed class GmailPackageTests : IDisposable
 
         Assert.Equal((code, failure), (error.Code, error.Class));
         Assert.DoesNotContain("marta", error.Message, StringComparison.OrdinalIgnoreCase);
+        if (exit == 1)
+        {
+            Assert.Contains("install the full curl package", error.Message, StringComparison.Ordinal);
+        }
+
         if (block is not null)
         {
             Assert.Equal(block, ReplyOperations.Blocked(error));
