@@ -26,6 +26,12 @@ if (string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath), "sf
     return await SalesforceCli.RunAsync(args);
 }
 
+// Copied under the name curl, it is curl with a mailbox behind it, kept in files beside it.
+if (string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath), "curl", StringComparison.Ordinal))
+{
+    return await CurlCli.RunAsync(args);
+}
+
 if (args.Length == 0)
 {
     await Console.Error.WriteLineAsync("fake-cli: unknown behaviour");
