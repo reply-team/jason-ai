@@ -152,8 +152,10 @@ public static class StatusCommand
 
         The grants check names each plugin that asks for a capability and is granted nothing of it, by
         its id and the capability's key under Plugins:Grants, and never what the manifest asks for. Such a
-        plugin runs without what it is not granted, and nothing else stops, so the check never decides
-        readiness. A variable the manifest declares as the stand-in of a setting that holds a value is not
+        plugin runs without what it is not granted. Where one that is granted a journal kind fails on a line
+        for want of a grant, the line ends there: the subscribers after it in the kind's order are not handed
+        it, and the check names them. Once it is granted, 'jason subscription rewind' hands the kind's lines
+        again, to every subscriber of the kind. The check never decides readiness. A variable the manifest declares as the stand-in of a setting that holds a value is not
         asked for: the plugin reads the setting first. 'jason plugin list --human' says what each asks for
         and the 'jason plugin grant' command that grants it, in force at once.
 
