@@ -1692,7 +1692,7 @@ test('a campaign\'s id of another shape, as a model may write one, is asked of n
   expect(jasonRuns().map(run => run.argv.slice(1).join(' '))).toEqual(['route list'])
 })
 
-test('an agent's account whose name begins with a hyphen goes through as the value of --profile, as the default's does', async ($, on) => {
+test('an account of an agent whose name begins with a hyphen goes through as the value of --profile, as with the default', async ($, on) => {
   const { runs } = setUp(on, { current: signedInAs('-dev', 'ada@example.test') }, dev({ account: '-dev', sends: { email: through({ profile: '-dev' }), linkedin: through({ profile: '-dev' }) } }))
   await startCard($, on, { campaign_id: AGENT })
   expect(await call($)).toContain('Reply account “-dev”: signed in.')
