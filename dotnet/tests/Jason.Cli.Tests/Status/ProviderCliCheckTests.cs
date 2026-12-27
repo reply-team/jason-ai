@@ -319,6 +319,25 @@ public class ProviderCliCheckTests
         Assert.Contains($"{Path.Combine(npm.Root, "acme-sdr.cmd")}, npm's shim, which runs {entry} with {node}.", check.Fact, StringComparison.Ordinal);
     }
 
+    /// <summary>A shim that hands node an option before the script: the script is what the answer names, and node gets both.</summary>
+    [Fact]
+    public async Task A_shim_with_an_option_before_the_script_is_named_by_its_script_and_run_with_both()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
+        using var dir = new TempPaths();
+        using var npm = new TestPrograms();
+        var node = npm.Add("node.exe");
+        var entry = InstallAcmeCli(npm, "--no-deprecation");
+
+        var (check, runner) = await CheckAsync(dir, "acme-sdr", npm.Root);
+
+        var asked = Assert.Single(runner.Requested);
+        Assert.Equal(node, asked.Program);
+        Assert.Equal(["--no-deprecation", entry, "--version"], asked.Arguments);
+        Assert.Equal(CheckState.Ok, check.State);
+        Assert.Contains($"npm's shim, which runs {entry} with {node}.", check.Fact, StringComparison.Ordinal);
+    }
+
     /// <summary>What the check says of the search path it read: the CLI process's own, which the runtime's may not be.</summary>
     private const string WhoseSearchPath = "It read the CLI's PATH; the runtime's PATH may differ, see the install page.";
 
@@ -553,11 +572,11 @@ public class ProviderCliCheckTests
     }
 
     /// <summary>A package tree npm would have written for <c>acme-sdr</c>: the entry script, the manifest declaring it, the shim.</summary>
-    private static string InstallAcmeCli(TestPrograms programs)
+    private static string InstallAcmeCli(TestPrograms programs, string options = "")
     {
         var entry = programs.AddNested(@"node_modules\acme-sdr-cli\dist\index.js", "// the entry point");
         programs.AddNested(@"node_modules\acme-sdr-cli\package.json", "{\"name\":\"acme-sdr-cli\",\"bin\":{\"acme-sdr\":\"dist/index.js\"}}");
-        programs.Add("acme-sdr.cmd", TestPrograms.NpmShim("acme-sdr-cli", @"dist\index.js"));
+        programs.Add("acme-sdr.cmd", TestPrograms.NpmShim("acme-sdr-cli", @"dist\index.js", options));
         return entry;
     }
 }

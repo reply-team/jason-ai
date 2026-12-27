@@ -1822,9 +1822,13 @@ family, or in none:
 | `campaign` | `campaign.create`, `campaign.update`, `campaign.start`, `campaign.pause`, `campaign.archive`, `campaign.update_context`, `campaign.add_contacts`, `campaign.remove_contacts`, `campaign.finish_contacts`, `campaign.continue_contacts` |
 | `contact` | `contact.create`, `contact.update`, `contact.archive` |
 | `workitem` | `workitem.create`, `workitem.update`, `workitem.cancel` |
-| `suppression` | `suppression.add` |
+| `suppression` | `suppression.add`; where the call gives `read` in place of the channel and the value, the `read` family is needed too |
 | `report` | `report.submit` |
 | `journal.append` | `journal.append` |
+
+Wherever an operation takes `read`, a handler may give it only where the grant holds the `read` family beside the one
+that opens the operation. Without it the call is refused `403 read_not_granted`, the same whatever the id names, and the
+operation's other arguments are open as ever.
 
 No grant opens the rest: the installation's and the UI's own doors (every `system.` and `ui.` operation,
 `plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config`, `plugin.validate`, which
@@ -2083,7 +2087,9 @@ are the operations' own examples; §7 says how to drive one through the host by 
   the argument-array rule exists to exclude. The one exception is that shim, which every Node-based
   vendor CLI installed by npm resolves to: the runtime reads it, takes the entry script it names, and
   starts `node.exe <entry script> <your arguments>` through the argument array, so no shell is
-  involved at any point. For a target with no shebang — an executable the package ships, such as
+  involved at any point. Before the script such a shim may hand node exactly one option, `--no-deprecation`, once, and
+  the runtime hands it to node in the same place; a shim with any other option there is refused. For a target with no
+  shebang — an executable the package ships, such as
   `bin/claude.exe` in `@anthropic-ai/claude-code` — npm writes a shorter shim that starts the target
   itself, and the runtime reads that form too: it starts the executable with `<your arguments>` and
   nothing in front of them, never the shim, and only where the target's name ends in `.exe` or `.com`;

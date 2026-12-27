@@ -9,7 +9,8 @@ namespace Jason.Runtime.Api;
 /// request when its environment names the attempt it was launched for; the operations that are a person's own word,
 /// and the ones that change Jason itself (<see cref="ChangesJason"/>), refuse such a request with <c>decided_inside_a_run</c>
 /// before anything reads its body, so before its actor, whatever actor that is: inside a run, nothing changes Jason itself. Every other
-/// operation reads past the header, and the fenced ones keep their attempt in the body. One reads it as a fact about where
+/// operation reads past the header, and the fenced ones keep their attempt in the body; what any of them answers a run is
+/// written in the form <see cref="RunAnswers"/> gives it. One reads it as a fact about where
 /// a verdict came from: <c>reply.record</c> records a person named from inside a run as that run's verdict, checked to be
 /// an attempt of work in the verdict's campaign, so the person's word it would otherwise carry — the one that lifts an
 /// opt-out's lock — is not taken from the run (<see cref="Domain.RunScope"/>).

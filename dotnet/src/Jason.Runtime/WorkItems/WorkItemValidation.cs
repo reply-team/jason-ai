@@ -24,6 +24,8 @@ internal static partial class WorkItemValidation
     /// <summary>Where an argument problem is reported: the reserved context key, with the failing JSON pointer appended.</summary>
     private const string InputField = "context." + WorkItemService.InputKey;
 
+    private const string ConversationReply = "conversation.reply";
+
     /// <summary>Role names are the roster's own spelling: lowercase with hyphens, as in <c>deliverability-specialist</c>.</summary>
     public static Regex RoleName { get; } = RoleNamePattern();
 
@@ -402,6 +404,33 @@ internal static partial class WorkItemValidation
         foreach (var problem in problems.Where(problem => problem.Reason == SchemaValidator.PatternTimedOut))
         {
             errors.Unmeasured(InputField + problem.Pointer, problem.Message);
+        }
+
+        // Asked of arguments the contract takes, so what it reads is there to be read.
+        if (problems.Count == 0)
+        {
+            ValidateMessageAnswered(contract, input, errors);
+        }
+    }
+
+    /// <summary>
+    /// A reply names the message it answers by the provider's identifier. The name Jason gives a message
+    /// (<see cref="MessageName"/>) is none, and nor is the word that stands for an identifier that is not shown
+    /// (<see cref="PlainValues.NotShown"/>): with either the provider would be asked for a message it does not hold.
+    /// </summary>
+    private static void ValidateMessageAnswered(OperationContract contract, JsonNode? input, ValidationErrors errors)
+    {
+        if (contract.Id == ConversationReply
+            && input is JsonObject arguments
+            && arguments["reply_to_message"] is JsonObject message
+            && message["external_id"] is JsonValue identifier
+            && identifier.TryGetValue(out string? name)
+            && (MessageName.Is(name) || name == PlainValues.NotShown))
+        {
+            errors.Add(
+                InputField + "/reply_to_message/external_id",
+                "invalid",
+                $"`{MessageName.Prefix}` and a moment is Jason's own name for a message, and `{PlainValues.NotShown}` stands in an answer for an identifier that is not shown; the provider knows neither: leave reply_to_message out, and the reply answers the thread's latest message, or name the message by the provider's identifier.");
         }
     }
 

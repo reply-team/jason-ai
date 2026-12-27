@@ -1,0 +1,20 @@
+{
+  "operation": "suppression.add",
+  "case": "by-read",
+  "request": {
+    "read": "wi_1",
+    "reason": "Replied asking to be taken off the list.",
+    "actor": {
+      "type": "role",
+      "id": "responder"
+    }
+  },
+  "status": 200,
+  "response": {
+    "id": "sup_1",
+    "channel": "email",
+    "value": "marta@example.test",
+    "reason": "Replied asking to be taken off the list.",
+    "created_at": "2026-09-14T12:00:00.000Z"
+  }
+}

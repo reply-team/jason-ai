@@ -1,0 +1,151 @@
+{
+  "operation": "workitem.get",
+  "case": "inside-a-run",
+  "headers": {
+    "Jason-Attempt": "att_2"
+  },
+  "request": {
+    "work_item_id": "wi_1"
+  },
+  "status": 200,
+  "response": {
+    "id": "wi_1",
+    "campaign_id": "cmp_1",
+    "contact_id": null,
+    "kind": "provider_op",
+    "role": null,
+    "operation": "conversation.get",
+    "execution_profile": null,
+    "status": "succeeded",
+    "eligible": false,
+    "priority": 0,
+    "not_before": null,
+    "due_at": null,
+    "retry_after": null,
+    "timeout_seconds": null,
+    "heartbeat_seconds": null,
+    "max_attempts": null,
+    "created_by": {
+      "type": "human",
+      "id": "ada"
+    },
+    "context": {
+      "input": {
+        "thread": {
+          "external_id": "501"
+        },
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    "result_format": null,
+    "result": {
+      "thread": {
+        "external_id": "501",
+        "channel": "email",
+        "subject": "Re: Q3 & the \"pilot\"",
+        "contact": {
+          "external_id": "48211",
+          "name": null
+        },
+        "campaign_external_id": "7714",
+        "unread": true,
+        "vendor": {
+          "category": {
+            "id": "3",
+            "name": "Interested"
+          },
+          "has_ai_draft": false
+        }
+      },
+      "messages": [
+        {
+          "external_id": "at-2026-10-14T08:00:00.000Z",
+          "direction": "outbound",
+          "sent_at": "2026-10-14T08:00:00.000Z",
+          "from": "sdr@vendor.example",
+          "to": [
+            "marta@example.com"
+          ],
+          "cc": [],
+          "bcc": null,
+          "subject": "Q3 & the \"pilot\"",
+          "body": "<p>Hi, would a short pilot in Q3 help your team?</p>",
+          "truncated": false,
+          "vendor": {
+            "state": "ok",
+            "status_code": null,
+            "ai_sent_type": "ai_generated_edited"
+          }
+        },
+        {
+          "external_id": "at-2026-10-15T07:41:09Z",
+          "direction": "inbound",
+          "sent_at": "2026-10-15T07:41:09Z",
+          "from": null,
+          "to": [
+            "sdr@vendor.example"
+          ],
+          "cc": null,
+          "bcc": [],
+          "subject": "Re: Q3 & the \"pilot\"",
+          "body": "<p>Thanks — could we talk on Thursday?</p>",
+          "truncated": false,
+          "vendor": {
+            "state": "needs_attention",
+            "status_code": null,
+            "ai_sent_type": null
+          }
+        }
+      ],
+      "has_more": false,
+      "vendor": {
+        "ordering": "oldest_first"
+      }
+    },
+    "attempt_count": 1,
+    "current_attempt_id": null,
+    "last_error": null,
+    "attempts": [
+      {
+        "id": "att_1",
+        "number": 1,
+        "status": "succeeded",
+        "command": "provider_op",
+        "execution_profile": null,
+        "error": null,
+        "launch": null,
+        "claimed_at": "2026-10-16T09:00:00.000Z",
+        "started_at": "2026-10-16T09:00:00.000Z",
+        "finished_at": "2026-10-16T09:00:00.000Z",
+        "last_heartbeat_at": null,
+        "lock_until": "2026-10-16T10:00:00.000Z",
+        "provenance": {
+          "plugin_id": "mailbox",
+          "plugin_version": "1.0.0",
+          "plugin_digest": "sha256:0",
+          "protocol_version": 1,
+          "operation_contract_version": 1,
+          "operation": "conversation.get",
+          "operation_version": 1,
+          "plugin_snapshot_id": "snp_1",
+          "routing_snapshot_id": "rts_1",
+          "route_scope": "global_default",
+          "binding_identity": "sha256:0",
+          "correlation_id": "att_1"
+        }
+      }
+    ],
+    "external_reports": [],
+    "created_at": "2026-10-16T09:00:00.000Z",
+    "updated_at": "2026-10-16T09:00:00.000Z",
+    "finished_at": "2026-10-16T09:00:00.000Z",
+    "lineage": {
+      "state": "root"
+    },
+    "idempotency_key": "read-501",
+    "campaign_name": "Autumn outreach",
+    "contact_name": null,
+    "entry": null
+  }
+}

@@ -12,6 +12,7 @@ using Jason.Runtime.Replies;
 using Jason.Runtime.Routing;
 using Jason.Runtime.Tests.Journal;
 using Jason.Runtime.Tests.Plugins;
+using Jason.Runtime.Tests.Replies;
 using Jason.Runtime.WorkItems;
 using Microsoft.EntityFrameworkCore;
 
@@ -296,6 +297,40 @@ public partial class ClaimerTests
             _ => RunOf(reading),
         };
         var verdict = await VerdictAsync(db, reading, by);
+        await StandAsync(db, reading.Campaign);
+        Drafted(db, reading, verdict);
+        await db.SaveChangesAsync(Ct);
+
+        var claimed = await ClaimSettledAsync(harness, db);
+
+        await AssertReleasedOrParkedAsync(database, claimed, parks);
+    }
+
+    /// <summary>
+    /// A verdict whose reply is named by the read is about the plugin and the thread that read was made at, so the draft
+    /// under it goes as one under a verdict that names them itself does. The two ways name one reply: a later verdict of
+    /// either replaces one of the other, and the draft under the earlier one waits.
+    /// </summary>
+    [Theory]
+    [InlineData("by the read", null)]
+    [InlineData("by the read, then again by hand", StandingApprovals.Why.VerdictSuperseded)]
+    [InlineData("by hand, then again by the read", StandingApprovals.Why.VerdictSuperseded)]
+    public async Task Standing_VerdictNamedByItsRead_ReleasesTheDraft_AndOneVerdictReplacesTheOtherEitherWay(string named, string? parks)
+    {
+        using var harness = StandingHarness();
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        var reading = await ReadingAsync(db);
+        var read = await ConversationReads.SucceededAsync(db, reading.Campaign, plugin: Provider, thread: InThread);
+        var byRead = named.StartsWith("by the read", StringComparison.Ordinal);
+        Task<string> JudgeAsync(bool fromTheRead) =>
+            VerdictAsync(db, reading, RunOf(reading), message: "at-" + ConversationReads.SentAt, read: fromTheRead ? read : null);
+        var verdict = await JudgeAsync(byRead);
+        if (parks is not null)
+        {
+            await JudgeAsync(!byRead);
+        }
+
         await StandAsync(db, reading.Campaign);
         Drafted(db, reading, verdict);
         await db.SaveChangesAsync(Ct);
@@ -738,7 +773,10 @@ public partial class ClaimerTests
 
     private static ActorRef RunOf(Reading reading) => new(ActorType.Attempt, reading.Run.PublicId);
 
-    /// <summary>A verdict on the reply, recorded through the verb a role or a person uses; its line's id.</summary>
+    /// <summary>
+    /// A verdict on the reply, recorded through the verb a role or a person uses, which names the reply by its plugin, thread
+    /// and message or, given one, by the read alone; its line's id.
+    /// </summary>
     private static async Task<string> VerdictAsync(
         JasonDbContext db,
         Reading reading,
@@ -748,21 +786,23 @@ public partial class ClaimerTests
         string plugin = Provider,
         string thread = InThread,
         string message = "msg-1",
-        string? decision = null)
+        string? decision = null,
+        WorkItem? read = null)
     {
         var line = await new ReplyService(db, new JournalWriter(new FixedClock(new DateTimeOffset(Noon)))).RecordAsync(
             new ReplyRecordRequest(
                 reading.Campaign.PublicId,
-                plugin,
-                thread,
-                message,
-                new DateTimeOffset(Noon.AddMinutes(-30)),
+                read is null ? plugin : null,
+                read is null ? thread : null,
+                read is null ? message : null,
+                read is null ? new DateTimeOffset(Noon.AddMinutes(-30)) : null,
                 category,
                 0.9,
                 reaction,
                 ContactId: reading.Contact.PublicId,
                 Actor: by,
-                DecisionId: decision),
+                DecisionId: decision,
+                Read: read?.PublicId),
             Ct);
         return line.Id;
     }

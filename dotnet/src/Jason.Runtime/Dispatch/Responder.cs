@@ -355,21 +355,13 @@ public sealed class Responder(
 
     private async Task<Acted> ActAsync(JasonDbContext db, Active campaign, Line line, Reply reply, ResponderOptions options, CancellationToken ct)
     {
-        var move = new JsonObject { ["line"] = line.PublicId, ["at"] = reply.LastActivityAtText };
         var open = await OpenResponderAsync(db, campaign.Id, reply, ct).ConfigureAwait(false);
         if (open is not null)
         {
-            var recorded = open.Context[InboundReplyKey]!.DeepClone().AsObject();
-            var moves = recorded["moves"] as JsonArray ?? [];
-            var kept = moves.Select(node => node?.DeepClone()).Append(move).TakeLast(MovesKept).ToArray();
-            recorded["moves"] = new JsonArray(kept);
-            recorded["move_count"] = (recorded["move_count"] is JsonValue counted && counted.TryGetValue<int>(out var count) ? count : moves.Count) + 1;
-            recorded["last_activity_at"] = reply.LastActivityAtText;
-
             await items.UpdateCoreAsync(
                 new WorkItemUpdateRequest(
                     open.PublicId,
-                    new JsonObject { [InboundReplyKey] = recorded },
+                    FurtherBrief(open.Context, line.PublicId, reply.LastActivityAtText),
                     Unset: null,
                     default,
                     default,
@@ -403,21 +395,7 @@ public sealed class Responder(
                 options.TimeoutSeconds,
                 HeartbeatSeconds: null,
                 options.MaxAttempts,
-                new JsonObject
-                {
-                    ["trigger"] = JournalKinds.InboundReplyObserved,
-                    [InboundReplyKey] = new JsonObject
-                    {
-                        ["plugin"] = reply.Plugin,
-                        ["thread"] = reply.Thread,
-                        ["channel"] = reply.Channel,
-                        ["contact_id"] = reply.ContactId,
-                        ["read"] = read?.PublicId,
-                        ["last_activity_at"] = reply.LastActivityAtText,
-                        ["moves"] = new JsonArray(move),
-                        ["move_count"] = 1,
-                    },
-                },
+                Brief(reply.Plugin, reply.Thread, reply.Channel, reply.ContactId, read?.PublicId, line.PublicId, reply.LastActivityAtText),
                 ResultFormat.DeepClone(),
                 Actor: null,
                 Reason: "a reply to answer"),
@@ -435,6 +413,42 @@ public sealed class Responder(
         }
 
         return new Acted(LineOutcome.Woke, responder.PublicId);
+    }
+
+    /// <summary>One move of a thread as a responder's brief holds it: the line that said it, and its moment.</summary>
+    private static JsonObject Move(string line, string at) => new() { ["line"] = line, ["at"] = at };
+
+    /// <summary>The brief of a responder created for a reply: identifiers and moments, and nothing the conversation says.</summary>
+    internal static JsonObject Brief(string plugin, string thread, string? channel, string? contactId, string? read, string line, string at) => new()
+    {
+        ["trigger"] = JournalKinds.InboundReplyObserved,
+        [InboundReplyKey] = new JsonObject
+        {
+            ["plugin"] = plugin,
+            ["thread"] = thread,
+            ["channel"] = channel,
+            ["contact_id"] = contactId,
+            ["read"] = read,
+            ["last_activity_at"] = at,
+            ["moves"] = new JsonArray(Move(line, at)),
+            ["move_count"] = 1,
+        },
+    };
+
+    /// <summary>
+    /// What a further reply writes into the brief <paramref name="context"/> of an open responder: the key
+    /// <see cref="Brief"/> made, with one more move, the latest <see cref="MovesKept"/> of them kept, and everything else in it
+    /// as it was.
+    /// </summary>
+    internal static JsonObject FurtherBrief(JsonObject context, string line, string at)
+    {
+        var recorded = context[InboundReplyKey]!.DeepClone().AsObject();
+        var moves = recorded["moves"] as JsonArray ?? [];
+        var kept = moves.Select(node => node?.DeepClone()).Append(Move(line, at)).TakeLast(MovesKept).ToArray();
+        recorded["moves"] = new JsonArray(kept);
+        recorded["move_count"] = (recorded["move_count"] is JsonValue counted && counted.TryGetValue<int>(out var count) ? count : moves.Count) + 1;
+        recorded["last_activity_at"] = at;
+        return new() { [InboundReplyKey] = recorded };
     }
 
     /// <summary>

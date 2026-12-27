@@ -71,14 +71,13 @@ describe('the page', () => {
         const more = today({
             waiting: { rows: [{ kind: 'question', id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01', title: 'Go?' }], not_shown: 4 },
         });
-        expect(view({ answer: more })).toContain('cards.more');
+        expect(view({ answer: more })).toContain('cards.open');
         const page = view({ answer: more, canSend: false });
         expect(page).toContain('Go?');
         expect(page).not.toContain('cards.open');
-        expect(page).not.toContain('cards.more');
     });
 
-    it('keeps Open and More in the Code tab, whose capabilities name message', async () => {
+    it('keeps Open in the Code tab, whose capabilities name message', async () => {
         let receive: (message: unknown) => void = () => {};
         const bridge = new Bridge({ post: () => {}, listen: (handler) => (receive = handler) }, {});
         const starting = bridge.start();
@@ -103,7 +102,6 @@ describe('the page', () => {
         });
         const page = view({ answer: more, canSend: bridge.takesMessages() });
         expect(page).toContain('cards.open');
-        expect(page).toContain('cards.more');
     });
 
     it('says a refusal as the runtime code and its words, and offers no Expand', () => {

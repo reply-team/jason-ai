@@ -2,6 +2,7 @@ using System.Text.Json;
 using Jason.Contracts.Api;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
+using Jason.Runtime.Domain;
 using Jason.Runtime.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -59,6 +60,8 @@ public static class Resumptions
     /// <summary>
     /// The named items in the order the wait named them. Everything but the results is read in one query; the results are
     /// read one at a time, in that order, while they fit, so a wait on a hundred large results costs the 1 MiB and no more.
+    /// A conversation read's result is carried, and counted, in the plain form a run is answered it in
+    /// (<see cref="PlainValues"/>); the stored one is only read.
     /// </summary>
     private static async Task<List<ResumedItem>> ItemsAsync(JasonDbContext db, WorkItemWait wait, CancellationToken ct)
     {
@@ -93,7 +96,7 @@ public static class Resumptions
         {
             var row = rows[id];
             var result = row.HasResult && fits
-                ? await db.WorkItems.AsNoTracking().Where(w => w.Id == id).Select(w => w.Result).FirstAsync(ct).ConfigureAwait(false)
+                ? PlainValues.Result(row.Operation, await db.WorkItems.AsNoTracking().Where(w => w.Id == id).Select(w => w.Result).FirstAsync(ct).ConfigureAwait(false))
                 : null;
             if (result is not null)
             {

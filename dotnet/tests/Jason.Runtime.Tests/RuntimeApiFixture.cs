@@ -175,6 +175,16 @@ public sealed class RuntimeApiFixture : IAsyncDisposable
         return JsonSerializer.Deserialize<T>(text, JasonJson.Options)!;
     }
 
+    /// <summary>As the other, for a request with headers of the test's own beside the bearer, which the exchange then names.</summary>
+    public async Task<T> RecordAsync<T>(string operation, string @case, object body, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
+    {
+        var requestJson = JsonSerializer.Serialize(body, JasonJson.Options);
+        var (status, text) = await PostRawAsync(operation, requestJson, headers, cancellationToken);
+        Assert.True(status == HttpStatusCode.OK, Unexpected(operation, status, HttpStatusCode.OK, text));
+        Hold(operation, @case, requestJson, (int)status, text, headers);
+        return JsonSerializer.Deserialize<T>(text, JasonJson.Options)!;
+    }
+
     public async Task<ErrorBody> RecordErrorAsync(string operation, string @case, object? body, HttpStatusCode expected, CancellationToken cancellationToken)
     {
         var requestJson = body is null ? "{}" : JsonSerializer.Serialize(body, JasonJson.Options);
@@ -196,7 +206,7 @@ public sealed class RuntimeApiFixture : IAsyncDisposable
         Hold(operation, @case, "{}", (int)response.StatusCode, text);
     }
 
-    private void Hold(string operation, string @case, string requestJson, int status, string responseJson)
+    private void Hold(string operation, string @case, string requestJson, int status, string responseJson, IReadOnlyDictionary<string, string>? headers = null)
     {
         JsonObject exchange;
         try
@@ -215,6 +225,12 @@ public sealed class RuntimeApiFixture : IAsyncDisposable
             Assert.Fail($"The recording {ApiFixtures.PathOf(operation + "/" + @case)} cannot be written: {problem.Message}");
             throw;
         }
+
+        if (headers is not null)
+        {
+            exchange.Insert(2, "headers", Scrubber.Scrub(new JsonObject(headers.Select(header => KeyValuePair.Create(header.Key, (JsonNode?)header.Value)))));
+        }
+
         ApiFixtures.Hold(operation + "/" + @case, exchange);
     }
 

@@ -587,20 +587,27 @@ jason campaign activity-by-period --count replied --period day --since 2026-10-0
 it rather than read it. With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id
 and its Agent report card draws these same reads: where its people stand now, the last thirty days and how messages go.
 With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing, the Today card draws the last fourteen
-days across every campaign and what waits for the person. Then say one sentence, and write none of the card's numbers
-again. Neither of those two cards has an act on it, so no strip follows them; a row's Review or Open sends a sentence
-as the person's message in Claude Code's desktop app, or elsewhere puts it into their message box, and what waits is
+days across every campaign and what waits for the person. Right after either, call `card` (in Claude Code,
+`mcp__jason__card`), which takes nothing and draws that card's buttons under it, Refresh and the one that shows what
+waits. It draws the last card's alone, so for two campaigns show one card, call `card`, and only then show the next and
+call it again. Finish any other work the ask needs before the first card, so that the cards, their strips and your words
+come last. Call each by itself, never beside another tool call: Claude Code's desktop app folds tool calls made
+in a run into one line, which hides the buttons. End the turn with one sentence, and write none of
+the card's numbers again. Neither the cards nor that strip acts: a press
+sends a sentence as the person's message, which you answer as their words, and what waits is
 then opened on the Needs you card as `approvals-and-questions` says. Where
 neither tool is there, or it answers in text only, the reads above are the answer.
 
 A person who asks which agents there are, or for the list of them, is shown the Agents card the same way, with
 `show_agents` (in Claude Code, `mcp__plugin_jason_jason__show_agents`), which takes nothing, or one status, `draft`,
 `active` or `paused`, to list only those. Right after it call `mcp__jason__agents`, which takes nothing and draws New
-agent and Refresh under the card for the person to press. Then say one sentence, and write none of the card's numbers
+agent and Refresh under the card for the person to press, and More for a status the card lists only part of. Call it
+by itself too. End the turn with one sentence, and write none of the card's numbers
 again. Open on a row shows that agent inside the card and All agents on its report brings the list back, and neither
 sends a message; in Claude Code's desktop app the view on screen comes with the person's next message while the card is
 fresh, within ten minutes of its call, by the agent's id alone, so "this one" is that agent; past them, or with no view
-said, ask which agent is meant; to read one agent yourself, ask `show_agent` for it. Where `show_agents` is not there,
+said, ask which agent is meant. The card is for the person to see: an id or a fact you need yourself you read with
+`jason campaign list` or `jason campaign get`, never by drawing a card and never by asking the person. Where `show_agents` is not there,
 or it answers in text only, `jason campaign list` and `jason campaign summary` are the answer.
 
 ### Which host runs AI work, and what that means for work you create

@@ -111,7 +111,7 @@ public static class OperationEndpoints
 
                 var service = context.RequestServices.GetRequiredService<TService>();
                 var response = await handler(service, request, context.Request, context.RequestAborted).ConfigureAwait(false);
-                await context.Response.WriteAsJsonAsync(response, JasonJson.Options, context.RequestAborted).ConfigureAwait(false);
+                await context.Response.WriteAsJsonAsync(response, RunAnswers.DialectOf(context.Request), context.RequestAborted).ConfigureAwait(false);
             }
             catch (DomainException ex)
             {
@@ -187,6 +187,7 @@ public static class OperationEndpoints
 
         using var document = JsonDocument.Parse(text, Bodies);
         caller?.Check(document.RootElement);
+        caller?.CheckRead(document.RootElement, typeof(TRequest));
         return document.Deserialize<TRequest>(RequestDialect) ?? throw new JsonException("The request body must be a JSON object.");
     }
 

@@ -49,6 +49,25 @@ public sealed record HandlerCaller(DoorGrant Grant)
         errors.ThrowIfAny();
     }
 
+    /// <summary>
+    /// Whether a body may give what it gives, for a request of an operation's own <paramref name="shape"/>: a conversation's
+    /// read, in the member <c>read</c> of a request that takes one, only where the grant holds the <c>read</c> family
+    /// beside the one that opens the operation. It is decided by the family alone, before anybody looks at what the read
+    /// names, so the refusal is the same for any. An explicit null gives none.
+    /// </summary>
+    /// <exception cref="ForbiddenException"><c>read_not_granted</c>.</exception>
+    public void CheckRead(JsonElement body, Type shape)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        if (shape.GetProperty(nameof(ContactListRequest.Read)) is not null
+            && body.TryGetProperty("read", out var read)
+            && read.ValueKind != JsonValueKind.Null
+            && !OperationFamilies.OperationsOf([OperationFamilies.Read]).IsSubsetOf(Grant.Operations))
+        {
+            throw DomainErrors.ReadNotGranted();
+        }
+    }
+
     private bool IsThisPlugin(JsonElement actor)
     {
         if (actor.ValueKind != JsonValueKind.Object)

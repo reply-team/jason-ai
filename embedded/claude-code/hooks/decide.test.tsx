@@ -142,9 +142,9 @@ test('the tool is registered at the session start, not deferred, and draws nothi
   const { registered } = setUp(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
-  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's, the agents strip's and
-  // the plugin strip's, none deferred, and nothing else.
-  expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false], ['agents', false], ['plugin', false]])
+  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's, the agents strip's,
+  // the plugin strip's and the card strip's, none deferred, and nothing else.
+  expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false], ['agents', false], ['plugin', false], ['card', false]])
   expect(registered[0]).toEqual(decideTool)
 })
 
@@ -226,7 +226,7 @@ test('on the terminal, as on every surface but Desktop, no button is drawn and n
 test('a session the desktop app does not draw is told that no buttons are drawn', async ($, on) => {
   const { world } = setUp(on, { surfaces: ['terminal'] })
   const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-  expect(String((result as { result?: unknown }).result)).toMatch(/^No buttons are drawn: this session is not open in Claude Code's desktop app\./)
+  expect(String((result as { result?: unknown }).result)).toMatch(/^No buttons to decide with are drawn: this session is not open in Claude Code's desktop app\./)
 })
 
 test('Approve decides that one item as the person, the block says who decided, and the model is told nothing', async ($, on) => {
@@ -338,7 +338,7 @@ test('a letter changed between the call and the press decides nothing, says so, 
 test('with no installation file the strip reads nothing, draws no button and says Jason is not set up', async ($, on) => {
   const { world, runs } = setUp(on, { installation: null })
   const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-  expect(String((result as { result?: unknown }).result)).toMatch(/No buttons are drawn: Jason is not set up/)
+  expect(String((result as { result?: unknown }).result)).toMatch(/No buttons to decide with are drawn: Jason is not set up/)
   expect(runs).toEqual([])
   const ui = await $.ui.mount(row('desktop'))
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
@@ -373,7 +373,7 @@ for (const [named, installation] of [['absent', { executable: EXE }], ['null', {
   test(`with the data directory ${named}, the strip reads nothing, draws no button and says why`, async ($, on) => {
     const { world, runs } = setUp(on, { installation: JSON.stringify(installation) })
     const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-    expect(String((result as { result?: unknown }).result)).toContain(`No buttons are drawn: ${NO_DATA_DIR}`)
+    expect(String((result as { result?: unknown }).result)).toContain(`No buttons to decide with are drawn: ${NO_DATA_DIR}`)
     expect(runs).toEqual([])
     const ui = await $.ui.mount(row('desktop'))
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
@@ -914,7 +914,7 @@ test('a rejection is said in the plain text colour, while an approval and an ans
 test('on Windows an installation written with POSIX paths is not this shape: no read, no button', async ($, on) => {
   const { world, runs } = setUp(on, { installation: JSON.stringify({ executable: '/opt/jason/jason', data_dir: '/home/ada/.jason' }) })
   const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-  expect(String((result as { result?: unknown }).result)).toContain(`No buttons are drawn: ${NOT_SET_UP}`)
+  expect(String((result as { result?: unknown }).result)).toContain(`No buttons to decide with are drawn: ${NOT_SET_UP}`)
   expect(runs).toEqual([])
 })
 
@@ -957,4 +957,59 @@ test('another tool row is left to the engine', async ($, on) => {
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   expect(await ui.findAll({ type: 'Text', text: /Message|earlier session/ })).toEqual([])
   await ui.unmount()
+})
+
+test('for a second after Refresh, the card\'s own button, is pressed nothing is decided, asked or taken back beside it', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  const NEEDS = 'mcp__plugin_jason_jason__show_needs'
+  on('tool.call', { tool: NEEDS } as never, () => ({ ref: 1, result: [{ type: 'text', text: '1 approval waits for your decision.' }], text: '1 approval waits for your decision.' }) as never)
+  await $.tool.call({ tool: NEEDS, tool_use_id: 'toolu_card' } as never)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  const refreshed = ui.press({ key: 'card:refresh-needs' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const all = [`${APR_1}:approve`, `${APR_1}:reject`, `${DEC_1}:option:0`]
+  for (const key of all) await ui.press({ key })
+  await clock.advance(999)
+  for (const key of all) await ui.press({ key })
+  expect(deciding(runs)).toEqual([])
+  expect(await ui.find({ type: 'Button', key: `${APR_1}:reject:confirm` })).toBeUndefined()
+  await clock.advance(1)
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(deciding(runs)).toHaveLength(1)
+  await clock.advance(2_000)
+  await refreshed
+  await ui.unmount()
+})
+
+test('the answer calls itself the turn\'s last only where buttons stand, never where it asks for the card again', async ($, on) => {
+  const { world } = setUp(on)
+  const asked = async (id: string, items: unknown[]): Promise<string> =>
+    String(((await $.tool.call({ tool: TOOL, tool_use_id: id, items } as never)) as { result?: unknown }).result)
+  const item = await marked(world.approvals[APR_1]!)
+  expect(await asked('toolu_1', [item])).toContain('let this be the turn\'s last tool call')
+  world.approvals[APR_1]!['status'] = 'approved'
+  const none = await asked('toolu_2', [item])
+  expect(none).toContain('call show_needs again for what waits')
+  expect(none).not.toContain('last tool call')
+})
+
+test('the input a card\'s summary carries draws the buttons as it stands, and none once the item\'s text changed since the card', async ($, on) => {
+  const { world, runs } = setUp(on)
+  const input = JSON.stringify({ items: [await marked(world.approvals[APR_1]!)] })
+  const summary = `1 approval waits for your decision. ${APR_1} is shown whole. Right after this card, call mcp__jason__decide with ${input}, so the person decides under the card; never decide it yourself.`
+  const passed = JSON.parse(summary.slice(summary.indexOf('{'), summary.indexOf('}]}') + 3)) as { items: unknown[] }
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', ...passed } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await ui.findAll({ type: 'Button' })).map(each => each.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`])
+  await ui.unmount()
+  // The letter was written anew after the card was drawn: the same input is the old text's.
+  const args = (world.approvals[APR_1]!['subject'] as { input: { args: { message: { body: string } } } }).input.args
+  args.message.body = 'Hi Ines. A different letter.'
+  world.approvals[APR_1]!['subject_hash'] = 'sha256:2'
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_2', ...passed } as never)
+  const after = await $.ui.mount(row('desktop', 'toolu_2'))
+  expect(await after.findAll({ type: 'Button' })).toEqual([])
+  expect(deciding(runs)).toEqual([])
+  await after.unmount()
 })

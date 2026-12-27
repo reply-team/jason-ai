@@ -32,6 +32,12 @@ if (args.Length == 0)
 // follows it, exactly as node would. What was handed over is still recorded in full: which entry script a
 // resolver chose is the thing such a test is about.
 var handed = args;
+if (args is ["--no-deprecation", _, ..])
+{
+    // node's own option, which stands before the script and which the script never sees.
+    args = args[1..];
+}
+
 if (args.Length > 1 && args[0].EndsWith(".js", StringComparison.OrdinalIgnoreCase))
 {
     args = args[1..];

@@ -126,7 +126,7 @@ if (!Behaviours.Known(behaviour))
     }
 }
 
-using var api = new RuntimeApi(envelope.Runtime?.DescriptorFile ?? string.Empty);
+using var api = new RuntimeApi(envelope.Runtime?.DescriptorFile ?? string.Empty, envelope.AttemptId);
 var descriptor = api.ReadDescriptor();
 await Diagnostics.WriteStartLineAsync(behaviour, envelope, descriptor?.Token);
 

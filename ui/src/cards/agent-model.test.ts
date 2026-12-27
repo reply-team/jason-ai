@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type AgentFacts } from './answer';
-import { agentReport, agentTitle, reviewSentence } from './agent-model';
+import { agentReport, agentTitle } from './agent-model';
 
 const days = (values: number[]) =>
     values.map((value, at) => ({ start: new Date(Date.UTC(2026, 9, 31 + at)).toISOString(), value }));
@@ -121,16 +121,14 @@ describe('the Agent report', () => {
         expect(agentReport(facts({ modes: null }), now).modes).toEqual([]);
     });
 
-    it('says what waits in the needs card count line, and offers Review only when something waits', () => {
+    it('says what waits in the needs card count line', () => {
         const report = agentReport(facts(), now);
         expect(report.needs).toBe('2 approvals and 1 question waiting for your decision.');
-        expect(report.review).toBe(true);
         const none = agentReport(
             facts({ needs: { approvals: 0, questions: 0, approvalsMore: false, questionsMore: false } }),
             now,
         );
         expect(none.needs).toBe('Nothing waits for you.');
-        expect(none.review).toBe(false);
         const more = agentReport(
             facts({ needs: { approvals: 1000, questions: 0, approvalsMore: true, questionsMore: false } }),
             now,
@@ -145,7 +143,6 @@ describe('the Agent report', () => {
             now,
         );
         expect(cut.needs).toBe('0 or more approvals and 0 questions waiting for your decision.');
-        expect(cut.review).toBe(true);
     });
 
     it('lists what waits, questions first, for the pane', () => {
@@ -180,12 +177,6 @@ describe('the Agent report', () => {
             ['approval', 'Reply'],
         ]);
         expect(report.rest).toBe(3);
-    });
-
-    it('asks the agent, on Review, to show what waits in this agent in the Needs you card', () => {
-        expect(reviewSentence('cmp_01ARZ3NDEKTSV4RRFFQ69G5F01')).toBe(
-            'Show what waits in the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
-        );
     });
 });
 

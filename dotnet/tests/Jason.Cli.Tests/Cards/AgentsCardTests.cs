@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using Jason.Cli.Cards;
+using Jason.Cli.Tests.Human;
 
 namespace Jason.Cli.Tests.Cards;
 
@@ -316,12 +318,20 @@ public sealed class AgentsCardTests
         Assert.Equal(70, card["agents"]!.GetValue<int>());
         Assert.Equal([40, 20, 10], card["statuses"]!.AsArray().Select(each => each!["agents"]!.GetValue<int>()));
         Assert.Equal(agents.Sum(agent => agent.Waiting), card["waiting"]!.GetValue<int>());
+
+        // The summary ends with the statuses listed in part, the sentence the card strip draws More from, letter for letter.
+        var partly = card["statuses"]!.AsArray()
+            .Where(each => card["rows"]!.AsArray().Count(row => row!["status"]!.GetValue<string>() == each!["status"]!.GetValue<string>()) < each!["agents"]!.GetValue<int>())
+            .Select(each => each!["status"]!.GetValue<string>());
+        Assert.EndsWith(AgentsCard.MoreByStatus.Replace("{statuses}", string.Join(", ", partly), StringComparison.Ordinal), card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        var core = File.ReadAllText(Path.Combine(CopyPromptTests.RepositoryRoot(), "embedded", "claude-code", "hooks", "card-core.ts"));
+        Assert.Contains($"export const MORE_BY_STATUS = '{AgentsCard.MoreByStatus}'\n", core, StringComparison.Ordinal);
     }
 
     private const int AgentsCardRows = 50;
 
     /// <summary>The summary's next step, as the Start card's names its strip.</summary>
-    private const string Strip = " Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
+    private const string Strip = " Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card." + CardTools.Alone;
 
     /// <summary>Ruling 16: the list is read up to 1000 agents; beyond it the counts are over those and the card says "1000+".</summary>
     [Fact]
@@ -346,6 +356,8 @@ public sealed class AgentsCardTests
         var (_, card) = await CallAsync(runtime, "{\"status\":\"paused\"}");
 
         Assert.Equal("paused", card["status"]!.GetValue<string>());
+        // Asked for one status already, More would ask for this same card.
+        Assert.DoesNotContain(CardTools.StripTool, card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
         var rows = card["rows"]!.AsArray();
         Assert.Equal(AgentsCardRows, rows.Count);
         Assert.All(rows, row => Assert.Equal("paused", row!["status"]!.GetValue<string>()));
@@ -567,6 +579,8 @@ public sealed class AgentsCardTests
         {
             var carried = result["_meta"]!["jason/reports"]![Id(agent.N)]!;
             var own = (await runtime.PageTranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(agent.N) + "\"}}}"))[0]["result"]!["structuredContent"]!;
+            // The card the tool draws names the card strip after its summary; a report the list carries is drawn under no call.
+            own["summary"] = own["summary"]!.GetValue<string>().Replace(CardTools.Strip, string.Empty, StringComparison.Ordinal);
             Assert.Equal(own.ToJsonString(), carried.ToJsonString());
         }
     }

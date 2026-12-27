@@ -8,7 +8,7 @@ import type { Press, View } from './sentences'
 // a minute of the engine's clock when first read, empties it and sends that sentence, bare, as the person's own words:
 // a sentence without a stamp is never sent, typed, pasted or recalled, nor one whose stamp was seen before; one for
 // each card's call, only while the session is idle (while the agent works the sentence waits in the box, unsent), and
-// none after the person's Stop. A Go is sent only after a Start card's call, and only the one that call allows. A press
+// none after the person's Stop. A press
 // with the person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped
 // sentence into it, at its end or inside it, the draft around it exactly as the bridge last read it; the draft is put
 // back after the send, letter for letter, with the caret where the press stood, and a send that does not go gives the
@@ -26,32 +26,6 @@ export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
 /** The cards' tools, each by its full name: a call of any of them arms the bridge. */
 export const CARD_TOOLS: readonly string[] = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start', 'show_plugins', 'show_plugin']
   .map(name => `${CARDS_SERVER_PREFIX}${name}`)
-
-/** The Start card's tool: the one card whose call allows a Go. */
-export const START_TOOL = `${CARDS_SERVER_PREFIX}show_start`
-
-/** Go on a Start card that named no agent: the agent proposed is created. */
-const CREATE_GO = 'Go: create this agent as proposed.'
-
-/** Go on a Start card that named an agent: that agent is started. */
-const startGo = (campaignId: string): string => `Go: start the agent ${campaignId}.`
-
-/** Whether a sentence is a Go, by the words every Go of the table begins with. */
-const isGo = (text: string): boolean => text.startsWith('Go: ')
-
-/**
- * The Go a Start card's call allows, from its `campaign_id` as the plugin sees the call's arguments, read as the cards'
- * server reads it: none, or only white space, is the proposal's create; an id of the runtime's shape is that agent's
- * start; anything else allows no Go (the server refuses it, and its card draws none).
- */
-export function goOf(campaignId: unknown): string | null {
-  if (campaignId === undefined || campaignId === null) return CREATE_GO
-  if (typeof campaignId !== 'string') return null
-  const id = campaignId.trim()
-  if (id === '') return CREATE_GO
-  const go = startGo(id)
-  return isCardSentence(go) ? go : null
-}
 
 /** The tools whose fresh card shows its own first view: a view a whisper named before is forgotten when one runs. */
 export const FRESH_CARD_TOOLS: readonly string[] = ['show_agent', 'show_agents'].map(name => `${CARDS_SERVER_PREFIX}${name}`)
@@ -125,8 +99,6 @@ export type Bridge = {
   readonly call: string | null
   /** The card's call whose one sentence was sent, or whose send was tried; null for none since the bridge was armed. */
   readonly spent: string | null
-  /** The Go the last Start card's call allows, word for word; null for none since the bridge was armed. */
-  readonly go: string | null
   /** The box's text as last accounted for; null before the bridge was first armed. */
   readonly seen: string | null
   /** When the last bridged send was made; 0 for none. */
@@ -158,7 +130,7 @@ export type Bridge = {
 }
 
 export const disarmed: Bridge = {
-  armedAt: null, call: null, spent: null, go: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], presses: [],
+  armedAt: null, call: null, spent: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], presses: [],
   fresh: null,
 }
 
@@ -226,28 +198,24 @@ export const sends = (bridge: Bridge): boolean => bridge.armedAt !== null && bri
 
 /**
  * A card's tool was called at `now` by the call `call`, with the box reading `box`. Armed for ten minutes from now, with
- * one sentence to send for this call; where the bridge was not armed, or the call is a Start card's, what the box holds
- * now is accounted for, so a sentence already standing there is never sent: only a fill made after the call is. A Start
- * card's call names `go`, the Go it allows or null for none; another card's call leaves it undefined, keeping the one
- * allowed.
+ * one sentence to send for this call; where the bridge was not armed, what the box holds now is accounted for, so a
+ * sentence already standing there is never sent: only a fill made after the call is.
  */
-export function armed(bridge: Bridge, now: number, box: string, call: string, go?: string | null): Bridge {
+export function armed(bridge: Bridge, now: number, box: string, call: string): Bridge {
   // A bridge a Stop ended sends from is armed anew as a disarmed one is: what the box holds now is the person's, and the
   // stamp of every press standing there, alone or in a draft, is spent.
-  // A Start card's call accounts the box anew too, so a Go pressed before it and still waiting there is never sent by the
-  // Go this call allows: only a press made after it is.
-  const from = isArmedAt(bridge, now) && bridge.call !== null && go === undefined
+  const from = isArmedAt(bridge, now) && bridge.call !== null
     ? bridge
-    : seenIn({ ...bridge, spent: null, go: null, seen: box, pending: null, fresh: null }, box)
-  return { ...from, armedAt: now, call, go: go === undefined ? from.go : go }
+    : seenIn({ ...bridge, spent: null, seen: box, pending: null, fresh: null }, box)
+  return { ...from, armedAt: now, call }
 }
 
 /**
- * The person pressed Stop: sends end at once, with nothing found kept for a later read and no Go allowed. The bridge
+ * The person pressed Stop: sends end at once, with nothing found kept for a later read. The bridge
  * stays armed for the rest of its ten minutes only to take a whisper out of the box, which a press on the card may still
  * put there; a card's call arms its sends anew.
  */
-export const stopped = (bridge: Bridge): Bridge => ({ ...bridge, call: null, spent: null, go: null, pending: null, fresh: null })
+export const stopped = (bridge: Bridge): Bridge => ({ ...bridge, call: null, spent: null, pending: null, fresh: null })
 
 /** Ten minutes passed since the last card's call, or the session ended: disarmed, nothing kept for a later read. */
 export const ended = (bridge: Bridge): Bridge => ({ ...stopped(bridge), armedAt: null })
@@ -282,7 +250,7 @@ export type WhisperHow = 'alone' | 'appended' | 'replaced' | 'inserted'
 /**
  * Why a fresh text the bridge found was not sent, where the log is told: a sentence appended to a text it may not be put
  * into (by the separator between them), a sentence with no press stamp, one whose stamp was seen before or stands more
- * than the window from the engine's clock, a Go no Start card's call allowed, a sentence of a card's call already spent,
+ * than the window from the engine's clock, a sentence of a card's call already spent,
  * a sentence found after a Stop, a press the box changed around before it was sent, or one that waits in the box for the
  * session to be idle.
  */
@@ -298,7 +266,6 @@ export type Note =
   | { readonly kind: 'seen'; readonly sentence: string }
   /** A stamped sentence whose stamp stood more than the window from the engine's clock when first read. */
   | { readonly kind: 'late'; readonly sentence: string }
-  | { readonly kind: 'go'; readonly sentence: string }
   | { readonly kind: 'spent'; readonly sentence: string }
   /** A sentence found after a Stop: never sent. */
   | { readonly kind: 'stopped'; readonly sentence: string }
@@ -376,9 +343,6 @@ function whisperInside(box: string, draft: string): View | null {
   const [only] = read
   return read.size === 1 && only !== undefined ? whisperView(only) : null
 }
-
-/** Whether the bridge may send `text`: one of the cards' sentences, and where it is a Go, the one a Start card allowed. */
-const sendable = (bridge: Bridge, text: string): boolean => isCardSentence(text) && (!isGo(text) || text === bridge.go)
 
 /**
  * The draft a fill replaced or was put into: the box's text as last accounted for, by a read or by an event, where it was
@@ -491,10 +455,6 @@ function markedOf(box: string): string | null {
   return null
 }
 
-/** Why a stamped `sentence` that is not sent was not, for the log: a Go no Start card allowed, or a call already spent. */
-const refusedFor = (bridge: Bridge, sentence: string): Note =>
-  isGo(sentence) && sentence !== bridge.go ? { kind: 'go', sentence } : { kind: 'spent', sentence }
-
 /**
  * One read of the box at `now`: it read `box`, and `changes` events had been counted when the read began; `last` is the
  * box's text as the bridge read it before; `idle` says whether the session was idle when the read began. A sentence is
@@ -506,7 +466,7 @@ const refusedFor = (bridge: Bridge, sentence: string): Note =>
  * sentence, alone or with a draft, and any other text are accounted for, every stamp in them spent, and left in the box;
  * the stamp is the one a read first found within the window of the engine's clock, and no event came since (a stamp seen
  * before, or one outside the window, is accounted for and left in the box); no Stop came since the card's call that
- * armed the bridge; a Go only where the last Start card's call allowed that Go; that card's call has not had its
+ * armed the bridge; that card's call has not had its
  * sentence (a stamped sentence the bridge will not send spends its stamp, and is left for the person's Enter); no
  * bridged send was made in the last second (inside it the fill waits for a later read, unaccounted); the read before
  * this one found the same text, with no event between the two, since the engine reports a change only after the box
@@ -574,7 +534,7 @@ export function tickAt(
   const leftWith = (note: Note): Tick => ({ act: 'none', bridge: { ...judged, seen: box, pending: null, fresh: null }, note })
   if (verdict !== 'fresh') return leftWith({ kind: verdict, sentence })
   if (judged.call === null) return leftWith({ kind: 'stopped', sentence })
-  if (!sendable(judged, sentence) || judged.spent === judged.call) return leftWith(refusedFor(judged, sentence))
+  if (judged.spent === judged.call) return leftWith({ kind: 'spent', sentence })
   if (judged.sentAt > 0 && (now < judged.sentAt || now - judged.sentAt < sendGapMs)) return { act: 'none', bridge: { ...judged, pending: null } }
   const held = judged.pending
   if (held === null || held.text !== box || held.changes !== changes) return { act: 'none', bridge: { ...judged, pending: { text: box, changes } } }
@@ -786,7 +746,6 @@ export const logLine = {
   otherwise: `${LOG_PREFIX} the box holds what was put back otherwise than it was given.`,
   appended: (separator: string): string =>
     `${LOG_PREFIX} saw a card sentence appended to a draft and did not send it; separator codes: ${codesOf(separator)}.`,
-  goRefused: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: no Start card's call allowed it.`,
   spent: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: its card's call already had its sentence.`,
   event: (kind: string, sentence: string): string =>
     `${LOG_PREFIX} did not send ${named(sentence)}: an event changed the box (${kind}).`,
@@ -827,7 +786,6 @@ export function noteLine(note: Note): string {
     case 'bare': return logLine.bare(note.sentence)
     case 'seen': return logLine.seen(note.sentence)
     case 'late': return logLine.late(note.sentence)
-    case 'go': return logLine.goRefused(note.sentence)
     case 'spent': return logLine.spent(note.sentence)
     case 'stopped': return logLine.afterStop(note.sentence)
     case 'waiting': return logLine.waiting(note.sentence)

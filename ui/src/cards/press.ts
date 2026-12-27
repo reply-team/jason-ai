@@ -4,9 +4,7 @@
 // shape makes no sentence at all. The window, the bridge and the clock are handed in, so a Node test drives every press
 // and the port.
 import type { Port } from './bridge';
-import { reviewSentence } from './agent-model';
-import { agentsSentence, isAskable, newAgentSentence } from './agents-model';
-import { moreSentence, openSentence } from './today-model';
+import { openSentence } from './today-model';
 
 /** A ULID as the runtime writes one: 26 characters of Crockford's base 32, in capitals. */
 const ulid = '[0-9A-HJKMNP-TV-Z]{26}';
@@ -23,28 +21,14 @@ export type IdKind = keyof typeof shapes;
 export const isId = (kind: IdKind, value: unknown): value is string =>
     typeof value === 'string' && shapes[kind].test(value);
 
-/** The cards Refresh asks for again, each by its own fixed sentence. */
-const refreshed: Readonly<Record<string, { alone: string | null; agent: ((id: string) => string) | null }>> = {
-    today: { alone: 'Show the Today card again.', agent: null },
-    agent: { alone: null, agent: (id) => `Show the Agent report of the agent ${id} again.` },
-    needs: {
-        alone: 'Show the Needs you card again.',
-        agent: (id) => `Show the Needs you card for the agent ${id} again.`,
-    },
-    start: { alone: 'Show the Start card again.', agent: (id) => `Show the Start card for the agent ${id} again.` },
-    // The Agents card is asked for whole again, whatever status it shows: the agents strip's own words.
-    agents: { alone: 'Show the Agents card again.', agent: null },
-    // The Plugins card, by fixed words alone: no word of the catalog reaches a sentence.
-    plugins: { alone: 'Show the Plugins card again.', agent: null },
-};
-
-/** All plugins on the card of one entry: the whole catalog, by fixed words, never the entry's id. */
-export const allPluginsSentence = 'Show the Plugins card.';
-
 /** A filter of the Agents card as the page keys it: `all`, or a status as the runtime writes one. */
 const filterKey = /^[a-z][a-z_]{0,31}$/;
 
-/** The sentence a press of `action` with these arguments puts into the composer; null where there is none to make. */
+/**
+ * The sentence a press of `action` with these arguments puts into the composer; null where there is none to make. Open on
+ * a row of what waits is the one press that makes one: every other button of a card that sends a sentence stands on a
+ * strip under it, where a press is the person's own message.
+ */
 export function sentenceOf(action: string, args: readonly unknown[]): string | null {
     const [first, second] = args;
     switch (action) {
@@ -52,29 +36,6 @@ export function sentenceOf(action: string, args: readonly unknown[]): string | n
             return (first === 'approval' || first === 'question') && isId(first, second)
                 ? openSentence({ kind: first, id: second })
                 : null;
-        case 'cards.review':
-            return isId('campaign', first) ? reviewSentence(first) : null;
-        case 'cards.more':
-            if (args.length === 0) return moreSentence();
-            return args.length === 1 && isId('campaign', first) ? moreSentence(first) : null;
-        case 'cards.go':
-            if (first === 'create' && args.length === 1) return 'Go: create this agent as proposed.';
-            return first === 'start' && isId('campaign', second) ? `Go: start the agent ${second}.` : null;
-        // More on the Agents card: the rows of a status beyond those carried. Open on a row and "All agents" move
-        // inside the card's own frame and make no sentence.
-        case 'cards.agents':
-            return args.length === 1 && isAskable(first) ? agentsSentence(first) : null;
-        // New agent in the Agents card's header: a new campaign set up with the person, a sentence of closed words.
-        case 'cards.new':
-            return args.length === 0 ? newAgentSentence : null;
-        case 'cards.plugins':
-            return args.length === 0 ? allPluginsSentence : null;
-        case 'cards.refresh': {
-            const card = typeof first === 'string' && Object.hasOwn(refreshed, first) ? refreshed[first]! : null;
-            if (card === null) return null;
-            if (args.length === 1) return card.alone;
-            return args.length === 2 && isId('campaign', second) && card.agent !== null ? card.agent(second) : null;
-        }
         default:
             return null;
     }
@@ -119,17 +80,6 @@ export interface Outcomes {
     listed(): void;
 }
 
-const sentenceActions = [
-    'cards.open',
-    'cards.review',
-    'cards.more',
-    'cards.go',
-    'cards.refresh',
-    'cards.agents',
-    'cards.new',
-    'cards.plugins',
-] as const;
-
 /**
  * The page's presses by their action's name: a sentence where one can be made, stamped with the press's moment by `now`,
  * the page's clock; the pane on Expand.
@@ -151,7 +101,7 @@ export function pressesOf(
         );
     };
     return {
-        ...Object.fromEntries(sentenceActions.map((action) => [action, send(action)])),
+        'cards.open': send('cards.open'),
         'cards.filter': (args) => {
             const [filter] = args;
             if (args.length === 1 && typeof filter === 'string' && filterKey.test(filter)) said.filtered(filter);

@@ -4,9 +4,11 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 import type { JasonAgentsCall } from '../types'
 import {
   actConsent, actSentence, actWords, answerSentence, LINE, maySendIn, NO_BUTTONS_HERE, NO_CALL, noPresses, NOT_SENT,
-  followSent, pressAt, pressEnded, REVEAL_SENT, revealLine, revealWaitMs, STILL_WORKING,
+  followSent, pressAt, pressEnded, pressesFrom, REVEAL_SENT, revealLine, revealWaitMs, STILL_WORKING,
 } from './agents-core'
 import type { Act, Expected, RowWatch } from './agents-core'
+import { closing } from './card-core'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 
@@ -26,7 +28,10 @@ const DESCRIPTION = [
   'Call this right after show_agents drew the Agents card. It takes nothing and reads nothing. In Claude Code\'s desktop',
   'app the person\'s own buttons then stand right under the card: New agent and Refresh. A press sends one fixed',
   'sentence as the person\'s own message, which you answer as if they had typed it: New agent asks for a new agent to',
-  'be set up with them, Refresh asks for the Agents card again. The strip creates, changes and runs nothing itself.',
+  'be set up with them, Refresh asks for the Agents card again. Where the card lists only part of a status, More for that',
+  'status stands beside them. The strip creates, changes and runs nothing itself.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -36,7 +41,7 @@ export const agentsTool = { name: AGENTS, description: DESCRIPTION, inputSchema:
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const AGENTS_JUDGED =
-  'Jason\'s agents strip reads nothing and runs nothing: it draws the person\'s own two buttons under the Agents card, each of which only sends a fixed sentence as the person\'s message.'
+  'Jason\'s agents strip reads nothing and runs nothing: it draws the person\'s own buttons under the Agents card, New agent, Refresh and More for a status, each of which only sends a fixed sentence as the person\'s message.'
 
 /** One line of the engine's debug log, nothing on screen; a log that fails is let go. */
 function log($: EngineInterface, line: string): void {
@@ -103,7 +108,9 @@ export const registerAgents = (on: On, rows: RowWatch): void => {
     const surfaces = await $.session.surfaces()
     const call: JasonAgentsCall = { line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(surfaces.some(isDecidingSurface)) }
+    const desktop = surfaces.some(isDecidingSurface)
+    const also = await cardGroupFixed($, e.tool_use_id, 'agents', desktop)
+    return { result: answerSentence(desktop) + also.said + closing(desktop && !also.gone) }
   }).catch(() => ({ deny: 'The agents strip could not be drawn. The person asks in words for a new agent or for the Agents card again.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -126,6 +133,7 @@ export const registerAgents = (on: On, rows: RowWatch): void => {
       )
     }
 
+    const more = await cardGroupDrawn($, e, rows, async () => pressesFrom(await read($, presses)).last)
     // A press: where it came from and inert read again; then the strip's one rule of time, in one guarded update; then
     // the session's state, since a prompt sent while a turn runs would wait behind it. Only then is the sentence sent,
     // as the person's own words, in the press's own handler, so the turn it starts is theirs.
@@ -133,6 +141,8 @@ export const registerAgents = (on: On, rows: RowWatch): void => {
       if (!isDecidingSurface(press.surface) || (await inert($))) return
       const now = await $.clock.now().catch(() => null)
       if (typeof now !== 'number' || !Number.isFinite(now) || now < 0) return
+      // A press of the card's own button in this row may have moved it: for a second after one, nothing here acts.
+      if (await cardGroupPressed($)) return
       let acts = false
       await update($, presses, stored => {
         const decided = pressAt(stored, now)
@@ -180,6 +190,7 @@ export const registerAgents = (on: On, rows: RowWatch): void => {
             <Button key="agents:refresh" onPress={handler('refresh')}>{actWords.refresh}</Button>
           </Box>
         </Box>
+        {more}
       </Box>
     )
   })

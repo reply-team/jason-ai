@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -31,6 +32,12 @@ public static partial class IsoMoment
             && Shape().IsMatch(text)
             && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out moment);
     }
+
+    /// <summary>
+    /// Whether a text is written as a moment, whatever it names: the shape alone, so a leap second, which a contract's
+    /// <c>date-time</c> lets through and no clock here has, is one too.
+    /// </summary>
+    public static bool IsWritten([NotNullWhen(true)] string? text) => text is not null && Shape().IsMatch(text);
 
     /// <summary>The same reading where a moment has to say its own offset, <c>Z</c> or one in hours and minutes: one with none is refused.</summary>
     public static bool TryReadWithOffset(string? text, out DateTimeOffset moment)

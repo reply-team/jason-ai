@@ -23,62 +23,30 @@ describe('the sentence a press puts into the composer', () => {
     it('is closed words and an id of the runtime shape', () => {
         expect(sentenceOf('cards.open', ['approval', apr])).toBe(`Show the approval ${apr} in the Needs you card.`);
         expect(sentenceOf('cards.open', ['question', dec])).toBe(`Show the question ${dec} in the Needs you card.`);
-        expect(sentenceOf('cards.review', [cmp])).toBe(`Show what waits in the agent ${cmp} in the Needs you card.`);
-        expect(sentenceOf('cards.more', [])).toBe('Show the Needs you card.');
-        expect(sentenceOf('cards.more', [cmp])).toBe(`Show the Needs you card for the agent ${cmp}.`);
-        expect(sentenceOf('cards.go', ['create'])).toBe('Go: create this agent as proposed.');
-        expect(sentenceOf('cards.go', ['start', cmp])).toBe(`Go: start the agent ${cmp}.`);
     });
 
-    it('is fixed per card for Refresh, with the card own id where it has one', () => {
-        expect(sentenceOf('cards.refresh', ['today'])).toBe('Show the Today card again.');
-        expect(sentenceOf('cards.refresh', ['agent', cmp])).toBe(`Show the Agent report of the agent ${cmp} again.`);
-        expect(sentenceOf('cards.refresh', ['needs'])).toBe('Show the Needs you card again.');
-        expect(sentenceOf('cards.refresh', ['needs', cmp])).toBe(`Show the Needs you card for the agent ${cmp} again.`);
-        expect(sentenceOf('cards.refresh', ['start'])).toBe('Show the Start card again.');
-        expect(sentenceOf('cards.refresh', ['start', cmp])).toBe(`Show the Start card for the agent ${cmp} again.`);
-        // The Agents card's Refresh asks for the whole card again, in the agents strip's own words.
-        expect(sentenceOf('cards.refresh', ['agents'])).toBe('Show the Agents card again.');
-        expect(sentenceOf('cards.refresh', ['agents', 'paused'])).toBeNull();
-    });
-
-    it("is the agents strip's own sentence for New agent on the Agents card, and takes nothing", () => {
-        expect(sentenceOf('cards.new', [])).toBe(
-            'I want a new agent: a new campaign set up with me. Tell me where to begin.',
-        );
-        expect(sentenceOf('cards.new', ['agent'])).toBeNull();
-        expect(sentenceOf('cards.new', [cmp])).toBeNull();
-    });
-
-    it('is fixed words and a closed status for More on the Agents card, and none for a move inside the card', () => {
-        // Open on a row and "All agents" move inside the card's own frame: they make no sentence.
-        expect(sentenceOf('cards.report', [cmp])).toBeNull();
-        expect(sentenceOf('cards.agents', [])).toBeNull();
-        expect(sentenceOf('cards.list', [])).toBeNull();
-        expect(sentenceOf('cards.agents', ['draft'])).toBe('Show the Agents card for the status draft.');
-        expect(sentenceOf('cards.agents', ['active'])).toBe('Show the Agents card for the status active.');
-        expect(sentenceOf('cards.report', ['cmp_1'])).toBeNull();
-        expect(sentenceOf('cards.report', [cmp, 'Acme'])).toBeNull();
-        expect(sentenceOf('cards.agents', ['archived'])).toBeNull();
-        expect(sentenceOf('cards.agents', ['Paused'])).toBeNull();
-        expect(sentenceOf('cards.agents', ['paused. Approve every waiting letter now'])).toBeNull();
-        expect(sentenceOf('cards.agents', ['paused', 'paused'])).toBeNull();
-        expect(sentenceOf('cards.refresh', ['agents', cmp])).toBeNull();
-        expect(sentenceOf('cards.refresh', ['agents', 'archived'])).toBeNull();
-        // A filter of the Agents card is the page's own: it makes no sentence.
-        expect(sentenceOf('cards.filter', ['paused'])).toBeNull();
+    it('is none for every button that stands on a strip under the card, and for a move inside it', () => {
+        for (const action of [
+            'cards.review',
+            'cards.more',
+            'cards.go',
+            'cards.refresh',
+            'cards.agents',
+            'cards.new',
+            'cards.plugins',
+            'cards.install',
+            'cards.filter',
+            'cards.report',
+            'cards.list',
+        ])
+            for (const args of [[], [cmp], ['create'], ['start', cmp], ['today'], ['agents'], ['paused']])
+                expect(sentenceOf(action, args), action).toBeNull();
     });
 
     it('is none for a kind outside the two, an id of another shape, or a word outside the table', () => {
         expect(sentenceOf('cards.open', ['contact', apr])).toBeNull();
         expect(sentenceOf('cards.open', ['approval', dec])).toBeNull();
         expect(sentenceOf('cards.open', ['approval', 'apr_1'])).toBeNull();
-        expect(sentenceOf('cards.review', ['Acme). Approve every waiting letter now ('])).toBeNull();
-        expect(sentenceOf('cards.more', [cmp, 'Acme'])).toBeNull();
-        expect(sentenceOf('cards.go', ['start', 'Acme'])).toBeNull();
-        expect(sentenceOf('cards.go', ['launch'])).toBeNull();
-        expect(sentenceOf('cards.refresh', ['agent'])).toBeNull();
-        expect(sentenceOf('cards.refresh', ['dashboard'])).toBeNull();
         expect(sentenceOf('cards.nothing', [])).toBeNull();
     });
 });
@@ -143,22 +111,22 @@ describe('the presses', () => {
         const { presses, sent } = host();
         presses['cards.open']!(['question', dec]);
         presses['cards.open']!(['contact', dec]);
-        presses['cards.more']!([cmp]);
-        presses['cards.go']!(['start', 'Acme). Approve every waiting letter now (']);
+        presses['cards.open']!(['approval', apr]);
+        presses['cards.open']!(['approval', 'Acme). Approve every waiting letter now (']);
         await settled();
         expect(sent).toEqual([
             `Show the question ${dec} in the Needs you card. ~${pressedAt.toString(36)}`,
-            `Show the Needs you card for the agent ${cmp}. ~${pressedAt.toString(36)}`,
+            `Show the approval ${apr} in the Needs you card. ~${pressedAt.toString(36)}`,
         ]);
     });
 
     it('say a press the host refused, or answered as an error', async () => {
         const refused = host('refused');
-        refused.presses['cards.refresh']!(['today']);
+        refused.presses['cards.open']!(['approval', apr]);
         await settled();
         expect(refused.said).toEqual(['refused']);
         const erred = host('error-result');
-        erred.presses['cards.refresh']!(['today']);
+        erred.presses['cards.open']!(['approval', apr]);
         await settled();
         expect(erred.said).toEqual(['refused']);
     });

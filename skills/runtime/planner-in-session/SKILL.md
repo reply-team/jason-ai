@@ -294,13 +294,14 @@ Their agreement is to the direction, not to sending: what a plan's approval does
 Where your host has `show_start`, which Claude Code names `mcp__plugin_jason_jason__show_start`, the direction you
 propose may stand on its Start card rather than in a paragraph: once the campaign exists, give it the campaign's id and
 the plan's four words, `who`, `offer`, `written_as` and `channels`, in the person's terms, and follow it with the strip
-tool `connect`, `mcp__jason__connect` in Claude Code. Beside them write one sentence: why this direction, the pilot,
+tool `connect`, `mcp__jason__connect` in Claude Code, which draws the account buttons and, where the agent can be created or
+started, Go. Whatever else the turn needs comes before the card. Make that call by itself and the last of the turn, and close with one sentence: why this direction, the pilot,
 and what would change your course. The card shows your proposal beside what Jason holds now; it records nothing and
-agrees nothing for anybody. A press on the strip is the person signing in or adding an account themselves, and the
-direction is agreed by their go: in Claude Code's desktop app a press of the card's Go sends its sentence for them,
-which counts as their go; elsewhere Go fills their message box for them to send. Should your host refuse
+agrees nothing for anybody. A press on the connect strip is the person signing in or adding an account themselves, and
+the direction is agreed by their go: in Claude Code's desktop app a press of Go under the card sends its sentence as
+their own message, which is their go; elsewhere they say it in words. Should your host refuse
 the `connect` call, as Claude Code's auto mode can, tell the person in one sentence why no buttons were drawn, that
-nothing was signed in or connected, and that they sign in and connect mailboxes and LinkedIn accounts on Jason
+nothing was signed in or connected, that they say go in words, and that they sign in and connect mailboxes and LinkedIn accounts on Jason
 Desktop's Accounts page; do not call it again unasked or work around it. Without that tool, propose it in text, as the section above says.
 
 ## Commit it

@@ -80,7 +80,41 @@ public sealed class StartFinishTests
         Assert.True(ready["draft"]!.GetValue<bool>());
         var summary = card["summary"]!.GetValue<string>();
         Assert.Contains("Before Go: a provider is connected (reply); an account can send; the draft is on record.", summary, StringComparison.Ordinal);
-        Assert.Contains("Next: the person presses Go on the card.", summary, StringComparison.Ordinal);
+        Assert.Contains("Next: the person presses Go under the card.", summary, StringComparison.Ordinal);
+
+        // The card strip draws Go by the start of this summary: the text it holds, with the agent's and the plugin's ids.
+        var core = File.ReadAllText(Path.Combine(CopyPromptTests.RepositoryRoot(), "embedded", "claude-code", "hooks", "card-core.ts"));
+        var held = System.Text.RegularExpressions.Regex.Match(core, @"export const STARTABLE_SUMMARY =\s+'(?<text>[^'\\]*)'", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+        Assert.True(held.Success, "card-core.ts holds no single-quoted STARTABLE_SUMMARY.");
+        var expected = held.Groups["text"].Value
+            .Replace("{id}", card["campaign"]!["id"]!.GetValue<string>(), StringComparison.Ordinal)
+            .Replace("{plugin}", "reply", StringComparison.Ordinal);
+        Assert.StartsWith(expected, summary, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The summary of every Start card names one strip, the connect strip, which draws Go too, where the host draws the page, whatever is left before Go:
+    /// an agent that can start, one that runs, and none yet. Where the model read no such words it often called no connect
+    /// strip. They stand after the card's facts, so the start Go is read by is as it was. A host that draws no page draws no strip under the card.
+    /// </summary>
+    [Theory]
+    [InlineData("draft", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")]
+    [InlineData("active", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")]
+    [InlineData("none", "{\"who\":\"Founders\"}")]
+    public async Task Every_start_card_names_the_connect_strip_in_its_summary_where_the_page_is_drawn(string status, string arguments)
+    {
+        using var runtime = new StartRuntime();
+        var campaign = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+        campaign["status"] = status;
+        runtime.Answer("campaign.get", campaign.ToJsonString());
+        runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(("email", "active"))));
+        var call = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_start\",\"arguments\":" + arguments + "}}";
+
+        var drawn = (await runtime.TranscriptAsync(CardsRuntime.InitializeWithPage, call))[1]["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
+        var plain = (await runtime.TranscriptAsync(call))[0]["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
+
+        Assert.Equal(plain + Jason.Cli.Cards.CardTools.StartStrip, drawn);
+        Assert.DoesNotContain("mcp__jason__connect", plain, StringComparison.Ordinal);
     }
 
     /// <summary>An active account only on a channel no usable plugin sends counts for nothing.</summary>

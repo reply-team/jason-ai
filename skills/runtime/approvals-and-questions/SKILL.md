@@ -65,16 +65,20 @@ what is still open, and both take `--campaign` and `--work-item` to narrow to on
 
 Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it
 instead of the two lists: it draws the Needs you card, every waiting item a row and at most one of them opened whole,
-the one whose id you give it, and that one rides whole in its answer for you to read as you read `approval get`. Right
-after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the `decide` member of `show_needs`'s answer
-exactly as it is, `{"items":[{"id","mark"}]}`, and only when it holds an item, and say one sentence; do not list the
-rows again in text. That member holds the one item the card opened, where the card drew it whole. It is empty when
-nothing is marked, and then no strip is called: an opened item the card does not draw whole is decided in Jason Desktop
+the one whose id you give it. The card's summary names items by id: where you need the
+words, read the letter or the question with `jason approval get` or `jason decision get`, before the card. Right
+after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the items the card's summary gives,
+`{"items":[{"id","mark"}]}`, exactly as they stand there, and only when it gives them, and write one sentence; do not list the
+rows again in text. It gives the one item the card opened, where the card drew it whole. It gives none when
+nothing is marked, and then `decide` is not called: an opened item the card does not draw whole is decided in Jason Desktop
 or in words. The rows carry no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its
 Open. A row's Open sends "Show the approval apr_… in the Needs you card." (or the question) as the person's message in
 Claude Code's desktop app, and elsewhere puts it into their message box for them to send; when it arrives, call
-`show_needs` with that item's id, and `decide` after it again where its `decide` member holds
-the item. The card is not an act, and the strip does not decide either: its buttons
+`show_needs` with that item's id, and `decide` after it again where its summary gives
+the item. `decide` draws Refresh under the decisions too. Where it gives none, call `card` instead (in Claude Code,
+`mcp__jason__card`), which takes nothing and draws Refresh under the card. Do any other work the ask needs before
+the card, so that the card, its strip and your sentence come last. Call the card and the strip each alone, never beside
+another tool call: Claude Code's desktop app folds tool calls made in a run into one line, which hides the buttons. The card is not an act, and the strip does not decide either: its buttons
 are the person's, and a press records their decision under their name at once, with no model in between. So never say
 that the card or the strip approved, rejected or answered anything, never call `decide` as a way of deciding, and never
 record a second time what a press recorded: read the item again instead. Where your host refuses the `decide` call
@@ -188,7 +192,7 @@ the person answered: a responder that guessed `opt_out` and asked, and the manag
 leave it standing, and the manager's summary says so. Only the person's own verdict on that reply lifts it, recorded
 under their name, from outside any run, with a nature other than `opt_out`, and you record it only when they have said,
 in their own words, that the reply was not a request to stop and what it was. Take the reply's `plugin`, `thread`,
-`message_id`, `message_at` and `contact_id` from the opt-out's line, each copied character for character, the category they name with the reaction its row in
+`message_id`, `message_at` and `contact_id` from the opt-out's line, each copied character for character, but a plus sign the line prints as `\u002B` typed as `+`, the category they name with the reaction its row in
 the responder's `categories.json` gives, and the nature from what they say the reply is: `person` for a person writing
 for themselves, `automatic` for a notice a machine sent, `bounce` for a failed delivery.
 

@@ -72,8 +72,9 @@ One credential is narrower than the token, and never a person's: a **handler cap
 plugin's handler for a single invocation and hands it only to the plugin-host running that invocation, which makes
 every call itself ([docs/plugins.md](plugins.md), §6 and §10). It opens one operation set, the Runtime API families the
 person granted that plugin, and nothing else: any other operation is answered `403` with the code
-`operation_not_granted`. It lives for that one invocation and dies when the invocation ends, and a call through it
-speaks as the plugin, never as a person, so no operation that needs a named person is ever in its set.
+`operation_not_granted`. Without the `read` family among them, a request that gives `read`, a conversation's read, is
+answered `403` with the code `read_not_granted`. It lives for that one invocation and dies when the invocation ends, and
+a call through it speaks as the plugin, never as a person, so no operation that needs a named person is ever in its set.
 
 So a program keeps three rules:
 
@@ -101,9 +102,11 @@ Jason-Attempt: att_...
 ```
 
 The header says where a request comes from; it is not a credential, it opens nothing, and it fences nothing: an
-operation an executor fences keeps its `attempt_id` in the body. Every operation reads past it but the ones that are a
-person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the ones that change
-Jason itself: the five that change what a plugin may use, what it is configured with and which plugins are in force,
+operation an executor fences keeps its `attempt_id` in the body. What a run is answered is written in the form given at
+the end of this section. Beyond that every operation reads past the header, unless this page says otherwise of it, but
+the ones that are a person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the
+ones that change Jason itself: the five that change what a plugin may use, what it is configured with and which plugins
+are in force,
 `plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config` and `plugin.reload`; the four that make,
 change, take out of service or put back an execution profile, which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
 `profile.enable`; the two that name the profile agent work runs on by default, `profile.set_default` and
@@ -123,6 +126,41 @@ that names no `decision_id` is answered `403` `decided_inside_a_run` by the oper
 and changes nothing. A program that is not running inside an
 attempt sends no `Jason-Attempt`, and is not affected. A value that is not all visible ASCII is not sent: `jason` says
 so in one line on stderr, naming the variable and never its value.
+
+A request that carries the header is answered a message's identifier and status code, an address and a display name in a
+plain form in the four places below, whichever operation answers them and on the journal's stream too, and nowhere else.
+An address, an identifier or a status code is written plainly in ASCII letters, digits and `. _ - + @` alone, beginning
+with neither `@` nor `-`.
+
+- **A conversation read**, the result of a work item that reads [a thread](contracts/operations/conversation.get.md) or
+  [a page of threads](contracts/operations/conversation.list.md) at the provider. A message's `external_id` is `at-` and
+  its `sent_at`, and null where it has none. `from` is as it is where it is written plainly, and null otherwise; `to`,
+  `cc` and `bcc` keep the entries that are. A thread's `contact` has its `external_id` where that is written plainly, and
+  its `name`, composed (Unicode's NFC), where it is letters of any script, spaces, hyphens and dots alone, begins with no
+  hyphen, and holds no mark of U+0300 to U+036F that is not composed with its letter; each is null otherwise. The modifier
+  letters, the click letters and a few more that are drawn as signs are no letters here. The `status_code` of
+  a message's `vendor` is there where it is written plainly, and null otherwise. The thread's own `external_id`, which
+  names it in every request, subjects and texts are as they are. An attempt at such a read says its error's `code` and `message`, and leaves out the `trace`, the `rejected_result`, and
+  the `external_ids_returned` with their `external_id_origins`.
+- **The message a reply answers**, the `reply_to_message` of [a reply in a
+  thread](contracts/operations/conversation.reply.md): its `external_id` is as it is where it is written plainly, and the
+  word `not_shown` otherwise. So it is in the work item's `context` and its attempts' snapshots, in an approval's
+  `subject` and `preview`, and in the line `workitem_context_updated` of an edit of the reply's `input`. An
+  attempt at such a reply leaves out what an attempt at a read does. The `review_hash` and the `subject_hash` are the
+  stored ones.
+- **An entry of the do-not-contact register**: its `value` is as it is where it is written plainly, a LinkedIn
+  profile's with its `:` and `/` besides, and the word `not_shown` otherwise. Its `id` names the entry either way.
+- **A line of the journal**: `suppression_added` and `suppression_removed` show the value as the register does.
+  `reply_classified` keeps the `message_id` its verdict was recorded with where that is `at-` and a moment, or written
+  plainly, and says `at-` and the line's `message_at` otherwise.
+
+Everything else is answered inside a run as it is stored. So are a contact's own record, wherever it stands; a thread's
+identifier; the identifier of a message the account sent, in the result of the work that sent it; what `contact.threads`
+and `contact.thread` read at the provider while the request waits; a provider's words in an error's `message`; and the
+record of a subscription's chain in `subscription.runs`.
+
+What is stored stays whole, and any other request is answered with it as it is. A launched run's envelope carries a
+conversation read in the same form ([docs/work-execution.md](work-execution.md#the-launch-envelope)).
 
 ## The request form
 
@@ -382,6 +420,23 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   `provider_record` in `custom`, is not searched. `summary` keeps the people one count of `campaign.summary` counts in at
   least one campaign not archived, or in the one `campaign_id` names, and composes with `query`, `order`,
   `include_archived` and the paging; with `channel` or `value` it is refused as `validation_failed`.
+  **`read` finds the people who hold the address a reply came from.** It is the `wi_` id of the work item that read the
+  conversation, a [conversation.get](contracts/operations/conversation.get.md) that succeeded, of any campaign and
+  whoever asked for it. The runtime takes the reply `reply.record` (below) would take from that read, and from it the
+  channel, which is the thread's, and the value, which is the reply's writer as the channel's own rule keeps an address;
+  the answer is the one that `channel` and that `value` give: nobody, one person, or everyone who holds the address.
+  `campaign_id` keeps its own members of them, whichever campaign the read is of, and `order`, `include_archived` and
+  the paging go with it as with any list. `read` beside `channel`, `value` or `query` is a 400 at `read` (`conflict`),
+  and `summary` is refused beside it as beside a channel. A blank `read`, or an explicit null, is a 400 at `read` too
+  (`invalid`): only where the member is left out does the list hold everybody. A read that names no reply is refused
+  with the code `reply.record` refuses it with, and so is one whose reply has a moment that makes no name, at `read`
+  (`too_long`, `invalid`). One whose reply came from no address of its channel is a 400 `read_names_no_address`: the
+  provider gives the writer by no address the channel's rule takes, but by a name, by another text or not at all, or the
+  thread is on a channel Jason has no rule for. `suppression.add` may still take such a read by email (below), so where
+  somebody asked to stop, its own answer says whether the address can be stopped, and this one does not. No refusal
+  repeats anything of the letter. `jason contact list --read` sends it once the running runtime has shown that it knows
+  the member: one that was updated and not restarted yet, or is older, would skip it and answer with everybody, so there
+  the command is refused as `runtime_too_old`, exit 1.
 - `contact.update`: Jason's own record of the person; the provider's contact is a `provider_op` work item.
 - `contact.archive`: nothing reaches out to the person any more. Their open work in every campaign is cancelled, but for
   the read and the responder the runtime made for a reply of theirs, which reach nobody
@@ -426,7 +481,10 @@ journaled or pinned ([docs/routing.md](routing.md), "A read on request").
   run's own name: one that names a person, another attempt or nobody is refused `created_as_another_inside_a_run`
   (403), so a review can tell its author apart. The context key `send_review` is the runtime's, the brief of the
   critic it creates for a send under an automatic send mode: a create or a patch that names it is refused `not_allowed`
-  at that field, on every item, whoever sends it.
+  at that field, on every item, whoever sends it. [A reply in a thread](contracts/operations/conversation.reply.md) names
+  the message it answers, where it names one, by the provider's identifier: a create or a patch whose `reply_to_message`
+  is `at-` and a moment, Jason's own name for a message, or the word `not_shown` is refused `invalid` there, since the
+  provider knows neither.
 - `workitem.get` and `workitem.list`: each item says its `entry`, the named way into its role's job it was created with,
   and null for every item that has none. Only the runtime writes one, from a fixed vocabulary per role in which only the
   manager has names today; `workitem.create` and `workitem.update` take no such member, and one sent is ignored as any
@@ -434,6 +492,9 @@ journaled or pinned ([docs/routing.md](routing.md), "A read on request").
   names the entry it was launched with beside `role_skill`, as `{name, bytes}`, `bytes` being the size of the
   file the launch read (0 where the role's folder had no file for it), and leaves the member out where the item has no
   entry ([`docs/work-execution.md`](work-execution.md), "The launch envelope").
+- `workitem.get` from inside a run answers a conversation read with its messages named by their moments, and with an
+  address or a name where it is written plainly, and a reply with the message it answers by the same rule
+  ([above](#how-a-program-authorises)); the stored result is whole.
 - `workitem.count`
 - `workitem.update`: a partial patch of what a caller owns: the window, the priority, the per-item limits, the execution
   profile, the result format and the context. A patch that changes the context's `input` of work awaiting approval
@@ -543,12 +604,12 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 ### `reply`
 
 - `reply.record`: a role's verdict on one reply of a campaign, written as the journal line `reply_classified` and
-  answered with that line. The reply is named by `plugin_id`, `thread_id`, `message_id` and `message_at`, the person by
-  an optional `contact_id`; `message_id` is the provider's identifier for the reply, or `at-` and the moment it came, as
-  Jason's own roles write it; the verdict is a `category`, which the runtime holds only to being one line of up to 100
-  characters, a `confidence` from 0 to 1, a `reaction` of `act`, `draft`, `escalate` or `none`, and an optional
-  `goal_id`, which must name one of the campaign's goals ([the `goals` key](contracts/context/goals.md)) and whose kind
-  the line copies. An optional `nature` says what the reply is in the runtime's own closed words: `person` (a person's
+  answered with that line. The reply is named by `read`, the read Jason made of its conversation, or by `plugin_id`,
+  `thread_id`, `message_id` and `message_at`, each way as below, and the person by an optional `contact_id`. The
+  verdict is a `category`, which the runtime holds only to being one line of up to 100 characters, a `confidence` from
+  0 to 1, a `reaction` of `act`, `draft`, `escalate` or `none`, and an optional `goal_id`, which must name one of the
+  campaign's goals ([the `goals` key](contracts/context/goals.md)) and whose kind the line copies.
+  An optional `nature` says what the reply is in the runtime's own closed words: `person` (a person's
   answer), `automatic` (an automatic reply), `bounce` (a failed delivery) or `opt_out` (a person asking not to be
   written to). It is the one word of a verdict the runtime itself reads, never checked against the category or the
   reaction; the line carries it as `nature`, null where it is left out, and `opt_out` without a `contact_id` is a 400 at
@@ -568,6 +629,31 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   no verdict. Each refusal is a 400 and writes nothing. One decision may back repeated records on the same reply, which
   supersede each other as any verdicts do. The line then names the decision as `decision_id` and the person as
   `answered_by`, their actor; both are null where no decision is named.
+  **A reply is named by its read, or by hand.** `read` is the `wi_` id of the work item that read the conversation, a
+  [conversation.get](contracts/operations/conversation.get.md) of the same campaign that succeeded, whoever asked for
+  it. The runtime takes the reply from the result it holds: the last message of the page, in the page's own order, whose
+  `direction` is `inbound`. The line's plugin is the one the read ran at, its thread the one the read asked for, its
+  `message_id` is `at-` and the message's `sent_at` exactly as the read holds it, and its `message_at` is that moment,
+  so every run that read the reply records the same one. Where there is no `read`, all four of the others are required,
+  and `message_id` is `at-` and the moment the reply came, as Jason's own roles write it, or the provider's identifier.
+  A reply named by its read, and one named by hand as `at-` and the same `sent_at`, are one reply, so a later verdict of
+  either way replaces an earlier one of the other. One named by the provider's identifier is another reply: a later
+  verdict on it names it again as its line does. Two messages of one thread with the same moment are one reply. `read`
+  beside `plugin_id`, `thread_id` or `message_id` is a 400 at `read` (`conflict`). `message_at` beside `read` is needed
+  only where the message carries no moment that can be read (a 400 at `message_at`, `required`): the name is then `at-`
+  and that moment as the runtime writes one, in UTC to the millisecond. Where the message carries one, the same instant
+  is accepted and another is a 400 at `message_at` (`conflict`). The name is held to the same length and form as a
+  `message_id` of a moment given by hand: at most 256 characters, `at-` and a moment written without spaces, or a 400 at
+  `read` (`too_long`, `invalid`). A read that names no reply is a 400 with a code of its own, writes nothing and repeats
+  nothing of the letter: `read_not_a_conversation`, no such work item of this campaign; `read_not_succeeded`, one still
+  open or ended without a result; `read_not_whole`, a page whose `has_more` is not false, so that the latest reply may
+  be on a later one: read on, and name the read that reaches the end; and `read_names_no_reply`, a page with no inbound
+  message, or with a message after the last inbound one whose `direction` is `unknown`: where the reply is on an earlier
+  page, name a read that starts earlier and still ends the thread.
+  The same id names the address the reply came from to `contact.list` (above) and to `suppression.add` (below). A runtime
+  older than the `read` of this verb or of `suppression.add`, or than the `entry_id` of `suppression.remove`, skips it and
+  asks for what it stands in place of; the command line then ends as `runtime_too_old`, exit 1, as `contact list --read`
+  does there, and says to restart or update Jason.
   **An `opt_out` stops the person, in the same act.** The one save that records the verdict also puts every channel
   value the contact has on the do-not-contact register (`suppression` below), each entry written by the runtime's
   reserved actor `system:opt_out` with the reason `Asked not to be written to: opt-out verdict jrn_... in campaign
@@ -594,7 +680,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   run — one that carries `Jason-Attempt`, as `jason` sends from there — that names a `human` actor is recorded as that
   run's verdict: the line names the run's work item and attempt, the run is checked to be of work in the same campaign
   (a 400 at `actor` where it is not), and it lifts no lock.
-  `jason reply record` sends it, `--decision` names the question and `--nature` states the nature.
+  `jason reply record` sends it, `--read` names the reply by its read, `--decision` names the question and `--nature`
+  states the nature.
 - `reply.count`: how many replies roles have judged, by the category word each verdict names, for each campaign asked
   and in total. It counts verdicts, not replies as they arrive: a reply nobody has judged yet is not in it, and the
   category is the skills' word, which the runtime counts as written and never interprets. So its `replies` is not
@@ -719,7 +806,10 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 ### `journal`
 
 - `journal.append`
-- `journal.list`
+- `journal.list`: the lines of the journal, newest first ([below](#what-a-program-can-read)). From inside a run a line
+  about the do-not-contact register shows its value where it is written plainly, and a verdict's names its reply as it
+  was recorded where that name is plain and by its moment otherwise, and one of an edit of a reply's `input` shows the message the reply
+  answers where its identifier is written plainly ([above](#how-a-program-authorises)); the stored line is whole.
 - `journal.kinds`: every kind the runtime reserves for its own lines, in kind order, each as its document says it.
 
 Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: the lines as they are written
@@ -864,17 +954,29 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   own, the contact comes first. An email address is one entry whatever its case and whatever invisible characters were
   pasted along with it (`contact.create` above). A value the channel's rule refuses is refused here too, but for one a
   contact here still holds as exactly that text, stored before the rule refused it: it is taken as it stands, and
-  `suppression.list` answers for it. The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
+  `suppression.list` answers for it.
+  **`read` names the pair in place of `channel` and `value`**: the address a reply came from, by the `wi_` id of the
+  read of its conversation, as `contact.list` (above) takes it and refused with the same codes. The read may be of any
+  campaign, since the list is the installation's. From there on the add is the same: a pair already there is answered,
+  and on `email` a text the rule refuses is taken as it stands where a contact here holds exactly that; on another
+  channel that text may be a name, so it is not. `read` beside `channel` or `value` is a 400 at `read` (`conflict`).
+  `jason suppression add --read` sends it.
+  The runtime adds entries of its own, and none of them is refused so: an `opt_out` verdict
   (`reply.record` above) puts every value of the contact on the list, written by `system:opt_out` with the verdict's id
   in the reason; a read of a send that says the email bounced hard, or with no kind
   ([the read's contract](contracts/operations/message.status.md)), puts the contact's email on it, written by
   `system:bounce` with the bounce line's id in the reason.
-- `suppression.remove`: lifts a suppression; the reason is mandatory. It lifts that one entry: a contact an opt-out
+- `suppression.remove`: lifts a suppression; the reason is mandatory. The entry is named by its `channel` and its
+  `value`, or alone by `entry_id`, the `sup_` id `suppression.list` gives it, which `jason suppression remove --entry`
+  sends. `entry_id` beside either of the two is a 400 at `entry_id` (`conflict`). An id no entry has is a 404
+  `suppression_not_found`, where a value the list does not hold is answered with `removed` false. Named either way, the
+  answer and the journal's line are the same. It lifts that one entry: a contact an opt-out
   verdict stands for is still refused by the claim's `opted_out` lock, which only a person's own later verdict on that
   reply lifts: recorded under their name, outside any run, saying what the reply is other than an opt-out. A list from
   0.53.0 or before may hold one email address twice, one of them stored with invisible characters: the two read the same,
-  and the one left still stops the address, so lift both.
-- `suppression.list`: the do-not-contact list.
+  and the one left still stops the address, so lift both, each by its id.
+- `suppression.list`: the do-not-contact list. From inside a run an entry whose value is not written plainly says
+  `not_shown` in its place ([above](#how-a-program-authorises)), and its `id` names it; the stored entry is whole.
 
 ### `events`
 

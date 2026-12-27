@@ -5,6 +5,7 @@ using Jason.Contracts.Ids;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Replies;
 using Jason.Runtime.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,8 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
     /// it staged left on the context. A channel no contact has and Jason has no rule for is refused, since an entry there
     /// stops nothing while it looks like one that does; a pair already on the register is answered before that is asked. A
     /// value the channel's rule refuses is refused, but for one a contact holds as it stands
-    /// (<see cref="HeldAsItStandsAsync"/>).
+    /// (<see cref="HeldAsItStandsAsync"/>). A read given in place of the pair names it (<see cref="OfTheReplyAsync"/>), and
+    /// from there on the add is the same.
     /// </summary>
     public async Task<SuppressionDto> AddAsync(SuppressionAddRequest request, CancellationToken cancellationToken)
     {
@@ -49,9 +51,19 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
 
         var actor = Actors.Resolve(request.Actor);
         var errors = new ValidationErrors();
-        var named = ChannelRules.NormalizeChannelName(request.Channel, out _);
-        var held = named is null ? null : await HeldAsItStandsAsync(named, request.Value, cancellationToken).ConfigureAwait(false);
-        var (channel, value) = held is not null ? (named, held) : Normalize(request.Channel, request.Value, errors);
+        string? channel;
+        string? value;
+        if (request.Read is not null)
+        {
+            (channel, value) = await OfTheReplyAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            var named = ChannelRules.NormalizeChannelName(request.Channel, out _);
+            var held = named is null ? null : await HeldAsItStandsAsync(named, request.Value, cancellationToken).ConfigureAwait(false);
+            (channel, value) = held is not null ? (named, held) : Normalize(request.Channel, request.Value, errors);
+        }
+
         if (channel is not null && value is not null
             && await FindAsync(channel, value, cancellationToken).ConfigureAwait(false) is { } existing)
         {
@@ -154,16 +166,34 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
         return suppression;
     }
 
-    /// <summary>Lifting a suppression is a deliberate act, so the reason is mandatory; removing nothing is still a 200.</summary>
+    /// <summary>
+    /// Lifting a suppression is a deliberate act, so the reason is mandatory; removing nothing is still a 200. An entry may be
+    /// named by its id in place of its channel and its value; an id names one entry, so one that names none is a 404.
+    /// </summary>
     public async Task<SuppressionRemovedDto> RemoveAsync(SuppressionRemoveRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         var actor = Actors.Resolve(request.Actor);
         var errors = new ValidationErrors();
-        var named = ChannelRules.NormalizeChannelName(request.Channel, out _);
-        var left = named is null ? null : await LeftAsItStoodAsync(named, request.Value, cancellationToken).ConfigureAwait(false);
-        var (channel, value) = left is not null ? (named, left.Value) : Normalize(request.Channel, request.Value, errors);
+        Suppression? left = null;
+        string? channel = null;
+        string? value = null;
+        if (request.EntryId is null)
+        {
+            var named = ChannelRules.NormalizeChannelName(request.Channel, out _);
+            left = named is null ? null : await LeftAsItStoodAsync(named, request.Value, cancellationToken).ConfigureAwait(false);
+            (channel, value) = left is not null ? (named, left.Value) : Normalize(request.Channel, request.Value, errors);
+        }
+        else if (string.IsNullOrWhiteSpace(request.EntryId))
+        {
+            errors.Add("entry_id", "invalid", "entry_id is the sup_ id of an entry on the do-not-contact list, or is left out.");
+        }
+        else if (request.Channel is not null || request.Value is not null)
+        {
+            errors.Add("entry_id", "conflict", "entry_id names the entry alone: give it, or channel and value, not both.");
+        }
+
         if (string.IsNullOrWhiteSpace(request.Reason))
         {
             errors.Add("reason", "required", "reason is required: putting somebody back in reach has to be explainable later.");
@@ -171,7 +201,9 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
 
         errors.ThrowIfAny();
 
-        var existing = left ?? await FindAsync(channel!, value!, cancellationToken).ConfigureAwait(false);
+        var existing = request.EntryId is not null
+            ? await LoadAsync(request.EntryId, cancellationToken).ConfigureAwait(false)
+            : left ?? await FindAsync(channel!, value!, cancellationToken).ConfigureAwait(false);
         if (existing is null)
         {
             return new SuppressionRemovedDto(channel!, value!, false);
@@ -185,10 +217,10 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
             beside.Value = existing.Value;
         }
 
-        journal.Append(db, actor, JournalKinds.SuppressionRemoved, campaign: null, key: channel, updated: Pair(channel!, value!), reason: request.Reason);
+        journal.Append(db, actor, JournalKinds.SuppressionRemoved, campaign: null, key: existing.Channel, updated: Pair(existing.Channel, existing.Value), reason: request.Reason);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new SuppressionRemovedDto(channel!, value!, true);
+        return new SuppressionRemovedDto(existing.Channel, existing.Value, true);
     }
 
     public async Task<Page<SuppressionDto>> ListAsync(SuppressionListRequest request, CancellationToken cancellationToken)
@@ -268,6 +300,45 @@ public sealed class SuppressionService(JasonDbContext db, JournalWriter journal,
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The channel and the value a read names: the address its reply came from (<see cref="ReadReply.Address"/>), or, by
+    /// email, the writer's text as it stands where the rule refuses it and a contact holds exactly that, as for a value given
+    /// by hand. The read may be of any campaign, since the register is the installation's. A writer given by no address is
+    /// refused, on every other channel whatever a contact holds, where a value given by hand may be taken: what a read holds
+    /// there may as well be a name, and an entry for a name does not stop whoever wrote and looks like one that does.
+    /// </summary>
+    private async Task<(string Channel, string Value)> OfTheReplyAsync(SuppressionAddRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new ValidationErrors();
+        if (string.IsNullOrWhiteSpace(request.Read))
+        {
+            errors.Add("read", "invalid", "read is the wi_ id of the read Jason made of a conversation, or is left out.");
+        }
+        else if (request.Channel is not null || request.Value is not null)
+        {
+            errors.Add("read", "conflict", "read names the channel and the value itself: give it, or channel and value, not both.");
+        }
+
+        errors.ThrowIfAny();
+        var read = request.Read!.Trim();
+        var reply = await ReadReply.OfAsync(db, read, campaignId: null, cancellationToken).ConfigureAwait(false);
+        var value = reply.Address;
+        if (value is null && reply.Channel == ChannelRules.Email)
+        {
+            value = await HeldAsItStandsAsync(reply.Channel!, reply.From, cancellationToken).ConfigureAwait(false);
+        }
+
+        return (reply.Channel!, value ?? throw DomainErrors.ReadNamesNoAddress(read));
+    }
+
+    /// <summary>The entry by its id, or the 404 the caller is owed.</summary>
+    private async Task<Suppression> LoadAsync(string publicId, CancellationToken cancellationToken)
+    {
+        var id = publicId.Trim();
+        return await db.Suppressions.SingleOrDefaultAsync(entry => entry.PublicId == id, cancellationToken).ConfigureAwait(false)
+            ?? throw DomainErrors.SuppressionNotFound(id);
     }
 
     /// <summary>

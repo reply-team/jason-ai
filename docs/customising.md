@@ -52,6 +52,11 @@ first what the change removes. Under an automatic send mode that matters most fo
 is the last look before a message goes without you reading it, the doubts a drafting role raises, and the replies the
 responder marks for you. Your AI tells you first when a change would let more go out unread.
 
+When you write a role's steps, know that a role is answered a few values in another form than your own terminal shows
+them. In a conversation Jason read, a message is named by its moment, and an address or a name that is not written
+plainly is left out; in the do-not-contact list such a value is shown as `not_shown`.
+[The Runtime API](runtime-api.md#how-a-program-authorises) names every place, and how each is written.
+
 ### A new role
 
 `jason role add <name>` registers the role. Your AI then writes its folder and skill file, and, if the role should run
@@ -111,7 +116,11 @@ refuses. `jason route list` shows what is in force. [Routing](routing.md) is the
 ## What an update keeps
 
 - A role skill you edited is kept and reported; `jason skills update --force`, which is yours to type, overwrites it with
-  the release's text.
+  the release's text. The commands it types go on working: from 0.53.2 a role names a reply by the read Jason made of it,
+  `--read`, and a skill of 0.53.1 that names it by its moment records the same verdict. The parts worth taking from the
+  new text are in the responder's skill, the manager's and the manager's `entries/inbound_reply.md`, each place that
+  records a verdict, looks up who holds an address or changes the do-not-contact list; and, in every role, the part under
+  "How this runtime launched you".
 - A skill or a role of your own under a name a release ships — a folder no record of Jason's names — is left as it is,
   and every deployment and `jason status` name it: an agent asked to use that skill reads your folder, and the runtime
   teaches that role from yours. No flag writes over it. To have the release's, move or remove the folder, then run

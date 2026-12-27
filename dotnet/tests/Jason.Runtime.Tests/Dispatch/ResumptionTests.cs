@@ -1,11 +1,14 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
 using Jason.Contracts.Execution;
+using Jason.Contracts.Json;
 using Jason.Runtime.Dispatch;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Execution;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Tests.Api;
 using Jason.Runtime.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -143,6 +146,72 @@ public class ResumptionTests
             items.Select(i => (i.Result is not null, i.ResultOmitted)));
     }
 
+    /// <summary>
+    /// A conversation read a wait named travels in the plain form a run is answered it in: its messages by their moments,
+    /// its addresses and its name where they are written plainly. The stored result is the very text it was.
+    /// </summary>
+    [Fact]
+    [Critical(Family.W7, "a conversation read inside the envelope")]
+    public async Task A_conversation_read_is_carried_in_the_plain_form_and_stored_as_it_was()
+    {
+        using var harness = new DispatchHarness(Noon);
+        await SeedAsync(harness, mode: WaitMode.All, until: null, children: [Reads("conversation.get", RunAnswersWorld.Thread), Reads("conversation.list", RunAnswersWorld.Threads), Reads("message.status", RunAnswersWorld.Thread)]);
+        Assert.Equal(1, await harness.ResumeAsync(Ct));
+        var stored = await ResultsAsync(harness);
+
+        var items = Assert.Single(await harness.ClaimAsync(Ct)).Resumption!.Items;
+
+        Assert.Equal(RunAnswersWorld.ThreadInARun.ToJsonString(), items[0].Result!.ToJsonString());
+        Assert.Null(items[1].Result!["items"]![0]!["contact"]!["name"]);
+        Assert.Equal("Marta Alvarez", (string?)items[1].Result!["items"]![1]!["contact"]!["name"]);
+        Assert.Equal(RunAnswersWorld.Thread.ToJsonString(), items[2].Result!.ToJsonString());
+        Assert.All(items, item => Assert.False(item.ResultOmitted));
+        Assert.Equal(stored, await ResultsAsync(harness));
+    }
+
+    /// <summary>
+    /// The bound counts what the envelope carries, not what is stored: a read whose plain form fits goes in although the
+    /// stored one would not, and one whose plain form does not fit is left out although the stored one would.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_bound_counts_a_read_as_it_is_carried(bool shorterAsCarried)
+    {
+        var read = RunAnswersWorld.Thread;
+        if (shorterAsCarried)
+        {
+            read["messages"]![1]!["cc"] = new JsonArray([.. Enumerable.Range(0, 10).Select(_ => (JsonNode)JsonValue.Create(new string('&', 320)))]);
+        }
+        else
+        {
+            read = JsonNode.Parse("""{"thread":null,"messages":[{"external_id":"1","sent_at":"2026-10-14T08:00:00.000Z"}]}""")!.AsObject();
+        }
+
+        var (asStored, asCarried) = (Bytes(read), Bytes(PlainValues.Result("conversation.get", read)!));
+        Assert.Equal(shorterAsCarried, asCarried < asStored);
+
+        // What is left of the bound after the first result is exactly the smaller of the two forms.
+        var first = new JsonObject { ["text"] = string.Empty };
+        first["text"] = new string('a', Resumption.MaxResultBytes - Math.Min(asStored, asCarried) - Bytes(first));
+        using var harness = new DispatchHarness(Noon);
+        await SeedAsync(harness, mode: WaitMode.All, until: null, children:
+        [
+            w => (w.Status, w.Result) = (WorkItemStatus.Succeeded, first),
+            Reads("conversation.get", read),
+        ]);
+        Assert.Equal(1, await harness.ResumeAsync(Ct));
+
+        var items = Assert.Single(await harness.ClaimAsync(Ct)).Resumption!.Items;
+
+        Assert.Equal(
+            [(true, false), (shorterAsCarried, !shorterAsCarried)],
+            items.Select(i => (i.Result is not null, i.ResultOmitted)));
+        Assert.True(items.Sum(i => i.Result is null ? 0 : Bytes(i.Result)) <= Resumption.MaxResultBytes, "The results carried are over the bound.");
+
+        static int Bytes(JsonNode node) => JsonSerializer.SerializeToUtf8Bytes(node, JasonJson.Options).Length;
+    }
+
     [Fact]
     public async Task A_retry_after_the_same_release_is_told_the_same_and_the_wait_keeps_the_first_run_it_resumed()
     {
@@ -255,6 +324,17 @@ public class ResumptionTests
     /// item still open while its waiter runs again is one that is not yet due.
     /// </summary>
     private static void Later(WorkItem item) => item.NotBefore = Noon.AddDays(30);
+
+    /// <summary>A provider's operation that succeeded with <paramref name="result"/>.</summary>
+    private static Action<WorkItem> Reads(string operation, JsonObject result) => item =>
+        (item.Kind, item.Role, item.Operation, item.Status, item.Result, item.FinishedAt) = (WorkItemKind.ProviderOp, null, operation, WorkItemStatus.Succeeded, result, Noon);
+
+    /// <summary>Every stored result, as the text the database holds.</summary>
+    private static async Task<List<string?>> ResultsAsync(DispatchHarness harness)
+    {
+        await using var db = harness.Open();
+        return await db.Database.SqlQuery<string?>($"SELECT result_json AS \"Value\" FROM work_items ORDER BY id").ToListAsync(Ct);
+    }
 
     private sealed record Seeded(string Parent, string Attempt, IReadOnlyList<string> Children);
 

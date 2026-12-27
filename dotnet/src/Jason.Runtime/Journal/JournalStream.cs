@@ -2,7 +2,6 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using Jason.Contracts.Api;
 using Jason.Contracts.Ids;
-using Jason.Contracts.Json;
 using Jason.Runtime.Api;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Persistence;
@@ -17,8 +16,9 @@ namespace Jason.Runtime.Journal;
 /// <summary>
 /// <c>GET /v1/journal.stream</c>: the journal, line by line as it is written, over a WebSocket under the subprotocol
 /// <see cref="Streams.JournalSubProtocol"/>. Each line is one text frame holding the line exactly as <c>journal.list</c>
-/// answers it, oldest first. The stream reads what <c>journal.list</c> reads and writes nothing: it reads the table
-/// every <see cref="PollInterval"/>, each read in a scope of its own, so no transaction is open between two reads.
+/// answers it to whoever opened the stream, a run or anybody else (<see cref="RunAnswers"/>), oldest first. The stream
+/// reads what <c>journal.list</c> reads and writes nothing: it reads the table every <see cref="PollInterval"/>, each read
+/// in a scope of its own, so no transaction is open between two reads.
 /// </summary>
 /// <remarks>
 /// Where it starts is a position in the table, not a public id: a line's id is made before the write that stores it
@@ -81,6 +81,7 @@ public static class JournalStream
             return;
         }
 
+        var dialect = RunAnswers.DialectOf(context.Request);
         var bearer = context.Features.Get<UiTokenBearer>();
         var tokens = context.RequestServices.GetService<UiTokenStore>();
         using var socket = await context.WebSockets.AcceptWebSocketAsync(Streams.JournalSubProtocol).ConfigureAwait(false);
@@ -91,7 +92,7 @@ public static class JournalStream
         try
         {
             // A stream whose last send was cut has no close to give: the finally lets the connection go.
-            if (await SendAsync(socket, scopes, after, bearer, tokens, lifetime.ApplicationStopping, peerClosed.Token, ending.Token).ConfigureAwait(false) is { } close)
+            if (await SendAsync(socket, scopes, after, dialect, bearer, tokens, lifetime.ApplicationStopping, peerClosed.Token, ending.Token).ConfigureAwait(false) is { } close)
             {
                 if (socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
                 {
@@ -147,6 +148,7 @@ public static class JournalStream
         WebSocket socket,
         IServiceScopeFactory scopes,
         long after,
+        JsonSerializerOptions dialect,
         UiTokenBearer? bearer,
         UiTokenStore? tokens,
         CancellationToken stopping,
@@ -199,7 +201,7 @@ public static class JournalStream
                 sending.CancelAfter(SendWait);
                 try
                 {
-                    await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(line, JasonJson.Options), WebSocketMessageType.Text, endOfMessage: true, sending.Token).ConfigureAwait(false);
+                    await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(line, dialect), WebSocketMessageType.Text, endOfMessage: true, sending.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (sending.IsCancellationRequested)
                 {

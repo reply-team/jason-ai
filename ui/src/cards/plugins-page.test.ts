@@ -156,13 +156,6 @@ describe('the Plugins card', () => {
         expect(page).not.toContain('not in the catalog');
         expect(page).not.toContain('<table');
     });
-
-    it('has Refresh, which asks for the card again by fixed words alone', () => {
-        const page = view(plugins());
-        expect(page).toContain('data-action="cards.refresh" data-args="[&quot;plugins&quot;]"');
-        expect(sentenceOf('cards.refresh', ['plugins'])).toBe('Show the Plugins card again.');
-        expect(view(plugins(), { canSend: false })).not.toContain('cards.refresh');
-    });
 });
 
 describe('the card of one plugin', () => {
@@ -251,9 +244,9 @@ describe('the card of one plugin', () => {
             expect(page).not.toContain('>Install</button>');
         }
         expect(sentenceOf('cards.install', [])).toBeNull();
-        // The install line stays as text, and All plugins stays.
+        // The install line stays as text; All plugins is the card strip's.
         expect(view(plugin(ready))).toContain('<code>jason plugin install reply</code>');
-        expect(view(plugin(ready))).toContain('data-action="cards.plugins"');
+        expect(view(plugin(ready))).not.toContain('All plugins');
     });
 
     it("offers Install, by the plugin strip under the card, exactly where the strip draws it after the card's call", () => {
@@ -281,14 +274,5 @@ describe('the card of one plugin', () => {
         }
         expect(offered).toBe(1);
         expect(installOf({ structuredContent: pluginCard(ready) })).toBe(true);
-    });
-
-    it('has All plugins, which asks for the Plugins card by fixed words, and no Refresh carrying the id', () => {
-        const page = view(plugin(ready));
-        expect(page).toContain('data-action="cards.plugins"');
-        expect(page).not.toContain('data-action="cards.refresh"');
-        expect(sentenceOf('cards.plugins', [])).toBe('Show the Plugins card.');
-        expect(sentenceOf('cards.plugins', ['reply'])).toBeNull();
-        expect(view(plugin(ready), { canSend: false })).not.toContain('cards.plugins');
     });
 });

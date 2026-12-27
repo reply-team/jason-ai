@@ -1,0 +1,56 @@
+{
+  "operation": "reply.record",
+  "case": "recorded-by-read",
+  "request": {
+    "campaign_id": "cmp_1",
+    "read": "wi_1",
+    "contact_id": "cnt_1",
+    "category": "interested",
+    "confidence": 0.9,
+    "reaction": "draft",
+    "nature": "person",
+    "actor": {
+      "type": "role",
+      "id": "responder"
+    },
+    "reason": "interested by the table; draft toward the demo"
+  },
+  "status": 200,
+  "response": {
+    "id": "jrn_1",
+    "ts": "2026-09-14T12:00:00.000Z",
+    "actor": {
+      "type": "role",
+      "id": "responder"
+    },
+    "kind": "reply_classified",
+    "campaign_id": "cmp_1",
+    "work_item_id": null,
+    "attempt_id": null,
+    "key": "sha256:recorded-1",
+    "old": null,
+    "new": {
+      "plugin": "mailbox",
+      "thread": "thr-1042",
+      "message_id": "at-2026-09-14T11:30:00Z",
+      "message_at": "2026-09-14T11:30:00.000Z",
+      "contact_id": "cnt_1",
+      "category": "interested",
+      "confidence": 0.9,
+      "reaction": "draft",
+      "goal_id": null,
+      "goal_kind": null,
+      "decision_id": null,
+      "answered_by": null,
+      "nature": "person"
+    },
+    "reason": "interested by the table; draft toward the demo",
+    "contact_id": "cnt_1",
+    "campaign_name": null,
+    "contact_name": null,
+    "work_item_kind": null,
+    "work_item_role": null,
+    "work_item_operation": null,
+    "actor_role": null
+  }
+}

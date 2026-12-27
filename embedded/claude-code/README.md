@@ -3,7 +3,9 @@
 The plugin that brings Jason's cards into a Claude Code conversation. The cards themselves are pages that Jason's
 MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
 the act is the person's own: the decide strip (Approve, Reject, a question's options), the connect strip, the
-agents strip (New agent, Refresh) and the plugin strip (Install). It also sends a card's sentence from the message box: the composer bridge.
+agents strip (New agent, Refresh), the plugin strip (Install) and the card strip (a card's own buttons that send a
+sentence: Refresh, Needs you, Review, Go, More for a status, All plugins). It also sends the sentence of a row's Open from the message box: the
+composer bridge.
 
 Jason places and registers the plugin itself; nothing here is installed by hand.
 
@@ -11,7 +13,7 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 
 - `.claude-plugin/plugin.json`: the manifest. Its `version` follows Jason's.
 - `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own. It makes the one watch
-  of the transcript's rows that the agents strip, the plugin strip and the composer bridge share.
+  of the transcript's rows that the agents, plugin and card strips and the composer bridge share.
 - `hooks/decide.tsx`: the decide strip, its tool and its drawing. `hooks/decide-core.ts`: the press rules, a plain
   core with no engine in it. `hooks/decide-mark.ts`: the mark. `hooks/installation.ts`: which Jason the strip runs.
 - `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
@@ -24,6 +26,10 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `hooks/plugin.tsx`: the plugin strip, its tool, its drawing and its read of the Plugin card's answer.
   `hooks/plugin-core.ts`: its sentence, its words and the one rule of where it draws Install (`installOf`), a plain core
   with no engine in it and no import; when a press may send is the agents strip's rule, shared.
+- `hooks/card.tsx`: the card strip, its tool, its drawing and its read of each card's call. `hooks/card-core.ts`: which
+  buttons stand under which card, the sentence each sends and the line over them, a plain core with no engine in it;
+  when a press may send is the agents strip's rule, shared.
+- `hooks/card-order.ts`: the number each card's call takes before its answer, for the plugin strip and the card strip.
 - `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
   box sends or takes a whisper out, and what the person's next prompt is told, a plain core with no engine in it.
   `hooks/sentences.ts`: the cards' closed sentences and the whispers, one table, which imports nothing, so the UI's
@@ -102,7 +108,8 @@ nothing.
 The model calls `mcp__jason__connect` (no input) right after the Start card. The Start card draws Jason's own facts:
 which plugin the campaign's sends are routed to, and the accounts Jason reads for the campaign. What is the provider
 program's own lives here alone: whether the Reply CLI is installed, whether the Reply account Jason uses is signed in,
-its connections made and not finished yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers
+its connections made and not finished yet, and the buttons of Jason Desktop's Reply card. Above them the row draws Go and
+Refresh, the card strip's ("One card, one strip", below). The tool reads and answers
 the model one sentence; it signs in and connects nothing.
 
 The strip is about one Reply account, the one Jason Desktop's Reply card outside its Accounts page shows: the profile
@@ -147,7 +154,7 @@ could not be read, then the buttons:
 - none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
-  button is drawn while one runs. The busy mark is the moment the act began, read as free past the longest act, so a
+  account button is drawn while one runs (Go and Refresh, below, stay). The busy mark is the moment the act began, read as free past the longest act, so a
   press that never reached its end cannot hold the strip. For a second after an act ended, by the engine's clock, a
   press of any button, Check again's and Add LinkedIn's included, starts nothing and leaves the row as it stands: the
   row drawn again may hold another button under the pointer, and a double click's second click must not press it;
@@ -188,9 +195,8 @@ Start card. The tool reads nothing and runs nothing; it records that the call wa
 the model one sentence saying where the person's buttons are, or that none are drawn.
 
 Under the call's row: one line ("A press sends its words as your message: New agent starts setting one up, Refresh
-draws this list again.") and two buttons, New agent and Refresh. The Agents card's header carries the same two: there a
-press puts the sentence into the message box, a page having no way to start a turn, and the composer bridge (below)
-sends it.
+draws this list again.") and two buttons, New agent and Refresh, and under them More for a status the card lists only part
+of, the card strip's ("One card, one strip", below). The card itself has none of them.
 
 A press sends one fixed sentence as the person's own message, with `$.prompt.submit({ text, asUser: true, consent })`:
 read bare, as if the person had typed it, and, since the press is theirs and made in the button's own handler, a turn
@@ -264,19 +270,21 @@ it offers none. That id is the only place the id a press sends comes from: facts
 else name no plugin, so a strip in the desktop app draws no Install for them. In a host that draws no page the record is the card's facts as JSON text, read by their fields by that
 rule itself (held equal to `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of
 Jason's own, with its install line, known not to be placed here. Outside the desktop app the strip's answer to the model names what the last card offered, and where the strip holds
-the plugin's id the sentence a press would send there, though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
+the plugin's id the sentence a press would send there, though no button is drawn. It also keeps the call's number, taken as the call
+begins and before its answer (`callNumber` in `hooks/card-order.ts`, shared with the card strip), so of cards asked for
+at once the last is the one asked for last, whichever answered last. A call that errored counts as well: one that ended
 in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
-fixes what the last Plugin card offered, its plugin's id and its count, and answers the model one sentence saying where the button is, or
+fixes what the last Plugin card offered, its plugin's id and its number, and answers the model one sentence saying where the button is, or
 why none is drawn.
 
 Under the call's row: one line ("A press sends its words as your message: Install asks the agent to install the plugin
 this card shows.") and one button, Install, keyed `plugin:install`, drawn only where the last Plugin card drawn before
-the call offered Install and named its plugin; where it offered none, or none was drawn, a line says so and no button is
-drawn. A press sends one sentence, "Install the plugin <id>.", with the id fixed at the strip's call and held again to an
+the call offered Install and named its plugin; where it offered none, or none was drawn, a line says so and no Install is
+drawn. All plugins, the card strip's, stands under either ("One card, one strip", below). A press of Install sends one sentence, "Install the plugin <id>.", with the id fixed at the strip's call and held again to an
 id's shape (`installSentenceOf`), with `$.prompt.submit({ text, asUser: true, consent })`, the consent saying only that
 the person pressed the strip's Install, and does nothing else: it installs nothing, starts no program, reads and writes no
 file, and writes nothing in Jason. The sentence carries the id and no other word of the catalog: no name, description or
-publisher. The agent installs that plugin on that turn, under the skills' rules. A press reads the count again before
+publisher. The agent installs that plugin on that turn, under the skills' rules. A press reads the last card's number again before
 anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
 sends nothing and the strip's line says "This is no longer the last Plugin card. Ask the agent to show this plugin's card
 again, or tell it in words which plugin to install." An older strip is silent, and the way back to its plugin is its card
@@ -299,10 +307,91 @@ desktop app does, the view stays where it is and the debug log says so.
 The sentence is in the one table of `hooks/sentences.ts` as a strip's own (`kind: 'strip'`): no card's page makes it, a
 test of the UI holds that no press does, and the composer bridge never sends it from the box.
 
+## The card strip
+
+**One card, one strip.** Claude Code's desktop app folds a run of two or more tool calls into one line, "Used jason 2
+times", and a folded strip hides its buttons. So a card's summary names one strip tool, never two (a guard of the CLI's
+tests holds it), and says to call it alone, never in one batch with another tool call, as the turn's last
+call. Every card's description says to do the ask's other work first, so that the card, its strip and the
+words come last in the turn and no tool call follows the strip; the strips' descriptions say the same, and so does a strip's
+answer where its buttons stand, but for another card the person asked for, which comes next with its own strip (`closing` in
+`hooks/card-core.ts`); where none stand, or the card is to be shown again, the answer never says that they do. Where another strip
+belongs to the card, that strip draws this one's buttons in its own row: connect under Start, decide under a Needs you card
+with an item to decide, agents under Agents, plugin under a card that offers Install. Under every other card, a Needs you
+card with nothing to decide and a plugin's card with no Install among them, the model calls `mcp__jason__card` (no input).
+
+In another strip's row the buttons are a group (`cardGroupFixed` at that strip's call, `cardGroupDrawn` in its row, both in
+`hooks/card.tsx`), drawn by the same code, on the same press record and under the same one Go, and only where the last card
+drawn is the one that strip belongs to. The two groups do not hang on each other: the group is kept before the strip reads
+anything of its own, so a missing Reply CLI, an installation that cannot be found or a read that fails leaves Go and Refresh
+standing, and a group that cannot be read leaves the strip. Where another card was asked for between the strip's card and
+its call, the group is not drawn, and the strip's answer says so and to show the card again: no history of cards is kept. A row is drawn once its call ends, so where Go is drawn the
+read of the accounts has five seconds in all (`startReadLimitMs` in `hooks/connect-core.ts`): past them the strip says the
+accounts were not read, and offers Check again where the account buttons are drawn, which reads them with no such bound, and Go and Refresh stand. At the call
+the last four runs, both channels' accounts and connections, are made side by side once the sign-in is read; a press makes
+one run at a time. A press in the group does nothing for a second after the other
+strip's last press or act, since that may have moved the row, and no button of the other strip acts while a press in the
+group is under way or for a second after it (`cardGroupPressed`). While a sign-in or a connect runs, which may take minutes,
+Go and Refresh stay live but for that act's first second: they have their own one press at a time. Under Start the group stands above the accounts, so a sign-in,
+which redraws what is below it, never moves Go; elsewhere it stands below the strip's own buttons.
+
+A strip is called once for each card, before the next one is asked for, since it draws the last card's buttons: each summary
+says so, and every card's description says to show cards one at a time. The buttons the card strip draws are those that stood inside the cards. In Claude Code's desktop
+app a press inside a card reaches the conversation as an app's message, behind the app's own consent; a strip's press is
+the person's own message, in one press. The cards draw none of them.
+
+The tool reads nothing the model passes. The module hears each of the seven cards' calls by its full name, passes it
+through untouched, and where it answered keeps the buttons of that card as the last card's (`actsOf` in
+`hooks/card-core.ts`); a call that errored or was refused leaves none. The strip's call fixes them. They are read from
+the call's arguments and from the summary, read from the text, from the card's data as JSON or from the result whole
+(`summaryOf`). A summary is enough to work from and points at nothing only the data holds: the decide strip's input stands in it whole, the
+opened item's id and mark, and what is to be read is named by an id or a command (a guard of the CLI's tests holds it):
+
+- Today: Needs you ("Show the Needs you card.") and Refresh.
+- Agent report: Review where its summary counts something waiting, and Refresh, both with the call's `campaign_id`.
+- Needs you: Refresh, with a `campaign_id` for that agent. Where its summary counts more than the ten rows a card lists
+  beside the item it opened (`leavesSome`), the line adds "More waits than this card lists: ask the agent for the rest in
+  words.": the card asked for again would list the same ones. The card's summary tells the
+  agent the same, how many wait and which of its rows the person has not seen, by the one number a test of the CLI holds
+  equal in the page, the server and this strip. What decides an item is the decide strip's.
+- Start: Refresh, and Go. With no `campaign_id`, Go creates the agent proposed, where the call passed any of the plan's
+  words; with one, Go starts that agent, only where the summary begins, to the character, as the server's does for a
+  draft of that id that can be started (`STARTABLE_SUMMARY`, held to the server's own by a test of the CLI), never by a
+  search in the text. Signing in and adding an account are the connect strip's, which the summary of every Start card
+  names where the host draws the page, after the card's facts.
+- Agents: More for each of `draft`, `active` and `paused` the summary's last sentence names (`MORE_BY_STATUS`, held to
+  the server's the same way). New agent and Refresh are the agents strip's.
+- Plugins: Refresh. The card of one plugin: All plugins. Install is the plugin strip's.
+
+No button stands for a row: Today carries the one that shows the Needs you card, where the decide strip carries the
+opened item.
+
+A press sends one sentence, made again from the act fixed at the call and held to the one table of `hooks/sentences.ts`
+(`sentenceOfAct`): an id not of an agent's id's shape, or a status outside the three, sends nothing. It is sent with
+`$.prompt.submit({ text, asUser: true, consent })`, the consent saying only which button was pressed, and nothing else is
+done: no program is started, no file is read or written, nothing is written in Jason. The line over the buttons says what
+a press of each does; Go's says it is the person's yes, and names the agent it starts by its id. Where a sentence carries
+the id of a report's agent, the line says "the agent this card was drawn for", since the card may show another by then.
+
+Every card's call takes a number as it begins, before its answer, and an answer never replaces what a later call left: of
+cards asked for at once, the strip and the Go are those of the one asked for last, whichever answered last.
+
+One Go for a Start card: every `show_start` call, answered or not, ends the Go before it and allows one, and a press takes it
+in one guarded update before it sends. Pressed again, under that card or on another strip of it, it sends nothing and
+says "Go was already sent for this card. Ask the agent to show the Start card again to send another."; under a Start card
+that is not the last, "This is no longer the last Start card, so Go was not sent. Ask the agent to show the Start card
+again." A Go the engine dropped was not sent, and the card keeps it. Another card drawn between changes nothing. Every
+other sentence only asks for a card, so an older strip's still sends.
+
+Every press rule of the agents strip holds, by its own code, on a press record of the strip's own: the `desktop` surface
+alone, elsewhere a line; no hotkey, `autoFocus`, `action` or `role`; one press at a time and a second's wait after it,
+whichever row it stands in; inert and the surface read again; nothing sent while the session is busy or waits on the
+person, which spends no Go; a dropped send said; and the view asked to follow the message sent.
+
 ## The composer bridge
 
-A card's page has no way to send a message: Review, More, Go, Refresh, New agent, All plugins and Open on a Today or
-Needs you row put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
+A card's page has no way to send a message: Open on a row of what waits, the one button a card keeps that sends a
+sentence, puts one of two closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
 plugin hears for that fill. The bridge sends it: only a sentence that carries the press's stamp, and without it.
 
 - **Armed** on the `desktop` surface alone, and never in one of Jason's own runs (the same `inert` test as the strips),
@@ -313,7 +402,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   such call; a send does not extend them.
 - **The press stamp.** The page (`ui/src/cards/press.ts`) puts each sentence it fills for a send into the box with a
   stamp after it: a space, a tilde, and the press's moment by the page's clock in milliseconds since the epoch (UTC),
-  written in base 36 with small letters, eight characters, zeros in front (`Show the Today card again. ~mxa8rb40`). It
+  written in base 36 with small letters, eight characters, zeros in front (`Show the approval apr_… in the Needs you card. ~mxa8rb40`). It
   is visible on purpose: a host may strip a character nobody can see. `pressOf` in `hooks/sentences.ts` is its one form,
   and the UI test that drives every press reads each stamped press back through it. The bridge sends only a box that
   reads exactly `<sentence><stamp>`, or the person's draft with exactly one such press put into it (below), whose stamp
@@ -334,8 +423,8 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   person's Enter on a press the bridge had left alone in the box entered with its stamp; the session's record shows the
   app's own `<widget_context_hint>` block after their words in that prompt, as in every prompt they typed in that
   conversation, so the prompt was not exactly a stamped sentence; taking the stamp off where only such a block follows
-  it is not built. A stamped sentence the bridge will not send (its card's call spent, a Go not
-  allowed, after a Stop, a stamp outside the minute, a press in a box that is not the draft last read with that press
+  it is not built. A stamped sentence the bridge will not send (its card's call spent,
+  after a Stop, a stamp outside the minute, a press in a box that is not the draft last read with that press
   put into it) spends its stamp and stays in the box, and so does a press a read found and the box then lost or
   changed around it, should it come back. The newest two
   hundred stamps seen are kept for the session, and the newest two hundred stamps of presses apart from them, so no run
@@ -353,15 +442,10 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   sends one sentence for it. A further fill is accounted for and left for the person's Enter until a further card's
   call, and what stands in the box then stays the person's: a sentence put back, or a box that did not really empty,
   is never sent twice.
-- **A Go only after a Start card.** A `show_start` call allows one Go, read from its arguments as the server reads them:
-  with no `campaign_id`, `Go: create this agent as proposed.`; with an id of the runtime's shape, `Go: start the agent
-  <that id>.`; with anything else, none. Any other Go is accounted for and left for the person's Enter. Another card's
-  call keeps the Go allowed, a further `show_start` call replaces it and accounts the box anew, so any sentence still
-  waiting there from before it, a Go included, is left for the person's Enter, and disarming forgets it. A Go pressed
-  on an earlier Start card after the later one is sent only where its words are the Go the later call allows: the
-  create Go reads the same on every Start card. Every other sentence is sendable after any card.
+- **Never a strip's sentence.** A sentence a strip sends, a Go and an Install among them (`kind: 'strip'` in
+  `hooks/sentences.ts`), is no sentence of the bridge's: it stays in the box like any other text, stamped or bare.
 - **Stop ends sends.** The person's Stop (`session.stop`) ends sends at once, before anything is awaited: nothing the
-  reads find after it is sent, and the Go allowed is forgotten, until a card's call arms the bridge anew. A Stop that
+  reads find after it is sent, until a card's call arms the bridge anew. A Stop that
   comes while the box is being emptied sends nothing, and the sentence goes back into the box. The timer runs on for
   the rest of the ten minutes only to take a whisper out, since a press on the card may still put one there.
   `session.end` disarms the bridge and cancels its timer (after a `/clear` or a resume the process goes on). A card's
@@ -406,7 +490,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   line, led `jason bridge:`, and moves nothing further: the view followed, the row not drawn within five seconds, the
   engine's refusal in the strip's closed words, no such call, or a throw. In Claude Code's desktop app on Windows, in
   December 2026's first week, the row came about 1.2 seconds after the read that sent it; the strip waits two seconds,
-  and five leave room on a slower machine, with nothing waiting on them. Seen there: after Refresh in the Agents card's header, with a draft in the box
+  and five leave room on a slower machine, with nothing waiting on them. Seen there, when Refresh still stood in the cards: after Refresh in the Agents card's header, with a draft in the box
   and without, and after the Today card's Refresh, the new card stood at the top of the view, while the engine answered
   the move after the header's Refresh, each time its answer was read, with `transcript not scrollable here`. So what
   puts the card there is not known, and the line saying the view did not follow speaks of the move asked, not of where
@@ -488,7 +572,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   a sentence put back or not (alone, or in the draft it was put into), the draft a sentence replaced or was put into put
   back or not, and why not (the box not empty, a prompt of the person's first, the bridge disarmed, another owed after
   it), a box that holds what was put back otherwise than it was given, an appended sentence with its separator's codes,
-  a Go no Start card allowed, a sentence of a card's call already spent, a sentence an event put in the box (`edit`,
+  a sentence of a card's call already spent, a sentence an event put in the box (`edit`,
   `history`, `clear`, `undo`, `engine`, `app`, `other plugin`, `unknown`), a sentence left in the box until the session
   is idle, a sentence not sent after a Stop, a sentence with no stamp, a stamp seen before or outside the minute, a
   sentence with a mark after it that is no stamp, a press the box changed around before it was sent, a whisper taken out
@@ -498,33 +582,32 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   throw), sends ended by a Stop, and disarmed (`ten minutes`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole
   list.
 
-What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
-the Go a Start card drawn last allowed; and anything that can put text into the message box, with a fresh stamp after
-one of Jason's own sentences, alone in the box or into the person's draft, can make the plugin send that sentence, one
-for each card the agent drew, though never any other text (Limits, below).
+What it means: anything that can put text into the message box, with a fresh stamp after
+one of the two sentences of a row's Open, alone in the box or into the person's draft, can make the plugin send that
+sentence, one for each card the agent drew, though never any other text (Limits, below).
 
 ## Auto mode
 
 In Claude Code's permission mode Auto, a call that no rule, hook or check settled is put to auto mode's classifier,
 and its verdict on the model's call of a strip's tool is not stable: a refused call leaves no strip under the card. So
-the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its four tools
+the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its five tools
 that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
 Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
 installation's own program); the connect strip's run never reads its input and only runs `jason route list`, through
 the same program, and the Reply CLI's own read verbs (`--version`, `profile list`, `auth status`, `account list`,
-`account pending`), and what those do to their own sign-in is the CLI's; the agents strip's and the plugin strip's runs
+`account pending`), and what those do to their own sign-in is the CLI's; the agents, plugin and card strips' runs
 never read their input and run nothing. Each run fixes what its row draws, and every decision, sign-in, connected mailbox or LinkedIn account
 and sentence sent is the person's own press. Three conditions hold it:
 
-- only its own four tools, each heard by its full name, `mcp__jason__decide`, `mcp__jason__connect`,
-  `mcp__jason__agents` and `mcp__jason__plugin`; the question about any other tool is never the module's;
+- only its own five tools, each heard by its full name, `mcp__jason__decide`, `mcp__jason__connect`,
+  `mcp__jason__agents`, `mcp__jason__plugin` and `mcp__jason__card`; the question about any other tool is never the module's;
 - never over an organization's limit: where the question carries a ceiling, or says the organization's rules could not
   be read, the module answers what lies beneath;
 - never where the module registers no tool: in one of Jason's own runs, a confined call or a Desktop chat turn, the
   module answers what lies beneath, and the run itself still refuses the call.
 
 The module answers in a classifier's place and never in a person's: it hooks no `tool.check`, so in a mode that asks
-the person about a tool, Claude Code asks about these four as about any other, and a person's own rule or refusal is
+the person about a tool, Claude Code asks about these five as about any other, and a person's own rule or refusal is
 settled before the event is raised. The hook has no `.catch`: a hook that fails is skipped, and the classifier decides.
 
 ## The mark
@@ -612,7 +695,7 @@ is caught even where the hash would not show it.
 ## installation.json
 
 The decide and connect strips run the Jason of the installation that placed the plugin, never one found on the
-`PATH`; the agents strip and the plugin strip run nothing. That
+`PATH`; the agents, plugin and card strips run nothing. That
 installation writes, beside `.claude-plugin/`, one file:
 
 ```json
@@ -636,7 +719,7 @@ Named here, not mended:
 
 - Another plugin installed in the same Claude Code can hook this one's presses, its state and the programs it runs;
   the connect strip's link travels in the opener's argv through the engine's process runner, where such a hook can
-  read it, and the agents strip's and the plugin strip's sentences pass every `prompt.submit` hook, which can rewrite or
+  read it, and the agents, plugin and card strips' sentences pass every `prompt.submit` hook, which can rewrite or
   drop them.
 - Whoever sets the session's environment chooses the programs the connect strip starts: `PATH` (and `PATHEXT`) finds
   `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
@@ -658,8 +741,7 @@ Named here, not mended:
 - While the composer bridge is armed, anything that can put text into the message box (another plugin, a page, an app
   over Remote Control) and write a stamp the bridge never saw, within a minute of the engine's clock, after one of the
   cards' closed sentences, alone in the box or into the draft the bridge last read, can make the plugin send that
-  sentence as the person's message, one for each card's call and
-  a Go only as the last Start card's call allowed; nothing else is ever sent. The bridge tells a press from everything
+  sentence as the person's message, one for each card's call; nothing else is ever sent, a strip's sentence least of all. The bridge tells a press from everything
   else by its stamp, and the person's own acts by the events the engine raises for them: a page's fill that leaves the
   box as it already stood is not seen, and waits for the person's Enter. A recall of what the bridge sent carries no
   stamp and is never sent. The bridged sentence passes every `prompt.submit` hook, which can rewrite or drop it.

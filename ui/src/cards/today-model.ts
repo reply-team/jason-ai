@@ -173,13 +173,6 @@ export const openSentence = (row: Pick<WaitingRow, 'kind' | 'id'>): string =>
     `Show the ${row.kind} ${row.id} in the Needs you card.`;
 
 /**
- * What "More in Needs you" puts into the composer: on a card of one agent, that agent by its id alone. Its name is free
- * text, which the person would send as their own words; it stays on the card, drawn as text.
- */
-export const moreSentence = (campaignId: string | null = null): string =>
-    campaignId === null ? 'Show the Needs you card.' : `Show the Needs you card for the agent ${campaignId}.`;
-
-/**
  * One line of the pane's recent activity, in the words of Desktop's Feed: what happened, in which agent, and when. The Feed
  * says no actor (a role shows only in the words of its own finished work), and neither does the card.
  */
