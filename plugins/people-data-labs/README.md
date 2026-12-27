@@ -137,7 +137,18 @@ The one route serves the filter values and the credits too. Everything else the 
 jason audience availability --campaign <cmp_id> --human
 ```
 
-Then a search of at most five people, which waits for your approval and spends up to five credits:
+**Then a search.** Start the campaign first if it is still a draft: a draft's work waits, so the search would never come to
+you for approval.
+
+```sh
+jason campaign start <cmp_id>
+```
+
+This starts Jason's own work on the campaign, and nothing at a provider. Jason's manager looks the campaign over now, and again
+when the search ends, and may have messages prepared for the people it found. A message to a person waits for your approval
+unless you chose to let messages go on their own. `jason campaign pause <cmp_id>` holds the campaign again.
+
+The search, of at most five people, waits for your approval and then spends up to five credits:
 
 ```sh
 jason workitem create <cmp_id> --kind provider_op --operation audience.search --input '{"definition":{"job_titles":["head of operations"],"places":["france"]},"count":5}'

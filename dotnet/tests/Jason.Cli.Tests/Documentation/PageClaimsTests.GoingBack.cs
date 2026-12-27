@@ -148,16 +148,16 @@ public partial class PageClaimsTests
         ("hubspot", "1.1.5 sha256:215eb4bc4c7d5b14c59a7e395b5580e579c00cec3708f5cbbcc86c6e5d96401b"),
         ("pipedrive", "1.1.5 sha256:e7cc2a2821ca14cfe84880efe5d34c555c9385a746a129687d7d5a4e04ccbf4b"),
         ("reply", "0.22.0 sha256:adb0614ccb78bb3b6c1033bf28ef1a2985de2e91f81312ef360327d128e6c741"),
-        ("hunter", "1.0.0 sha256:cc4ab371d671f5b115259eab8863b5800dddd94e29ff118b92ad915415cb9b64"),
+        ("hunter", "1.0.0 sha256:f26febaa1c5faa01a86750045ee79c51c92970c667b753213af1f05c3bfedbbb"),
         ("attio", "1.0.0 sha256:7ae0e18066f0d1efe6b4b81257858f4050d79aceafe64afd41fcb20dd809f907"),
         ("journal-forwarder", "1.12.3 sha256:417927b145ce66e56b6d3d2c129256ea7c0fa5b7bfaeff0ac27b71cf9af0d370"),
         ("hubspot", "1.1.6 sha256:400f3996ca78d86acbc7b1bef6522d30b16fc15593257cae010fc00248a805c7"),
         ("pipedrive", "1.1.6 sha256:0f5828563721d528e39685765ee97cfff31513546b104c9745dc7e5b8da0f892"),
         ("notion", "1.0.0 sha256:8ce614138098681fe786e14e3243caaaf8973480e54cafaeddd8bf8bc80fb7ef"),
-        ("people-data-labs", "1.0.0 sha256:efa7014b8aaa8e20b72fb7c72a8420ec5fa723f3d4c10d5cdbe903dc8d5d8637"),
+        ("people-data-labs", "1.0.0 sha256:e619026b736e1dfcc442406719384419f89d4e9e4cf92691508e3e4e1a933c9e"),
         ("matrix", "1.0.0 sha256:c76bcc3893cd0d1c46b4bbafa31f17a9badf0c1d0fa9b1d5936a777a376dff93"),
         ("salesforce", "1.0.0 sha256:89b5cdb1d65f4cbaaeed6742d2d8eb6c58ff3a0f7beed44b2e9f2fb1ccbc55e9"),
-        ("apollo", "1.0.0 sha256:d4ea13d44375715c75aefd439cd0afc12e538e9075afd1f03aa533e4811f7485"),
+        ("apollo", "1.0.0 sha256:6381bfc1f70fe5c28544d433f2b460fa4f0ff6da57a4e759cd81d9c2a3055901"),
     ];
 
     /// <summary>
