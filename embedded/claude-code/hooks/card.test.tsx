@@ -579,7 +579,7 @@ for (const [strip, name, summary, mine, theirs, sentence] of [
   })
 }
 
-test('the buttons do not hang on which form of a card\'s answer the engine hands the hook: the summary alone, or the card\'s data', () => {
+test('the buttons are the same from every form of a card\'s answer: its summary, its data, or the result whole', () => {
   const more = MORE_BY_STATUS.replace('{statuses}', 'active')
   for (const [name, args, summary] of [
     ['start', { campaign_id: CMP }, startable()],

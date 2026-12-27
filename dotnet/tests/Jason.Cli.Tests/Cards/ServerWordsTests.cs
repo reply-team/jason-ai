@@ -269,7 +269,7 @@ public sealed class ServerWordsTests
         var answered = (await runtime.PageTranscriptAsync(Call(tool, arguments)))[0];
         var drawn = Summary(answered);
 
-        // Claude Code's desktop app may hand the agent this summary alone, so it points at nothing only the card's data holds:
+        // A summary is enough to work from: it points at nothing only the card's data holds;
         // what a strip is called with stands in it whole, and what is to be read is named by an id or by a command.
         Assert.DoesNotMatch(@"this answer|\bmembers?\b|\brows?\b|the card's data|structuredContent", drawn);
         Assert.Equal(drawn, answered["result"]!["content"]![0]!["text"]!.GetValue<string>());
@@ -374,8 +374,7 @@ public sealed class ServerWordsTests
 
     /// <summary>
     /// Where more waits than the page lists, the Needs you card's summary tells the agent where the page stops, how many
-    /// wait, and which the person has not seen, by their ids: an agent may be handed the summary alone, with no row of the
-    /// card. A request for the rest is then answered with them. Where the page lists every item it says nothing of it. The opened item is one of those
+    /// wait, and which the person has not seen, by their ids. A request for the rest is then answered with them. Where the page lists every item it says nothing of it. The opened item is one of those
     /// that wait and stands apart from the listed ones.
     /// </summary>
     [Theory]

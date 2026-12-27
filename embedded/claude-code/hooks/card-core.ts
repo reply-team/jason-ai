@@ -119,8 +119,8 @@ const bagOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 
 /**
- * The summary of a card's answer, whichever form of it the engine hands a hook: the summary alone, as Claude Code's desktop
- * app keeps the call; the card's data as JSON text; or the MCP result whole, with its `structuredContent`. Only the
+ * The summary of a card's answer, from any form of it: the summary itself, the card's data as JSON text, or the MCP result
+ * whole, with its `structuredContent`. Only the
  * `summary` of that data is taken, never a row or any other text in it. Empty where there is none to read.
  */
 function summaryOf(record: unknown): string {

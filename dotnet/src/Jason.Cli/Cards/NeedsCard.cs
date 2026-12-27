@@ -147,7 +147,7 @@ internal static class NeedsCard
             ["not_shown"] = Math.Max(0, rows.Count - Rows),
             ["opened"] = opened,
             ["settled"] = settled,
-            // Exactly the input of the strip's tool; the summary carries the same, for an agent handed the summary alone.
+            // Exactly the input of the strip's tool; the summary carries the same object.
             ["decide"] = decide,
         });
     }
@@ -157,8 +157,8 @@ internal static class NeedsCard
 
     /// <summary>
     /// Where more waits than the page lists: how many it lists of how many, that the person has not seen the others, and
-    /// which they are, by their ids and nothing else of them, so that a request for the rest is answered with them by an
-    /// agent handed the summary alone. Empty where the page lists every item. The page draws the opened item apart and lists
+    /// which they are, by their ids and nothing else of them, so that a request for the rest is answered with
+    /// them. Empty where the page lists every item. The page draws the opened item apart and lists
     /// the others in the rows' order.
     /// </summary>
     private static string Unseen(List<JsonObject> rows, JsonObject? opened, bool further)

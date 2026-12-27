@@ -993,3 +993,23 @@ test('the answer calls itself the turn\'s last only where buttons stand, never w
   expect(none).toContain('call show_needs again for what waits')
   expect(none).not.toContain('last tool call')
 })
+
+test('the input a card\'s summary carries draws the buttons as it stands, and none once the item\'s text changed since the card', async ($, on) => {
+  const { world, runs } = setUp(on)
+  const input = JSON.stringify({ items: [await marked(world.approvals[APR_1]!)] })
+  const summary = `1 approval waits for your decision. ${APR_1} is shown whole. Right after this card, call mcp__jason__decide with ${input}, so the person decides under the card; never decide it yourself.`
+  const passed = JSON.parse(summary.slice(summary.indexOf('{'), summary.indexOf('}]}') + 3)) as { items: unknown[] }
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', ...passed } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await ui.findAll({ type: 'Button' })).map(each => each.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`])
+  await ui.unmount()
+  // The letter was written anew after the card was drawn: the same input is the old text's.
+  const args = (world.approvals[APR_1]!['subject'] as { input: { args: { message: { body: string } } } }).input.args
+  args.message.body = 'Hi Ines. A different letter.'
+  world.approvals[APR_1]!['subject_hash'] = 'sha256:2'
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_2', ...passed } as never)
+  const after = await $.ui.mount(row('desktop', 'toolu_2'))
+  expect(await after.findAll({ type: 'Button' })).toEqual([])
+  expect(deciding(runs)).toEqual([])
+  await after.unmount()
+})

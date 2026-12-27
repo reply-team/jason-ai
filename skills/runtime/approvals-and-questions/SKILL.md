@@ -65,7 +65,7 @@ what is still open, and both take `--campaign` and `--work-item` to narrow to on
 
 Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it
 instead of the two lists: it draws the Needs you card, every waiting item a row and at most one of them opened whole,
-the one whose id you give it. Your host may hand you the card's summary alone, which names items by id: where you need the
+the one whose id you give it. The card's summary names items by id: where you need the
 words, read the letter or the question with `jason approval get` or `jason decision get`, before the card. Right
 after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the items the card's summary gives,
 `{"items":[{"id","mark"}]}`, exactly as they stand there, and only when it gives them, and write one sentence; do not list the

@@ -215,8 +215,8 @@ in one strip stand apart: where the accounts cannot be read, or are not read wit
 and Refresh still stand. A press in one group may move the row, so for a second after it no button of the other acts.
 While a sign-in runs, which may take minutes, Go stays live: a press of it is your yes then too.
 
-- **decide**, right under the Needs you card, called with the opened item's id and its mark, which the card's summary
-  carries, since some versions of the app hand your agent a card's summary alone: for the item the card opened whole, a letter, a reply or a question, one
+- **decide**, right under the Needs you card, called with the opened item's id and its mark, as the card's summary
+  gives them: for the item the card opened whole, a letter, a reply or a question, one
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records
   your decision at once, under your name, with no model in between, through the same commands a terminal would run
   (`jason approval approve`, `jason approval reject`, `jason decision answer`). Reject asks a second time first, since a
