@@ -145,6 +145,41 @@ public sealed partial class GmailPackageTests
     }
 
     /// <summary>
+    /// A letter that is neither the plugin's nor an answer to one is never asked for, so its unread mark cannot change, whatever becomes of the
+    /// connection. Those that are asked for stay as unread as they were: where the connection is lost on the way, before any of the
+    /// transfers, what was unread is marked so again and what was read is left.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task A_letter_stays_as_unread_as_it_was(int? lost)
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        var at = DateTimeOffset.UtcNow;
+        Arrives("From: Other <other@elsewhere.example>\r\nMessage-ID: <o@elsewhere.example>\r\nSubject: Lisbon", "Unrelated", at);
+        Arrives(Answer(sent, "Re: hello", "<m1@puerto.example>"), "One", at.AddMinutes(1));
+        Arrives(Answer(sent, "Re: hello", "<m2@puerto.example>"), "Two", at.AddMinutes(2), seen: true);
+        Arrives(Answer(sent, "Re: hello", "<m3@puerto.example>"), "Three", at.AddMinutes(3));
+        Arrives("From: Other <other@elsewhere.example>\r\nReferences: <o@elsewhere.example>", "Unrelated too", at.AddMinutes(4));
+        Curl(lost: lost);
+
+        var page = Page(await EventsAsync(api, since: at.AddDays(-1)));
+        var read = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
+
+        Assert.Equal([true, false, true], page["events"]!.AsArray().Select(moved => (bool)moved!["unread"]!));
+        Assert.Equal(["Hi Marta", "One", "Two", "Three"], read["messages"]!.AsArray().Select(message => (string?)message!["body"]));
+        Assert.Equal([1, 3, 4, 5], Fetched().Distinct().Order());
+        Assert.Empty(Marked);
+        var unread = Runs.Select(Request).Where(request => request.StartsWith("UID STORE ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(lost is not null, unread.Count > 0);
+        Assert.All(unread, request => Assert.Matches("^UID STORE (3|5|3,5) -FLAGS\\.SILENT \\(\\\\Seen\\)$", request));
+    }
+
+    /// <summary>
     /// A letter is the person's answer where it says it answers one of ours, whoever wrote it, or where it comes from the address ours
     /// went to. What a colleague answers to the owner, who passed the letter on, only stands under ours and is no event.
     /// </summary>

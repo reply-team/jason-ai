@@ -2,8 +2,9 @@
 //
 // Every run of curl is a sign-in, and Gmail counts those, so what can be asked together is. A letter's own words, its headers and its
 // text, are asked for by a URL and never by a command of ours: curl hands those over byte for byte, where a command's answer it reads
-// line by line, letters and all, and some versions stop after the first. Nothing here marks a letter as read: the folder is opened
-// read-only first. And every answer is whole or it is a failure: by curl's exit, and by the server's own word that a command is done.
+// line by line, letters and all, and some versions stop after the first. Which letters are asked for is known
+// before, from an answer of numbers alone, and nothing marks one as read: the folder is opened read-only first, and where the connection
+// was lost and curl opened the folder anew by itself, what was unread is marked unread again. And every answer is whole or it is a failure: by curl's exit, and by the server's own word that a command is done.
 
 import * as curl from "./curl.js";
 import * as feed from "./feed.js";
@@ -79,9 +80,24 @@ export function open(account, left, raise) {
     return { validity: Number(validity[1]), next: Number(next[1]) };
   }
 
-  // curl opens a folder so that reading a letter in it marks it as read. This opens the folder again, read-only, and curl goes on there.
-  function readOnly(where) {
-    return { folder: where, command: "EXAMINE " + named(where) };
+  // Letters by their URLs, with the commands that go before them in the same run. curl opens a folder so that reading a letter in it marks it
+  // as read, so the run begins by opening it again, read-only, and curl goes on there. A connection lost on the way is opened anew by curl,
+  // and the folder with it, as at first: the letters read from there on are marked unread again, but for those that `seen` says were read.
+  function parts(where, before, wanted, seen) {
+    const answer = run([{ folder: where, command: "EXAMINE " + named(where) }, ...before, ...wanted.map((each) => ({ folder: where, ...each }))]);
+    const anew = answer.opened.findIndex((count, at) => at > 0 && count > 0);
+    if (anew > 0) {
+      const first = 1 + before.length;
+      // The transfer that failed may have reached its letter too.
+      const marked = wanted.filter((each, at) => at + first >= anew && at + first <= answer.opened.length && !seen(answer.texts, each.uid)).map((each) => each.uid);
+      if (marked.length > 0) {
+        run([{ folder: where, command: "UID STORE " + marked.join(",") + " -FLAGS.SILENT (\\Seen)" }]);
+      }
+    }
+    if (answer.trouble) {
+      raise(answer);
+    }
+    return answer.texts;
   }
 
   return {
@@ -138,10 +154,11 @@ export function open(account, left, raise) {
       if (some.length === 0) {
         return [];
       }
-      const said = ask(
-        readOnly(where),
-        { folder: where, command: "UID FETCH " + some.join(",") + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID)" },
-        ...some.map((uid) => ({ folder: where, uid, section: "HEADER.FIELDS (" + fields + ")", most: HEAD })));
+      const said = parts(
+        where,
+        [{ folder: where, command: "UID FETCH " + some.join(",") + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID)" }],
+        some.map((uid) => ({ uid, section: "HEADER.FIELDS (" + fields + ")", most: HEAD })),
+        (texts, uid) => (letters(texts[1] || "").get(uid) || { seen: true }).seen);
       const facts = letters(said[1]);
       if (!some.every((uid) => facts.has(uid))) {
         raise({ trouble: "unavailable", code: "not every letter asked for came" });
@@ -160,7 +177,7 @@ export function open(account, left, raise) {
           size += Math.min(some[at + together.length].size, LETTER);
           together.push(some[at + together.length]);
         }
-        const said = ask(readOnly(where), ...together.map(({ uid }) => ({ folder: where, uid, section: "", most: LETTER })));
+        const said = parts(where, [], together.map(({ uid }) => ({ uid, section: "", most: LETTER })), (texts, uid) => together.find((each) => each.uid === uid).seen);
         for (let one = 0; one < together.length; one += 1) {
           if (!take(together[one], said[one + 1])) {
             return;

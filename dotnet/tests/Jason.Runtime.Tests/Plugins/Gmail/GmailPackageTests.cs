@@ -472,7 +472,7 @@ public sealed partial class GmailPackageTests : IDisposable
 
     /// <summary>What the stand-in answers from now on; its folder of all letters has a name in another language.</summary>
     private void Curl(
-        JsonObject? smtp = null, JsonObject? imap = null, string[]? folders = null, long validity = 7, string? login = null, int? line = null, string? literals = null)
+        JsonObject? smtp = null, JsonObject? imap = null, string[]? folders = null, long validity = 7, string? login = null, int? line = null, string? literals = null, int? lost = null)
     {
         folders ??=
         [
@@ -489,6 +489,7 @@ public sealed partial class GmailPackageTests : IDisposable
             ["login"] = login,
             ["line"] = line,
             ["literals"] = literals,
+            ["lost"] = lost,
             ["smtp"] = smtp,
             ["imap"] = imap,
         }.ToJsonString());

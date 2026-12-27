@@ -13,11 +13,11 @@ using System.Text.RegularExpressions;
 /// command, either the first alone with exit 0 or its text line by line as if the server had said it.
 /// <para>
 /// <c>curl.json</c> holds <c>version</c>, the <c>validity</c> of the one folder's numbering, the <c>folders</c> LIST answers with, the longest
-/// <c>line</c>, <c>literals</c> (<c>first</c> or <c>protocol</c>), the <c>login</c> answer where it is not OK, and under <c>smtp</c> or
+/// <c>line</c>, <c>lost</c>, the transfer before which the connection is lost and opened anew, <c>literals</c> (<c>first</c> or <c>protocol</c>), the <c>login</c> answer where it is not OK, and under <c>smtp</c> or
 /// <c>imap</c> an answer in place of the usual one: <c>exit</c>, <c>stdout</c>, <c>stderr</c>, <c>sleep_ms</c>, for a letter kept all the same
 /// <c>keeps</c>, and <c>on</c>, the beginning of the only commands it stands for. Every run is a line of <c>curl.calls</c>, its arguments
 /// and its options in order; every letter a line of <c>curl.letters</c>: <c>source</c>, <c>came</c>, <c>seen</c>, <c>draft</c>, <c>thread</c> and
-/// <c>uid</c>, which is the line's number where it is left out; and the UID of every letter read where reading marks it a line of
+/// <c>uid</c>, which is the line's number where it is left out; and the UID of every unread letter that a read marked as read, and nothing marked unread again, a line of
 /// <c>curl.marked</c>. A letter with no <c>thread</c> is in that of a letter it names, or in one of its own.
 /// </para>
 /// </summary>
@@ -39,6 +39,10 @@ internal static partial class CurlCli
     private sealed class Connection
     {
         public int Tag { get; set; }
+
+        public int Transfers { get; set; }
+
+        public int Opened { get; set; }
 
         public bool Open { get; set; }
 
@@ -98,7 +102,15 @@ internal static partial class CurlCli
             await File.AppendAllTextAsync(file, JsonSerializer.Serialize(new { source, came = DateTimeOffset.UtcNow, seen = true }) + "\n");
         }
 
-        var behind = smtp ? string.Empty : options.FirstOrDefault(option => option[0] == "write-out")?[1] ?? string.Empty;
+        connection.Opened = connection.Transfers == 0 ? 1 : 0;
+        if (connection.Transfers++ == set["lost"]?.GetValue<int>())
+        {
+            (connection.Tag, connection.Open, connection.ReadOnly, connection.Opened) = (0, false, false, 1);
+        }
+
+        var behind = smtp
+            ? string.Empty
+            : (options.FirstOrDefault(option => option[0] == "write-out")?[1] ?? string.Empty).Replace("%{num_connects}", connection.Opened.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         if (answer is not null)
         {
             await Task.Delay(answer["sleep_ms"]?.GetValue<int>() ?? 0);
@@ -162,7 +174,7 @@ internal static partial class CurlCli
                 return (78, said.ToString());
             }
 
-            if (!connection.ReadOnly)
+            if (!connection.ReadOnly && !asked.Seen)
             {
                 File.AppendAllText(Path.Combine(home, "curl.marked"), string.Create(CultureInfo.InvariantCulture, $"{asked.Uid}\n"));
             }
@@ -173,6 +185,12 @@ internal static partial class CurlCli
         if (request.StartsWith("EXAMINE ", StringComparison.Ordinal))
         {
             connection.ReadOnly = true;
+        }
+
+        if (Regex.Match(request, "^UID STORE ([0-9,]+) -FLAGS\\.SILENT \\(\\\\Seen\\)$") is { Success: true } unread)
+        {
+            var marked = Path.Combine(home, "curl.marked");
+            File.WriteAllLines(marked, (File.Exists(marked) ? File.ReadAllLines(marked) : []).Where(uid => !Holds(unread.Groups[1].Value, int.Parse(uid, CultureInfo.InvariantCulture))));
         }
 
         var literal = Regex.Match(request, "^UID FETCH ([0-9,:]+) .*BODY\\.PEEK\\[([^\\]]*)\\](?:<0\\.([0-9]+)>)?");
