@@ -117,11 +117,19 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
 /**
  * The read of the accounts at the model's call. The row is drawn once the call ends, and under a Start card it draws Go too,
  * so there (`bounded`) the read is given `startReadLimitMs` in all: past it the accounts are said not read, with Check again,
- * and what the program still answers is let go. Null where the read failed whole.
+ * and nothing the program answers later is written over the row. Null where the read failed whole.
  */
 async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean): Promise<Facts | null> {
-  const reading = toolsOn($, platform).then(readFacts).catch(() => null)
-  if (!bounded) return reading
+  if (!bounded) return toolsOn($, platform).then(readFacts).catch(() => null)
+  // Past the bound the read starts no further run: the one under way ends by its own limit, and what it says is let go.
+  let over = false
+  const until = <A extends readonly unknown[], R>(run: (...given: A) => Promise<R>) => async (...given: A): Promise<R> => {
+    if (over) throw new Error('the read of the accounts is over')
+    return run(...given)
+  }
+  const reading = toolsOn($, platform)
+    .then(tools => readFacts({ ...tools, run: until(tools.run), jason: until(tools.jason) }))
+    .catch(() => null)
   const ended = typeof AbortController === 'function' ? new AbortController() : null
   // A clock that cannot wait bounds nothing: the read's own limits then stand alone.
   const late = $.clock.sleep(startReadLimitMs, ended === null ? undefined : { signal: ended.signal })
@@ -129,6 +137,7 @@ async function factsFor($: EngineInterface, platform: Platform | undefined, boun
   try {
     return await Promise.race([reading, late])
   } finally {
+    over = true
     ended?.abort()
   }
 }

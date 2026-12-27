@@ -1362,7 +1362,7 @@ test('under a Start card a slow Reply CLI holds Go back five seconds at most: th
   const asked = new Promise<void>(resolve => { reached = resolve })
   const hold = { args: '--profile default auth status --json', until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() }
   const setting: Setting = { hold }
-  const { clock, prompts } = setUp(on, { current: signedIn }, setting)
+  const { clock, prompts, runs } = setUp(on, { current: signedIn }, setting)
   await startCard($, on)
   let said: string | null = null
   const calling = call($).then(answer => { said = answer })
@@ -1377,9 +1377,15 @@ test('under a Start card a slow Reply CLI holds Go back five seconds at most: th
   const ui = await $.ui.mount(row('desktop'))
   expect(await keys(ui)).toEqual(['card:go-create', 'card:refresh-start', 'connect:check'])
   expect(await texts(ui)).toContain(LATE)
-  // The late answer changes nothing by itself; Check again reads the accounts whole, with no such bound.
+  // The late answer writes nothing over the row and starts no further run; Check again reads the accounts whole, with no
+  // such bound.
   delete setting.hold
+  const made = runs.length
+  const drawn = await texts(ui)
   release()
+  await clock.advance(60_000)
+  expect(runs).toHaveLength(made)
+  expect(await texts(ui)).toEqual(drawn)
   await ui.press({ key: 'connect:check' })
   expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
   expect(prompts).toHaveLength(1)
