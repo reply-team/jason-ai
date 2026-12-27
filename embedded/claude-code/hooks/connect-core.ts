@@ -330,8 +330,7 @@ async function sendingAccountOf(tools: Tools, launch: Extract<Launch, { kind: 'f
   if (found.includes('unnamed') && current === null) return null
   const [email = null, linkedIn = null] = found.map(each => (each === 'unnamed' ? current : typeof each === 'object' ? each?.profile ?? null : null))
   const account = email ?? linkedIn
-  // A name that begins with a dash would read as an option of the program: it is handed to no run.
-  return account === null || account.startsWith('-') ? null : { account, linkedIn: linkedIn !== null && linkedIn !== account ? linkedIn : null }
+  return account === null ? null : { account, linkedIn: linkedIn !== null && linkedIn !== account ? linkedIn : null }
 }
 
 /**

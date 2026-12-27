@@ -117,8 +117,7 @@ the strip runs the installation's own `jason route resolve` for that campaign's 
 the profile the route's binding names, email's, or LinkedIn's where Reply sends LinkedIn alone; a route to `reply` that
 names none follows the profile the Reply CLI is set to. The campaign is the one the card was drawn for, by its id, held to
 an id's shape and kept with the call, so Check again and every act stay with it. The name comes from Jason's answer alone,
-never from the model or a card's text, and goes to a run as one argument of at most 64 characters; one that begins with a dash would read as an option, so it goes to
-no run and is said as a route that could not be read. Where LinkedIn goes
+never from the model or a card's text, and goes to a run as one argument of at most 64 characters. Where LinkedIn goes
 through another Reply account, a line names that one and Add LinkedIn is not drawn. Where a route could not be read, the
 strip says "Which Reply account this agent sends through could not be read." and draws Check again alone.
 

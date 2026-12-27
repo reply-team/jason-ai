@@ -1692,20 +1692,11 @@ test('a campaign\'s id of another shape, as a model may write one, is asked of n
   expect(jasonRuns().map(run => run.argv.slice(1).join(' '))).toEqual(['route list'])
 })
 
-for (const [how, sends, current] of [
-  ['the route names it', { email: through({ profile: '--config' }), linkedin: through({ profile: 'dev' }) }, 'default'],
-  ['the route names none and the Reply CLI is set to it', { email: through(null) }, '-dev'],
-] as const) {
-  test(`an agent's account whose name begins with a dash is handed to no run, as a route that could not be read: ${how}`, async ($, on) => {
-    const { runs, jasonRuns } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends, current }))
-    await startCard($, on, { campaign_id: AGENT })
-    expect(await call($)).toContain('Which Reply account this agent sends through could not be read.')
-    expect(runs.filter(run => run.argv.includes('--profile'))).toEqual([])
-    expect(jasonRuns().map(run => run.argv)).toEqual(resolves)
-    const ui = await $.ui.mount(row('desktop'))
-    expect((await keys(ui)).filter(key => key?.startsWith('connect:'))).toEqual(['connect:check'])
-    await ui.press({ key: 'connect:check' })
-    expect(runs.filter(run => run.argv.includes('--profile'))).toEqual([])
-    await ui.unmount()
-  })
-}
+test('an agent's account whose name begins with a hyphen goes through as the value of --profile, as the default's does', async ($, on) => {
+  const { runs } = setUp(on, { current: signedInAs('-dev', 'ada@example.test') }, dev({ account: '-dev', sends: { email: through({ profile: '-dev' }), linkedin: through({ profile: '-dev' }) } }))
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Reply account “-dev”: signed in.')
+  const named = runs.filter(run => run.argv.includes('--profile'))
+  expect(named).toHaveLength(5)
+  for (const run of named) expect(run.argv.slice(1, 3)).toEqual(['--profile', '-dev'])
+})
