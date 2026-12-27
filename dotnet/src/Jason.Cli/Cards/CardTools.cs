@@ -127,7 +127,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Needs,
                 "Needs you",
-                "Show the Needs you card: the approvals and questions waiting for the person's decision, in every agent or in one, with one item opened whole: a letter with its sender, recipient, channel, the thread it follows, subject, body and the reviewers' doubts, or a question with its options; every other item is a row. Call it when the person asks what waits for them or wants to see an item. Right after it, only when its decide member holds an item, call mcp__jason__decide with exactly that member, so the person decides, or refreshes the card, under it; never approve, reject or answer yourself. Otherwise call mcp__jason__card so the person can refresh the card with one press under it. Read-only.",
+                "Show the Needs you card: the approvals and questions waiting for the person's decision, in every agent or in one, with one item opened whole: a letter with its sender, recipient, channel, the thread it follows, subject, body and the reviewers' doubts, or a question with its options; every other item is a row. Call it when the person asks what waits for them or wants to see an item. Right after it, only when its summary gives the items to decide, call mcp__jason__decide with exactly those, so the person decides, or refreshes the card, under it; never approve, reject or answer yourself. Otherwise call mcp__jason__card so the person can refresh the card with one press under it. Read-only.",
                 new JsonObject
                 {
                     ["campaign_id"] = Property("Only this agent's items: a campaign id, cmp_..."),

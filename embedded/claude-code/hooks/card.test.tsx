@@ -5,7 +5,7 @@ import { agentsWaitMs } from './agents-core'
 import { CARD_TOOLS, CARDS_SERVER_PREFIX } from './bridge-core'
 import { cardTool } from './card'
 import {
-  actNames, actsOf, cardFrom, consentOf, GO_SENT, LATER_START, MORE_BY_STATUS, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct, STARTABLE_SUMMARY,
+  actNames, actsOf, cardFrom, consentOf, GO_SENT, LATER_START, leavesSome, MORE_BY_STATUS, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct, STARTABLE_SUMMARY,
 } from './card-core'
 import { OFFERED_SUMMARY } from './plugin-core'
 import { formOf, sentenceTable } from './sentences'
@@ -578,3 +578,26 @@ for (const [strip, name, summary, mine, theirs, sentence] of [
     await ui.unmount()
   })
 }
+
+test('the buttons do not hang on which form of a card\'s answer the engine hands the hook: the summary alone, or the card\'s data', () => {
+  const more = MORE_BY_STATUS.replace('{statuses}', 'active')
+  for (const [name, args, summary] of [
+    ['start', { campaign_id: CMP }, startable()],
+    ['agent', { campaign_id: CMP }, 'The agent is active. 1 approval waits for your decision.'],
+    ['agents', {}, `120 agents. ${more}`],
+    ['needs', {}, '14 approvals wait for your decision.'],
+  ] as const) {
+    const facts = { card: name, summary, rows: [{ title: 'Start: 9 questions wait for your decision.' }] }
+    const alone = actsOf(name, args, record(summary))
+    expect(alone.length, name).toBeGreaterThan(0)
+    for (const form of [summary, JSON.stringify(facts), [{ type: 'text', text: JSON.stringify(facts) }], { structuredContent: facts, content: record(summary) }]) {
+      expect(actsOf(name, args, form), name).toEqual(alone)
+      expect(leavesSome(name, form), name).toBe(leavesSome(name, record(summary)))
+    }
+  }
+  expect(leavesSome('needs', { structuredContent: { summary: '14 approvals wait for your decision.' } })).toBe(true)
+  // A form that holds no summary gives none of the buttons that need one.
+  for (const none of [null, 7, {}, [], '{"card":"start"}', { structuredContent: { summary: 7 } }]) {
+    expect(actsOf('start', { campaign_id: CMP }, none).map(act => act.name)).toEqual(['refresh-start-agent'])
+  }
+})

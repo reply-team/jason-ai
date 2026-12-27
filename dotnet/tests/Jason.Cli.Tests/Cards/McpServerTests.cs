@@ -1251,7 +1251,7 @@ public sealed class NeedsCardTests
         Assert.Contains("dec_1 is not in this agent", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
-    /// <summary>The summary and the tool's description say the same: decide is called only where it holds an item.</summary>
+    /// <summary>The summary and the tool's description say the same: decide is called only where the summary gives it an item.</summary>
     [Fact]
     public async Task The_summary_and_the_description_agree_on_when_to_call_decide()
     {
@@ -1262,7 +1262,7 @@ public sealed class NeedsCardTests
         var description = tools.Single(tool => tool!["name"]!.GetValue<string>() == "show_needs")!["description"]!.GetValue<string>();
         var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
-        Assert.Contains("only when its decide member holds an item", description, StringComparison.Ordinal);
+        Assert.Contains("only when its summary gives the items to decide", description, StringComparison.Ordinal);
         Assert.DoesNotContain("mcp__jason__decide", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
@@ -1419,7 +1419,7 @@ public sealed class PluginsCardTests
         });
 
         Assert.Equal(
-            "The plugin catalog lists 5 plugins: 2 ready, 2 coming soon (planned, not installable yet), 1 not installable. 1 of its entries could not be read and was left out. 1 of them is placed here. show_plugin with an entry's id shows the card of one. The card installs nothing." + CardTools.Strip,
+            "The plugin catalog lists 5 plugins: 2 ready, 2 coming soon (planned, not installable yet), 1 not installable. 1 of its entries could not be read and was left out. 1 of them is placed here. show_plugin with an entry's id shows the card of one; `jason plugin search` gives the ids. The card installs nothing." + CardTools.Strip,
             card["summary"]!.GetValue<string>());
     }
 

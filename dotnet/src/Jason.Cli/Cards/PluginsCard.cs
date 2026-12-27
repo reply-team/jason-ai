@@ -135,7 +135,7 @@ internal static class PluginsCard
         said.Add(placedHere is { } count
             ? string.Create(CultureInfo.InvariantCulture, $"{count} of them {(count == 1 ? "is" : "are")} placed here.")
             : PlacedSaid(placed));
-        said.Add("show_plugin with an entry's id shows the card of one. " + NoAct);
+        said.Add("show_plugin with an entry's id shows the card of one; `jason plugin search` gives the ids. " + NoAct);
         card["summary"] = string.Join(' ', said);
         return CardAnswer.Of(card);
     }

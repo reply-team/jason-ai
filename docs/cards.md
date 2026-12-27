@@ -44,7 +44,7 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   is said as that, never as no provider connected: "Reply cannot be used now" where something on this machine holds the
   plugin back, such as a program it needs that is missing or too old, and "The route to Reply cannot send now" where the
   route is the cause, such as a plugin that does not send messages or a binding it refuses. The agent is told all of
-  this too, with where to look for the fix, and it is given the card's data, the profile's name included: for each
+  this too, with where to look for the fix, and the summary it reads holds the profile's name: for each
   channel the plugin's id is followed by the account, as in (account "work"). A profile's name is text anyone who can
   write a route can write, so it stands in the summary as a quoted name, with a quote of its own made a plain one and
   a line or paragraph break of any kind a space.
@@ -215,7 +215,8 @@ in one strip stand apart: where the accounts cannot be read, or are not read wit
 and Refresh still stand. A press in one group may move the row, so for a second after it no button of the other acts.
 While a sign-in runs, which may take minutes, Go stays live: a press of it is your yes then too.
 
-- **decide**, right under the Needs you card: for the item the card opened whole, a letter, a reply or a question, one
+- **decide**, right under the Needs you card, called with the opened item's id and its mark, which the card's summary
+  carries, since some versions of the app hand your agent a card's summary alone: for the item the card opened whole, a letter, a reply or a question, one
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records
   your decision at once, under your name, with no model in between, through the same commands a terminal would run
   (`jason approval approve`, `jason approval reject`, `jason decision answer`). Reject asks a second time first, since a

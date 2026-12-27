@@ -343,7 +343,10 @@ the person's own message, in one press. The cards draw none of them.
 The tool reads nothing the model passes. The module hears each of the seven cards' calls by its full name, passes it
 through untouched, and where it answered keeps the buttons of that card as the last card's (`actsOf` in
 `hooks/card-core.ts`); a call that errored or was refused leaves none. The strip's call fixes them. They are read from
-the call's arguments and from the summary, the one part of the answer a hook is given in the desktop app:
+the call's arguments and from the summary, whichever form of the answer the engine hands the hook: the summary alone, as the
+desktop app keeps the call, the card's data as JSON text, or the result whole (`summaryOf`). The model may be handed the
+summary alone too, so a summary points at nothing only the data holds: the decide strip's input stands in it whole, the
+opened item's id and mark, and what is to be read is named by an id or a command (a guard of the CLI's tests holds it):
 
 - Today: Needs you ("Show the Needs you card.") and Refresh.
 - Agent report: Review where its summary counts something waiting, and Refresh, both with the call's `campaign_id`.

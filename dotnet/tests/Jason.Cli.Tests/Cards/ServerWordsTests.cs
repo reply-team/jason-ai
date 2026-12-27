@@ -188,6 +188,7 @@ public sealed class ServerWordsTests
     [InlineData("show_needs", "{}", "decide")]
     [InlineData("show_needs", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"item_id\":\"dec_01ARZ3NDEKTSV4RRFFQ69G5F01\"}", "card")]
     [InlineData("show_needs", "partly", "card")]
+    [InlineData("show_needs", "crowded", "decide")]
     [InlineData("show_agents", "{}", "agents")]
     [InlineData("show_agents", "many", "agents")]
     [InlineData("show_plugins", "{}", "card")]
@@ -207,6 +208,18 @@ public sealed class ServerWordsTests
                 // An approval the card does not draw whole, so nothing is handed to the decide strip.
                 runtime.Answer("approval.get", CopyPromptTests.Fixture("approval.get", "search-first"));
                 arguments = "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}";
+                break;
+            case "crowded":
+                var waiting = JsonNode.Parse(CopyPromptTests.Fixture("approval.list", "needs-two"))!;
+                var first = waiting["items"]![0]!;
+                waiting["items"] = new JsonArray([.. Enumerable.Range(1, 60).Select(at =>
+                {
+                    var item = first.DeepClone();
+                    item["id"] = $"apr_many_{at}";
+                    return item;
+                })]);
+                runtime.Answer("approval.list", waiting.ToJsonString());
+                arguments = "{}";
                 break;
             case "many":
                 var list = JsonNode.Parse(CopyPromptTests.Fixture("campaign.list", "screen"))!;
@@ -253,7 +266,20 @@ public sealed class ServerWordsTests
         static string[] Strips(string summary) =>
             [.. System.Text.RegularExpressions.Regex.Matches(summary, "mcp__jason__[a-z]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Value).Distinct(StringComparer.Ordinal)];
 
-        var drawn = Summary((await runtime.PageTranscriptAsync(Call(tool, arguments)))[0]);
+        var answered = (await runtime.PageTranscriptAsync(Call(tool, arguments)))[0];
+        var drawn = Summary(answered);
+
+        // Claude Code's desktop app may hand the agent this summary alone, so it points at nothing only the card's data holds:
+        // what a strip is called with stands in it whole, and what is to be read is named by an id or by a command.
+        Assert.DoesNotMatch(@"this answer|\bmembers?\b|\brows?\b|the card's data|structuredContent", drawn);
+        Assert.Equal(drawn, answered["result"]!["content"]![0]!["text"]!.GetValue<string>());
+        if (strip == "decide")
+        {
+            var decide = answered["result"]!["structuredContent"]!["decide"]!.ToJsonString();
+            Assert.Single(JsonNode.Parse(decide)!["items"]!.AsArray());
+            Assert.Contains($"call mcp__jason__decide with {decide}, so the person decides under the card", drawn, StringComparison.Ordinal);
+        }
+
         Assert.Equal([$"mcp__jason__{strip}"], Strips(drawn));
         Assert.Contains("alone, never in one batch with another tool call, and let it be the turn's last call: a further one hides its buttons. Only another card the person asked for comes next, with its own call of its strip, be it the same tool. End with a short line of text to the person.", drawn, StringComparison.Ordinal);
 
@@ -289,6 +315,7 @@ public sealed class ServerWordsTests
             Assert.Equal(
                 strips[tool["name"]!.GetValue<string>()].Select(each => $"mcp__jason__{each}"),
                 System.Text.RegularExpressions.Regex.Matches(description, "mcp__jason__[a-z]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Value));
+            Assert.DoesNotMatch(@"this answer|\bmembers?\b", description);
             Assert.EndsWith(
                 " Do any other work the ask needs first, all of it: the card, its strip and your words to the person come last in the turn. Show it earlier only where the work itself needs the card. Call the card alone, then alone the one strip its answer names, never in one batch with another tool call: a call after the strip hides its buttons. End with a short line of text to the person. Show several cards one at a time, each with its strip, all of them last.",
                 description,
@@ -346,19 +373,19 @@ public sealed class ServerWordsTests
     }
 
     /// <summary>
-    /// Where more waits than the page lists, the Needs you card's summary tells the agent, which is handed more rows than
-    /// the page draws, where the page stops, how many wait, and which rows the person has not seen: a request for the rest
-    /// is then answered with them. Where the page lists every item it says nothing of it. The opened item is one of those
+    /// Where more waits than the page lists, the Needs you card's summary tells the agent where the page stops, how many
+    /// wait, and which the person has not seen, by their ids: an agent may be handed the summary alone, with no row of the
+    /// card. A request for the rest is then answered with them. Where the page lists every item it says nothing of it. The opened item is one of those
     /// that wait and stands apart from the listed ones.
     /// </summary>
     [Theory]
     [InlineData(10, true, false, null)]
-    [InlineData(11, true, false, " Of the 12 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 1 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10.")]
-    [InlineData(13, true, false, " Of the 14 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10.")]
+    [InlineData(11, true, false, " Of the 12 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 1 there. Asked for the rest, give those, each read with `jason approval get` or `jason decision get`: apr_many_11.")]
+    [InlineData(13, true, false, " Of the 14 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3 there. Asked for the rest, give those, each read with `jason approval get` or `jason decision get`: apr_many_11, apr_many_12, apr_many_13.")]
     [InlineData(9, false, false, null)]
-    [InlineData(10, false, false, " Of the 11 that wait, the card lists 10 in the conversation, and the person has not seen the other 1 there. Asked for the rest, give those: this answer's rows after the first 10.")]
-    [InlineData(59, true, false, " Of the 60 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 49 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10, and past this answer's 50 rows what `jason approval list` and `jason decision list` hold.")]
-    [InlineData(13, true, true, " Of the 14+ that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3+ there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10, and past this answer's 14 rows what `jason approval list` and `jason decision list` hold.")]
+    [InlineData(10, false, false, " Of the 11 that wait, the card lists 10 in the conversation, and the person has not seen the other 1 there. Asked for the rest, give those, each read with `jason approval get` or `jason decision get`: apr_many_10.")]
+    [InlineData(59, true, false, " Of the 60 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 49 there. Asked for the rest, give those, each read with `jason approval get` or `jason decision get`: apr_many_11, apr_many_12, apr_many_13, apr_many_14, apr_many_15, apr_many_16, apr_many_17, apr_many_18, apr_many_19, apr_many_20, and then the ones past them in `jason approval list` and `jason decision list`.")]
+    [InlineData(13, true, true, " Of the 14+ that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3+ there. Asked for the rest, give those, each read with `jason approval get` or `jason decision get`: apr_many_11, apr_many_12, apr_many_13, and then the ones past them in `jason approval list` and `jason decision list`.")]
     public async Task Where_more_waits_than_the_needs_you_card_lists_its_summary_says_what_the_person_has_not_seen(int approvals, bool opens, bool further, string? said)
     {
         using var runtime = new CardsRuntime();

@@ -114,6 +114,30 @@ function statusesBeyond(summary: string): readonly string[] {
   return end < 0 ? [] : rest.slice(0, end).split(', ').filter(each => sentenceOfAct('agents-by-status', each) !== null)
 }
 
+/** A plain object, as JSON carries one; null for anything else. */
+const bagOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+/**
+ * The summary of a card's answer, whichever form of it the engine hands a hook: the summary alone, as Claude Code's desktop
+ * app keeps the call; the card's data as JSON text; or the MCP result whole, with its `structuredContent`. Only the
+ * `summary` of that data is taken, never a row or any other text in it. Empty where there is none to read.
+ */
+function summaryOf(record: unknown): string {
+  const whole = bagOf(bagOf(record)?.['structuredContent'])
+  const text = whole === null ? soleText(record) : null
+  let data = whole
+  if (text?.startsWith('{') === true) {
+    try {
+      data = bagOf(JSON.parse(text))
+    } catch {
+      return ''
+    }
+  } else if (text !== null) return text
+  const summary = data?.['summary']
+  return typeof summary === 'string' ? summary : ''
+}
+
 /** An argument of a card's call as its server reads it: text with the space around it taken off, null for none or blank. */
 const given = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null)
 
@@ -123,7 +147,7 @@ const given = (value: unknown): string | null => (typeof value === 'string' && v
  * item the decide strip's: none of them is drawn here a second time.
  */
 export function actsOf(card: CardName, args: Readonly<Record<string, unknown>>, record: unknown): readonly CardAct[] {
-  const summary = soleText(record) ?? ''
+  const summary = summaryOf(record)
   const id = given(args['campaign_id'])
   if (id !== null && !CAMPAIGN.test(id)) return []
   const act = (name: ActName, words: string, value: string | null = null): CardAct => ({ name, value, words })
@@ -153,7 +177,7 @@ export function actsOf(card: CardName, args: Readonly<Record<string, unknown>>, 
  * rest, since the card asked for again lists the same ones, so the strip's line says to ask for them in words.
  */
 export function leavesSome(card: CardName, record: unknown): boolean {
-  const summary = soleText(record) ?? ''
+  const summary = summaryOf(record)
   const opened = / (?:apr|dec)_[0-9A-HJKMNP-TV-Z]{26} is shown/.test(summary) ? 1 : 0
   return card === 'needs' && waiting(summary) - opened > rowsListed
 }
