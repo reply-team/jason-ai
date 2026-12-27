@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.53.3-rc.2
+# Jason 0.53.3
 
 Jason 0.53.3 is a short release about Jason's cards in Claude Code's desktop app. It holds everything 0.53.2 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.2/RELEASE-NOTES.md) tell.
