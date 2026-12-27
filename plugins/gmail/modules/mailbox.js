@@ -20,6 +20,14 @@ const HEAD = 16384;
 const LETTER = 262144;
 const TOGETHER = 3145728;
 
+// How long an answered conversation is watched for a further answer, how many of them, and how many letters say which they are.
+const WATCHED = 30 * DAY;
+const THREADS = 100;
+const NAMED = 300;
+
+// A draft lies among all letters, and only its label says what it is. Labels are words people write, so the server is asked to leave it out.
+const SENT = ' X-GM-RAW "-in:drafts"';
+
 // After how many letters of a run the folder is opened read-only again.
 const AGAIN = 10;
 export const HEADS = 100;
@@ -122,6 +130,23 @@ export function open(account, left, raise) {
     return said;
   }
 
+  // A letter names what it answers in In-Reply-To, the one header of the three in which Gmail finds a part of a value. In Message-ID it finds
+  // a whole one, and in References nothing.
+  const answering = (part) => 'HEADER In-Reply-To "' + part + '"';
+  const either = (keys) => keys.slice(0, -1).map((key) => "OR " + key + " ").join("") + keys[keys.length - 1];
+  const inThread = (thread) => "X-GM-THRID " + thread;
+
+  // What the server says of these letters, by their UIDs: numbers and marks alone.
+  function facts(where, some) {
+    return some.length === 0 ? new Map() : letters(ask({ folder: where, command: factsOf(some) })[0]);
+  }
+
+  // The conversations of these letters, the one with the newest of them first.
+  function threads(where, some) {
+    const found = facts(where, some.slice(-NAMED));
+    return [...new Set([...found.values()].sort((a, b) => b.uid - a.uid).map((each) => each.thread))].slice(0, THREADS);
+  }
+
   return {
     folder,
 
@@ -137,37 +162,61 @@ export function open(account, left, raise) {
         { folder: where, command: 'UID SEARCH HEADER Message-ID "' + id + '" TO "' + to + '"' }))).map((said) => uids(said).length > 0);
     },
 
-    // The letters above a UID that name, among those above them, a Message-ID that ends so: { validity, next, to, uids }, all there are
-    // up to the UID `to`. The server looks, so nothing of any other letter is asked for. A span is searched by the day and with a day to
-    // spare: IMAP reads no hours, and does not say whose midnight it means.
-    naming(where, tail, { uid, since, until }) {
+    // The letters above a UID that may be answers to letters whose Message-IDs end so: { validity, next, to, uids }, all there are up to the UID
+    // `to`. They say so themselves, or they are in a conversation that was answered in the last thirty days, or since the span's beginning
+    // where that is earlier. All of it is asked in numbers, so nothing of any other letter is read. A span is searched by the day and with
+    // a day to spare: IMAP reads no hours, and does not say whose midnight it means.
+    news(where, tail, { uid, since, until }) {
       const status = { folder: "", command: "STATUS " + named(where) + " (UIDVALIDITY UIDNEXT)" };
-      const search = (to) => ({
+      const from = Math.min(Date.now() - WATCHED, since === null ? Infinity : since);
+      const answered = (range) => ({ folder: where, command: "UID SEARCH " + range + "SINCE " + day(from - DAY) + " " + answering(tail) + SENT });
+      let first = run([status, answered("")]);
+      if (first.trouble === "too_long") {
+        first = run([status, answered("UID " + Math.max(numbering(first.texts[0]).next - WINDOW, 1) + ":* ")]);
+      }
+      if (first.trouble) {
+        raise(first);
+      }
+      const now = { ...numbering(first.texts[0]), uids: [] };
+      now.to = now.next - 1;
+      const known = uids(first.texts[1]);
+      if (uid >= now.to || known.length === 0) {
+        return now;
+      }
+
+      const keys = either([answering(tail), ...threads(where, known).map(inThread)]);
+      const search = (to) => [{
         folder: where,
         command: "UID SEARCH UID " + (uid + 1) + ":" + to
-          + (since === null ? "" : " SINCE " + day(since - DAY)) + (until === null ? "" : " BEFORE " + day(until + 2 * DAY))
-          + ' OR HEADER In-Reply-To "' + tail + '" HEADER References "' + tail + '"',
-      });
-      let to = null;
-      let answer = run([status, search("*")]);
-      if (answer.trouble === "too_long") {
-        to = uid + WINDOW;
-        answer = run([status, search(to)]);
+          + (since === null ? "" : " SINCE " + day(since - DAY)) + (until === null ? "" : " BEFORE " + day(until + 2 * DAY)) + SENT + " " + keys,
+      }];
+      let found = run(search(now.to));
+      if (found.trouble === "too_long") {
+        now.to = Math.min(uid + WINDOW, now.to);
+        found = run(search(now.to));
       }
-      if (answer.trouble) {
-        raise(answer);
+      if (found.trouble) {
+        raise(found);
       }
-      const now = numbering(answer.texts[0]);
-      const last = to === null ? now.next - 1 : Math.min(to, now.next - 1);
-      // A range that ends in "*" always holds the last letter, and a letter may come between the two answers.
-      return { ...now, to: last, uids: uids(answer.texts[1]).filter((each) => each > uid && each <= last) };
+      return { ...now, uids: uids(found.texts[0]) };
     },
 
-    // The UIDs of one of Gmail's conversations, by its X-GM-THRID, and of the letters in it whose own Message-ID ends so.
+    // The conversations with a letter that names, as what it answers, a Message-ID with all of these parts, the newest hundred, newest first.
+    answered(where, parts, since) {
+      const command = "UID SEARCH " + (since === null ? "" : "SINCE " + day(since - DAY) + " ") + parts.map(answering).join(" ") + SENT;
+      return threads(where, uids(ask({ folder: where, command })[0]));
+    },
+
+    // What the server says of every letter of these conversations, the newest where they are more than it is asked about at once.
+    members(where, some) {
+      return some.length === 0 ? [] : [...facts(where, uids(ask({ folder: where, command: "UID SEARCH" + SENT + " " + either(some.map(inThread)) })[0]).slice(-NAMED)).values()];
+    },
+
+    // The UIDs of one of Gmail's conversations, by its X-GM-THRID, and of the letters in it that answer one whose Message-ID ends so.
     conversation(where, thread, tail) {
-      const command = "UID SEARCH X-GM-THRID " + thread;
-      const [all, ours] = ask({ folder: where, command }, { folder: where, command: command + ' HEADER Message-ID "' + tail + '"' });
-      return { all: uids(all), ours: uids(ours) };
+      const command = "UID SEARCH " + inThread(thread) + SENT;
+      const [all, answers] = ask({ folder: where, command }, { folder: where, command: command + " " + answering(tail) });
+      return { all: uids(all), answers: uids(answers) };
     },
 
     // The heads of these letters, HEADS at most, in their order: { uid, thread, moment, seen, draft, size, head }, `head` the named
@@ -178,14 +227,14 @@ export function open(account, left, raise) {
       }
       const said = parts(
         where,
-        [{ folder: where, command: "UID FETCH " + some.join(",") + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID)" }],
+        [{ folder: where, command: factsOf(some) }],
         some.map((uid) => ({ uid, section: "HEADER.FIELDS (" + fields + ")", most: HEAD })),
-        ([facts], uid) => (letters(facts || "").get(uid) || { seen: true }).seen);
-      const facts = letters(said.before[0]);
-      if (!some.every((uid) => facts.has(uid))) {
+        ([told], uid) => (letters(told || "").get(uid) || { seen: true }).seen);
+      const told = letters(said.before[0]);
+      if (!some.every((uid) => told.has(uid))) {
         raise({ trouble: "unavailable", code: "not every letter asked for came" });
       }
-      return some.map((uid, at) => ({ ...facts.get(uid), head: said.wanted[at] }));
+      return some.map((uid, at) => ({ ...told.get(uid), head: said.wanted[at] }));
     },
 
     // Letters as they stand, each to a bound, in as few runs as their sizes let them. `take` is handed each letter and its source, and
@@ -209,6 +258,10 @@ export function open(account, left, raise) {
       }
     },
   };
+}
+
+function factsOf(some) {
+  return "UID FETCH " + some.join(",") + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID)";
 }
 
 function day(moment) {

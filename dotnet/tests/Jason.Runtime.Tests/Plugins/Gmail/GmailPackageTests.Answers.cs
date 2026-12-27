@@ -25,6 +25,7 @@ public sealed partial class GmailPackageTests
 {
     private const string Get = "conversation.get";
     private const string Reply = "conversation.reply";
+    private const string List = "conversation.list";
 
     /// <summary>
     /// A person's line through the runtime's own steps: a letter approved and sent, their answer in its thread among letters of
@@ -106,7 +107,7 @@ public sealed partial class GmailPackageTests
 
     /// <summary>
     /// A page is the answers after the cursor and nothing else, each by its identifiers and the moment it reached the mailbox; the
-    /// cursor goes on from there. The server is asked which letters name one of ours, and of no other is a header fetched.
+    /// cursor goes on from there. The server is asked which letters answer one of ours or stand with one that does, and of no other is a header fetched.
     /// </summary>
     [Fact]
     public async Task A_read_of_events_is_the_answers_and_nothing_else()
@@ -135,9 +136,9 @@ public sealed partial class GmailPackageTests
         Assert.True((bool)Assert.Single(next["events"]!.AsArray())!["unread"]!);
         Assert.Equal("1.7.7", (string?)next["cursor"]);
 
-        // After the letter's one sign-in, a page is three where something names one of ours, and two where nothing does.
-        Assert.Equal(1 + 3 + 2 + 3, Starts.Length);
-        Assert.Equal([3, 4, 5, 6, 7], Fetched());
+        // After the letter's one sign-in, a page is five where something new may be an answer, and two where no letter came at all.
+        Assert.Equal(1 + 5 + 2 + 5, Starts.Length);
+        Assert.Equal([1, 3, 4, 5, 7], Fetched());
         Assert.All(
             Runs.Where(run => Option(run, "url").Contains(";UID=", StringComparison.Ordinal)),
             run => Assert.EndsWith(";SECTION=HEADER.FIELDS%20(FROM%20IN-REPLY-TO%20REFERENCES%20X-FAILED-RECIPIENTS)/;PARTIAL=0.16384", Option(run, "url"), StringComparison.Ordinal));
@@ -248,6 +249,119 @@ public sealed partial class GmailPackageTests
     }
 
     /// <summary>
+    /// A person's second letter answers their own first one and not the plugin's. It is found by its conversation, which was answered before, and
+    /// so is one that names what it answers in References alone. In a conversation nobody answered yet such a letter is not found, and
+    /// nothing of it is asked for.
+    /// </summary>
+    [Fact]
+    public async Task A_further_answer_is_found_by_its_conversation()
+    {
+        await using var api = await StartAsync();
+        var answered = Reference(await InvokeAsync(api, Send, Letter()));
+        var alone = Reference(await InvokeAsync(api, Send, Letter(Second, "Another matter")));
+        var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        Arrives(Answer(answered, "Re: hello", "<m1@puerto.example>"), "One", at.AddDays(-3));
+        Arrives($"From: <{Person}>\r\nMessage-ID: <m2@puerto.example>\r\nIn-Reply-To: <m1@puerto.example>\r\nReferences: {answered} <m1@puerto.example>", "Two", at);
+        Arrives($"From: <{Person}>\r\nMessage-ID: <m3@puerto.example>\r\nReferences: {answered}", "Three", at.AddMinutes(1));
+        Arrives($"From: <{Person}>\r\nMessage-ID: <m4@puerto.example>\r\nReferences: {alone}", "Nothing says what it answers", at.AddMinutes(2));
+        Arrives("From: Other <other@elsewhere.example>\r\nMessage-ID: <o@elsewhere.example>", "Unrelated", at.AddMinutes(3));
+
+        var page = Page(await EventsAsync(api, "1.7.3"));
+
+        Assert.Equal([Stamp(at), Stamp(at.AddMinutes(1))], page["events"]!.AsArray().Select(moved => (string?)moved!["occurred_at"]));
+        Assert.All(page["events"]!.AsArray(), moved => Assert.Equal((Thread, Contact), ((string?)moved!["thread"], (string?)moved["contact"])));
+        Assert.Equal([4, 5], Fetched());
+    }
+
+    /// <summary>
+    /// A letter of the plugin's that nobody answered is no conversation to read or to answer yet; with the plugin's own follow-up under it, it
+    /// is. Of a conversation refused nothing is asked for.
+    /// </summary>
+    [Fact]
+    public async Task A_letter_nobody_answered_is_no_conversation_yet()
+    {
+        await using var api = await StartAsync();
+        var first = Reference(await InvokeAsync(api, Send, Letter()));
+
+        var read = ReplyOperations.Failed(Get, await InvokeAsync(api, Get, Conversation(Thread)));
+        Assert.Equal("conversation_not_found", read.Code);
+        Assert.Contains("answered or followed up", read.Message, StringComparison.Ordinal);
+        Assert.Empty(Fetched());
+
+        Reference(await InvokeAsync(api, Send, Letter(Second, follows: first)));
+        Assert.Equal(2, ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)))["messages"]!.AsArray().Count);
+        Assert.Empty(ReplyOperations.Succeeded(List, await InvokeAsync(api, List, Threads()))["items"]!.AsArray());
+    }
+
+    /// <summary>
+    /// The list is the conversations in which a letter of the plugin's was answered, the one answered last first, each at the moment the
+    /// events say of its last answer; a later letter of the owner's, a draft or a colleague's moves none.
+    /// </summary>
+    [Fact]
+    public async Task The_answered_conversations_are_listed()
+    {
+        await using var api = await StartAsync();
+        var first = Reference(await InvokeAsync(api, Send, Letter()));
+        var second = Reference(await InvokeAsync(api, Send, Letter(Second, "Зустріч")));
+        Reference(await InvokeAsync(api, Send, Letter(Third, "Unanswered")));
+        var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        Arrives(Answer(second, "Re: x", "<m1@puerto.example>"), "One", at.AddMinutes(1), seen: true);
+        Arrives(Answer(first, "Re: x", "<m2@puerto.example>"), "Two", at.AddMinutes(2));
+        Arrives($"From: <{Mailbox}>\r\nMessage-ID: <hand@gmail.example>\r\nIn-Reply-To: {second}", "By hand", at.AddMinutes(3), seen: true);
+        Arrives(Colleague(second), "5k", at.AddMinutes(4), seen: true);
+        Arrives($"From: <{Mailbox}>\r\nMessage-ID: <draft@gmail.example>\r\nIn-Reply-To: {second}", "Not sent", at.AddMinutes(5), seen: true, draft: true);
+        Arrives("From: Other <other@elsewhere.example>\r\nMessage-ID: <o@elsewhere.example>", "Unrelated", at.AddMinutes(6));
+
+        var listed = await InvokeAsync(api, List, Threads());
+        var page = ReplyOperations.Succeeded(List, listed);
+        var last = ReplyOperations.Succeeded(List, await InvokeAsync(api, List, Threads(limit: 1, offset: 1)));
+        var since = ReplyOperations.Succeeded(List, await InvokeAsync(api, List, Threads(since: at.AddMinutes(2))));
+        var person = ReplyOperations.Succeeded(List, await InvokeAsync(api, List, Threads(contact: Contact)));
+        var moved = Page(await EventsAsync(api, since: at.AddDays(-1)))["events"]!.AsArray();
+
+        var items = page["items"]!.AsArray();
+        Assert.Equal(
+            $$$"""{"external_id":"{{{Thread}}}","channel":"email","subject":"The Lisbon meetup","preview":null,"last_activity_at":"{{{Stamp(at.AddMinutes(2))}}}","unread":true,"contact":{"external_id":"{{{Contact}}}","name":null},"campaign_external_id":"{{{Campaign}}}","has_meeting_intent":null,"vendor":{"is_last_message_planned":null,"state":null,"category":null}}""",
+            items[0]!.ToJsonString());
+        Assert.Equal(("Зустріч", Stamp(at.AddMinutes(1)), false), ((string?)items[1]!["subject"], (string?)items[1]!["last_activity_at"], (bool)items[1]!["unread"]!));
+        Assert.Equal((2, false), (items.Count, (bool)page["has_more"]!));
+        Assert.Equal(items[1]!.ToJsonString(), Assert.Single(last["items"]!.AsArray())!.ToJsonString());
+        Assert.Equal(items[0]!.ToJsonString(), Assert.Single(since["items"]!.AsArray())!.ToJsonString());
+        Assert.Equal(items.ToJsonString(), person["items"]!.ToJsonString());
+        Assert.Equal(
+            items.Select(item => ((string?)item!["external_id"], (string?)item["last_activity_at"])).Order(),
+            moved.Select(each => ((string?)each!["thread"], (string?)each["occurred_at"])).Order());
+        Assert.DoesNotContain(8, Fetched());
+        Assert.DoesNotContain(9, Fetched());
+        Assert.Empty(Marked);
+
+        // The read that names the campaign for the first time links it, by Jason's own identifier.
+        Assert.Equal(Campaign, (string?)((InvocationOutcome.Succeeded)listed.Outcome).ExternalIds!["campaign"]);
+    }
+
+    /// <summary>What the mailbox holds nothing of is an empty page, asked of nobody; a person the plugin never wrote to is said to be one.</summary>
+    [Fact]
+    public async Task A_list_of_what_is_not_there_is_empty()
+    {
+        await using var api = await StartAsync();
+        var linkedin = Threads();
+        linkedin["args"]!["thread_channel"] = "linkedin";
+        var filed = Threads();
+        filed["args"]!["category"] = new JsonObject { ["external_id"] = "3" };
+
+        foreach (var input in new[] { linkedin, filed, Threads(campaign: "c_7714\" OR ALL") })
+        {
+            Assert.Empty(ReplyOperations.Succeeded(List, await InvokeAsync(api, List, input))["items"]!.AsArray());
+        }
+
+        var unknown = Threads(contact: Contact);
+        unknown["contacts"]![0]!["external_ids"] = new JsonObject();
+        Assert.Equal("contact_not_linked", ReplyOperations.Failed(List, await InvokeAsync(api, List, unknown)).Code);
+        Assert.Empty(Runs);
+        Assert.Empty(ReplyOperations.Succeeded(List, await InvokeAsync(api, List, Threads(campaign: "cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRX")))["items"]!.AsArray());
+    }
+
+    /// <summary>
     /// Where more letters are found than curl reads in one line, the mailbox is searched a window of numbers at a time, and none is passed over.
     /// </summary>
     [Fact]
@@ -255,7 +369,7 @@ public sealed partial class GmailPackageTests
     {
         await using var api = await StartAsync();
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
-        var at = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddDays(-9).ToUnixTimeSeconds());
         int[] numbers = [.. Enumerable.Range(2_000_000_010, 15), .. Enumerable.Range(2_000_007_001, 9), 2_000_012_000];
         foreach (var uid in numbers)
         {
@@ -479,7 +593,7 @@ public sealed partial class GmailPackageTests
     public async Task An_answer_for_somebody_else_sends_nothing()
     {
         await using var api = await StartAsync();
-        Reference(await InvokeAsync(api, Send, Letter()));
+        Arrives(Answer(Reference(await InvokeAsync(api, Send, Letter())), "Re: hello"), "Yes", DateTimeOffset.UtcNow);
         var elsewhere = AnswerTo(Thread);
         elsewhere["contacts"]![0]!["channels"]![0]!["value"] = "marta@elsewhere.example";
         var another = AnswerTo(Thread);
@@ -598,6 +712,27 @@ public sealed partial class GmailPackageTests
         ["args"] = new JsonObject { ["thread"] = new JsonObject { ["external_id"] = thread }, ["limit"] = limit, ["offset"] = offset },
         ["campaign"] = CampaignFacts(),
     };
+
+    private static JsonObject Threads(string? contact = null, string campaign = Campaign, int limit = 20, int offset = 0, DateTimeOffset? since = null)
+    {
+        var args = new JsonObject { ["limit"] = limit, ["offset"] = offset, ["source"] = "inbound" };
+        if (since is not null)
+        {
+            args["since"] = Moment(since);
+        }
+
+        if (contact is not null)
+        {
+            return new JsonObject
+            {
+                ["args"] = args,
+                ["contacts"] = new JsonArray(new JsonObject { ["id"] = contact, ["external_ids"] = new JsonObject { ["contact"] = contact } }),
+            };
+        }
+
+        args["campaign"] = new JsonObject { ["external_id"] = campaign };
+        return new JsonObject { ["args"] = args, ["campaign"] = CampaignFacts() };
+    }
 
     private static JsonObject AnswerTo(string thread, string body = "Thursday works", string item = Second, string? message = null)
     {

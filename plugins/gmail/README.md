@@ -9,25 +9,32 @@ standing one, and goes to one person; a follow-up goes into the thread of the le
 |---|---|
 | [`message.send`](../../docs/contracts/operations/message.send.md) | sends one letter by SMTP, a plain text with your subject; a follow-up goes under the subject of the letter it follows |
 | [`events.read`](../../docs/contracts/events/events.read.md) | notices each answer to one of these letters, every ten minutes unless you set it otherwise |
-| [`conversation.get`](../../docs/contracts/operations/conversation.get.md) | reads the conversation of one of these letters |
+| [`conversation.get`](../../docs/contracts/operations/conversation.get.md) | reads the conversation of one of these letters, once somebody answered it or a follow-up went |
+| [`conversation.list`](../../docs/contracts/operations/conversation.list.md) | lists the conversations in which one of these letters was answered: a person's, or a campaign's |
 | [`conversation.reply`](../../docs/contracts/operations/conversation.reply.md) | answers the person in that conversation, and nobody else on it |
 | [`sender.list`](../../docs/contracts/operations/sender.list.md) | the one mailbox you set, and whether Gmail takes its sign-in |
 
 It sends at once: a moment to send at (`send_after`) and a template are refused before anything goes.
 
-**Which letters it reads.** Only the answers to the letters it sent. It asks Gmail which letters name one of its own, and looks at the headers of
-those alone; any other letter leaves nothing in Jason: no text, no address, no count. A letter is an answer where it says it answers one
-of the plugin's, whoever wrote it, or where it stands under one and comes from the address that one went to. What a colleague answers
-you, after you passed a letter on, is none. The plugin opens a whole conversation only where one of its own letters is in it, and
-then reads every letter there, those you or others wrote by hand too, but no unsent draft. It opens the mailbox read-only, so nothing
-is marked as read. Where the connection is opened anew in the middle of a read, the letters read
+**Which letters it reads.** Only those in the conversations its own letters were answered in. It asks Gmail which letters say that they answer
+one of the plugin's, and which came in a conversation that was answered in the last thirty days, a hundred conversations at most, and
+looks at the headers of those alone. Any other letter leaves nothing in Jason: no text, no address, no count. A letter is an answer where it
+says it answers one of the plugin's, whoever wrote it, or where it names one among the letters above it and comes from the address that one
+went to. What a colleague answers you, after you passed a letter on, is none. The plugin opens a whole conversation only where one of its own
+letters was answered or followed up, and then reads every letter there, those you or others wrote by hand too, but no unsent draft. It
+opens the mailbox read-only, so nothing is marked as read. Where the connection is opened anew in the middle of a read, the letters read
 just then are marked as read, and the plugin marks those that were unread so again. That can fail: letters of these conversations may
 then stay marked as read, and a line in Jason's log says how many.
 
 **What it does not notice.** An answer that Gmail put into Spam: look there now and then. An answer that names none of the letters above
-it, as a new letter to you does. An answer from somebody the person passed the letter to, where it is a letter of their own in the thread and not an
-answer to the plugin's. An answer from another address of the person's, where it answers a letter you wrote in the thread by hand. A letter that could not be delivered: Gmail's notice stays in your mailbox. An automatic answer is noticed as
-any answer is, and Jason judges what it is.
+it, as a new letter to you does. An answer that does not say which letter it answers, in a conversation nobody answered before, or one last
+answered more than thirty days ago. An answer from somebody the person passed the letter to, where it is a letter of their own in the
+thread and not an answer to the plugin's. An answer from another address of the person's, where it answers a letter you wrote in the thread
+by hand. A letter that could not be delivered: Gmail's notice stays in your mailbox. An automatic answer is noticed as any answer is, and
+Jason judges what it is.
+
+**What a list holds.** The hundred conversations answered last, at most, each with the moment of its last answer. A campaign is linked by the
+first list that names it by its own identifier in Jason, `cmp_...`.
 
 **Two campaigns that wrote to one person.** An answer is given to a campaign's responder only where that campaign alone had written to the
 person through this plugin. Where two had, each campaign that holds the person hears of the answer, and neither answers it by itself: its
@@ -88,6 +95,7 @@ jason plugin grant gmail --exec curl --actor human:<Your name>
 jason route set --campaign <cmp_id> --operation message.send --plugin gmail --actor human:<Your name>
 jason route set --campaign <cmp_id> --operation sender.list --plugin gmail --actor human:<Your name>
 jason route set --campaign <cmp_id> --operation conversation.get --plugin gmail --actor human:<Your name>
+jason route set --campaign <cmp_id> --operation conversation.list --plugin gmail --actor human:<Your name>
 jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmail --actor human:<Your name>
 ```
 
@@ -103,7 +111,8 @@ jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmai
 | `provider_answer_lost` | the answer was lost, so the letter may have gone; the next attempt looks for it first |
 | `send_not_settled` | the mailbox shows no folder to look in, so nothing was sent; look in Sent yourself |
 | `follows_not_found`, `follows_not_placed` | the letter to follow is not in the mailbox, went to another address, or has a subject that cannot be read; nothing was sent |
-| `conversation_not_found` | the conversation holds no letter this plugin sent from this mailbox, or is not there |
+| `conversation_not_found` | no letter this plugin sent from this mailbox was answered or followed up in that conversation yet, or it is not there |
+| `contact_not_linked` | the plugin has written nothing to that person |
 | `thread_contact_mismatch` | the plugin wrote to somebody else, or to another address, in that conversation; nothing was sent |
 | `events_unsupported` | All Mail is not shown in IMAP, or `curl` has no mail protocols; the message says which |
 | `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password |

@@ -9,7 +9,7 @@ contracts:
   protocol: [1]
   operations: [1]
   events: [1]
-operations: [message.send, conversation.get, conversation.reply, sender.list]
+operations: [message.send, conversation.get, conversation.list, conversation.reply, sender.list]
 # A letter that follows an earlier one goes into its thread.
 arguments:
   message.send:

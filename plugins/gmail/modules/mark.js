@@ -34,6 +34,15 @@ export function read(id, address) {
   return found === null || found[4] + "@" + found[5] !== tail(address) ? null : { id, campaign: found[2], contact: found[3] };
 }
 
+// Whether a text is Jason's identifier of a contact, or of a campaign: what this plugin gives for either.
+export function isContact(text) {
+  return new RegExp("^cnt_" + ULID + "$").test(text);
+}
+
+export function isCampaign(text) {
+  return new RegExp("^cmp_" + ULID + "$").test(text);
+}
+
 // The last Message-ID of this mailbox's own in a header's text, or null. The last is the nearest letter above.
 export function lastIn(text, address) {
   const all = text.match(new RegExp(FORM, "g")) || [];

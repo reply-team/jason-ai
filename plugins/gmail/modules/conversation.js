@@ -1,5 +1,5 @@
-// One of Gmail's conversations that is this plugin's own: one that holds a letter the plugin sent. Any other is not read past the
-// headers that say so.
+// Gmail's conversations that are this plugin's own: those with a letter that answers one the plugin sent, its own follow-up among them.
+// Any other is not read, nor is a letter of it asked for.
 
 import * as incoming from "./incoming.js";
 import * as mail from "./mail.js";
@@ -11,17 +11,68 @@ const FIELDS = "FROM TO CC SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES X-FAILED-RE
 const TEXT = 12000;
 
 // { folder, letters, sent }: every letter of the conversation, the last hundred where it is longer (Gmail begins a new one there), the oldest
-// first, and those of them this plugin sent. Null where the mailbox holds no such conversation, or it is not the plugin's own; then no
-// letter of it was asked for. An unsent draft is no letter. `answers` says of a letter that it is an answer to one of the plugin's: it says
-// so itself, or it comes from an address the plugin wrote to there.
+// first, and those of them this plugin sent. Null where the mailbox holds no such conversation, or it is not the plugin's own, or
+// nothing in it answers the plugin's letter yet; then no letter of it was asked for.
 export function read(box, account, thread) {
   const folder = /^[1-9][0-9]{0,19}$/.test(thread) ? box.folder("all") : null;
-  const found = folder === null ? { ours: [] } : box.conversation(folder, thread, mark.tail(account.address));
-  if (found.ours.length === 0) {
+  const found = folder === null ? { answers: [] } : box.conversation(folder, thread, mark.tail(account.address));
+  if (found.answers.length === 0) {
     return null;
   }
+  const held = judged(box.heads(folder, found.all.slice(-HEADS), FIELDS), account);
+  return held.sent.length === 0 ? null : { folder, ...held };
+}
+
+// The conversations that were answered, the one answered last first, each { thread, moment, unread, subject, contact, campaign }: a person's or a
+// campaign's, by Jason's own identifier of either. A hundred at most, the newest, and two hundred letters of them. `moment` is when the last
+// answer came, as an event of it says; a letter of the owner's or of the plugin's does not move it.
+export function list(box, account, { contact, campaign }, since) {
+  const folder = box.folder("all");
+  if (folder === null) {
+    return [];
+  }
+  const tail = mark.tail(account.address);
+  const threads = box.answered(folder, contact === null ? [campaign + ".", tail] : [contact + "." + tail], since);
+  const members = box.members(folder, threads);
+  const letters = [];
+  for (const thread of threads) {
+    const some = members.filter((each) => each.thread === thread);
+    if (letters.length > 0 && letters.length + some.length > 2 * HEADS) {
+      break;
+    }
+    letters.push(...some.slice(-2 * HEADS));
+  }
+  const heads = [];
+  for (let at = 0; at < letters.length; at += HEADS) {
+    heads.push(...box.heads(folder, letters.slice(at, at + HEADS).map((each) => each.uid), FIELDS));
+  }
+
+  const found = [];
+  for (const thread of threads) {
+    const held = judged(heads.filter((each) => each.thread === thread), account);
+    const answers = held.letters.filter((each) => each.answers);
+    const about = held.sent.map((each) => each.mark)
+      .filter((each) => (contact === null ? each.campaign === campaign : each.contact === contact)).pop();
+    const last = answers[answers.length - 1];
+    if (about !== undefined && last !== undefined && (since === null || last.moment >= since)) {
+      found.push({
+        thread,
+        moment: last.moment,
+        unread: held.letters.some((each) => !each.seen && !each.own),
+        subject: held.letters[0].subject,
+        contact: about.contact,
+        campaign: about.campaign,
+      });
+    }
+  }
+  return found.sort((a, b) => b.moment - a.moment || (a.thread < b.thread ? -1 : 1));
+}
+
+// The letters of one conversation by their heads, the oldest first: { letters, sent }. An unsent draft is no letter. `answers` says of a letter
+// that it is an answer to one of the plugin's: it says so itself, or it comes from an address the plugin wrote to there.
+function judged(heads, account) {
   const mailbox = mail.canonical(account.address);
-  const letters = box.heads(folder, found.all.slice(-HEADS), FIELDS)
+  const letters = heads
     .filter((each) => !each.draft)
     .map((each) => {
       const all = incoming.fields(each.head);
@@ -52,7 +103,7 @@ export function read(box, account, thread) {
     letter.answers = !letter.own && !letter.notice
       && ((letter.answer !== null && letter.answer.sure) || (letter.from !== null && wrote.has(mail.canonical(letter.from))));
   }
-  return sent.length === 0 ? null : { folder, letters, sent };
+  return { letters, sent };
 }
 
 // A Message-ID that may stand in a header of ours, whoever wrote it.

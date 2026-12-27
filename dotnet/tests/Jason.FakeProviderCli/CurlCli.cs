@@ -18,7 +18,7 @@ using System.Text.RegularExpressions;
 /// <c>imap</c> an answer in place of the usual one: <c>exit</c>, <c>stdout</c>, <c>stderr</c>, <c>sleep_ms</c>, for a letter kept all the same
 /// <c>keeps</c>, and <c>on</c>, the beginning of the only commands it stands for. Every run is a line of <c>curl.calls</c>, its arguments
 /// and its options in order; every letter a line of <c>curl.letters</c>: <c>source</c>, <c>came</c>, <c>seen</c>, <c>draft</c>, <c>thread</c> and
-/// <c>uid</c>, which is the line's number where it is left out; and the UID of every unread letter that a read marked as read, and nothing marked unread again, a line of
+/// <c>uid</c>, which is the line's number where it is left out. A draft is known by its label alone, as at Gmail: no flag says it; and the UID of every unread letter that a read marked as read, and nothing marked unread again, a line of
 /// <c>curl.marked</c>. A letter with no <c>thread</c> is in that of a letter it names, or in one of its own.
 /// </para>
 /// </summary>
@@ -268,7 +268,7 @@ internal static partial class CurlCli
 
     private static string Facts(Letter letter) => string.Create(
         CultureInfo.InvariantCulture,
-        $"{letter.Uid} FETCH (X-GM-THRID {letter.Thread} UID {letter.Uid} RFC822.SIZE {Encoding.UTF8.GetByteCount(letter.Source)} INTERNALDATE \"{letter.Came.UtcDateTime:dd-MMM-yyyy HH:mm:ss} +0000\" FLAGS ({(letter.Seen ? "\\Seen " : string.Empty)}{(letter.Draft ? "\\Draft" : string.Empty)})");
+        $"{letter.Uid} FETCH (X-GM-THRID {letter.Thread} UID {letter.Uid} RFC822.SIZE {Encoding.UTF8.GetByteCount(letter.Source)} INTERNALDATE \"{letter.Came.UtcDateTime:dd-MMM-yyyy HH:mm:ss} +0000\" FLAGS ({(letter.Seen ? "\\Seen" : string.Empty)})");
 
     /// <summary>Takes one key of a search and answers whether the letter meets it.</summary>
     private static bool Meets(Queue<string> keys, Letter letter, int last)
@@ -288,7 +288,14 @@ internal static partial class CurlCli
             case "HEADER":
                 var name = keys.Dequeue();
                 var text = keys.Dequeue();
-                return letter.Field(name)?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false;
+                return name.ToUpperInvariant() switch
+                {
+                    // As Gmail was seen to answer: a part of In-Reply-To, a whole Message-ID, and never References.
+                    "IN-REPLY-TO" => letter.Field(name)?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false,
+                    "MESSAGE-ID" => letter.Id is { } id && (id == text || id == "<" + text + ">"),
+                    "REFERENCES" => false,
+                    _ => throw new InvalidOperationException("The stand-in does not know how Gmail searches " + name),
+                };
             case "TO":
                 var to = keys.Dequeue();
                 return letter.Field("To")?.Contains(to, StringComparison.OrdinalIgnoreCase) ?? false;
@@ -298,6 +305,8 @@ internal static partial class CurlCli
                 return letter.Came.UtcDateTime.Date < Day(keys.Dequeue());
             case "X-GM-THRID":
                 return letter.Thread == keys.Dequeue();
+            case "X-GM-RAW":
+                return keys.Dequeue() is "-in:drafts" ? !letter.Draft : throw new InvalidOperationException("The stand-in knows no such search of Gmail's");
             case var other:
                 throw new InvalidOperationException("The stand-in knows no search key " + other);
         }

@@ -83,7 +83,7 @@ Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's
   and the route, which is set on the command line.
 - **A Gmail plugin sends from your own mailbox.** Jason's letters go one at a time from your Gmail or Google Workspace mailbox,
   each on your approval, and a follow-up goes into the thread of the letter it follows. Jason notices the answers to them by
-  itself, reads them and can answer them, and reads no other letter. It needs a Google app password, which takes 2-Step
+  itself, reads them and can answer them, and reads no letter outside these conversations. It needs a Google app password, which takes 2-Step
   Verification and stands as plain text in Jason's settings, and a `curl` with SMTP and IMAP. A letter that could not be
   delivered and an answer in Spam are not noticed. `jason plugin install gmail` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/gmail/README.md) gives the settings, the grant

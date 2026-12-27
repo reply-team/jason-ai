@@ -202,7 +202,7 @@ public sealed partial class GmailPackageTests : IDisposable
         await using var api = await StartAsync(address, password, name);
 
         Assert.Equal(code, ReplyOperations.Failed(Send, await InvokeAsync(api, Send, Letter())).Code);
-        Assert.Equal(code, ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List())).Code);
+        Assert.Equal(code, ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, Listing())).Code);
         Assert.Empty(Runs);
     }
 
@@ -370,15 +370,15 @@ public sealed partial class GmailPackageTests : IDisposable
     {
         await using var api = await StartAsync(name: "Ann Seller");
 
-        var listed = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, List()));
-        var next = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, List("email", 1)));
-        var linkedin = ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List("linkedin")));
+        var listed = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, Listing()));
+        var next = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, Listing("email", 1)));
+        var linkedin = ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, Listing("linkedin")));
         Curl(login: Refused);
-        var refused = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, List()));
+        var refused = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, Listing()));
         Curl(login: "NO [ALERT] Too many simultaneous connections. (Failure)");
-        Assert.Equal("provider_unavailable", ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List())).Code);
+        Assert.Equal("provider_unavailable", ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, Listing())).Code);
         Curl(imap: Answer(7, string.Empty));
-        var away = ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List()));
+        var away = ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, Listing()));
 
         var item = Assert.Single(listed["items"]!.AsArray())!;
         Assert.Equal(
@@ -549,7 +549,7 @@ public sealed partial class GmailPackageTests : IDisposable
         ["idempotency_key"] = item,
     };
 
-    private static JsonObject List(string? channel = null, int offset = 0)
+    private static JsonObject Listing(string? channel = null, int offset = 0)
     {
         var args = new JsonObject { ["owners"] = "own", ["limit"] = 10, ["offset"] = offset };
         if (channel is not null)

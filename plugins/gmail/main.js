@@ -89,6 +89,8 @@ export function invoke(operation, input, context) {
       return send(input, context);
     case "conversation.get":
       return get(input.args, context);
+    case "conversation.list":
+      return list(input, context);
     case "conversation.reply":
       return reply(input, context);
     case "events.read":
@@ -258,6 +260,51 @@ function thread(box, mine, reference, person, to, ids) {
   return { id: reference, subject, references: [...earlier.slice(-10), reference] };
 }
 
+// The conversations in which a letter of the plugin's was answered: a person's, or a campaign's. Their identifiers here are Jason's own, so a
+// campaign is linked by naming it by its own identifier, and any other is one the mailbox holds nothing of. Every one listed was written into
+// by the other side, whichever `source` is asked for.
+function list(input, context) {
+  const { args } = input;
+  const named = args.campaign ? args.campaign.external_id : null;
+  const pinned = input.campaign && input.campaign.external_ids.campaign;
+  const contact = input.contacts ? input.contacts[0].external_ids.contact : null;
+  if (contact === undefined) {
+    fail("permanent", "contact_not_linked", "this plugin has written nothing to this person");
+  }
+  const campaign = contact === null ? pinned || named : null;
+  const linked = contact === null && !pinned ? { external_ids: { campaign } } : {};
+  const mine = account();
+  const page = (items, more) => ({ result: { items, has_more: more, vendor: { ordering: "last_activity_desc" } }, ...linked });
+  if (args.thread_channel === "linkedin" || args.category || !(contact === null ? mark.isCampaign(campaign) : mark.isContact(contact))) {
+    return page([], false);
+  }
+
+  const box = mailbox.open(mine, () => left(context), raise);
+  const all = conversation.list(box, mine, { contact, campaign }, args.since ? new Date(args.since).getTime() : null);
+  const items = [];
+  let weight = 8192;
+  for (const each of all.slice(args.offset, args.offset + args.limit)) {
+    const item = {
+      external_id: each.thread,
+      channel: "email",
+      subject: conversation.cut(each.subject, 1000) || null,
+      preview: null,
+      last_activity_at: new Date(each.moment).toISOString(),
+      unread: each.unread,
+      contact: { external_id: each.contact, name: null },
+      campaign_external_id: each.campaign,
+      has_meeting_intent: null,
+      vendor: { is_last_message_planned: null, state: null, category: null },
+    };
+    weight += conversation.weigh(item);
+    if (items.length > 0 && weight > 786432) {
+      break;
+    }
+    items.push(item);
+  }
+  return page(items, args.offset + items.length < all.length);
+}
+
 // One of the plugin's own conversations, the oldest letter first. A letter whose text cannot be read is there without it.
 function get(args, context) {
   const mine = account();
@@ -290,7 +337,7 @@ function get(args, context) {
         channel: "email",
         subject: conversation.cut(held.letters[0].subject, 1000) || null,
         contact: { external_id: held.sent[held.sent.length - 1].mark.contact, name: null },
-        campaign_external_id: null,
+        campaign_external_id: held.sent[held.sent.length - 1].mark.campaign,
         unread: held.letters.some((each) => !each.seen && !each.own),
         vendor: { category: null, has_ai_draft: false },
       },
@@ -301,7 +348,7 @@ function get(args, context) {
   };
 }
 
-const NOT_OURS = "the mailbox holds no conversation of this identifier that this plugin's letters are in";
+const NOT_OURS = "the mailbox holds no conversation of this identifier in which a letter this plugin sent was answered or followed up";
 
 // An answer in one of the plugin's own conversations, to the person it wrote to there and to nobody else on it.
 function reply(input, context) {
@@ -348,8 +395,8 @@ function reply(input, context) {
 }
 
 // The answers to this plugin's letters that reached the mailbox after the cursor, or since a moment, each a thread the other side
-// moved. Gmail is asked for the letters that name one of the plugin's; any other leaves nothing: no event, no count and no line, and none
-// of its headers is read.
+// moved. Gmail is asked, in numbers, for the letters that say they answer one of the plugin's and for those in a conversation answered
+// lately; any other leaves nothing: no event, no count and no line, and none of its headers is read.
 function events(input, context) {
   const refuse = (kind, code, message) => fail("permanent", code === "unauthorized" ? "events_unauthorized" : "events_unsupported", message);
   const unknown = () => fail("permanent", "events_cursor_unknown", "the mailbox numbers its letters anew, or the cursor is not one this plugin wrote");
@@ -367,7 +414,7 @@ function events(input, context) {
     fail("permanent", "events_unsupported", "the mailbox does not show All Mail over IMAP: show it in IMAP in Gmail's settings, under Labels");
   }
 
-  const read = box.naming(folder, mark.tail(mine.address), place);
+  const read = box.news(folder, mark.tail(mine.address), place);
   if (place.validity !== null && read.validity !== place.validity) {
     unknown();
   }
