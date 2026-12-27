@@ -27,7 +27,8 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   rows; where a filter counts more agents than the card lists, it says how many it shows of how many ("50 of 120"),
   and More for a status, on the agents strip under the card, asks for the Agents card of that status. Up to 1000 agents
   are read; beyond them the card says "1000+". The card's summary holds each listed agent's id and
-  name, its people and how many wait, ten agents at most, and which agent has the most people, or how many share the number. New agent and Refresh stand on the agents strip under it (section 3).
+  name, its people and how many wait, ten agents at most, and which agent has the most people, or how many share the number and, up to ten of them,
+  which. New agent and Refresh stand on the agents strip under it (section 3).
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open

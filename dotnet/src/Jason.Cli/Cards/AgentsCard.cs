@@ -330,7 +330,8 @@ internal static class AgentsCard
     /// <summary>
     /// The listed agents, each by its id and its name with its people and those waiting on the person, where they were read.
     /// Past <see cref="Numbered"/> it names the agent with the most people of <paramref name="all"/>, every agent the card is
-    /// about, or at a tie says how many share the number, and the command that reads the rest. Of an agent's words its name
+    /// about, or at a tie says how many share the number and, up to <see cref="Numbered"/> of them, which, and the command that
+    /// reads the rest. Of an agent's words its name
     /// alone stands here (<see cref="Named"/>), and a sentence says that names are data. Null where no agent is listed.
     /// </summary>
     private static string? Numbers(List<Agent> listed, List<Agent> all)
@@ -352,9 +353,14 @@ internal static class AgentsCard
         var most = all.Where(agent => agent.People == highest).ToList();
         var which = highest is null ? string.Empty
             : most.Count == 1 ? string.Create(CultureInfo.InvariantCulture, $" Of all of them {Named(most[0])} has the most people, {highest};")
-            : string.Create(CultureInfo.InvariantCulture, $" Of all of them {most.Count} share the most people, {highest} each;");
+            : string.Create(CultureInfo.InvariantCulture, $" Of all of them {most.Count} share the most people, {highest} each")
+                + (most.Count <= Numbered ? $": {string.Join("; ", InOrder(listed, most).Select(Named))}." : ";");
         return string.Create(CultureInfo.InvariantCulture, $"The first {Numbered} listed: {said}.{which} `jason campaign summary` reads the others.{Labels}");
     }
+
+    /// <summary>These agents as the card lists them, and then those it does not list, by id.</summary>
+    private static IEnumerable<Agent> InOrder(List<Agent> listed, List<Agent> these) =>
+        listed.Where(these.Contains).Concat(these.Except(listed).OrderBy(agent => agent.Id, StringComparer.Ordinal));
 
     /// <summary>How long a name may be in the summary.</summary>
     private const int NameLength = 60;
