@@ -4,6 +4,7 @@
 // The plugin host hands a program's output over as UTF-8 text, so a letter arrives as text: its headers, and its base64 or
 // quoted-printable parts, whole; bytes sent as they are, in another charset than UTF-8, already lost.
 
+import { canonical } from "./mail.js";
 import * as mark from "./mark.js";
 
 const HEADERS = 65536;
@@ -108,15 +109,23 @@ export function notice(all) {
   return first(all, "x-failed-recipients") !== null || /^(mailer-daemon|postmaster)@/.test(address(first(all, "from")) || "");
 }
 
-// Whether a letter answers one this mailbox sent through this plugin, by its headers alone: { contact, campaign, id } of the
-// nearest such letter, or null. A letter the mailbox itself sent is no answer, nor is a mail server's notice that one could not be
-// delivered. An automatic answer is one: whether a person wrote it is judged by whoever reads it.
+// Whether a letter answers one this mailbox sent through this plugin, by its headers alone: { mark, sure, from }, or null. It does for sure
+// where it says it answers one, whoever wrote it. Where one only stands above it, as above a colleague's answer to a letter the owner
+// passed on, it does if it comes from the address that one went to, which the caller has to look up. A letter the mailbox itself sent is
+// no answer, nor is a mail server's notice that one could not be delivered. An automatic answer is one: whether a person wrote it is
+// judged by whoever reads it.
 export function answers(block, mailbox) {
   const all = fields(block);
-  if (address(first(all, "from")) === mailbox.toLowerCase() || notice(all)) {
+  const from = address(first(all, "from"));
+  if (notice(all) || (from !== null && canonical(from) === canonical(mailbox))) {
     return null;
   }
-  return mark.lastIn(every(all, "in-reply-to"), mailbox) || mark.lastIn(every(all, "references"), mailbox);
+  const answered = mark.lastIn(every(all, "in-reply-to"), mailbox);
+  if (answered !== null) {
+    return { mark: answered, sure: true, from };
+  }
+  const above = from === null ? null : mark.lastIn(every(all, "references"), mailbox);
+  return above === null ? null : { mark: above, sure: false, from };
 }
 
 // Encoded words in a header's value as a reader shows them; one that cannot be read stays as it stands.

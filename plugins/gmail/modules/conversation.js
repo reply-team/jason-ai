@@ -6,43 +6,52 @@ import * as mail from "./mail.js";
 import * as mark from "./mark.js";
 import { HEADS } from "./mailbox.js";
 
-const FIELDS = "FROM TO CC SUBJECT MESSAGE-ID REFERENCES X-FAILED-RECIPIENTS";
+const FIELDS = "FROM TO CC SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS";
 
 const TEXT = 12000;
 
-// { folder, letters, sent }: every letter of the conversation, the last two hundred where it is longer (Gmail begins a new one after a
-// hundred), the oldest first, and those of them this plugin sent. Null where the
-// mailbox holds no such conversation, or it is not the plugin's own.
+// { folder, letters, sent }: every letter of the conversation, the last hundred where it is longer (Gmail begins a new one there), the oldest
+// first, and those of them this plugin sent. Null where the mailbox holds no such conversation, or it is not the plugin's own; then no
+// letter of it was asked for. An unsent draft is no letter. `answers` says of a letter that it is an answer to one of the plugin's: it says
+// so itself, or it comes from an address the plugin wrote to there.
 export function read(box, account, thread) {
   const folder = /^[1-9][0-9]{0,19}$/.test(thread) ? box.folder("all") : null;
-  if (folder === null) {
+  const found = folder === null ? { ours: [] } : box.conversation(folder, thread, mark.tail(account.address));
+  if (found.ours.length === 0) {
     return null;
   }
-  const mailbox = account.address.toLowerCase();
-  const letters = box.heads(folder, box.conversation(folder, thread).slice(-HEADS), FIELDS)
-    .filter((each) => each.thread === thread)
+  const mailbox = mail.canonical(account.address);
+  const letters = box.heads(folder, found.all.slice(-HEADS), FIELDS)
+    .filter((each) => !each.draft)
     .map((each) => {
       const all = incoming.fields(each.head);
       const from = incoming.address(incoming.first(all, "from"));
       const id = incoming.first(all, "message-id");
+      const own = from !== null && mail.canonical(from) === mailbox;
       return {
         uid: each.uid,
         moment: each.moment,
         seen: each.seen,
         size: each.size,
         from,
-        own: from === mailbox,
-        notice: incoming.notice(all),
+        own,
         id: id !== null && isId(id) ? id : null,
         to: incoming.addresses(incoming.first(all, "to"), 10),
         cc: incoming.addresses(incoming.first(all, "cc"), 10),
         subject: line(incoming.words(incoming.first(all, "subject") || "")),
         references: (incoming.first(all, "references") || "").split(/\s+/).filter(isId),
-        mark: from === mailbox && id !== null ? mark.read(id, mailbox) : null,
+        mark: own && id !== null ? mark.read(id, account.address) : null,
+        answer: incoming.answers(each.head, account.address),
+        notice: incoming.notice(all),
       };
     })
     .sort((a, b) => a.moment - b.moment || a.uid - b.uid);
   const sent = letters.filter((each) => each.mark !== null);
+  const wrote = new Set(sent.flatMap((each) => each.to.map(mail.canonical)));
+  for (const letter of letters) {
+    letter.answers = !letter.own && !letter.notice
+      && ((letter.answer !== null && letter.answer.sure) || (letter.from !== null && wrote.has(mail.canonical(letter.from))));
+  }
   return sent.length === 0 ? null : { folder, letters, sent };
 }
 
@@ -70,9 +79,9 @@ export function answering(letter) {
   return headers;
 }
 
-// A letter as conversation.get answers one, its text at most 12000 characters. `source` is the letter as it stands, or null.
+// A letter as conversation.get answers one, its text at most 12000 characters. `source` is the letter as it stands.
 export function message(letter, source) {
-  const held = source === null ? null : incoming.text(source);
+  const held = incoming.text(source);
   const text = held === null ? null : held.text;
   return {
     external_id: letter.id,

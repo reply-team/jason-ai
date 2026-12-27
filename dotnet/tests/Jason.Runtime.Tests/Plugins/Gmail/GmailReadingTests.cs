@@ -62,8 +62,11 @@ public sealed class GmailReadingTests
             Answers("From: =?utf-8?B?broken <marta@\u0000puerto\r\nIn-Reply-To: " + Ours + "\r\nAuto-Submitted: auto-replied\r\n"),
             Answers("garbage with no colon\r\n: empty\r\n" + from + "\u0007Bad\u0001: x\r\nIn-Reply-To:\r\n " + Ours));
 
-        Assert.All(answers, answer => Assert.Equal(Ours, (string?)answer!["id"]));
-        Assert.All(answers, answer => Assert.Equal((Contact, Campaign), ((string?)answer!["contact"], (string?)answer["campaign"])));
+        Assert.All(answers, answer => Assert.Equal((Ours, Contact, Campaign), ((string?)answer!["mark"]!["id"], (string?)answer["mark"]!["contact"], (string?)answer["mark"]!["campaign"])));
+
+        // The second to the fourth only stand under one of ours, so whether they are an answer rests on who wrote them.
+        Assert.Equal([true, false, false, false, true, true, true], answers.Select(answer => (bool)answer!["sure"]!));
+        Assert.Equal("marta.alvarez@puerto.example", (string?)answers[1]!["from"]);
     }
 
     /// <summary>
@@ -96,6 +99,30 @@ public sealed class GmailReadingTests
             Answers(from + Ours + "\r\nX-Failed-Recipients: marta@puerto.example"));
 
         Assert.All(answers, Assert.Null);
+    }
+
+    /// <summary>
+    /// At Gmail an address is one mailbox however its dots and its "+" are written, and nowhere else: the owner's own letter is known by any
+    /// spelling, and so is a Message-ID made under another.
+    /// </summary>
+    [Fact]
+    public async Task A_mailbox_is_one_however_it_is_spelled()
+    {
+        const string made = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRF";
+        var read = await RunAsync(
+            Call("mark", "make", made, Campaign, Contact, "Ann.Seller+jason@gmail.com"),
+            Call("mark", "make", made, Campaign, Contact, "annseller@googlemail.com"),
+            Call("mark", "make", made, Campaign, Contact, "annseller@gmail.example"));
+        var id = (string)read[0]!;
+
+        var answers = await RunAsync(
+            Call("incoming", "answers", "From: annseller@gmail.com\r\nIn-Reply-To: " + id, "ann.seller@gmail.com"),
+            Call("incoming", "answers", "From: annseller@gmail.org\r\nIn-Reply-To: " + id, "ann.seller@gmail.com"));
+
+        Assert.Equal(id, (string?)read[1]);
+        Assert.NotEqual(Ours, (string?)read[2]);
+        Assert.Null(answers[0]);
+        Assert.Equal(id, (string?)answers[1]!["mark"]!["id"]);
     }
 
     /// <summary>
@@ -196,22 +223,22 @@ public sealed class GmailReadingTests
     {
         string[] unknown =
         [
-            string.Empty, "1.7", "2.7.42", "1.07.42", "1.7.42 ", "1.7.-1", "1.0.42", "1.7.4294967296", "1.4294967296.1", "1.7.42.5", "1.7.42.5.0", "1.7.42.5.0.x", "INBOX",
+            string.Empty, "1.7", "2.7.42", "1.07.42", "1.7.42 ", "1.7.-1", "1.0.42", "1.7.4294967296", "1.4294967296.1", "1.7.42.5", "1.7.42.5.0.0", "1.7.42.5.x", "INBOX",
         ];
 
         var read = await RunAsync(
         [
             Call("feed", "write", Place(7, 42)),
             Call("feed", "write", Place(4294967295, 0, 1_800_000_000_000)),
-            Call("feed", "write", Place(7, 42, 1_800_000_000_000, 1_800_000_500_000, 99)),
-            Call("feed", "read", "1.7.42.1800000000000.0.0"),
+            Call("feed", "write", Place(7, 42, 1_800_000_000_000, 1_800_000_500_000)),
+            Call("feed", "read", "1.7.42.1800000000000.0"),
             Call("feed", "read", "1.7.42"),
             .. unknown.Select(cursor => Call("feed", "read", cursor)),
         ]);
 
-        Assert.Equal(["1.7.42", "1.4294967295.0.1800000000000.0.0", "1.7.42.1800000000000.1800000500000.99"], read.Take(3).Select(each => (string?)each));
-        Assert.Equal("""{"validity":7,"uid":42,"since":1800000000000,"until":null,"end":null}""", read[3]!.ToJsonString());
-        Assert.Equal("""{"validity":7,"uid":42,"since":null,"until":null,"end":null}""", read[4]!.ToJsonString());
+        Assert.Equal(["1.7.42", "1.4294967295.0.1800000000000.0", "1.7.42.1800000000000.1800000500000"], read.Take(3).Select(each => (string?)each));
+        Assert.Equal("""{"validity":7,"uid":42,"since":1800000000000,"until":null}""", read[3]!.ToJsonString());
+        Assert.Equal("""{"validity":7,"uid":42,"since":null,"until":null}""", read[4]!.ToJsonString());
         Assert.All(read.Skip(5), Assert.Null);
     }
 
@@ -244,8 +271,8 @@ public sealed class GmailReadingTests
 
     private static JsonArray Answers(string block) => Call("incoming", "answers", block, Mailbox);
 
-    private static JsonObject Place(long validity, long uid, long? since = null, long? until = null, long? end = null) =>
-        new() { ["validity"] = validity, ["uid"] = uid, ["since"] = since, ["until"] = until, ["end"] = end };
+    private static JsonObject Place(long validity, long uid, long? since = null, long? until = null) =>
+        new() { ["validity"] = validity, ["uid"] = uid, ["since"] = since, ["until"] = until };
 
     private static string Encoded(string charset, Encoding encoding, string text) =>
         $"Content-Type: text/plain; format=flowed; charset={charset}\r\nContent-Transfer-Encoding: base64\r\n\r\n"

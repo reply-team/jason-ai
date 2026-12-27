@@ -5,25 +5,46 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 /// <summary>
-/// curl as the Gmail plugin runs it: <c>--version</c>, or one configuration on standard input, of one transfer or of several with <c>next</c> between them, read by curl's own rule
-/// (https://curl.se/docs/manpage.html, <c>--config</c>), against a mailbox kept in files beside the program. What it prints has
-/// the form curl 8.16.0 gives, and with <c>dump-header = "-"</c> every line of the server, a FETCH answer's twice.
-/// <c>curl.json</c> holds <c>version</c>, the <c>validity</c> of the one folder's numbering, the <c>folders</c> LIST answers with, and
-/// under <c>smtp</c> or <c>imap</c> an answer in place of the usual one: <c>exit</c>, <c>stdout</c>, <c>stderr</c>, <c>sleep_ms</c>,
-/// for a letter kept all the same <c>keeps</c>, and <c>on</c>, the beginning of the only commands it stands for. Every run is a line
-/// of <c>curl.calls</c>, its arguments and its options in order, and every letter a line of <c>curl.letters</c>, its UID the line's number:
-/// <c>source</c>, <c>came</c>, <c>seen</c> and <c>thread</c>. A test adds a letter by adding a line; one with no <c>thread</c> is in that of
-/// a letter it names, or in one of its own.
+/// curl as the Gmail plugin runs it: <c>--version</c>, or one configuration on standard input, of one transfer or of several with
+/// <c>next</c> between them, read by curl's own rule (https://curl.se/docs/manpage.html, <c>--config</c>), against a mailbox kept in files
+/// beside the program. It prints what curl 8.7.1, 8.16.0 and 8.18.0 were seen to print of a loopback server's answers: with
+/// <c>dump-header = "-"</c> every line of the server, the command's own twice; a letter asked for by its URL byte for byte; the
+/// <c>write-out</c> text behind a transfer that failed too; nothing of a line over 64 kB, which is exit 100; and of a letter asked for by a
+/// command, either the first alone with exit 0 or its text line by line as if the server had said it.
+/// <para>
+/// <c>curl.json</c> holds <c>version</c>, the <c>validity</c> of the one folder's numbering, the <c>folders</c> LIST answers with, the longest
+/// <c>line</c>, <c>literals</c> (<c>first</c> or <c>protocol</c>), the <c>login</c> answer where it is not OK, and under <c>smtp</c> or
+/// <c>imap</c> an answer in place of the usual one: <c>exit</c>, <c>stdout</c>, <c>stderr</c>, <c>sleep_ms</c>, for a letter kept all the same
+/// <c>keeps</c>, and <c>on</c>, the beginning of the only commands it stands for. Every run is a line of <c>curl.calls</c>, its arguments
+/// and its options in order; every letter a line of <c>curl.letters</c>: <c>source</c>, <c>came</c>, <c>seen</c>, <c>draft</c>, <c>thread</c> and
+/// <c>uid</c>, which is the line's number where it is left out; and the UID of every letter read where reading marks it a line of
+/// <c>curl.marked</c>. A letter with no <c>thread</c> is in that of a letter it names, or in one of its own.
+/// </para>
 /// </summary>
 internal static partial class CurlCli
 {
     private const string Greeting = "220 stand-in ready\r\n250-stand-in\r\n250 AUTH LOGIN PLAIN\r\n235 2.7.0 Accepted\r\n";
 
-    private sealed record Letter(int Uid, string Source, DateTimeOffset Came, bool Seen, string Thread)
+    private sealed record Letter(int Uid, string Source, DateTimeOffset Came, bool Seen, bool Draft, string Thread)
     {
         public string Head => Source[..(Source.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 2)];
 
-        public string? Id => Regex.Match(Head, "^Message-ID: (\\S+)", RegexOptions.Multiline | RegexOptions.IgnoreCase) is { Success: true } id ? id.Groups[1].Value : null;
+        public string? Id => Field("Message-ID") is { } id ? id.Split(' ')[0] : null;
+
+        public string? Field(string name) =>
+            Regex.Match(Head, "^" + name + ": (.*\r\n(?:[ \t].*\r\n)*)", RegexOptions.Multiline | RegexOptions.IgnoreCase) is { Success: true } field ? field.Groups[1].Value.TrimEnd() : null;
+    }
+
+    /// <summary>One connection: whether the folder is open, and whether only to read.</summary>
+    private sealed class Connection
+    {
+        public int Tag { get; set; }
+
+        public bool Open { get; set; }
+
+        public bool ReadOnly { get; set; }
+
+        public string Next() => string.Create(CultureInfo.InvariantCulture, $"A{++Tag:D3}");
     }
 
     public static async Task<int> RunAsync(string[] args)
@@ -40,11 +61,12 @@ internal static partial class CurlCli
         await File.AppendAllTextAsync(Path.Combine(home, "curl.calls"), JsonSerializer.Serialize(new { args, options }) + "\n");
 
         // Each transfer has the options since the last "next" and none of those before it, and the first that fails ends the run.
-        for (var (at, transfer) = (0, 0); at <= options.Count; transfer++)
+        var connection = new Connection();
+        for (var at = 0; at <= options.Count;)
         {
             var next = options.FindIndex(at, option => option[0] == "next");
             next = next < 0 ? options.Count : next;
-            var exit = await TransferAsync(home, set, options[at..next], transfer);
+            var exit = await TransferAsync(home, set, options[at..next], connection);
             if (exit != 0)
             {
                 return exit;
@@ -56,30 +78,32 @@ internal static partial class CurlCli
         return 0;
     }
 
-    private static async Task<int> TransferAsync(string home, JsonNode set, List<string[]> options, int transfer)
+    private static async Task<int> TransferAsync(string home, JsonNode set, List<string[]> options, Connection connection)
     {
-        var smtp = options.First(option => option[0] == "url")[1].StartsWith("smtps://", StringComparison.Ordinal);
-        var request = options.FirstOrDefault(option => option[0] == "request")?[1] ?? string.Empty;
+        var url = options.First(option => option[0] == "url")[1];
+        var smtp = url.StartsWith("smtps://", StringComparison.Ordinal);
+        var request = options.FirstOrDefault(option => option[0] == "request")?[1];
         var answer = set[smtp ? "smtp" : "imap"];
-        if (answer?["on"]?.GetValue<string>() is { } on && !request.StartsWith(on, StringComparison.Ordinal))
+        if (answer?["on"]?.GetValue<string>() is { } on && !(request ?? url).Contains(on, StringComparison.Ordinal))
         {
             answer = null;
         }
 
-        var letters = Path.Combine(home, "curl.letters");
+        var file = Path.Combine(home, "curl.letters");
         if (smtp && (answer is null || answer["keeps"]?.GetValue<bool>() == true))
         {
             var source = string.Concat(options.Where(option => option[0] == "header").Select(option => option[1] + "\r\n"))
                 + "Content-Type: multipart/mixed; boundary=stand-in\r\n\r\n--stand-in\r\nContent-Type: text/plain; charset=utf-8\r\n"
                 + "Content-Transfer-Encoding: base64\r\n\r\n" + options.First(option => option[0] == "form")[1][1..].Split(';')[0] + "\r\n--stand-in--\r\n";
-            await File.AppendAllTextAsync(letters, JsonSerializer.Serialize(new { source, came = DateTimeOffset.UtcNow, seen = true }) + "\n");
+            await File.AppendAllTextAsync(file, JsonSerializer.Serialize(new { source, came = DateTimeOffset.UtcNow, seen = true }) + "\n");
         }
 
+        var behind = smtp ? string.Empty : options.FirstOrDefault(option => option[0] == "write-out")?[1] ?? string.Empty;
         if (answer is not null)
         {
             await Task.Delay(answer["sleep_ms"]?.GetValue<int>() ?? 0);
             await Console.Error.WriteAsync(answer["stderr"]?.GetValue<string>() ?? string.Empty);
-            await Console.Out.WriteAsync(answer["stdout"]?.GetValue<string>() ?? string.Empty);
+            await Console.Out.WriteAsync((answer["stdout"]?.GetValue<string>() ?? string.Empty) + behind);
             return answer["exit"]?.GetValue<int>() ?? 0;
         }
 
@@ -89,13 +113,216 @@ internal static partial class CurlCli
             return 0;
         }
 
-        var whole = options.Any(option => option[0] == "dump-header");
-        await Console.Out.WriteAsync(
-            (whole ? (transfer == 0 ? "* OK stand-in ready\r\nA001 OK done\r\nA002 OK authed\r\n* 3 EXISTS\r\nA003 OK [READ-WRITE] selected\r\n" : string.Empty) : string.Empty)
-            + Read(request, set, Letters(letters), whole)
-            + (whole ? string.Create(CultureInfo.InvariantCulture, $"A{transfer + 4:D3} OK Success\r\n") : string.Empty)
-            + options.FirstOrDefault(option => option[0] == "write-out")?[1]);
-        return 0;
+        var (exit, said) = Imap(home, set, url, request, options.Any(option => option[0] == "dump-header"), Letters(file), connection);
+        await Console.Out.WriteAsync(said + behind);
+        return exit;
+    }
+
+    /// <summary>What one IMAP transfer ends with and prints, before the text of its <c>write-out</c>.</summary>
+    private static (int Exit, string Said) Imap(string home, JsonNode set, string url, string? request, bool dump, List<Letter> kept, Connection connection)
+    {
+        var said = new StringBuilder();
+        void Server(string line)
+        {
+            if (dump)
+            {
+                said.Append(line);
+            }
+        }
+
+        if (connection.Tag == 0)
+        {
+            Server("* OK stand-in ready\r\n* CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR X-GM-EXT-1\r\n" + connection.Next() + " OK done\r\n");
+            var login = set["login"]?.GetValue<string>();
+            Server(connection.Next() + " " + (login ?? "OK authed") + "\r\n");
+            if (login is not null)
+            {
+                return (67, said.ToString());
+            }
+        }
+
+        var path = Regex.Match(url, "^imaps://imap\\.gmail\\.com/([^/;]*)(?:/;UID=([0-9]+)(?:/;SECTION=([^/;]*))?/;PARTIAL=0\\.([0-9]+))?$");
+        if (!path.Success)
+        {
+            return (3, said.ToString());
+        }
+
+        if (path.Groups[1].Length > 0 && !connection.Open)
+        {
+            connection.Open = true;
+            Server(string.Create(CultureInfo.InvariantCulture, $"* {kept.Count} EXISTS\r\n{connection.Next()} OK [READ-WRITE] selected\r\n"));
+        }
+
+        var tag = connection.Next();
+        if (request is null)
+        {
+            // By the letter's URL: its bytes and nothing else, and a letter that is not there is exit 78.
+            if (kept.FirstOrDefault(letter => letter.Uid == int.Parse(path.Groups[2].Value, CultureInfo.InvariantCulture)) is not { } asked)
+            {
+                return (78, said.ToString());
+            }
+
+            if (!connection.ReadOnly)
+            {
+                File.AppendAllText(Path.Combine(home, "curl.marked"), string.Create(CultureInfo.InvariantCulture, $"{asked.Uid}\n"));
+            }
+
+            return (0, said.Append(Part(asked, Uri.UnescapeDataString(path.Groups[3].Value), int.Parse(path.Groups[4].Value, CultureInfo.InvariantCulture))).ToString());
+        }
+
+        if (request.StartsWith("EXAMINE ", StringComparison.Ordinal))
+        {
+            connection.ReadOnly = true;
+        }
+
+        var literal = Regex.Match(request, "^UID FETCH ([0-9,:]+) .*BODY\\.PEEK\\[([^\\]]*)\\](?:<0\\.([0-9]+)>)?");
+        if (literal.Success)
+        {
+            return ByCommand(set, kept.Where(letter => Holds(literal.Groups[1].Value, letter.Uid)), literal, tag, said);
+        }
+
+        var longest = set["line"]?.GetValue<int>() ?? 65_536;
+        foreach (var line in Answer(request, set, kept))
+        {
+            if (line.Length > longest)
+            {
+                return (100, said.ToString());
+            }
+
+            // The command's own line comes once as the server's and once as the answer.
+            Server(line);
+            said.Append(line);
+        }
+
+        Server(tag + " OK Success\r\n");
+        return (0, said.ToString());
+    }
+
+    /// <summary>The lines the server answers a command with, but for its last.</summary>
+    private static IEnumerable<string> Answer(string request, JsonNode set, List<Letter> kept)
+    {
+        if (request.StartsWith("LIST ", StringComparison.Ordinal))
+        {
+            return set["folders"]!.AsArray().Select(folder => "* LIST " + folder + "\r\n");
+        }
+
+        if (request.StartsWith("STATUS ", StringComparison.Ordinal))
+        {
+            var next = kept.Count == 0 ? 1 : kept.Max(letter => letter.Uid) + 1;
+            return [string.Create(CultureInfo.InvariantCulture, $"* STATUS {request["STATUS ".Length..request.IndexOf(" (", StringComparison.Ordinal)]} (UIDNEXT {next} UIDVALIDITY {set["validity"]})\r\n")];
+        }
+
+        if (request.StartsWith("UID SEARCH ", StringComparison.Ordinal))
+        {
+            var keys = Regex.Matches(request["UID SEARCH ".Length..], "\"((?:[^\"\\\\]|\\\\.)*)\"|(\\S+)").Select(key => key.Groups[1].Success ? key.Groups[1].Value : key.Value).ToList();
+            var last = kept.Count == 0 ? 0 : kept.Max(letter => letter.Uid);
+            var found = kept.Where(letter =>
+            {
+                var left = new Queue<string>(keys);
+                var meets = true;
+                while (left.Count > 0)
+                {
+                    meets &= Meets(left, letter, last);
+                }
+
+                return meets;
+            });
+            return ["* SEARCH" + string.Concat(found.Select(letter => string.Create(CultureInfo.InvariantCulture, $" {letter.Uid}"))) + "\r\n"];
+        }
+
+        return Regex.Match(request, "^UID FETCH ([0-9,:]+) \\(UID FLAGS INTERNALDATE RFC822\\.SIZE X-GM-THRID\\)$") is { Success: true } asked
+            ? kept.Where(letter => Holds(asked.Groups[1].Value, letter.Uid)).Select(letter => "* " + Facts(letter) + ")\r\n")
+            : [];
+    }
+
+    private static string Facts(Letter letter) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{letter.Uid} FETCH (X-GM-THRID {letter.Thread} UID {letter.Uid} RFC822.SIZE {Encoding.UTF8.GetByteCount(letter.Source)} INTERNALDATE \"{letter.Came.UtcDateTime:dd-MMM-yyyy HH:mm:ss} +0000\" FLAGS ({(letter.Seen ? "\\Seen " : string.Empty)}{(letter.Draft ? "\\Draft" : string.Empty)})");
+
+    /// <summary>Takes one key of a search and answers whether the letter meets it.</summary>
+    private static bool Meets(Queue<string> keys, Letter letter, int last)
+    {
+        switch (keys.Dequeue())
+        {
+            case "OR":
+                var one = Meets(keys, letter, last);
+                var two = Meets(keys, letter, last);
+                return one || two;
+            case "UID":
+                // A range that ends in "*" holds the last letter, wherever it begins.
+                var range = keys.Dequeue();
+                return range.EndsWith(":*", StringComparison.Ordinal)
+                    ? letter.Uid == last || letter.Uid >= long.Parse(range[..^2], CultureInfo.InvariantCulture)
+                    : Holds(range, letter.Uid);
+            case "HEADER":
+                var name = keys.Dequeue();
+                var text = keys.Dequeue();
+                return letter.Field(name)?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false;
+            case "TO":
+                var to = keys.Dequeue();
+                return letter.Field("To")?.Contains(to, StringComparison.OrdinalIgnoreCase) ?? false;
+            case "SINCE":
+                return letter.Came.UtcDateTime.Date >= Day(keys.Dequeue());
+            case "BEFORE":
+                return letter.Came.UtcDateTime.Date < Day(keys.Dequeue());
+            case "X-GM-THRID":
+                return letter.Thread == keys.Dequeue();
+            case var other:
+                throw new InvalidOperationException("The stand-in knows no search key " + other);
+        }
+    }
+
+    /// <summary>
+    /// Letters asked for by a command, as real curls hand them over: 8.18.0 stops after the first and says nothing is wrong; 8.7.1 and 8.16.0
+    /// read on line by line, so a line that looks like the server's is one.
+    /// </summary>
+    private static (int Exit, string Said) ByCommand(JsonNode set, IEnumerable<Letter> asked, Match request, string tag, StringBuilder said)
+    {
+        foreach (var letter in asked)
+        {
+            var part = Part(letter, request.Groups[2].Value, request.Groups[3].Success ? int.Parse(request.Groups[3].Value, CultureInfo.InvariantCulture) : int.MaxValue);
+            var line = string.Create(CultureInfo.InvariantCulture, $"* {Facts(letter)} BODY[{request.Groups[2].Value}] {{{Encoding.UTF8.GetByteCount(part)}}}\r\n");
+            said.Append(line).Append(line);
+            if (set["literals"]?.GetValue<string>() != "protocol")
+            {
+                return (0, said.Append(part).ToString());
+            }
+
+            foreach (var each in (part + ")").Split("\r\n"))
+            {
+                said.Append(each).Append("\r\n");
+                if (each.StartsWith("* ", StringComparison.Ordinal))
+                {
+                    said.Append(each).Append("\r\n");
+                }
+                else if (each.StartsWith(tag + " ", StringComparison.Ordinal))
+                {
+                    return (each.StartsWith(tag + " OK", StringComparison.Ordinal) ? 0 : 21, said.ToString());
+                }
+                else if (each.Length > 65_536)
+                {
+                    return (100, said.ToString());
+                }
+            }
+        }
+
+        return (0, said.Append(tag).Append(" OK Success\r\n").ToString());
+    }
+
+    /// <summary>A letter, or the named fields of its head and the empty line behind them, to so many bytes.</summary>
+    private static string Part(Letter letter, string section, int most)
+    {
+        var part = letter.Source;
+        if (Regex.Match(section, "^HEADER\\.FIELDS \\(([^)]*)\\)$") is { Success: true } fields)
+        {
+            var names = fields.Groups[1].Value.Split(' ');
+            part = string.Concat(
+                Regex.Matches(letter.Head, "^([!-9;-~]+):.*\r\n(?:[ \t].*\r\n)*", RegexOptions.Multiline)
+                    .Where(field => names.Contains(field.Groups[1].Value, StringComparer.OrdinalIgnoreCase))
+                    .Select(field => field.Value)) + "\r\n";
+        }
+
+        return part.Length > most ? part[..most] : part;
     }
 
     private static List<Letter> Letters(string file)
@@ -108,90 +335,25 @@ internal static partial class CurlCli
             var named = Ids().Matches(source[..(source.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 2)]).Select(id => id.Value).ToHashSet();
             var above = kept.FirstOrDefault(letter => letter.Id is { } id && named.Contains(id));
             kept.Add(new Letter(
-                kept.Count + 1,
+                node["uid"]?.GetValue<int>() ?? kept.Count + 1,
                 source,
                 node["came"]!.GetValue<DateTimeOffset>(),
                 node["seen"]?.GetValue<bool>() ?? false,
+                node["draft"]?.GetValue<bool>() ?? false,
                 node["thread"]?.GetValue<string>() ?? above?.Thread ?? string.Create(CultureInfo.InvariantCulture, $"18512345678901{kept.Count + 1:D5}")));
         }
 
         return kept;
     }
 
-    private static string Read(string request, JsonNode set, List<Letter> kept, bool whole)
-    {
-        if (request.StartsWith("LIST", StringComparison.Ordinal))
-        {
-            return string.Concat(set["folders"]!.AsArray().Select(folder => "* LIST " + folder + "\r\n"));
-        }
-
-        if (request.StartsWith("STATUS", StringComparison.Ordinal))
-        {
-            return string.Create(CultureInfo.InvariantCulture, $"* STATUS {request["STATUS ".Length..request.IndexOf(" (", StringComparison.Ordinal)]} (UIDNEXT {kept.Count + 1} UIDVALIDITY {set["validity"]})\r\n");
-        }
-
-        if (request.StartsWith("UID SEARCH", StringComparison.Ordinal))
-        {
-            return "* SEARCH" + string.Concat(kept.Where(letter => Found(request, letter)).Select(letter => string.Create(CultureInfo.InvariantCulture, $" {letter.Uid}"))) + "\r\n";
-        }
-
-        var asked = Regex.Match(request, @"^UID FETCH ([0-9,:]+) \(.*BODY\.PEEK\[(?:HEADER\.FIELDS \((?<fields>[^)]*)\))?\](?:<0\.(?<most>[0-9]+)>)?\)$");
-        if (!asked.Success)
-        {
-            return string.Empty;
-        }
-
-        var fetched = new StringBuilder();
-        foreach (var letter in kept.Where(letter => asked.Groups[1].Value.Split(',').Any(each => Holds(each, letter.Uid))))
-        {
-            var fields = asked.Groups["fields"];
-            var literal = fields.Success ? Fields(letter.Head, fields.Value.Split(' ')) + "\r\n" : letter.Source;
-            if (asked.Groups["most"].Success)
-            {
-                var most = int.Parse(asked.Groups["most"].Value, CultureInfo.InvariantCulture);
-                literal = literal.Length > most ? literal[..most] : literal;
-            }
-
-            var facts = fields.Success
-                ? string.Create(CultureInfo.InvariantCulture, $"X-GM-THRID {letter.Thread} UID {letter.Uid} RFC822.SIZE {Encoding.UTF8.GetByteCount(letter.Source)} INTERNALDATE \"{letter.Came.UtcDateTime:dd-MMM-yyyy HH:mm:ss} +0000\" FLAGS ({(letter.Seen ? "\\Seen" : string.Empty)}) BODY[HEADER.FIELDS ({fields.Value})]<0>")
-                : string.Create(CultureInfo.InvariantCulture, $"UID {letter.Uid} BODY[]<0>");
-            var line = string.Create(CultureInfo.InvariantCulture, $"* {letter.Uid} FETCH ({facts} {{{Encoding.UTF8.GetByteCount(literal)}}}\r\n");
-            fetched.Append(line).Append(whole ? line + literal + ")\r\n" : string.Empty);
-        }
-
-        return fetched.ToString();
-    }
-
-    private static bool Found(string request, Letter letter)
-    {
-        if (Regex.Match(request, "HEADER Message-ID \"(<[^\"]+>)\"$") is { Success: true } id)
-        {
-            return letter.Id == id.Groups[1].Value;
-        }
-
-        if (Regex.Match(request, "X-GM-THRID ([0-9]+)$") is { Success: true } thread)
-        {
-            return letter.Thread == thread.Groups[1].Value;
-        }
-
-        return Regex.Match(request, @"^UID SEARCH SINCE (?<since>\S+)(?: BEFORE (?<before>\S+))?$") is { Success: true } range
-            && letter.Came.UtcDateTime.Date >= Day(range.Groups["since"].Value)
-            && (!range.Groups["before"].Success || letter.Came.UtcDateTime.Date < Day(range.Groups["before"].Value));
-    }
-
-    /// <summary>Whether one member of a set of UIDs, a number or a range of two, holds this one.</summary>
-    private static bool Holds(string each, int uid)
+    /// <summary>Whether a set of UIDs, numbers and ranges of two, holds this one.</summary>
+    private static bool Holds(string set, int uid) => set.Split(',').Any(each =>
     {
         var ends = each.Split(':').Select(end => long.Parse(end, CultureInfo.InvariantCulture)).ToArray();
         return uid >= ends[0] && uid <= ends[^1];
-    }
+    });
 
     private static DateTime Day(string text) => DateTime.ParseExact(text, "d-MMM-yyyy", CultureInfo.InvariantCulture);
-
-    private static string Fields(string head, string[] names) => string.Concat(
-        Regex.Matches(head, @"^([!-9;-~]+):.*\r\n(?:[ \t].*\r\n)*", RegexOptions.Multiline)
-            .Where(field => names.Contains(field.Groups[1].Value, StringComparer.OrdinalIgnoreCase))
-            .Select(field => field.Value));
 
     [GeneratedRegex("<[^<>\\s]+>")]
     private static partial Regex Ids();

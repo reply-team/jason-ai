@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Events;
@@ -93,8 +94,9 @@ public sealed partial class GmailPackageTests
         Assert.Equal(["Hi Marta", "Any news?", "Yes, Tuesday works."], read["messages"]!.AsArray().Select(message => (string?)message!["body"]));
         Assert.Equal(at, DateTimeOffset.Parse((string)read["messages"]![2]!["sent_at"]!, CultureInfo.InvariantCulture));
 
-        // Nothing of a letter that is not an answer was fetched but the headers asked of every letter, and nothing of it is written.
-        Assert.DoesNotContain(Runs, run => Request(run).StartsWith("UID FETCH 3 ", StringComparison.Ordinal) || Request(run).StartsWith("UID FETCH 5 ", StringComparison.Ordinal));
+        // Of a letter in another thread not a header was asked for, and nothing of it is written; nothing was marked as read.
+        Assert.Equal([1, 2, 4], Fetched().Distinct().Order());
+        Assert.Empty(Marked);
         var written = Files(api.Resolve<JasonPaths>().PluginWorkDirectory) + Files(api.Paths.LogsDirectory);
         foreach (var secret in new[] { "stranger", "elsewhere", "Private matter", "Not for Jason", "Tuesday", "marta", "Lisbon" })
         {
@@ -104,7 +106,7 @@ public sealed partial class GmailPackageTests
 
     /// <summary>
     /// A page is the answers after the cursor and nothing else, each by its identifiers and the moment it reached the mailbox; the
-    /// cursor goes on from there. What is asked of every letter is its few headers, and never its subject or its text.
+    /// cursor goes on from there. The server is asked which letters name one of ours, and of no other is a header fetched.
     /// </summary>
     [Fact]
     public async Task A_read_of_events_is_the_answers_and_nothing_else()
@@ -116,10 +118,9 @@ public sealed partial class GmailPackageTests
         Arrives(Answer(sent, "Re: hello") + "\r\nAuto-Submitted: auto-replied", "Out of office", at, seen: true);
         Arrives("From: mailer-daemon@googlemail.example\r\nX-Failed-Recipients: marta@puerto.example\r\nReferences: " + sent, "x", at);
         Arrives("From: " + Mailbox + "\r\nMessage-ID: <by-hand@gmail.example>\r\nReferences: " + sent, "x", at);
+        Arrives(Answer(sent, "Re: hello"), "Not sent", at, draft: true);
 
-        var begun = Page(await EventsAsync(api, since: at.AddDays(-30)));
-        Assert.Equal((0, true), (begun["events"]!.AsArray().Count, (bool)begun["has_more"]!));
-        var first = Page(await EventsAsync(api, (string)begun["cursor"]!));
+        var first = Page(await EventsAsync(api, since: at.AddDays(-30)));
         var again = Page(await EventsAsync(api, (string)first["cursor"]!));
         Arrives(Answer(sent, "Re: hello"), "Back now", at);
         var next = Page(await EventsAsync(api, (string)again["cursor"]!));
@@ -128,17 +129,106 @@ public sealed partial class GmailPackageTests
         Assert.Equal(
             $$"""{"kind":"thread_moved","id":null,"occurred_at":"{{at:yyyy-MM-dd'T'HH:mm:ss'.000Z'}}","thread":"1851234567890100001","contact":"{{Contact}}","campaign":null,"moved_by":"other_side","channel":"email","unread":false,"has_meeting_intent":null}""",
             moved.ToJsonString());
-        Assert.Equal(("1.7.5", false), ((string?)first["cursor"], (bool)first["has_more"]!));
-
-        // The letter's one run, and two for each page of events: the folder's name, and all the rest over one sign-in.
-        Assert.Equal([1, 1, 2, 1, 2, 1, 2, 1, 2], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
+        Assert.Equal(("1.7.6", false), ((string?)first["cursor"], (bool)first["has_more"]!));
         Assert.Empty(again["events"]!.AsArray());
-        Assert.Equal("1.7.5", (string?)again["cursor"]);
+        Assert.Equal("1.7.6", (string?)again["cursor"]);
         Assert.True((bool)Assert.Single(next["events"]!.AsArray())!["unread"]!);
-        Assert.Equal("1.7.6", (string?)next["cursor"]);
+        Assert.Equal("1.7.7", (string?)next["cursor"]);
+
+        // After the letter's one sign-in, a page is three where something names one of ours, and two where nothing does.
+        Assert.Equal(1 + 3 + 2 + 3, Starts.Length);
+        Assert.Equal([3, 4, 5, 6, 7], Fetched());
         Assert.All(
-            Runs.Where(run => Request(run).StartsWith("UID FETCH", StringComparison.Ordinal)),
-            run => Assert.EndsWith("BODY.PEEK[HEADER.FIELDS (FROM IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS)]<0.16384>)", Request(run), StringComparison.Ordinal));
+            Runs.Where(run => Option(run, "url").Contains(";UID=", StringComparison.Ordinal)),
+            run => Assert.EndsWith(";SECTION=HEADER.FIELDS%20(FROM%20IN-REPLY-TO%20REFERENCES%20X-FAILED-RECIPIENTS)/;PARTIAL=0.16384", Option(run, "url"), StringComparison.Ordinal));
+        Assert.Empty(Marked);
+    }
+
+    /// <summary>
+    /// A letter is the person's answer where it says it answers one of ours, whoever wrote it, or where it comes from the address ours
+    /// went to. What a colleague answers to the owner, who passed the letter on, only stands under ours and is no event.
+    /// </summary>
+    [Fact]
+    public async Task A_letter_that_only_stands_under_ours_is_judged_by_who_wrote_it()
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        var at = DateTimeOffset.UtcNow;
+        Arrives(Forwarded(sent), "What do you think?", at, seen: true);
+        Arrives(Colleague(sent), "Floor is 5k", at.AddMinutes(1));
+        Arrives("From: Boss <boss@puerto.example>\r\nMessage-ID: <b@puerto.example>\r\nIn-Reply-To: " + sent, "For Marta: yes", at.AddMinutes(2));
+        Arrives($"From: <{Person}>\r\nMessage-ID: <m@puerto.example>\r\nIn-Reply-To: <b@puerto.example>\r\nReferences: {sent} <b@puerto.example>", "Yes from me too", at.AddMinutes(3));
+
+        var page = Page(await EventsAsync(api, since: at.AddDays(-1)));
+
+        Assert.Equal(
+            [Stamp(at.AddMinutes(2)), Stamp(at.AddMinutes(3))],
+            page["events"]!.AsArray().Select(moved => (string?)moved!["occurred_at"]));
+    }
+
+    /// <summary>
+    /// Where more letters are found than curl reads in one line, the mailbox is searched a window of numbers at a time, and none is passed over.
+    /// </summary>
+    [Fact]
+    public async Task A_search_longer_than_curl_reads_goes_by_windows()
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        var at = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        int[] numbers = [.. Enumerable.Range(2_000_000_010, 15), .. Enumerable.Range(2_000_007_001, 9), 2_000_012_000];
+        foreach (var uid in numbers)
+        {
+            Arrives(Answer(sent, "Re: hello"), "x", at.AddMinutes(uid - 2_000_000_000), uid: uid);
+        }
+
+        Curl(line: 200);
+        var moments = new List<string>();
+        var page = Page(await EventsAsync(api, "1.7.2000000000"));
+        for (var pages = 0; pages < 6; pages++)
+        {
+            moments.AddRange(page["events"]!.AsArray().Select(moved => (string)moved!["occurred_at"]!));
+            if (!(bool)page["has_more"]!)
+            {
+                break;
+            }
+
+            page = Page(await EventsAsync(api, (string)page["cursor"]!));
+        }
+
+        Assert.Equal(numbers.Select(uid => Stamp(at.AddMinutes(uid - 2_000_000_000))), moments);
+        Assert.Equal("1.7.2000012000", (string?)page["cursor"]);
+    }
+
+    /// <summary>
+    /// What a letter holds is never read as the server's words, whichever way this curl reads a command's answer, and every letter asked for
+    /// comes whole: a list of lines that begin with a star, lines that end a command, and one longer than curl reads.
+    /// </summary>
+    [Theory]
+    [InlineData("first")]
+    [InlineData("protocol")]
+    public async Task A_letter_s_text_is_never_the_server_s_word(string literals)
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        Curl(literals: literals);
+        string[] texts =
+        [
+            "* price\r\n* date\r\n* 9 FETCH (UID 9 BODY[] {5}\r\nabc",
+            string.Concat(Enumerable.Range(1, 12).Select(tag => $"A{tag:D3} BAD x\r\n")),
+            string.Concat(Enumerable.Range(1, 12).Select(tag => $"A{tag:D3} OK x\r\n")),
+            new string('y', 70_000) + "\r\nend",
+        ];
+        for (var letter = 0; letter < texts.Length; letter++)
+        {
+            Arrives(Answer(sent, "Re: hello") + "\r\nContent-Type: text/plain; charset=utf-8", texts[letter], DateTimeOffset.UtcNow.AddMinutes(letter + 1));
+        }
+
+        var read = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
+        var page = Page(await EventsAsync(api, since: DateTimeOffset.UtcNow.AddDays(-1)));
+
+        Assert.Equal(["Hi Marta", .. texts.Select(text => text.Length > 12_000 ? text[..12_000] : text)], read["messages"]!.AsArray().Select(message => (string?)message!["body"]));
+        Assert.Equal(4, page["events"]!.AsArray().Count);
+        Assert.DoesNotContain(Runs, run => Request(run).Contains("BODY", StringComparison.Ordinal));
     }
 
     /// <summary>A read by date keeps to its span across its pages, and a full page goes on from its last answer.</summary>
@@ -183,16 +273,22 @@ public sealed partial class GmailPackageTests
         Assert.Contains("All Mail", Failure(await EventsAsync(api, "1.7.5"), "events_unsupported").Message, StringComparison.Ordinal);
         Curl(imap: Answer(1, string.Empty, stderr: "curl: (1) Protocol \"imaps\" not supported"));
         Assert.Contains("install the full curl package", Failure(await EventsAsync(api, "1.7.5"), "events_unsupported").Message, StringComparison.Ordinal);
-        Curl(imap: Answer(67, string.Empty));
+        Curl(login: Refused);
         Failure(await EventsAsync(api, "1.7.5"), "events_unauthorized");
+        Curl(login: "NO [ALERT] Too many simultaneous connections. (Failure)");
+        Failure(await EventsAsync(api, "1.7.5"), "events_unreachable");
         Curl(imap: Answer(28, string.Empty));
         Failure(await EventsAsync(api, "1.7.5"), "events_unreachable");
 
-        // Behind an answer the sign-in was taken: what curl says as a refused one is a folder it could not open.
-        Curl(imap: On("UID FETCH", 67));
+        // A folder that cannot be opened is exit 67 too, and no refused password.
+        Curl(imap: On("STATUS", 67, "A003 NO [NONEXISTENT] Unknown Mailbox\r\n"));
         Failure(await EventsAsync(api, "1.7.5"), "events_unreachable");
         Curl(imap: On("UID SEARCH", 67));
         Assert.Equal("provider_unavailable", ReplyOperations.Failed(Get, await InvokeAsync(api, Get, Conversation(Thread))).Code);
+
+        // An answer that ends without the server's word that it is done is not read as a whole one, though curl says nothing is wrong.
+        Curl(imap: On("UID SEARCH", 0, "* SEARCH\r\n"));
+        Failure(await EventsAsync(api, "1.7.5"), "events_unreachable");
 
         await using var unset = await StartAsync(password: null);
         Failure(await EventsAsync(unset, "1.7.5"), "events_unauthorized");
@@ -222,10 +318,11 @@ public sealed partial class GmailPackageTests
         Assert.Equal("""["boss@puerto.example"]""", messages[1]!["cc"]!.ToJsonString());
         Assert.Null(messages[2]!["body"]);
         Assert.False((bool)whole["has_more"]!);
-        Assert.Equal([1, 1, 1, 1, 3, 1, 1, 1, 1], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
+        // The letter, then for each page the folder, the conversation, its heads and its letters: four sign-ins.
+        Assert.Equal([1, 1, 2, 5, 4, 1, 2, 5, 2], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
         Assert.Equal((1, true), (page["messages"]!.AsArray().Count, (bool)page["has_more"]!));
         Assert.Equal(messages[1]!.ToJsonString(), page["messages"]![0]!.ToJsonString());
-        Assert.All(Runs.Where(run => Request(run).Contains("BODY", StringComparison.Ordinal)), run => Assert.Contains("BODY.PEEK[", Request(run), StringComparison.Ordinal));
+        Assert.Empty(Marked);
     }
 
     /// <summary>
@@ -249,7 +346,9 @@ public sealed partial class GmailPackageTests
         }
 
         Assert.Empty(Sends);
-        Assert.DoesNotContain(Runs, run => Request(run).Contains("BODY.PEEK[]", StringComparison.Ordinal) || Request(run).Contains(" OR ", StringComparison.Ordinal));
+        Assert.DoesNotContain(Runs, run => Option(run, "url").EndsWith("/;PARTIAL=0.262144", StringComparison.Ordinal) || Request(run).Contains(" OR ", StringComparison.Ordinal));
+        Assert.DoesNotContain(1, Fetched());
+        Assert.DoesNotContain(2, Fetched());
     }
 
     /// <summary>
@@ -265,16 +364,23 @@ public sealed partial class GmailPackageTests
         Arrives(Answer(sent, "RE: re: The \"Lisbon\"\r\n meetup", "<m1@puerto.example>") + "\r\nCc: boss@puerto.example\r\nReply-To: other@elsewhere.example", "Yes", at.AddMinutes(1));
         Arrives(Answer(sent, "=?utf-8?Q?=D0=A2=D0=B0=D0=BA=0D=0ABcc:_x@y.example?=", "<m2@puerto.example>"), "And", at.AddMinutes(2));
         Arrives("From: mailer-daemon@googlemail.example\r\nMessage-ID: <d@googlemail.example>\r\nReferences: " + sent, "x", at.AddMinutes(3));
+        Arrives(Forwarded(sent), "x", at.AddMinutes(4));
+        Arrives(Colleague(sent), "x", at.AddMinutes(5));
+        Arrives("From: <" + Mailbox + ">\r\nMessage-ID: <draft@gmail.example>\r\nSubject: Re: my floor\r\nIn-Reply-To: <m2@puerto.example>\r\nReferences: " + sent, "x", at.AddMinutes(6), draft: true);
 
         var latest = await InvokeAsync(api, Reply, AnswerTo(Thread, "Thursday\nat 10", Second));
         var named = await InvokeAsync(api, Reply, AnswerTo(Thread, "ok", Third, message: "<m1@puerto.example>"));
         var unknown = await InvokeAsync(api, Reply, AnswerTo(Thread, message: "<none@puerto.example>"));
+        var colleague = await InvokeAsync(api, Reply, AnswerTo(Thread, message: "<c@gmail.example>"));
+        var held = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
 
         var item = ReplyOperations.Succeeded(Reply, latest)["items"]![0]!;
         var id = $"<{Second}.{Campaign}.{Contact}.1636f913@gmail.example>";
         Assert.Equal((Thread, id, Contact), ((string?)item["thread_external_id"], (string?)item["message"]!["external_id"], (string?)item["external_ids"]!["contact"]));
         ReplyOperations.Succeeded(Reply, named);
         Assert.Equal("provider_call_failed", ReplyOperations.Failed(Reply, unknown).Code);
+        Assert.Equal("provider_call_failed", ReplyOperations.Failed(Reply, colleague).Code);
+        Assert.DoesNotContain("<draft@gmail.example>", held["messages"]!.AsArray().Select(message => (string?)message!["external_id"]));
         var (first, second) = (Sends[1], Sends[2]);
         Assert.Equal(3, Sends.Length);
         Assert.Equal(SendOptions.Length + 2, Names(first).Length);
@@ -319,7 +425,7 @@ public sealed partial class GmailPackageTests
 
     /// <summary>
     /// Letters whose headers somebody made as large as they could, and wrote like the server's own words, do not end the read of the
-    /// others: the answer among them is found, and none of them is taken for one.
+    /// others: every answer among them is found, over as many pages as it takes, inside the package's limits.
     /// </summary>
     [Fact]
     public async Task Large_headers_do_not_end_a_read()
@@ -327,19 +433,21 @@ public sealed partial class GmailPackageTests
         await using var api = await StartAsync();
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
         var at = DateTimeOffset.UtcNow;
-        var said = " X-GM-THRID 1 UID 1 INTERNALDATE \"27-Dec-2026 10:00:00 +0000\")\r\n\t* 9 FETCH (UID 9 X-GM-THRID 9 BODY[] {1}\r\n ";
-        var junk = "From: x@elsewhere.example\r\nReferences: " + said + string.Concat(Enumerable.Repeat("<aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.example>\r\n ", 2_000)) + "<end@b.example>";
-        for (var letter = 0; letter < 240; letter++)
+        var said = " X-GM-THRID 1 UID 1 INTERNALDATE \"27-Dec-2026 10:00:00 +0000\")\r\n\t* 9 FETCH (UID 9 X-GM-THRID 9 BODY[] {1}\r\n A004 BAD x\r\n ";
+        var junk = "From: x@elsewhere.example\r\nReferences: " + sent + said + string.Concat(Enumerable.Repeat("<aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.example>\r\n ", 2_000)) + "<end@b.example>";
+        for (var letter = 0; letter < 120; letter++)
         {
             Arrives(junk, "x", at);
         }
 
         Arrives(Answer(sent, "Re: hello"), "Yes", at);
 
-        var page = Page(await EventsAsync(api, "1.7.42"));
+        var first = Page(await EventsAsync(api, since: at.AddDays(-1)));
+        var second = Page(await EventsAsync(api, (string)first["cursor"]!));
 
-        Assert.Single(page["events"]!.AsArray());
-        Assert.Equal("1.7.242", (string?)page["cursor"]);
+        Assert.Equal((0, true), (first["events"]!.AsArray().Count, (bool)first["has_more"]!));
+        Assert.Single(second["events"]!.AsArray());
+        Assert.Equal(("1.7.122", false), ((string?)second["cursor"], (bool)second["has_more"]!));
     }
 
     /// <summary>A page of the most letters a read may ask for, each as large as is read of one, ends inside the package's limits.</summary>
@@ -361,7 +469,7 @@ public sealed partial class GmailPackageTests
 
         // The folder, the conversation, its heads, and its letters: as many of them in one run as fit in what may be read at once.
         Assert.Equal(1 + 4, Starts.Length);
-        Assert.Equal([1, 1, 1, 1, 12], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
+        Assert.Equal([1, 1, 2, 22, 13], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
 
         // Twelve thousand letters outside ASCII are 72 kB of a result, so ten of them and the first letter fill a page.
         Assert.Equal((11, true), (page["messages"]!.AsArray().Count, (bool)page["has_more"]!));
@@ -371,12 +479,28 @@ public sealed partial class GmailPackageTests
     /// <summary>The one conversation of a test: the stand-in's name for that of its first letter.</summary>
     private const string Thread = "1851234567890100001";
 
-    private static JsonObject On(string command, int exit)
+    private static JsonObject On(string command, int exit, string said = "")
     {
-        var answer = Answer(exit, string.Empty);
+        var answer = Answer(exit, said);
         answer["on"] = command;
         return answer;
     }
+
+    /// <summary>The letters any part of which was asked for, in order.</summary>
+    private int[] Fetched() =>
+        [.. Runs.Select(run => Regex.Match(Option(run, "url"), ";UID=([0-9]+)")).Where(uid => uid.Success).Select(uid => int.Parse(uid.Groups[1].Value, CultureInfo.InvariantCulture))];
+
+    /// <summary>The letters a read marked as read.</summary>
+    private string[] Marked => File.Exists(Path.Combine(_programs.Root, "curl.marked")) ? File.ReadAllLines(Path.Combine(_programs.Root, "curl.marked")) : [];
+
+    private static string Stamp(DateTimeOffset moment) => moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'.000Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>The owner passes the thread on to a colleague, and the colleague answers the owner.</summary>
+    private static string Forwarded(string sent) =>
+        $"From: <{Mailbox}>\r\nTo: floor@gmail.example\r\nMessage-ID: <fwd@gmail.example>\r\nSubject: Fwd: Lisbon\r\nReferences: {sent}";
+
+    private static string Colleague(string sent) =>
+        $"From: Floor <floor@gmail.example>\r\nMessage-ID: <c@gmail.example>\r\nSubject: Re: Fwd: Lisbon - floor is 5k\r\nIn-Reply-To: <fwd@gmail.example>\r\nReferences: {sent} <fwd@gmail.example>";
 
     private static string Request(JsonObject run) => Options(run).FirstOrDefault(option => option[0] == "request")?[1] ?? string.Empty;
 
@@ -384,9 +508,9 @@ public sealed partial class GmailPackageTests
         $"From: \"Alvarez, Marta\" <Marta.Alvarez@puerto.example>\r\nTo: <{Mailbox}>\r\nMessage-ID: {id}\r\nSubject: {subject}\r\nIn-Reply-To: {to}\r\nReferences: {to}";
 
     /// <summary>A letter that reaches the stand-in's mailbox.</summary>
-    private void Arrives(string headers, string text, DateTimeOffset came, bool seen = false, string? thread = null) => File.AppendAllText(
+    private void Arrives(string headers, string text, DateTimeOffset came, bool seen = false, string? thread = null, int? uid = null, bool draft = false) => File.AppendAllText(
         Path.Combine(_programs.Root, "curl.letters"),
-        new JsonObject { ["source"] = headers + "\r\n\r\n" + text, ["came"] = came, ["seen"] = seen, ["thread"] = thread }.ToJsonString() + "\n");
+        new JsonObject { ["source"] = headers + "\r\n\r\n" + text, ["came"] = came, ["seen"] = seen, ["draft"] = draft, ["thread"] = thread, ["uid"] = uid }.ToJsonString() + "\n");
 
     private static JsonObject Conversation(string thread, int limit = 20, int offset = 0) => new()
     {

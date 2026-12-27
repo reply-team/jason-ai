@@ -15,13 +15,16 @@ standing one, and goes to one person; a follow-up goes into the thread of the le
 
 It sends at once: a moment to send at (`send_after`) and a template are refused before anything goes.
 
-**Which letters it reads.** Only those that answer one it sent. To find them it asks Gmail for four headers of each new letter: the
-sender, the two that name the letters it answers, and the one a failed delivery's notice carries. Any other letter leaves nothing in Jason:
-no text, no address, no count. It opens a whole conversation only where one of its own letters is in it, and then reads every letter
-there, those you or others wrote by hand too. Reading marks nothing as read.
+**Which letters it reads.** Only the answers to the letters it sent. It asks Gmail which letters name one of its own, and looks at the headers of
+those alone; any other letter leaves nothing in Jason: no text, no address, no count. A letter is an answer where it says it answers one
+of the plugin's, whoever wrote it, or where it stands under one and comes from the address that one went to. What a colleague answers
+you, after you passed a letter on, is none. The plugin opens a whole conversation only where one of its own letters is in it, and
+then reads every letter there, those you or others wrote by hand too, but no unsent draft. It opens the mailbox read-only, so nothing
+is marked as read; where the connection breaks in the middle of a read, a letter of that conversation may be.
 
-**What it does not notice.** A letter that could not be delivered: Gmail's notice stays in your mailbox. An answer that names none
-of the letters above it, as a new letter to you does. An automatic answer is noticed as any answer is, and Jason judges what it is.
+**What it does not notice.** An answer that Gmail put into Spam: look there now and then. An answer that names none of the letters above
+it, as a new letter to you does. A letter that could not be delivered: Gmail's notice stays in your mailbox. An automatic answer is noticed as
+any answer is, and Jason judges what it is.
 
 **Two campaigns that wrote to one person.** An answer is given to a campaign's responder only where that campaign alone had written to the
 person through this plugin. Where two had, each campaign that holds the person hears of the answer, and neither answers it by itself: its

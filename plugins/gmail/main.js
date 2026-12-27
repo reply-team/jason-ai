@@ -35,6 +35,7 @@ const TROUBLES = {
   busy: { class: "transient", code: "rate_limited", says: "Gmail refused for now" },
   unavailable: { class: "transient", code: "provider_unavailable", says: "Gmail could not be reached, or did not answer in time" },
   refused: { class: "permanent", code: "provider_call_failed", says: "Gmail or curl refused the call" },
+  too_long: { class: "transient", code: "provider_unavailable", says: "Gmail's answer was longer than curl reads" },
   too_large: { class: "permanent", code: "provider_call_failed", says: "Gmail's answer was larger than a plugin may read" },
   certificate: { class: "permanent", code: "provider_call_failed", says: "the server's certificate could not be verified, so nothing was handed over" },
   not_started: { class: "permanent", code: "provider_call_failed", says: "curl did not start" },
@@ -59,10 +60,11 @@ function raise(answer, ids) {
   });
 }
 
-// The mailbox the person named, with its password. Google shows an app password in groups of four; the spaces are not part of it.
+// The mailbox the person named, with its password. Google shows an app password in groups of four; the spaces, of
+// whatever kind they are copied as, are not part of it.
 function account(refuse = fail) {
   const address = (host.config("address") || "").trim();
-  const password = (host.config("app_password") || "").replace(/ /g, "");
+  const password = (host.config("app_password") || "").replace(/\s/g, "");
   if (address === "" || password === "") {
     refuse("permanent", "unauthorized", "no mailbox is set: the plugin needs its settings address and app_password");
   }
@@ -101,7 +103,7 @@ function senders(args, context) {
     fail("permanent", "feature_unavailable", "a Gmail mailbox sends email and nothing on LinkedIn");
   }
   const mine = account();
-  const answer = curl.read(mine, Math.min(25, left(context) - 8), [{ folder: "INBOX", command: "NOOP" }]);
+  const answer = curl.read(mine, Math.min(45, left(context) - 8), [{ folder: "INBOX", command: "NOOP" }]);
   if (answer.trouble && answer.trouble !== "password_refused") {
     raise(answer);
   }
@@ -322,10 +324,11 @@ function reply(input, context) {
     fail("validation", "thread_contact_mismatch", "this plugin wrote to somebody else, or to another address, in this conversation; nothing was sent");
   }
   const ids = { contact: person.id };
-  const letters = held.letters.filter((each) => !each.notice);
+  // Under a letter of the plugin's own or an answer to one, never under anything else that stands there.
+  const letters = held.letters.filter((each) => each.mark !== null || each.answers);
   const answered = args.reply_to_message ? letters.find((each) => each.id === args.reply_to_message.external_id) : letters[letters.length - 1];
   if (answered === undefined) {
-    fail("permanent", "provider_call_failed", "the conversation holds no letter of the identifier to answer; nothing was sent", ids);
+    fail("permanent", "provider_call_failed", "the letter to answer is not in the conversation, or is neither this plugin's nor an answer to one; nothing was sent", ids);
   }
   const id = mark.make(input.idempotency_key, input.campaign.id, person.id, mine.address);
   hand(mine, to, [...opening(mine, to, id), ...conversation.answering(answered)], args.body, context, ids);
@@ -345,13 +348,16 @@ function reply(input, context) {
 }
 
 // The answers to this plugin's letters that reached the mailbox after the cursor, or since a moment, each a thread the other side
-// moved. Only headers are read, and any other letter leaves nothing: no event, no count and no line. A read by date begins with a page
-// of no events, which says where its letters begin; so every page is two sign-ins, the folder's name and the rest.
+// moved. Gmail is asked for the letters that name one of the plugin's; any other leaves nothing: no event, no count and no line, and none
+// of its headers is read.
 function events(input, context) {
   const refuse = (kind, code, message) => fail("permanent", code === "unauthorized" ? "events_unauthorized" : "events_unsupported", message);
   const unknown = () => fail("permanent", "events_cursor_unknown", "the mailbox numbers its letters anew, or the cursor is not one this plugin wrote");
+  const at = (moment) => (moment === null ? null : new Date(moment).getTime());
   const mine = account(refuse);
-  const place = input.cursor === null ? null : feed.read(input.cursor) || unknown();
+  const place = input.cursor === null
+    ? { validity: null, uid: 0, since: at(input.since), until: at(input.until) }
+    : feed.read(input.cursor) || unknown();
   const box = mailbox.open(mine, () => left(context), (answer) => {
     const code = EVENTS[answer.trouble];
     fail(code === undefined ? "transient" : "permanent", code || "events_unreachable", TROUBLES[answer.trouble].says + " (" + answer.code + ")");
@@ -360,46 +366,38 @@ function events(input, context) {
   if (folder === null) {
     fail("permanent", "events_unsupported", "the mailbox does not show All Mail over IMAP: show it in IMAP in Gmail's settings, under Labels");
   }
-  const page = (found, cursor, more) => ({ result: { events: found, cursor: feed.write(cursor), has_more: more } });
-  // Once nothing is left, the next read starts at the letters still to come, whatever this one began from.
-  const caughtUp = (now) => ({ validity: now.validity, uid: now.next - 1, since: null });
 
-  if (place === null) {
-    const [since, until] = [input.since, input.until].map((moment) => (moment === null ? null : new Date(moment).getTime()));
-    const span = box.span(folder, since, until);
-    return span.uids.length === 0
-      ? page([], caughtUp(span), false)
-      : page([], { validity: span.validity, uid: span.uids[0] - 1, since, until, end: until === null ? null : span.uids[span.uids.length - 1] }, true);
-  }
-
-  const read = box.range(folder, place.uid + 1, place.uid + mailbox.HEADS, "FROM IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS");
-  if (read.validity !== place.validity) {
+  const read = box.naming(folder, mark.tail(mine.address), place);
+  if (place.validity !== null && read.validity !== place.validity) {
     unknown();
   }
-  const ceiling = place.end === null ? read.next - 1 : Math.min(place.end, read.next - 1);
-  let last = Math.min(place.uid + mailbox.HEADS, ceiling);
-  const found = [];
-  for (const letter of read.heads) {
-    const answered = letter.uid > place.uid && letter.uid <= last && feed.within(place, letter.moment) ? incoming.answers(letter.head, mine.address) : null;
-    if (answered === null) {
-      continue;
-    }
-    found.push({
-      kind: "thread_moved",
-      id: null,
-      occurred_at: new Date(letter.moment).toISOString(),
-      thread: letter.thread,
-      contact: answered.contact,
-      campaign: null,
-      moved_by: "other_side",
-      channel: "email",
-      unread: !letter.seen,
-      has_meeting_intent: null,
-    });
-    if (found.length === input.limit) {
-      last = letter.uid;
-      break;
-    }
-  }
-  return last < ceiling ? page(found, { ...place, uid: last }, true) : page(found, caughtUp(read), false);
+  const some = read.uids.slice(0, Math.min(mailbox.HEADS, input.limit));
+  const letters = box.heads(folder, some, "FROM IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS")
+    .filter((letter) => !letter.draft && feed.within(place, letter.moment))
+    .map((letter) => ({ ...letter, answer: incoming.answers(letter.head, mine.address) }))
+    .filter((letter) => letter.answer !== null);
+
+  // An answer that does not say what it answers is one if it comes from the address that letter went to.
+  const asked = letters.filter((letter) => !letter.answer.sure && mail.isAddress(letter.answer.from));
+  const went = box.went(folder, asked.map((letter) => ({ id: letter.answer.mark.id, to: letter.answer.from })));
+  const known = new Set(asked.filter((letter, index) => went[index]));
+  const found = letters.filter((letter) => letter.answer.sure || known.has(letter)).map((letter) => ({
+    kind: "thread_moved",
+    id: null,
+    occurred_at: new Date(letter.moment).toISOString(),
+    thread: letter.thread,
+    contact: letter.answer.mark.contact,
+    campaign: null,
+    moved_by: "other_side",
+    channel: "email",
+    unread: !letter.seen,
+    has_meeting_intent: null,
+  }));
+
+  // The cursor stands behind the last letter looked at. Once nothing is left, the next read starts at the letters still to come,
+  // whatever this one began from.
+  const last = some.length < read.uids.length ? some[some.length - 1] : read.to;
+  const more = last < read.next - 1;
+  const cursor = more ? { ...place, validity: read.validity, uid: last } : { validity: read.validity, uid: read.next - 1, since: null };
+  return { result: { events: found, cursor: feed.write(cursor), has_more: more } };
 }

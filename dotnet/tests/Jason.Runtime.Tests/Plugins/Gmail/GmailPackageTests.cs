@@ -39,6 +39,8 @@ public sealed partial class GmailPackageTests : IDisposable
     private const string Second = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRG";
     private const string Third = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRH";
 
+    private const string Refused = "NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)";
+
     private const string UpToData = "220 mx ready\r\n250 hello\r\n235 2.7.0 Accepted\r\n250 2.1.0 OK\r\n250 2.1.5 OK\r\n";
 
     private static readonly string[] SendOptions =
@@ -192,7 +194,7 @@ public sealed partial class GmailPackageTests : IDisposable
     [InlineData(null, Password, null, "unauthorized")]
     [InlineData(Mailbox, null, null, "unauthorized")]
     [InlineData("ann\n@gmail.example", Password, null, "provider_call_failed")]
-    [InlineData(Mailbox, "abcd\nefgh", null, "provider_call_failed")]
+    [InlineData(Mailbox, "abcd\u0007efgh", null, "provider_call_failed")]
     [InlineData(Mailbox, "abcd\u0000efgh", null, "provider_call_failed")]
     [InlineData(Mailbox, Password, "Ann\r\nBcc: other@example.com", "provider_call_failed")]
     public async Task Settings_that_cannot_be_used_are_refused(string? address, string? password, string? name, string code)
@@ -202,6 +204,17 @@ public sealed partial class GmailPackageTests : IDisposable
         Assert.Equal(code, ReplyOperations.Failed(Send, await InvokeAsync(api, Send, Letter())).Code);
         Assert.Equal(code, ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List())).Code);
         Assert.Empty(Runs);
+    }
+
+    /// <summary>An app password is taken however it was copied: the spaces in it, no-break ones among them, are not part of it.</summary>
+    [Fact]
+    public async Task The_spaces_of_an_app_password_are_not_part_of_it()
+    {
+        await using var api = await StartAsync(password: "jqzv\u00a0xkwp\u202fymtr\tbfhd ");
+
+        ReplyOperations.Succeeded(Send, await InvokeAsync(api, Send, Letter()));
+
+        Assert.Equal(Mailbox + ":jqzvxkwpymtrbfhd", Option(Assert.Single(Runs), "user"));
     }
 
     /// <summary>The sender a person approved is the mailbox the plugin is set to, or nothing goes.</summary>
@@ -246,7 +259,7 @@ public sealed partial class GmailPackageTests : IDisposable
         Assert.Equal((second, first + "\r\n " + second), (Header(sends[2], "In-Reply-To"), Header(sends[2], "References")));
         Assert.All(sends[1..], send => Assert.Equal("Re: " + subject, Decoded(Header(send, "Subject"))));
         Assert.Contains(Runs, run =>
-            Option(run, "url") == "imaps://imap.gmail.com/%5BGmail%5D%2FUsa%20%26BB8-" && Option(run, "request").StartsWith("UID FETCH 1 (", StringComparison.Ordinal));
+            Option(run, "url").StartsWith("imaps://imap.gmail.com/%5BGmail%5D%2FUsa%20%26BB8-/;UID=1/;SECTION=HEADER.FIELDS%20", StringComparison.Ordinal));
         Assert.All(Runs, run => Assert.Equal(["-q", "-K", "-"], run["args"]!.AsArray().Select(arg => (string?)arg)));
     }
 
@@ -360,8 +373,10 @@ public sealed partial class GmailPackageTests : IDisposable
         var listed = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, List()));
         var next = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, List("email", 1)));
         var linkedin = ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List("linkedin")));
-        Curl(imap: Answer(67, string.Empty));
+        Curl(login: Refused);
         var refused = ReplyOperations.Succeeded(Senders, await InvokeAsync(api, Senders, List()));
+        Curl(login: "NO [ALERT] Too many simultaneous connections. (Failure)");
+        Assert.Equal("provider_unavailable", ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List())).Code);
         Curl(imap: Answer(7, string.Empty));
         var away = ReplyOperations.Failed(Senders, await InvokeAsync(api, Senders, List()));
 
@@ -456,7 +471,8 @@ public sealed partial class GmailPackageTests : IDisposable
         });
 
     /// <summary>What the stand-in answers from now on; its folder of all letters has a name in another language.</summary>
-    private void Curl(JsonObject? smtp = null, JsonObject? imap = null, string[]? folders = null, long validity = 7)
+    private void Curl(
+        JsonObject? smtp = null, JsonObject? imap = null, string[]? folders = null, long validity = 7, string? login = null, int? line = null, string? literals = null)
     {
         folders ??=
         [
@@ -470,6 +486,9 @@ public sealed partial class GmailPackageTests : IDisposable
             ["version"] = "8.16.0",
             ["validity"] = validity,
             ["folders"] = new JsonArray([.. folders.Select(folder => (JsonNode)folder)]),
+            ["login"] = login,
+            ["line"] = line,
+            ["literals"] = literals,
             ["smtp"] = smtp,
             ["imap"] = imap,
         }.ToJsonString());

@@ -78,24 +78,38 @@ function refusal(code, enhanced) {
   return code < 500 ? "busy" : "refused";
 }
 
-// IMAP commands in one run, each { folder, command, whole }, "" for no folder. Answers { texts }, one for each, or { trouble, code }.
-// curl prints the lines of an answer it takes for the command's and leaves out what the server sent by its length; `whole` asks for
-// every line the server said, that among them (modules/mailbox.js reads both). A line of random digits ends each answer: nobody who
-// wrote a letter can know it.
-export function read(account, seconds, commands) {
+// Several IMAP transfers in one run. Each is { folder, command }, "" for no folder, or { folder, uid, section, most }, a part of one letter or
+// "" for the whole, to so many bytes. Answers { texts }, one for each, or { trouble, code }. A command's text is every line the server said,
+// some of them twice, and ends in its word that the command is done; a letter's is its own bytes and nothing else. A line of random
+// digits ends each text: nobody who wrote a letter can know it.
+export function read(account, seconds, transfers) {
   const end = "\n" + [1, 2, 3].map(() => Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0")).join("") + "\n";
-  const ran = run(account, seconds, commands.map(({ folder, command, whole }) => [
-    ["url", IMAP + "/" + encodeURIComponent(folder)],
-    ["request", command],
-    ...(whole ? [["dump-header", "-"]] : []),
+  const ran = run(account, seconds, transfers.map(({ folder, command, uid, section, most }) => [
+    ["url", IMAP + "/" + encodeURIComponent(folder) + (command === undefined
+      ? "/;UID=" + uid + (section === "" ? "" : "/;SECTION=" + encodeURIComponent(section)) + "/;PARTIAL=0." + most : "")],
+    ...(command === undefined ? [] : [["request", command], ["dump-header", "-"]]),
     ["write-out", end],
   ]));
-  const texts = ran.stdout.split(end);
-  if (ran.exit_code === 0 && !ran.timed_out) {
-    return ran.truncated.stdout || texts.length !== commands.length + 1 ? { trouble: "too_large", code: "answer cut" } : { texts: texts.slice(0, -1) };
+  if (ran.timed_out) {
+    return { trouble: "unavailable", code: "no answer in time" };
   }
-  // Behind an answer the sign-in was taken, whatever curl says of what came next.
-  return ran.exit_code === 67 && texts.length === 1 ? { trouble: "password_refused", code: "curl 67" } : local(ran);
+  // curl writes the line behind a transfer that failed too.
+  const texts = ran.stdout.split(end);
+  if (ran.exit_code === 0) {
+    if (ran.truncated.stdout) {
+      return { trouble: "too_large", code: "answer cut" };
+    }
+    const whole = texts.length === transfers.length + 1
+      && transfers.every(({ command }, at) => command === undefined || /(^|\n)A\d+ OK[^\r\n]*\r?\n$/.test(texts[at]));
+    return whole ? { texts: texts.slice(0, -1) } : { trouble: "unavailable", code: "answer not whole" };
+  }
+  if (ran.exit_code === 67) {
+    // A refused password, a folder that cannot be opened and too many connections are all this one; the server's words tell them apart.
+    const refused = /^A\d+ NO [^\r\n]*(AUTHENTICATIONFAILED|invalid credentials|application-specific password|web login)/im.test(texts[0]);
+    return { trouble: refused ? "password_refused" : "unavailable", code: "curl 67" };
+  }
+  // A line longer than curl reads: 100 from curl 8.6 on, and 27, out of memory, before.
+  return ran.exit_code === 100 || ran.exit_code === 27 ? { trouble: "too_long", code: "curl " + ran.exit_code } : local(ran);
 }
 
 // What curl's exit code says where nothing was done (https://curl.se/libcurl/c/libcurl-errors.html).
@@ -110,8 +124,5 @@ function local(ran) {
   if (ran.exit_code === 60) {
     return { trouble: "certificate", code };
   }
-  if (ran.exit_code === 67) {
-    return { trouble: "unavailable", code };
-  }
-  return { trouble: [2, 3, 4, 26, 27, 43, 48, 49].includes(ran.exit_code) ? "refused" : "unavailable", code };
+  return { trouble: [2, 3, 4, 26, 43, 48, 49].includes(ran.exit_code) ? "refused" : "unavailable", code };
 }

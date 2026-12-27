@@ -1,39 +1,42 @@
-// Reading the mailbox: every IMAP command this package gives and every reading of what curl prints for one is here, and nowhere
-// else. Nothing here changes the mailbox: letters are fetched with PEEK, which leaves them unread.
+// Reading the mailbox: every IMAP command this package gives and every reading of what curl prints for one is here, and nowhere else.
 //
-// Every run of curl is a sign-in, and Gmail counts those, so what can be asked together is. `open` answers an object of the
-// functions below over one mailbox, each of them one run but for `letters`; `left` says how many seconds the invocation still has,
-// and a failure is handed to `raise`, which throws.
+// Every run of curl is a sign-in, and Gmail counts those, so what can be asked together is. A letter's own words, its headers and its
+// text, are asked for by a URL and never by a command of ours: curl hands those over byte for byte, where a command's answer it reads
+// line by line, letters and all, and some versions stop after the first. Nothing here marks a letter as read: the folder is opened
+// read-only first. And every answer is whole or it is a failure: by curl's exit, and by the server's own word that a command is done.
 
 import * as curl from "./curl.js";
 import * as feed from "./feed.js";
 
-const SECONDS = 25;
+const SECONDS = 45;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY = 86400000;
 
-// How much of one letter is read: its text stands at its start, before what is attached to it.
-const LETTER = 262144;
-
-// How much of one letter's head is read: a head is a few hundred bytes as a rule, and whoever writes a letter can make it half a
-// megabyte, which must not end the read of the others. Two hundred heads of this size fit in what a plugin may read at once, 4 MiB.
+// How much of one letter's head and of one letter is read. A head is a few hundred bytes as a rule, and whoever writes a letter can make
+// it half a megabyte; a letter's text stands at its start, before what is attached to it. A hundred heads fit in what a plugin may
+// read at once, 4 MiB, and letters are put together up to three quarters of it.
 const HEAD = 16384;
-export const HEADS = 200;
-
-// How much of several letters is read in one run, inside the same 4 MiB.
+const LETTER = 262144;
 const TOGETHER = 3145728;
+export const HEADS = 100;
 
+// curl reads no line over 64 kB, and a search answers in one. So many numbers of ten digits always fit.
+const WINDOW = 5000;
+
+// `open` answers an object of the functions below over one mailbox. `left` says how many seconds the invocation still has, and a
+// failure is handed to `raise`, which throws.
 export function open(account, left, raise) {
   let folders = null;
-  let signedIn = false;
 
-  function ask(...commands) {
-    const answer = curl.read(account, Math.max(Math.min(SECONDS, left() - 8), 1), commands);
+  function run(transfers) {
+    return curl.read(account, Math.max(Math.min(SECONDS, left() - 8), 1), transfers);
+  }
+
+  function ask(...transfers) {
+    const answer = run(transfers);
     if (answer.trouble) {
-      // curl says a folder it cannot open as it says a refused sign-in, and this mailbox has taken one already.
-      raise(answer.trouble === "password_refused" && signedIn ? { ...answer, trouble: "unavailable" } : answer);
+      raise(answer);
     }
-    signedIn = true;
     return answer.texts;
   }
 
@@ -44,13 +47,17 @@ export function open(account, left, raise) {
       folders = {};
       for (const line of ask({ folder: "", command: 'LIST "" "*"' })[0].split(/\r?\n/)) {
         const found = /^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (?:"((?:[^"\\]|\\.)*)"|([^\s"{]+))$/.exec(line);
-        const named = found && /\\(All|Sent)(?= |$)/i.exec(found[1]);
-        if (named) {
-          folders[named[1].toLowerCase()] = found[2] === undefined ? found[3] : found[2].replace(/\\(.)/g, "$1");
+        const purpose = found && /\\(All|Sent)(?= |$)/i.exec(found[1]);
+        if (purpose) {
+          folders[purpose[1].toLowerCase()] = found[2] === undefined ? found[3] : found[2].replace(/\\(.)/g, "$1");
         }
       }
     }
     return folders[use] || null;
+  }
+
+  function named(where) {
+    return '"' + where.replace(/[\\"]/g, "\\$&") + '"';
   }
 
   // The UIDs a search found, rising.
@@ -63,10 +70,6 @@ export function open(account, left, raise) {
   }
 
   // How the folder is numbered now: { validity, next }, the UID the next letter will have.
-  function status(where) {
-    return { folder: "", command: 'STATUS "' + where.replace(/[\\"]/g, "\\$&") + '" (UIDVALIDITY UIDNEXT)' };
-  }
-
   function numbering(said) {
     const validity = /\bUIDVALIDITY (\d+)/.exec(said);
     const next = /\bUIDNEXT (\d+)/.exec(said);
@@ -76,12 +79,9 @@ export function open(account, left, raise) {
     return { validity: Number(validity[1]), next: Number(next[1]) };
   }
 
-  function heads(where, range, fields) {
-    return {
-      folder: where,
-      command: "UID FETCH " + range + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID BODY.PEEK[HEADER.FIELDS (" + fields + ")]<0." + HEAD + ">)",
-      whole: true,
-    };
+  // curl opens a folder so that reading a letter in it marks it as read. This opens the folder again, read-only, and curl goes on there.
+  function readOnly(where) {
+    return { folder: where, command: "EXAMINE " + named(where) };
   }
 
   return {
@@ -93,60 +93,83 @@ export function open(account, left, raise) {
       return found.length === 0 ? null : found[0];
     },
 
-    // Where the letters that came since one moment and before another begin and end: { validity, next, uids }. By the day and with a
-    // day to spare: IMAP reads no hours, and does not say whose midnight it means.
-    span(where, since, until) {
-      const [said, found] = ask(status(where), {
+    // Of each pair, a Message-ID and an address, whether that letter went to that address.
+    went(where, pairs) {
+      return pairs.length === 0 ? [] : ask(...pairs.map(({ id, to }) => (
+        { folder: where, command: 'UID SEARCH HEADER Message-ID "' + id + '" TO "' + to + '"' }))).map((said) => uids(said).length > 0);
+    },
+
+    // The letters above a UID that name, among those above them, a Message-ID that ends so: { validity, next, to, uids }, all there are
+    // up to the UID `to`. The server looks, so nothing of any other letter is asked for. A span is searched by the day and with a day to
+    // spare: IMAP reads no hours, and does not say whose midnight it means.
+    naming(where, tail, { uid, since, until }) {
+      const status = { folder: "", command: "STATUS " + named(where) + " (UIDVALIDITY UIDNEXT)" };
+      const search = (to) => ({
         folder: where,
-        command: "UID SEARCH SINCE " + day(since - DAY) + (until === null ? "" : " BEFORE " + day(until + 2 * DAY)),
+        command: "UID SEARCH UID " + (uid + 1) + ":" + to
+          + (since === null ? "" : " SINCE " + day(since - DAY)) + (until === null ? "" : " BEFORE " + day(until + 2 * DAY))
+          + ' OR HEADER In-Reply-To "' + tail + '" HEADER References "' + tail + '"',
       });
-      return { ...numbering(said), uids: uids(found) };
+      let to = null;
+      let answer = run([status, search("*")]);
+      if (answer.trouble === "too_long") {
+        to = uid + WINDOW;
+        answer = run([status, search(to)]);
+      }
+      if (answer.trouble) {
+        raise(answer);
+      }
+      const now = numbering(answer.texts[0]);
+      const last = to === null ? now.next - 1 : Math.min(to, now.next - 1);
+      // A range that ends in "*" always holds the last letter, and a letter may come between the two answers.
+      return { ...now, to: last, uids: uids(answer.texts[1]).filter((each) => each > uid && each <= last) };
     },
 
-    // The heads of the letters numbered from one UID to another, HEADS numbers at most: { validity, next, heads }.
-    range(where, from, to, fields) {
-      const [said, found] = ask(status(where), heads(where, from + ":" + to, fields));
-      return { ...numbering(said), heads: fetched(found) };
+    // The UIDs of one of Gmail's conversations, by its X-GM-THRID, and of the letters in it whose own Message-ID ends so.
+    conversation(where, thread, tail) {
+      const command = "UID SEARCH X-GM-THRID " + thread;
+      const [all, ours] = ask({ folder: where, command }, { folder: where, command: command + ' HEADER Message-ID "' + tail + '"' });
+      return { all: uids(all), ours: uids(ours) };
     },
 
-    // The UIDs of one of Gmail's conversations, by its X-GM-THRID.
-    conversation(where, thread) {
-      return uids(ask({ folder: where, command: "UID SEARCH X-GM-THRID " + thread })[0]);
-    },
-
-    // The heads of these letters, HEADS at most, rising by UID: { uid, thread, moment, seen, size, head }, `head` the named fields
-    // alone, to a bound. A letter whose answer cannot be read is left out.
+    // The heads of these letters, HEADS at most, in their order: { uid, thread, moment, seen, draft, size, head }, `head` the named
+    // fields alone, to a bound.
     heads(where, some, fields) {
-      return some.length === 0 ? [] : fetched(ask(heads(where, some.join(","), fields))[0]);
+      if (some.length === 0) {
+        return [];
+      }
+      const said = ask(
+        readOnly(where),
+        { folder: where, command: "UID FETCH " + some.join(",") + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID)" },
+        ...some.map((uid) => ({ folder: where, uid, section: "HEADER.FIELDS (" + fields + ")", most: HEAD })));
+      const facts = letters(said[1]);
+      if (!some.every((uid) => facts.has(uid))) {
+        raise({ trouble: "unavailable", code: "not every letter asked for came" });
+      }
+      return some.map((uid, at) => ({ ...facts.get(uid), head: said[at + 2] }));
     },
 
-    // Letters as they stand, each to a bound, in as few runs as their sizes let them: [letter, source] pairs, the source null for a
-    // letter that is no longer there. `take` is handed each pair and answers whether it wants the next, so nothing is read in vain.
+    // Letters as they stand, each to a bound, in as few runs as their sizes let them. `take` is handed each letter and its source, and
+    // answers whether it wants the next, so nothing is read in vain.
     letters(where, some, take) {
       for (let at = 0; at < some.length;) {
-        const run = [];
+        const together = [];
         let size = 0;
-        while (at + run.length < some.length && (run.length === 0 || size + Math.min(some[at + run.length].size, LETTER) <= TOGETHER)) {
-          size += Math.min(some[at + run.length].size, LETTER);
-          run.push(some[at + run.length]);
+        while (at + together.length < some.length
+          && (together.length === 0 || size + Math.min(some[at + together.length].size, LETTER) <= TOGETHER)) {
+          size += Math.min(some[at + together.length].size, LETTER);
+          together.push(some[at + together.length]);
         }
-        const said = ask(...run.map(({ uid }) => ({ folder: where, command: "UID FETCH " + uid + " (UID BODY.PEEK[]<0." + LETTER + ">)", whole: true })));
-        for (let one = 0; one < run.length; one += 1) {
-          if (!take(run[one], source(said[one]))) {
+        const said = ask(readOnly(where), ...together.map(({ uid }) => ({ folder: where, uid, section: "", most: LETTER })));
+        for (let one = 0; one < together.length; one += 1) {
+          if (!take(together[one], said[one + 1])) {
             return;
           }
         }
-        at += run.length;
+        at += together.length;
       }
     },
   };
-}
-
-// The letter in the answer to a FETCH of one: what stands between the answer's line, which curl prints twice, and its end.
-function source(said) {
-  const begun = /^(\* \d+ FETCH \([^\r\n]*\{\d+\}\r\n)\1?/m.exec(said);
-  const ended = said.search(/\)\r\nA\d+ OK[^\r\n]*\r\n$/);
-  return begun === null || ended < begun.index + begun[0].length ? null : said.slice(begun.index + begun[0].length, ended);
 }
 
 function day(moment) {
@@ -154,42 +177,31 @@ function day(moment) {
   return date.getUTCDate() + "-" + MONTHS[date.getUTCMonth()] + "-" + date.getUTCFullYear();
 }
 
-// Each FETCH answer with a block of headers. curl prints an answer's line twice when it is asked for every line, and what the server
-// sent by its length once. That length counts bytes and curl's output is text by now, so the block is read to where the next answer,
-// or the command's end, begins a line: no line of headers begins so. What the server says of the letter is read before the block, and
-// behind it only where the block came whole, to its empty line, so that nothing a letter holds is taken for the server's.
-function fetched(said) {
-  const read = [];
-  const begins = /^\* \d+ FETCH \([^\r\n]*\{\d+\}\r\n/gm;
-  const next = /\r\n(?=\* \d+ [A-Z]|A\d+ (?:OK|NO|BAD) )/g;
-  for (let begun = begins.exec(said); begun !== null; begun = begins.exec(said)) {
-    const line = begun[0];
-    const from = begun.index + line.length * (said.startsWith(line, begun.index + line.length) ? 2 : 1);
-    next.lastIndex = Math.max(from - 2, 0);
-    let end = next.exec(said);
-    if (end !== null && end.index < from) {
-      end = next.exec(said);
+// What the server says of each letter, by its UID, a line each: nothing anybody wrote is in it. A line that cannot be read is left out,
+// and then missed.
+function letters(said) {
+  const read = new Map();
+  for (const line of said.split(/\r?\n/)) {
+    const facts = /^\* \d+ FETCH \(([^{}]*)\)$/.exec(line);
+    if (facts === null) {
+      continue;
     }
-    const block = said.slice(from, end === null ? said.length : end.index);
-    const blank = block.startsWith("\r\n") ? 0 : block.indexOf("\r\n\r\n") + 2;
-    const whole = block.startsWith("\r\n") || blank > 1;
-    const facts = line + (whole ? block.slice(blank + 2) : "");
-    const uid = /\bUID (\d+)/.exec(facts);
-    const thread = /\bX-GM-THRID (\d+)/.exec(facts);
-    const size = /\bRFC822\.SIZE (\d+)/.exec(facts);
-    const came = /\bINTERNALDATE "([^"]*)"/.exec(facts);
+    const uid = /\bUID (\d+)/.exec(facts[1]);
+    const thread = /\bX-GM-THRID (\d+)/.exec(facts[1]);
+    const size = /\bRFC822\.SIZE (\d+)/.exec(facts[1]);
+    const flags = /\bFLAGS \(([^)]*)\)/.exec(facts[1]);
+    const came = /\bINTERNALDATE "([^"]*)"/.exec(facts[1]);
     const moment = came === null ? null : feed.moment(came[1]);
-    if (uid !== null && thread !== null && moment !== null) {
-      read.push({
+    if (uid !== null && thread !== null && size !== null && flags !== null && moment !== null) {
+      read.set(Number(uid[1]), {
         uid: Number(uid[1]),
         thread: thread[1],
         moment,
-        seen: /\bFLAGS \([^)]*\\Seen\b/i.test(facts),
-        size: size === null ? LETTER : Number(size[1]),
-        head: whole ? block.slice(0, blank) : block,
+        seen: /\\Seen\b/i.test(flags[1]),
+        draft: /\\Draft\b/i.test(flags[1]),
+        size: Number(size[1]),
       });
     }
-    begins.lastIndex = from + block.length;
   }
-  return read.sort((a, b) => a.uid - b.uid);
+  return read;
 }

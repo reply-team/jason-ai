@@ -109,3 +109,11 @@ export function isAddress(value) {
   return typeof value === "string" && value.length <= 254
     && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(value);
 }
+
+// An address as one spelling: lower case, and at Gmail without the dots and the "+..." that Gmail reads as nothing
+// (https://support.google.com/mail/answer/7436150).
+export function canonical(address) {
+  const at = address.lastIndexOf("@");
+  const [local, domain] = [address.slice(0, at).toLowerCase(), address.slice(at + 1).toLowerCase()];
+  return domain === "gmail.com" || domain === "googlemail.com" ? local.replace(/\+.*$/, "").replace(/\./g, "") + "@gmail.com" : local + "@" + domain;
+}

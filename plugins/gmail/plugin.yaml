@@ -29,9 +29,9 @@ capabilities:
         min_version: 7.56.0
         version_command: ["--version"]
 # The host counts what a run allocates and not what it holds. The largest page of a conversation, measured against the test
-# stand-in, fits in 192 MiB and not in 128.
+# stand-in, takes 135 MiB; the rest is for headers as large as somebody can make them.
 limits:
-  memory_mb: 192
+  memory_mb: 256
 config:
   - key: address
     label: Gmail address
