@@ -3186,6 +3186,38 @@ public partial class PageClaimsTests
         Assert.Contains($"`{name}`", Page(page.Split('/')), StringComparison.Ordinal);
 
     /// <summary>
+    /// The pages that say what an unavailable plugin stops say that a journal kind granted to it waits, for the other plugins
+    /// granted it too, as the check does and as the plugin guide says; none says that nothing else stops.
+    /// </summary>
+    [Theory]
+    [InlineData("docs/INSTALL.md")]
+    [InlineData("skills/runtime/operating-the-installation/SKILL.md")]
+    [InlineData("skills/runtime/troubleshooting-jason/SKILL.md")]
+    public void The_pages_say_that_a_kind_granted_to_an_unavailable_plugin_waits(string page)
+    {
+        var text = Flat(Page(page.Split('/')));
+
+        Assert.Contains("waits at the line it reached, and every other plugin granted that kind waits with it", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("a notification plugin delivers nothing; nothing else stops", text, StringComparison.Ordinal);
+        Assert.Contains("its kind waits at the line it reached", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The install page says of a subscriber that lacks a grant what the plugin guide says of a handler that fails: the
+    /// handlers after it are not handed the line, and a rewind hands it again.
+    /// </summary>
+    [Fact]
+    public void The_install_page_says_whom_a_subscriber_that_lacks_a_grant_keeps_a_line_from()
+    {
+        var text = Flat(Page("docs", "INSTALL.md"));
+
+        Assert.Contains("the line ends there: the subscribers after it in the kind's order are not handed it, and the check names them", text, StringComparison.Ordinal);
+        Assert.Contains("`jason subscription rewind` hands the kind's lines again, to every subscriber of the kind", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("runs without what it is not granted, and nothing else stops", text, StringComparison.Ordinal);
+        Assert.Contains("ends the chain at that handler, for that line: the handlers after it are not invoked", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The golden path says the check names a plugin's problem codes, as the check does and as the install page says: the
     /// text of a problem is a sentence about this machine, and the check never quotes it.
     /// </summary>

@@ -300,7 +300,11 @@ internal static partial class StatusChecks
             var registry = asked ? await ReadAsync<PluginRegistryDto>(client!, Operations.PluginList, cancellationToken).ConfigureAwait(false) : null;
             checks.Add(PluginAvailability(asked, registry));
             checks.Add(PluginSubscriptions(asked, registry));
-            checks.Add(PluginGrants(asked, registry));
+            // The order of each kind's subscribers, read only where a plugin that lacks a grant is handed one.
+            var chains = registry?.Plugins is { } listed && listed.Any(plugin => plugin is not null && LacksAGrantForItsKinds(plugin))
+                ? await ReadAsync<Page<SubscriptionKindDto>>(client!, Operations.SubscriptionList, cancellationToken).ConfigureAwait(false)
+                : null;
+            checks.Add(PluginGrants(asked, registry, chains?.Items));
             var routes = client is null ? null : await ReadAsync<RoutesDto>(client, Operations.RouteList, cancellationToken).ConfigureAwait(false);
             checks.Add(Route(routes));
             checks.Add(Binding(routes));
@@ -1563,9 +1567,11 @@ internal static partial class StatusChecks
     /// Whether every plugin in the active snapshot can run, read from <c>plugin.list</c>: each one this machine holds back
     /// — <c>unavailable</c>, which only an environmental problem makes a plugin — named with its problem codes. Optional:
     /// work routed to an unavailable plugin fails at the claim, which refuses it with <c>plugin_unavailable</c> before a
-    /// child exists, and an unavailable notification plugin delivers nothing; nothing else stops. And an installation
-    /// with no plugin, or no route, is ready while no provider work can run at all, so a plugin's availability never
-    /// decides readiness.
+    /// child exists, and an unavailable notification plugin delivers nothing. A journal kind granted to an unavailable
+    /// plugin waits at the line it reached, for every plugin granted it, so the fact then names whom the kind waits for,
+    /// who waits, and how the wait ends; where no unavailable plugin is granted a kind, nothing else stops. And an
+    /// installation with no plugin, or no route, is ready while no provider work can run at all, so a plugin's
+    /// availability never decides readiness.
     /// </summary>
     /// <remarks>
     /// Only the runtime's own words are quoted: an id a package can have, and codes that are words. A problem's message is
@@ -1611,7 +1617,7 @@ internal static partial class StatusChecks
             CheckState.Failed,
             named
                 + " This machine holds an unavailable plugin back, not its package. Work routed to such a plugin fails at the claim, "
-                + "and a notification plugin delivers nothing; nothing else stops, so this check never decides readiness. "
+                + $"and a notification plugin delivers nothing{WaitingKinds(plugins, unavailable)} "
                 + $"`{Repair.ListPlugins}` says what each problem is, and `{Repair.ReloadPlugins}` reads the plugins again once it is repaired.",
             null);
     }
@@ -1665,7 +1671,9 @@ internal static partial class StatusChecks
     /// Which plugins ask for a capability and are granted nothing of it, read from the same <c>plugin.list</c> answer as
     /// <c>plugin_availability</c>: each named with the keys under <c>Plugins:Grants:&lt;id&gt;</c> that would grant it.
     /// Optional, and never deciding readiness: such a plugin runs without what it is not granted, and an installation with
-    /// no plugin is ready too. A plugin this machine holds back is named here as well, whatever its status: the runtime
+    /// no plugin is ready too. Where one is granted a journal kind, a line it fails on for want of a grant ends there, so
+    /// the fact names the subscribers after it, from <c>subscription.list</c>'s chains, and the rewind that hands the lines
+    /// again; where none comes after it, nothing else stops. A plugin this machine holds back is named here as well, whatever its status: the runtime
     /// resolves its grants before it decides its status, so what it is granted is as true of it as of any other, and one
     /// report then says both its problems, in the check above, and its grant.
     /// </summary>
@@ -1673,7 +1681,7 @@ internal static partial class StatusChecks
     /// Only ids and capability keys are quoted: what a manifest asks for — a program, a host, a variable — is its author's
     /// text, and a bundle carries this fact as it is, so the full sentence stays in <c>jason plugin list --human</c>.
     /// </remarks>
-    private static StatusCheck PluginGrants(bool asked, PluginRegistryDto? registry)
+    private static StatusCheck PluginGrants(bool asked, PluginRegistryDto? registry, IReadOnlyList<SubscriptionKindDto>? chains)
     {
         const string Name = "plugin_grants";
         if (!asked)
@@ -1715,11 +1723,108 @@ internal static partial class StatusChecks
             false,
             CheckState.Failed,
             named
-                + " Such a plugin runs without what it is not granted, and nothing else stops, so this check never decides readiness."
+                + " Such a plugin runs without what it is not granted" + KeptFromLines([.. waiting.Select(entry => entry.Plugin)], chains)
                 + $" `{Repair.ListPlugins} --human` says what each asks for and the `jason plugin grant` command that grants it,"
                 + " in force at once.",
             null);
     }
+
+    /// <summary>
+    /// The end of the sentence on what an unavailable plugin stops: that nothing else does, or, where one is granted a
+    /// journal kind, whom each such kind waits for, the other plugins granted one of those kinds, which wait with it, and
+    /// the two ways the wait ends.
+    /// </summary>
+    private static string WaitingKinds(IReadOnlyList<PluginDto> plugins, IReadOnlyList<PluginDto> unavailable)
+    {
+        var waitedFor = unavailable.Where(plugin => GrantedKinds(plugin).Count > 0).ToList();
+        if (waitedFor.Count == 0)
+        {
+            return "; nothing else stops, so this check never decides readiness.";
+        }
+
+        var lines = string.Concat(waitedFor.Take(MostNamed).Select(plugin => " " + WaitedForLine(plugin, plugins)));
+        var more = waitedFor.Count - MostNamed;
+        if (more > 0)
+        {
+            lines += string.Create(CultureInfo.InvariantCulture, $" {more} more unavailable {(more == 1 ? "plugin is" : "plugins are")} waited for in the same way.");
+        }
+
+        return $".{lines} Such a kind waits until a reload makes the plugin available or takes it out of the chain, and no line is lost:"
+            + " repair the plugin, or take its kinds back with `jason plugin revoke <id> --subscription <kind>`, each as it was granted."
+            + " This check never decides readiness.";
+    }
+
+    /// <summary>
+    /// The end of the sentence on what a plugin that lacks a grant stops: that nothing else does, or, where one is handed
+    /// journal lines that others are handed after it, who those are and how the lines come to them again. A plugin that is
+    /// last in every order keeps nobody from a line; where the runtime did not say an order, nobody is named.
+    /// </summary>
+    private static string KeptFromLines(IReadOnlyList<PluginDto> plugins, IReadOnlyList<SubscriptionKindDto>? chains)
+    {
+        var kept = plugins.Where(LacksAGrantForItsKinds).Select(plugin => SubscribersAfter(plugin, chains)).OfType<string>().ToList();
+        if (kept.Count == 0)
+        {
+            return ", and nothing else stops, so this check never decides readiness.";
+        }
+
+        var more = kept.Count > MostNamed ? string.Create(CultureInfo.InvariantCulture, $"; and after {kept.Count - MostNamed} more") : string.Empty;
+        return ". Where it fails on a line of a journal kind for want of a grant, the line ends there, and the subscribers after it are not handed it: "
+            + string.Join("; ", kept.Take(MostNamed)) + more + "."
+            + " Once it is granted, `jason subscription rewind --kind <kind> --since <moment> --actor human:<Name>` hands the kind's lines"
+            + " from that moment on again, to every subscriber of the kind. This check never decides readiness.";
+    }
+
+    /// <summary>
+    /// Whether the plugin asks for a capability it is granted nothing of, is handed journal lines, and can run: one this
+    /// machine holds back fails no line, since its kinds wait for it, as the availability check says.
+    /// </summary>
+    private static bool LacksAGrantForItsKinds(PluginDto plugin) =>
+        plugin.Status == PluginStatus.Valid && plugin.Capabilities is { } capabilities
+            && GrantedKinds(plugin).Count > 0 && PluginRenderers.Asked(capabilities, plugin.Config).Count > 0;
+
+    /// <summary>The subscribers after the plugin in the order of any kind it is granted, or null where none is.</summary>
+    private static string? SubscribersAfter(PluginDto plugin, IReadOnlyList<SubscriptionKindDto>? chains)
+    {
+        var who = PluginIds.IsWellFormed(plugin.Id) ? plugin.Id : "a plugin whose id no package can have";
+        if (chains is null)
+        {
+            return $"after {who}, the ones `jason subscription list` shows after it";
+        }
+
+        var after = chains
+            .Where(kind => kind?.Chain is not null)
+            .SelectMany(kind => kind.Chain.SkipWhile(id => id != plugin.Id).Skip(1))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return after.Count == 0 ? null : $"after {who}, {Ids(after)}";
+    }
+
+    /// <summary>Ids in order, ten at most, and the rest counted, an id no package can have among them.</summary>
+    private static string Ids(IReadOnlyList<string> ids)
+    {
+        var named = ids.Where(PluginIds.IsWellFormed).Order(StringComparer.Ordinal).Take(MostNamed).ToList();
+        var more = ids.Count - named.Count;
+        return named.Count == 0 ? string.Create(CultureInfo.InvariantCulture, $"{more} other {(more == 1 ? "plugin" : "plugins")}")
+            : more > 0 ? string.Create(CultureInfo.InvariantCulture, $"{string.Join(", ", named)} and {more} more")
+            : string.Join(", ", named);
+    }
+
+    private static string WaitedForLine(PluginDto plugin, IReadOnlyList<PluginDto> plugins)
+    {
+        var kinds = GrantedKinds(plugin);
+        var waiting = plugins.Where(other => !ReferenceEquals(other, plugin) && GrantedKinds(other).Overlaps(kinds)).ToList();
+        var who = PluginIds.IsWellFormed(plugin.Id) ? plugin.Id : "a plugin whose id no package can have";
+        var line = $"Each journal kind granted to {who} waits at the line it reached";
+        if (waiting.Count == 0)
+        {
+            return line + ".";
+        }
+
+        return $"{line}, and {Ids([.. waiting.Select(other => other.Id)])} {(waiting.Count == 1 ? "waits" : "wait")} with it for the kinds they share.";
+    }
+
+    private static HashSet<string> GrantedKinds(PluginDto plugin) =>
+        new((plugin.Capabilities?.Subscriptions?.Granted ?? []).OfType<string>(), StringComparer.Ordinal);
 
     private static string SubscriberLine(PluginDto plugin)
     {

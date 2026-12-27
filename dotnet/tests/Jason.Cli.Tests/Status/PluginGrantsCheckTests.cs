@@ -6,7 +6,8 @@ namespace Jason.Cli.Tests.Status;
 /// <summary>
 /// jason status names each plugin that asks for a capability and is granted nothing of it, by its id and the
 /// capability's key under Plugins:Grants, from the same plugin.list answer the availability check reads. Optional, and
-/// never deciding readiness: such a plugin runs without what it is not granted, and nothing else stops.
+/// never deciding readiness: such a plugin runs without what it is not granted. Where it is granted a journal kind too, a
+/// line it fails on is not handed to the subscribers after it, so the fact names them and how the lines come again.
 /// </summary>
 public class PluginGrantsCheckTests
 {
@@ -16,6 +17,17 @@ public class PluginGrantsCheckTests
         " Such a plugin runs without what it is not granted, and nothing else stops, so this check never decides readiness."
         + " `jason plugin list --human` says what each asks for and the `jason plugin grant` command that grants it,"
         + " in force at once.";
+
+    /// <summary>How a line that ended at such a plugin comes to the others, said after the plugins it is kept from.</summary>
+    private const string Again =
+        " Once it is granted, `jason subscription rewind --kind <kind> --since <moment> --actor human:<Name>` hands the kind's lines"
+        + " from that moment on again, to every subscriber of the kind. This check never decides readiness."
+        + " `jason plugin list --human` says what each asks for and the `jason plugin grant` command that grants it,"
+        + " in force at once.";
+
+    private const string Ends =
+        " Such a plugin runs without what it is not granted. Where it fails on a line of a journal kind for want of a grant, the line"
+        + " ends there, and the subscribers after it are not handed it";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -74,6 +86,69 @@ public class PluginGrantsCheckTests
 
         Assert.Equal(CheckState.Failed, check.State);
         Assert.Equal("reply is granted nothing it asks for under Exec." + Tail, check.Fact);
+    }
+
+    /// <summary>
+    /// A subscriber that lacks a grant keeps a line it fails on from the subscribers after it in the order of a kind they
+    /// share: the fact names those alone, not one before it, says how the lines come again, and never says that nothing else stops.
+    /// </summary>
+    [Fact]
+    public async Task A_subscriber_that_lacks_a_grant_names_the_subscribers_after_it_and_the_rewind()
+    {
+        var check = await CheckAsync(
+            Registry(Subscriber("crm", lacks: true), Subscriber("auditor"), Subscriber("forwarder"), Subscriber("recorder")),
+            ("suppression_added", ["auditor", "crm", "recorder", "forwarder"]),
+            ("workitem_failed", ["crm", "forwarder"]),
+            ("campaign_created", ["recorder"]));
+
+        Assert.Equal(CheckState.Failed, check.State);
+        Assert.Equal("crm is granted nothing it asks for under Http." + Ends + ": after crm, forwarder, recorder." + Again, check.Fact);
+    }
+
+    /// <summary>
+    /// Nobody is kept from a line by a plugin that is last in every order, by one granted no kind, or by an unavailable one,
+    /// whose kinds wait instead, as the availability check says: there the sentence that nothing else stops stays.
+    /// </summary>
+    [Theory]
+    [InlineData("last in the order")]
+    [InlineData("granted no kind")]
+    [InlineData("unavailable")]
+    public async Task A_plugin_no_subscriber_is_kept_from_a_line_by_keeps_the_present_sentence(string shape)
+    {
+        var crm = shape switch
+        {
+            "granted no kind" => Plugin("crm", http: ["api.example.com"]),
+            "unavailable" => Subscriber("crm", lacks: true) with { Status = PluginStatus.Unavailable },
+            _ => Subscriber("crm", lacks: true),
+        };
+        string[] order = shape == "last in the order" ? ["forwarder", "crm"] : ["crm", "forwarder"];
+
+        var check = await CheckAsync(Registry(crm, Subscriber("forwarder")), ("suppression_added", order), ("workitem_failed", order));
+
+        Assert.Equal("crm is granted nothing it asks for under Http." + Tail, check.Fact);
+    }
+
+    /// <summary>Where the runtime does not say its orders, nobody is named, and the fact says which command shows them.</summary>
+    [Fact]
+    public async Task Where_the_order_is_not_known_the_fact_names_the_command_that_shows_it()
+    {
+        var check = await CheckAsync(Registry(Subscriber("crm", lacks: true), Subscriber("forwarder")));
+
+        Assert.Equal("crm is granted nothing it asks for under Http." + Ends + ": after crm, the ones `jason subscription list` shows after it." + Again, check.Fact);
+    }
+
+    /// <summary>Each such plugin is named with its own; past ten the subscribers are counted, and an id no package can have is counted, never quoted.</summary>
+    [Fact]
+    public async Task Each_such_plugin_is_named_with_the_subscribers_after_it_and_they_are_named_to_ten()
+    {
+        var many = Enumerable.Range(0, 11).Select(n => $"plugin-{n:D2}").ToArray();
+        var check = await CheckAsync(
+            Registry(Subscriber("crm", lacks: true), Subscriber("relay", lacks: true)),
+            ("suppression_added", ["crm", .. many, "Not An Id"]),
+            ("workitem_failed", ["relay", "forwarder"]));
+
+        Assert.Contains(Ends + $": after crm, {string.Join(", ", many.Take(10))} and 2 more; after relay, forwarder." + Again, check.Fact, StringComparison.Ordinal);
+        Assert.DoesNotContain("Not An Id", check.Fact, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -195,16 +270,31 @@ public class PluginGrantsCheckTests
             "The grants check names each plugin that asks for a capability and is granted nothing of it, by its id and the capability's key under Plugins:Grants",
             text,
             StringComparison.Ordinal);
+        Assert.Contains("the line ends there: the subscribers after it in the kind's order are not handed it, and the check names them", text, StringComparison.Ordinal);
+        Assert.Contains("'jason subscription rewind' hands the kind's lines again, to every subscriber of the kind", text, StringComparison.Ordinal);
         Assert.Contains(
             "A variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the plugin reads the setting first.",
             text,
             StringComparison.Ordinal);
     }
 
-    private static async Task<StatusCheck> CheckAsync(PluginRegistryDto registry)
+    /// <summary>A plugin granted two journal kinds, which asks for a host and is granted none where it <paramref name="lacks"/> one.</summary>
+    private static PluginDto Subscriber(string id, bool lacks = false)
+    {
+        var plugin = Plugin(id, http: lacks ? ["api.example.com"] : null);
+        string[] kinds = ["suppression_added", "workitem_failed"];
+        return plugin with { Capabilities = plugin.Capabilities with { Subscriptions = new ListCapabilityDto(kinds, kinds) } };
+    }
+
+    private static async Task<StatusCheck> CheckAsync(PluginRegistryDto registry, params (string Kind, string[] Ids)[] chains)
     {
         using var dir = new TempPaths();
         StatusCommandTests.Running(dir, registry: registry);
+        if (chains.Length > 0)
+        {
+            StatusCommandTests.Chains(dir, chains);
+        }
+
         var output = new StringWriter();
         await CliApp.RunAsync(["status"], StatusCommandTests.Machine(dir, output), Ct);
 
