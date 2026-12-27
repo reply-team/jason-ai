@@ -1,14 +1,15 @@
 // Where a read of the mailbox's events stands. IMAP numbers the letters of a folder upwards (UID) and names the numbering by its
 // UIDVALIDITY; when that changes, every number before it means nothing (RFC 3501, 2.3.1.1).
 //
-// The cursor is "1.<uidvalidity>.<last uid read>", and while a read by date still has pages to go, ".<since>.<until>" in
-// milliseconds after it, with 0 for no until: IMAP finds letters by the day, so each page still leaves out the hours before.
+// The cursor is "1.<uidvalidity>.<last uid read>", and while a read by date still has pages to go, ".<since>.<until>.<last uid of the
+// span>" after it, the moments in milliseconds, with 0 for a span that has no end: IMAP finds letters by the day, so each page still
+// leaves out the hours before and after.
 
-const FORM = /^1\.([1-9][0-9]{0,9})\.(0|[1-9][0-9]{0,9})(?:\.([1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14}))?$/;
+const FORM = /^1\.([1-9][0-9]{0,9})\.(0|[1-9][0-9]{0,9})(?:\.([1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,9}))?$/;
 const MOST = 4294967295;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-// { validity, uid, since, until } of a cursor, the last two null where it holds none; or null for a text this package never wrote.
+// { validity, uid, since, until, end } of a cursor, the last three null where it holds none; or null for a text this package never wrote.
 export function read(cursor) {
   const found = FORM.exec(cursor);
   if (found === null || Number(found[1]) > MOST || Number(found[2]) > MOST) {
@@ -19,18 +20,12 @@ export function read(cursor) {
     uid: Number(found[2]),
     since: found[3] === undefined ? null : Number(found[3]),
     until: found[4] === undefined || found[4] === "0" ? null : Number(found[4]),
+    end: found[5] === undefined || found[5] === "0" ? null : Number(found[5]),
   };
 }
 
 export function write(place) {
-  return "1." + place.validity + "." + place.uid + (place.since === null ? "" : "." + place.since + "." + (place.until === null ? 0 : place.until));
-}
-
-// The place a read goes on from, held to the folder as it is numbered now: null where the mailbox no longer knows the cursor, which
-// is answered events_cursor_unknown, never a read from the top.
-export function resume(cursor, validity) {
-  const place = read(cursor);
-  return place === null || place.validity !== validity ? null : place;
+  return "1." + place.validity + "." + place.uid + (place.since === null ? "" : "." + place.since + "." + (place.until || 0) + "." + (place.end || 0));
 }
 
 // Whether a letter that came at this moment is of the read: not before its since, and before its until.

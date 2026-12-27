@@ -28,7 +28,8 @@ public sealed partial class GmailPackageTests
     /// <summary>
     /// A person's line through the runtime's own steps: a letter approved and sent, their answer in its thread among letters of
     /// other people, the events read of the account, and the line it says. The answer is found by the contact the send pinned and
-    /// is the campaign's own; it holds the person's line. The campaign's follow-up in the thread is no answer.
+    /// is the campaign's own; it holds the person's line, and it queues the read of its thread, which succeeds, and the responder that
+    /// waits for it. The campaign's follow-up in the thread is no answer.
     /// </summary>
     [Fact]
     public async Task An_answer_reaches_the_campaign_that_wrote_as_its_own()
@@ -44,7 +45,10 @@ public sealed partial class GmailPackageTests
                 ["ReviewSeconds"] = ManagerOptions.MaximumReviewSeconds,
                 ["DeepReviewSeconds"] = ManagerOptions.MaximumReviewSeconds,
             };
-            settings["Responder"] = new JsonObject { ["OnReply"] = false };
+
+            // A responder is created only where one could be launched. No program of this name is there, and none is started here:
+            // the responder waits for the read first.
+            settings["Roles"] = new JsonObject { ["DefaultEntryCommand"] = new JsonArray("agent-host") };
             File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString());
             TestRoutes.WriteGlobal(paths, TestRoutes.GlobalDefault(Id));
         });
@@ -75,6 +79,13 @@ public sealed partial class GmailPackageTests
         await using (var db = new JasonDbContext(JasonDbContext.CreateOptions(api.Paths.DatabaseFile)))
         {
             Assert.Equal("thread_moved", Assert.Single(await db.Events.AsNoTracking().ToListAsync(Ct)).Kind);
+            var made = await db.WorkItems.AsNoTracking().Where(item => item.Operation == Get || item.Role == Responder.Role).ToListAsync(Ct);
+            var queued = Assert.Single(made, item => item.Operation == Get);
+            var responder = Assert.Single(made, item => item.Role == Responder.Role);
+            Assert.Equal((WorkItemStatus.Succeeded, (string?)said["thread"]), (queued.Status, (string?)queued.Context["input"]!["thread"]!["external_id"]));
+            var about = responder.Context["inbound_reply"]!;
+            Assert.Equal((queued.PublicId, (string?)said["thread"], contact, Id), ((string?)about["read"], (string?)about["thread"], (string?)about["contact_id"], (string?)about["plugin"]));
+            Assert.Equal(WorkItemStatus.Waiting, responder.Status);
         }
 
         // The thread the line names is the one a read opens, whole and in order, by the same moment.
@@ -106,7 +117,9 @@ public sealed partial class GmailPackageTests
         Arrives("From: mailer-daemon@googlemail.example\r\nX-Failed-Recipients: marta@puerto.example\r\nReferences: " + sent, "x", at);
         Arrives("From: " + Mailbox + "\r\nMessage-ID: <by-hand@gmail.example>\r\nReferences: " + sent, "x", at);
 
-        var first = Page(await EventsAsync(api, since: at.AddDays(-30)));
+        var begun = Page(await EventsAsync(api, since: at.AddDays(-30)));
+        Assert.Equal((0, true), (begun["events"]!.AsArray().Count, (bool)begun["has_more"]!));
+        var first = Page(await EventsAsync(api, (string)begun["cursor"]!));
         var again = Page(await EventsAsync(api, (string)first["cursor"]!));
         Arrives(Answer(sent, "Re: hello"), "Back now", at);
         var next = Page(await EventsAsync(api, (string)again["cursor"]!));
@@ -116,6 +129,9 @@ public sealed partial class GmailPackageTests
             $$"""{"kind":"thread_moved","id":null,"occurred_at":"{{at:yyyy-MM-dd'T'HH:mm:ss'.000Z'}}","thread":"1851234567890100001","contact":"{{Contact}}","campaign":null,"moved_by":"other_side","channel":"email","unread":false,"has_meeting_intent":null}""",
             moved.ToJsonString());
         Assert.Equal(("1.7.5", false), ((string?)first["cursor"], (bool)first["has_more"]!));
+
+        // The letter's one run, and two for each page of events: the folder's name, and all the rest over one sign-in.
+        Assert.Equal([1, 1, 2, 1, 2, 1, 2, 1, 2], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
         Assert.Empty(again["events"]!.AsArray());
         Assert.Equal("1.7.5", (string?)again["cursor"]);
         Assert.True((bool)Assert.Single(next["events"]!.AsArray())!["unread"]!);
@@ -139,7 +155,7 @@ public sealed partial class GmailPackageTests
 
         var moments = new List<string>();
         var page = Page(await EventsAsync(api, since: from, until: from.AddHours(10), limit: 2));
-        for (var pages = 0; pages < 5; pages++)
+        for (var pages = 0; pages < 6; pages++)
         {
             moments.AddRange(page["events"]!.AsArray().Select(moved => (string)moved!["occurred_at"]!));
             if (!(bool)page["has_more"]!)
@@ -172,6 +188,12 @@ public sealed partial class GmailPackageTests
         Curl(imap: Answer(28, string.Empty));
         Failure(await EventsAsync(api, "1.7.5"), "events_unreachable");
 
+        // Behind an answer the sign-in was taken: what curl says as a refused one is a folder it could not open.
+        Curl(imap: On("UID FETCH", 67));
+        Failure(await EventsAsync(api, "1.7.5"), "events_unreachable");
+        Curl(imap: On("UID SEARCH", 67));
+        Assert.Equal("provider_unavailable", ReplyOperations.Failed(Get, await InvokeAsync(api, Get, Conversation(Thread))).Code);
+
         await using var unset = await StartAsync(password: null);
         Failure(await EventsAsync(unset, "1.7.5"), "events_unauthorized");
     }
@@ -200,6 +222,7 @@ public sealed partial class GmailPackageTests
         Assert.Equal("""["boss@puerto.example"]""", messages[1]!["cc"]!.ToJsonString());
         Assert.Null(messages[2]!["body"]);
         Assert.False((bool)whole["has_more"]!);
+        Assert.Equal([1, 1, 1, 1, 3, 1, 1, 1, 1], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
         Assert.Equal((1, true), (page["messages"]!.AsArray().Count, (bool)page["has_more"]!));
         Assert.Equal(messages[1]!.ToJsonString(), page["messages"]![0]!.ToJsonString());
         Assert.All(Runs.Where(run => Request(run).Contains("BODY", StringComparison.Ordinal)), run => Assert.Contains("BODY.PEEK[", Request(run), StringComparison.Ordinal));
@@ -313,7 +336,7 @@ public sealed partial class GmailPackageTests
 
         Arrives(Answer(sent, "Re: hello"), "Yes", at);
 
-        var page = Page(await EventsAsync(api, since: at.AddDays(-1)));
+        var page = Page(await EventsAsync(api, "1.7.42"));
 
         Assert.Single(page["events"]!.AsArray());
         Assert.Equal("1.7.242", (string?)page["cursor"]);
@@ -336,6 +359,10 @@ public sealed partial class GmailPackageTests
 
         var page = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
 
+        // The folder, the conversation, its heads, and its letters: as many of them in one run as fit in what may be read at once.
+        Assert.Equal(1 + 4, Starts.Length);
+        Assert.Equal([1, 1, 1, 1, 12], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
+
         // Twelve thousand letters outside ASCII are 72 kB of a result, so ten of them and the first letter fill a page.
         Assert.Equal((11, true), (page["messages"]!.AsArray().Count, (bool)page["has_more"]!));
         Assert.All(page["messages"]!.AsArray().Skip(1), message => Assert.Equal(12_000, ((string)message!["body"]!).Length));
@@ -343,6 +370,13 @@ public sealed partial class GmailPackageTests
 
     /// <summary>The one conversation of a test: the stand-in's name for that of its first letter.</summary>
     private const string Thread = "1851234567890100001";
+
+    private static JsonObject On(string command, int exit)
+    {
+        var answer = Answer(exit, string.Empty);
+        answer["on"] = command;
+        return answer;
+    }
 
     private static string Request(JsonObject run) => Options(run).FirstOrDefault(option => option[0] == "request")?[1] ?? string.Empty;
 

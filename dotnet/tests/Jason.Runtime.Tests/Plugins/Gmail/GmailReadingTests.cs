@@ -190,29 +190,28 @@ public sealed class GmailReadingTests
         Assert.Equal(rows.Select(row => row.Read), read.Select(each => (string?)each));
     }
 
-    /// <summary>A cursor reads back as it was written, and any other text, or another numbering of the folder, is a cursor not known.</summary>
+    /// <summary>A cursor reads back as it was written, and any other text is a cursor not known.</summary>
     [Fact]
-    public async Task A_cursor_is_held_to_the_folder_s_numbering()
+    public async Task A_cursor_reads_back_as_written()
     {
         string[] unknown =
         [
-            string.Empty, "1.7", "2.7.42", "1.07.42", "1.7.42 ", "1.7.-1", "1.0.42", "1.7.4294967296", "1.4294967296.1", "1.7.42.5", "1.7.42.5.x", "INBOX",
+            string.Empty, "1.7", "2.7.42", "1.07.42", "1.7.42 ", "1.7.-1", "1.0.42", "1.7.4294967296", "1.4294967296.1", "1.7.42.5", "1.7.42.5.0", "1.7.42.5.0.x", "INBOX",
         ];
 
         var read = await RunAsync(
         [
             Call("feed", "write", Place(7, 42)),
             Call("feed", "write", Place(4294967295, 0, 1_800_000_000_000)),
-            Call("feed", "write", Place(7, 42, 1_800_000_000_000, 1_800_000_500_000)),
-            Call("feed", "read", "1.7.42.1800000000000.0"),
-            Call("feed", "resume", "1.7.42", 7),
-            Call("feed", "resume", "1.7.42", 8),
-            .. unknown.Select(cursor => Call("feed", "resume", cursor, 7)),
+            Call("feed", "write", Place(7, 42, 1_800_000_000_000, 1_800_000_500_000, 99)),
+            Call("feed", "read", "1.7.42.1800000000000.0.0"),
+            Call("feed", "read", "1.7.42"),
+            .. unknown.Select(cursor => Call("feed", "read", cursor)),
         ]);
 
-        Assert.Equal(["1.7.42", "1.4294967295.0.1800000000000.0", "1.7.42.1800000000000.1800000500000"], read.Take(3).Select(each => (string?)each));
-        Assert.Equal("""{"validity":7,"uid":42,"since":1800000000000,"until":null}""", read[3]!.ToJsonString());
-        Assert.Equal("""{"validity":7,"uid":42,"since":null,"until":null}""", read[4]!.ToJsonString());
+        Assert.Equal(["1.7.42", "1.4294967295.0.1800000000000.0.0", "1.7.42.1800000000000.1800000500000.99"], read.Take(3).Select(each => (string?)each));
+        Assert.Equal("""{"validity":7,"uid":42,"since":1800000000000,"until":null,"end":null}""", read[3]!.ToJsonString());
+        Assert.Equal("""{"validity":7,"uid":42,"since":null,"until":null,"end":null}""", read[4]!.ToJsonString());
         Assert.All(read.Skip(5), Assert.Null);
     }
 
@@ -245,8 +244,8 @@ public sealed class GmailReadingTests
 
     private static JsonArray Answers(string block) => Call("incoming", "answers", block, Mailbox);
 
-    private static JsonObject Place(long validity, long uid, long? since = null, long? until = null) =>
-        new() { ["validity"] = validity, ["uid"] = uid, ["since"] = since, ["until"] = until };
+    private static JsonObject Place(long validity, long uid, long? since = null, long? until = null, long? end = null) =>
+        new() { ["validity"] = validity, ["uid"] = uid, ["since"] = since, ["until"] = until, ["end"] = end };
 
     private static string Encoded(string charset, Encoding encoding, string text) =>
         $"Content-Type: text/plain; format=flowed; charset={charset}\r\nContent-Transfer-Encoding: base64\r\n\r\n"

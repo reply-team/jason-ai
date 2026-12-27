@@ -43,7 +43,7 @@ public sealed partial class GmailPackageTests : IDisposable
 
     private static readonly string[] SendOptions =
     [
-        "silent", "show-error", "connect-timeout", "max-time", "user", "url", "mail-from", "mail-rcpt",
+        "fail-early", "silent", "show-error", "connect-timeout", "max-time", "user", "url", "mail-from", "mail-rcpt",
         "header", "header", "header", "header", "header", "form", "dump-header", "write-out",
     ];
 
@@ -57,7 +57,8 @@ public sealed partial class GmailPackageTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private JsonObject[] Runs
+    /// <summary>Every start of curl, each a sign-in: its arguments and all its options.</summary>
+    private JsonObject[] Starts
     {
         get
         {
@@ -65,6 +66,29 @@ public sealed partial class GmailPackageTests : IDisposable
             return File.Exists(file) ? [.. File.ReadAllLines(file).Select(line => JsonNode.Parse(line)!.AsObject())] : [];
         }
     }
+
+    /// <summary>Every transfer of those, with the options said for it.</summary>
+    private JsonObject[] Runs =>
+    [
+        .. Starts.SelectMany(start =>
+        {
+            var transfers = new List<JsonObject>();
+            foreach (var option in start["options"]!.AsArray())
+            {
+                if (transfers.Count == 0 || (string?)option![0] == "next")
+                {
+                    transfers.Add(new JsonObject { ["args"] = start["args"]!.DeepClone(), ["options"] = new JsonArray() });
+                }
+
+                if ((string?)option![0] != "next")
+                {
+                    transfers[^1]["options"]!.AsArray().Add(option.DeepClone());
+                }
+            }
+
+            return transfers;
+        }),
+    ];
 
     private JsonObject[] Sends => [.. Runs.Where(run => Option(run, "url").StartsWith("smtps://", StringComparison.Ordinal))];
 

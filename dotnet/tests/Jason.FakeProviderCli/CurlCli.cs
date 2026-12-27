@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 /// <summary>
-/// curl as the Gmail plugin runs it: <c>--version</c>, or one configuration on standard input, read by curl's own rule
+/// curl as the Gmail plugin runs it: <c>--version</c>, or one configuration on standard input, of one transfer or of several with <c>next</c> between them, read by curl's own rule
 /// (https://curl.se/docs/manpage.html, <c>--config</c>), against a mailbox kept in files beside the program. What it prints has
 /// the form curl 8.16.0 gives, and with <c>dump-header = "-"</c> every line of the server, a FETCH answer's twice.
 /// <c>curl.json</c> holds <c>version</c>, the <c>validity</c> of the one folder's numbering, the <c>folders</c> LIST answers with, and
@@ -38,6 +38,26 @@ internal static partial class CurlCli
 
         var options = Options(await Console.In.ReadToEndAsync());
         await File.AppendAllTextAsync(Path.Combine(home, "curl.calls"), JsonSerializer.Serialize(new { args, options }) + "\n");
+
+        // Each transfer has the options since the last "next" and none of those before it, and the first that fails ends the run.
+        for (var (at, transfer) = (0, 0); at <= options.Count; transfer++)
+        {
+            var next = options.FindIndex(at, option => option[0] == "next");
+            next = next < 0 ? options.Count : next;
+            var exit = await TransferAsync(home, set, options[at..next], transfer);
+            if (exit != 0)
+            {
+                return exit;
+            }
+
+            at = next + 1;
+        }
+
+        return 0;
+    }
+
+    private static async Task<int> TransferAsync(string home, JsonNode set, List<string[]> options, int transfer)
+    {
         var smtp = options.First(option => option[0] == "url")[1].StartsWith("smtps://", StringComparison.Ordinal);
         var request = options.FirstOrDefault(option => option[0] == "request")?[1] ?? string.Empty;
         var answer = set[smtp ? "smtp" : "imap"];
@@ -71,9 +91,10 @@ internal static partial class CurlCli
 
         var whole = options.Any(option => option[0] == "dump-header");
         await Console.Out.WriteAsync(
-            (whole ? "* OK stand-in ready\r\nA001 OK done\r\nA002 OK authed\r\n* 3 EXISTS\r\nA003 OK [READ-WRITE] selected\r\n" : string.Empty)
+            (whole ? (transfer == 0 ? "* OK stand-in ready\r\nA001 OK done\r\nA002 OK authed\r\n* 3 EXISTS\r\nA003 OK [READ-WRITE] selected\r\n" : string.Empty) : string.Empty)
             + Read(request, set, Letters(letters), whole)
-            + (whole ? "A004 OK Success\r\n" : string.Empty));
+            + (whole ? string.Create(CultureInfo.InvariantCulture, $"A{transfer + 4:D3} OK Success\r\n") : string.Empty)
+            + options.FirstOrDefault(option => option[0] == "write-out")?[1]);
         return 0;
     }
 
@@ -111,17 +132,17 @@ internal static partial class CurlCli
 
         if (request.StartsWith("UID SEARCH", StringComparison.Ordinal))
         {
-            return "* SEARCH" + string.Concat(kept.Where(letter => Found(request, letter, kept.Count)).Select(letter => string.Create(CultureInfo.InvariantCulture, $" {letter.Uid}"))) + "\r\n";
+            return "* SEARCH" + string.Concat(kept.Where(letter => Found(request, letter)).Select(letter => string.Create(CultureInfo.InvariantCulture, $" {letter.Uid}"))) + "\r\n";
         }
 
-        var asked = Regex.Match(request, @"^UID FETCH ([0-9,]+) \(.*BODY\.PEEK\[(?:HEADER\.FIELDS \((?<fields>[^)]*)\))?\](?:<0\.(?<most>[0-9]+)>)?\)$");
+        var asked = Regex.Match(request, @"^UID FETCH ([0-9,:]+) \(.*BODY\.PEEK\[(?:HEADER\.FIELDS \((?<fields>[^)]*)\))?\](?:<0\.(?<most>[0-9]+)>)?\)$");
         if (!asked.Success)
         {
             return string.Empty;
         }
 
         var fetched = new StringBuilder();
-        foreach (var letter in asked.Groups[1].Value.Split(',').Select(uid => int.Parse(uid, CultureInfo.InvariantCulture)).Where(uid => uid <= kept.Count).Select(uid => kept[uid - 1]))
+        foreach (var letter in kept.Where(letter => asked.Groups[1].Value.Split(',').Any(each => Holds(each, letter.Uid))))
         {
             var fields = asked.Groups["fields"];
             var literal = fields.Success ? Fields(letter.Head, fields.Value.Split(' ')) + "\r\n" : letter.Source;
@@ -132,7 +153,7 @@ internal static partial class CurlCli
             }
 
             var facts = fields.Success
-                ? string.Create(CultureInfo.InvariantCulture, $"X-GM-THRID {letter.Thread} UID {letter.Uid} INTERNALDATE \"{letter.Came.UtcDateTime:dd-MMM-yyyy HH:mm:ss} +0000\" FLAGS ({(letter.Seen ? "\\Seen" : string.Empty)}) BODY[HEADER.FIELDS ({fields.Value})]<0>")
+                ? string.Create(CultureInfo.InvariantCulture, $"X-GM-THRID {letter.Thread} UID {letter.Uid} RFC822.SIZE {Encoding.UTF8.GetByteCount(letter.Source)} INTERNALDATE \"{letter.Came.UtcDateTime:dd-MMM-yyyy HH:mm:ss} +0000\" FLAGS ({(letter.Seen ? "\\Seen" : string.Empty)}) BODY[HEADER.FIELDS ({fields.Value})]<0>")
                 : string.Create(CultureInfo.InvariantCulture, $"UID {letter.Uid} BODY[]<0>");
             var line = string.Create(CultureInfo.InvariantCulture, $"* {letter.Uid} FETCH ({facts} {{{Encoding.UTF8.GetByteCount(literal)}}}\r\n");
             fetched.Append(line).Append(whole ? line + literal + ")\r\n" : string.Empty);
@@ -141,7 +162,7 @@ internal static partial class CurlCli
         return fetched.ToString();
     }
 
-    private static bool Found(string request, Letter letter, int last)
+    private static bool Found(string request, Letter letter)
     {
         if (Regex.Match(request, "HEADER Message-ID \"(<[^\"]+>)\"$") is { Success: true } id)
         {
@@ -153,11 +174,16 @@ internal static partial class CurlCli
             return letter.Thread == thread.Groups[1].Value;
         }
 
-        // A range that ends in "*" holds the last letter, wherever it begins.
-        return Regex.Match(request, @"^UID SEARCH UID (?<from>[0-9]+):\*(?: SINCE (?<since>\S+))?(?: BEFORE (?<before>\S+))?$") is { Success: true } range
-            && (letter.Uid >= int.Parse(range.Groups["from"].Value, CultureInfo.InvariantCulture) || letter.Uid == last)
-            && (!range.Groups["since"].Success || letter.Came.UtcDateTime.Date >= Day(range.Groups["since"].Value))
+        return Regex.Match(request, @"^UID SEARCH SINCE (?<since>\S+)(?: BEFORE (?<before>\S+))?$") is { Success: true } range
+            && letter.Came.UtcDateTime.Date >= Day(range.Groups["since"].Value)
             && (!range.Groups["before"].Success || letter.Came.UtcDateTime.Date < Day(range.Groups["before"].Value));
+    }
+
+    /// <summary>Whether one member of a set of UIDs, a number or a range of two, holds this one.</summary>
+    private static bool Holds(string each, int uid)
+    {
+        var ends = each.Split(':').Select(end => long.Parse(end, CultureInfo.InvariantCulture)).ToArray();
+        return uid >= ends[0] && uid <= ends[^1];
     }
 
     private static DateTime Day(string text) => DateTime.ParseExact(text, "d-MMM-yyyy", CultureInfo.InvariantCulture);

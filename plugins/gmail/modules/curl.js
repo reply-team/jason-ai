@@ -16,24 +16,28 @@ export function quoted(value) {
   return '"' + text.replace(/[\\"\t\n\r\v]/g, (c) => ({ "\\": "\\\\", '"': '\\"', "\t": "\\t", "\n": "\\n", "\r": "\\r", "\v": "\\v" })[c]) + '"';
 }
 
-// One run of curl. `options` are [name, value] pairs, or [name] for a switch. curl's own time limit is the shorter one, so that
-// it ends by itself and says how far it got.
-function run(account, seconds, options) {
-  const lines = [
+// One run of curl over `transfers`, each a list of options: [name, value] pairs, or [name] for a switch. Every option is said again
+// for each transfer, because "next" forgets those before it. The transfers to one server go over one connection and one sign-in,
+// one after another, and the first that fails ends the run. curl's own limit, for each transfer, is shorter than the host's for the
+// run, so that a transfer cut short is said by curl, with how far it got.
+function run(account, seconds, transfers) {
+  const lines = [["fail-early"]];
+  transfers.forEach((options, at) => lines.push(
+    ...(at === 0 ? [] : [["next"]]),
     ["silent"],
     ["show-error"],
-    ["connect-timeout", "15"],
+    ["connect-timeout", String(Math.min(seconds, 15))],
     ["max-time", String(seconds)],
     ["user", account.address + ":" + account.password],
-    ...options,
-  ].map(([name, value]) => (value === undefined ? name : name + " = " + quoted(value)));
-  return host.exec({ executable: "curl", args: ARGS, stdin: lines.join("\n") + "\n", timeout_ms: (seconds + 5) * 1000 });
+    ...options));
+  const stdin = lines.map(([name, value]) => (value === undefined ? name : name + " = " + quoted(value))).join("\n") + "\n";
+  return host.exec({ executable: "curl", args: ARGS, stdin, timeout_ms: (seconds + 3) * 1000 });
 }
 
 // Hands one letter to Gmail. Answers { sent: true }, or { trouble, code } with a name in TROUBLES and the server's code or
 // curl's. The server's own words may quote an address, so none of them leaves this function.
 export function send(account, seconds, letter) {
-  const ran = run(account, seconds, [
+  const ran = run(account, seconds, [[
     // The path is the name curl greets the server by; without it curl would give this computer's.
     ["url", SMTP + "/localhost"],
     ["mail-from", "<" + account.address + ">"],
@@ -43,7 +47,7 @@ export function send(account, seconds, letter) {
     // Every line the server said, and then its last code.
     ["dump-header", "-"],
     ["write-out", "\n%{response_code}"],
-  ]);
+  ]]);
   if (ran.exit_code === 0 && !ran.timed_out) {
     return { sent: true };
   }
@@ -74,19 +78,24 @@ function refusal(code, enhanced) {
   return code < 500 ? "busy" : "refused";
 }
 
-// One IMAP command in one mailbox ("" for none). Answers { text } or { trouble, code }. curl prints the lines of an answer it
-// takes for the command's and leaves out what the server sent by its length; `whole` asks for every line the server said, that
-// among them (modules/mailbox.js reads both).
-export function read(account, seconds, mailbox, command, whole) {
-  const ran = run(account, seconds, [
-    ["url", IMAP + "/" + encodeURIComponent(mailbox)],
+// IMAP commands in one run, each { folder, command, whole }, "" for no folder. Answers { texts }, one for each, or { trouble, code }.
+// curl prints the lines of an answer it takes for the command's and leaves out what the server sent by its length; `whole` asks for
+// every line the server said, that among them (modules/mailbox.js reads both). A line of random digits ends each answer: nobody who
+// wrote a letter can know it.
+export function read(account, seconds, commands) {
+  const end = "\n" + [1, 2, 3].map(() => Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0")).join("") + "\n";
+  const ran = run(account, seconds, commands.map(({ folder, command, whole }) => [
+    ["url", IMAP + "/" + encodeURIComponent(folder)],
     ["request", command],
     ...(whole ? [["dump-header", "-"]] : []),
-  ]);
+    ["write-out", end],
+  ]));
+  const texts = ran.stdout.split(end);
   if (ran.exit_code === 0 && !ran.timed_out) {
-    return ran.truncated.stdout ? { trouble: "too_large", code: "answer cut" } : { text: ran.stdout };
+    return ran.truncated.stdout || texts.length !== commands.length + 1 ? { trouble: "too_large", code: "answer cut" } : { texts: texts.slice(0, -1) };
   }
-  return ran.exit_code === 67 ? { trouble: "password_refused", code: "curl 67" } : local(ran);
+  // Behind an answer the sign-in was taken, whatever curl says of what came next.
+  return ran.exit_code === 67 && texts.length === 1 ? { trouble: "password_refused", code: "curl 67" } : local(ran);
 }
 
 // What curl's exit code says where nothing was done (https://curl.se/libcurl/c/libcurl-errors.html).
@@ -100,6 +109,9 @@ function local(ran) {
   }
   if (ran.exit_code === 60) {
     return { trouble: "certificate", code };
+  }
+  if (ran.exit_code === 67) {
+    return { trouble: "unavailable", code };
   }
   return { trouble: [2, 3, 4, 26, 27, 43, 48, 49].includes(ran.exit_code) ? "refused" : "unavailable", code };
 }

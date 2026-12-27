@@ -17,10 +17,6 @@ import * as mark from "./modules/mark.js";
 // The one mailbox, as sender.list names it and a send names its sender.
 const MAILBOX = "mailbox";
 
-const READ_SECONDS = 15;
-
-// How many letters one page of events looks at.
-const LETTERS = 250;
 const SEND_SECONDS = 45;
 
 // How long after a lost attempt began a letter the mailbox does not show yet may still appear in it.
@@ -86,7 +82,7 @@ function account(refuse = fail) {
 export function invoke(operation, input, context) {
   switch (operation) {
     case "sender.list":
-      return senders(input.args);
+      return senders(input.args, context);
     case "message.send":
       return send(input, context);
     case "conversation.get":
@@ -94,18 +90,18 @@ export function invoke(operation, input, context) {
     case "conversation.reply":
       return reply(input, context);
     case "events.read":
-      return events(input);
+      return events(input, context);
     default:
       throw host.fail({ class: "validation", code: "unknown_operation", message: "unknown operation " + operation });
   }
 }
 
-function senders(args) {
+function senders(args, context) {
   if (args.sender_channel === "linkedin") {
     fail("permanent", "feature_unavailable", "a Gmail mailbox sends email and nothing on LinkedIn");
   }
   const mine = account();
-  const answer = curl.read(mine, READ_SECONDS, "INBOX", "NOOP");
+  const answer = curl.read(mine, Math.min(25, left(context) - 8), [{ folder: "INBOX", command: "NOOP" }]);
   if (answer.trouble && answer.trouble !== "password_refused") {
     raise(answer);
   }
@@ -175,7 +171,7 @@ function send(input, context) {
     external_ids: { contact: person.id, send: id },
   });
 
-  const box = mailbox.open(mine, (answer) => raise(answer, ids));
+  const box = mailbox.open(mine, () => left(context), (answer) => raise(answer, ids));
   if (context.attempt_number > 1 && alreadySent(box, id, context, ids)) {
     host.log("info", "found the letter an earlier attempt sent; nothing was sent again");
     return done();
@@ -263,7 +259,7 @@ function thread(box, mine, reference, person, to, ids) {
 // One of the plugin's own conversations, the oldest letter first. A letter whose text cannot be read is there without it.
 function get(args, context) {
   const mine = account();
-  const box = mailbox.open(mine, (answer) => {
+  const box = mailbox.open(mine, () => left(context), (answer) => {
     if (answer.trouble === "too_large") {
       fail("permanent", "provider_answer_too_large", "a letter of the conversation is larger than a plugin may read");
     }
@@ -275,18 +271,16 @@ function get(args, context) {
   }
   const messages = [];
   let weight = 8192;
-  for (const letter of held.letters.slice(args.offset, args.offset + args.limit)) {
-    // Each letter's text is a sign-in of its own: a page ends short rather than run out of its time.
-    if (messages.length > 0 && left(context) < 25) {
-      break;
-    }
-    const message = conversation.message(letter, box.letter(held.folder, letter.uid));
+  box.letters(held.folder, held.letters.slice(args.offset, args.offset + args.limit), (letter, source) => {
+    const message = conversation.message(letter, source);
     weight += conversation.weigh(message);
     if (messages.length > 0 && weight > 786432) {
-      break;
+      return false;
     }
     messages.push(message);
-  }
+    // Another run would be cut short by the time that is left: the page ends here, and the next one goes on.
+    return left(context) > 15;
+  });
   return {
     result: {
       thread: {
@@ -318,7 +312,7 @@ function reply(input, context) {
     fail("validation", "message_invalid", "the answer holds a NUL character; nothing was sent");
   }
   const mine = account();
-  const held = conversation.read(mailbox.open(mine, raise), mine, args.thread.external_id);
+  const held = conversation.read(mailbox.open(mine, () => left(context), raise), mine, args.thread.external_id);
   if (held === null) {
     fail("permanent", "conversation_not_found", NOT_OURS + "; nothing was sent");
   }
@@ -351,11 +345,14 @@ function reply(input, context) {
 }
 
 // The answers to this plugin's letters that reached the mailbox after the cursor, or since a moment, each a thread the other side
-// moved. Only headers are read, and any other letter leaves nothing: no event, no count and no line.
-function events(input) {
+// moved. Only headers are read, and any other letter leaves nothing: no event, no count and no line. A read by date begins with a page
+// of no events, which says where its letters begin; so every page is two sign-ins, the folder's name and the rest.
+function events(input, context) {
   const refuse = (kind, code, message) => fail("permanent", code === "unauthorized" ? "events_unauthorized" : "events_unsupported", message);
+  const unknown = () => fail("permanent", "events_cursor_unknown", "the mailbox numbers its letters anew, or the cursor is not one this plugin wrote");
   const mine = account(refuse);
-  const box = mailbox.open(mine, (answer) => {
+  const place = input.cursor === null ? null : feed.read(input.cursor) || unknown();
+  const box = mailbox.open(mine, () => left(context), (answer) => {
     const code = EVENTS[answer.trouble];
     fail(code === undefined ? "transient" : "permanent", code || "events_unreachable", TROUBLES[answer.trouble].says + " (" + answer.code + ")");
   });
@@ -363,20 +360,27 @@ function events(input) {
   if (folder === null) {
     fail("permanent", "events_unsupported", "the mailbox does not show All Mail over IMAP: show it in IMAP in Gmail's settings, under Labels");
   }
-  const { validity, next } = box.numbering(folder);
-  const place = input.cursor === null
-    ? { validity, uid: 0, since: new Date(input.since).getTime(), until: input.until === null ? null : new Date(input.until).getTime() }
-    : feed.resume(input.cursor, validity);
+  const page = (found, cursor, more) => ({ result: { events: found, cursor: feed.write(cursor), has_more: more } });
+  // Once nothing is left, the next read starts at the letters still to come, whatever this one began from.
+  const caughtUp = (now) => ({ validity: now.validity, uid: now.next - 1, since: null });
+
   if (place === null) {
-    fail("permanent", "events_cursor_unknown", "the mailbox numbers its letters anew, or the cursor is not one this plugin wrote");
+    const [since, until] = [input.since, input.until].map((moment) => (moment === null ? null : new Date(moment).getTime()));
+    const span = box.span(folder, since, until);
+    return span.uids.length === 0
+      ? page([], caughtUp(span), false)
+      : page([], { validity: span.validity, uid: span.uids[0] - 1, since, until, end: until === null ? null : span.uids[span.uids.length - 1] }, true);
   }
 
-  const uids = box.after(folder, place);
-  const page = uids.slice(0, LETTERS);
+  const read = box.range(folder, place.uid + 1, place.uid + mailbox.HEADS, "FROM IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS");
+  if (read.validity !== place.validity) {
+    unknown();
+  }
+  const ceiling = place.end === null ? read.next - 1 : Math.min(place.end, read.next - 1);
+  let last = Math.min(place.uid + mailbox.HEADS, ceiling);
   const found = [];
-  let last = page.length === 0 ? place.uid : page[page.length - 1];
-  for (const letter of box.heads(folder, page, "FROM IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS")) {
-    const answered = letter.uid > place.uid && feed.within(place, letter.moment) ? incoming.answers(letter.head, mine.address) : null;
+  for (const letter of read.heads) {
+    const answered = letter.uid > place.uid && letter.uid <= last && feed.within(place, letter.moment) ? incoming.answers(letter.head, mine.address) : null;
     if (answered === null) {
       continue;
     }
@@ -397,9 +401,5 @@ function events(input) {
       break;
     }
   }
-
-  const more = last < (uids.length === 0 ? 0 : uids[uids.length - 1]);
-  // Once nothing is left, the next read starts at the letters still to come, whatever this one began from.
-  const cursor = more ? { ...place, uid: last } : { validity, uid: Math.max(last, next - 1), since: null, until: null };
-  return { result: { events: found, cursor: feed.write(cursor), has_more: more } };
+  return last < ceiling ? page(found, { ...place, uid: last }, true) : page(found, caughtUp(read), false);
 }

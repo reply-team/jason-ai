@@ -4,15 +4,14 @@
 import * as incoming from "./incoming.js";
 import * as mail from "./mail.js";
 import * as mark from "./mark.js";
+import { HEADS } from "./mailbox.js";
 
 const FIELDS = "FROM TO CC SUBJECT MESSAGE-ID REFERENCES X-FAILED-RECIPIENTS";
 
-// Gmail begins a new conversation after a hundred letters.
-const LETTERS = 200;
-
 const TEXT = 12000;
 
-// { folder, letters, sent }: every letter of the conversation, the oldest first, and those of them this plugin sent. Null where the
+// { folder, letters, sent }: every letter of the conversation, the last two hundred where it is longer (Gmail begins a new one after a
+// hundred), the oldest first, and those of them this plugin sent. Null where the
 // mailbox holds no such conversation, or it is not the plugin's own.
 export function read(box, account, thread) {
   const folder = /^[1-9][0-9]{0,19}$/.test(thread) ? box.folder("all") : null;
@@ -20,7 +19,7 @@ export function read(box, account, thread) {
     return null;
   }
   const mailbox = account.address.toLowerCase();
-  const letters = box.heads(folder, box.conversation(folder, thread).slice(-LETTERS), FIELDS)
+  const letters = box.heads(folder, box.conversation(folder, thread).slice(-HEADS), FIELDS)
     .filter((each) => each.thread === thread)
     .map((each) => {
       const all = incoming.fields(each.head);
@@ -30,6 +29,7 @@ export function read(box, account, thread) {
         uid: each.uid,
         moment: each.moment,
         seen: each.seen,
+        size: each.size,
         from,
         own: from === mailbox,
         notice: incoming.notice(all),
