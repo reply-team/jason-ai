@@ -53,6 +53,12 @@ carries an address, a name or the token, and no failure or envelope does either.
   installations will do. **On Windows install it with npm**, `npm install --global @salesforce/cli`, which needs Node.js:
   Jason does not start the `sf` that Salesforce's Windows installer places, because that one is a script only a shell can
   run, and `jason plugin list` then shows the plugin as unavailable (`executable_not_runnable`).
+- **`sf` in place for as long as the plugin is granted a journal kind.** While Jason finds no `sf` it can start, the plugin is
+  unavailable, and each kind granted to it waits at the line it reached, for every other plugin granted that kind too:
+  HubSpot's or the journal forwarder's lines of that kind wait with it. No line is lost. The way out is to install `sf` and
+  run `jason plugin reload`, or to take the kinds back:
+  `jason plugin revoke salesforce --subscription '*' --actor human:<Your name>`, or `--subscription <kind>` for each kind
+  granted by name.
 - **Perhaps an admin, once.** The browser sign-in of step 1 may need the permission *Approve Uninstalled Connected Apps*,
   which admins have by default.
 
@@ -158,7 +164,7 @@ stands for it, and `[not provided]` for a missing company. No other kind creates
 | `salesforce_instance_url_missing` | permanent | No `instance_url` is set. |
 | `salesforce_instance_url_invalid` | permanent | `instance_url` is not `https://` and a host alone, or is the browser's `lightning.force.com` address. |
 | `salesforce_target_org_invalid` | permanent | `target_org` is a username, or begins with a dash. Give the org an alias. |
-| `salesforce_cli_too_old` | permanent | `sf` is older than 2.136.8. Update it. Where Jason finds this when it loads its plugins, no line runs: `jason plugin list` shows the plugin as unavailable (`executable_incompatible`). |
+| `salesforce_cli_too_old` | permanent | `sf` is older than 2.136.8. Update it. Where Jason finds this when it loads its plugins, `jason plugin list` shows the plugin as unavailable (`executable_incompatible`) and its lines [wait](#what-you-need). |
 | `salesforce_not_signed_in` | permanent | `sf` has no default org, or does not know the alias. Sign in, or correct `target_org`. |
 | `salesforce_cli_no_token` | permanent | `sf` answered without a token. Sign in again. |
 | `salesforce_cli_failed` | permanent | `sf` failed in another way. Run `sf org display` to see its own words, which the plugin never repeats. |
@@ -174,7 +180,7 @@ stands for it, and `[not provided]` for a missing company. No other kind creates
 | `runtime_answer_lost`, `runtime_timeout` | transient | Jason's own answer to the read of the person was lost or late. |
 
 Jason gives `sf --version` five seconds when it loads its plugins. Where `sf` takes longer, `jason plugin list` shows the
-plugin as unavailable (`executable_version_check_failed`): raise `Plugins:Invoker:VersionCheckTimeoutMs` and run
+plugin as unavailable (`executable_version_check_failed`) and its lines [wait](#what-you-need): raise `Plugins:Invoker:VersionCheckTimeoutMs` and run
 `jason plugin reload`.
 
 A run that ends `capability_not_granted`, `executable_not_allowed` or `http_host_not_allowed` misses a grant of step 4: the

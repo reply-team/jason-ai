@@ -942,6 +942,10 @@ public sealed class SalesforcePackageTests : IDisposable
         Assert.Contains("2.136.8 or later", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("may need the permission *Approve Uninstalled Connected Apps*", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("**What granting `sf` allows.**", readme, StringComparison.Ordinal);
+        var needs = Flat(readme[..readme.IndexOf("\n## Installing it", StringComparison.Ordinal)]);
+        Assert.Contains("each kind granted to it waits at the line it reached, for every other plugin granted that kind too", needs, StringComparison.Ordinal);
+        Assert.Contains("No line is lost.", needs, StringComparison.Ordinal);
+        Assert.Contains("`jason plugin revoke salesforce --subscription '*' --actor human:<Your name>`", needs, StringComparison.Ordinal);
         Assert.Contains("cannot see is not found, so a second record is made for that person", Flat(readme), StringComparison.Ordinal);
         Assert.Contains("We also recommend prohibiting these `sf org auth show-*` commands from any AI coding agent's permissions", Flat(readme), StringComparison.Ordinal);
         var words = Regex.Matches(code, "code: \"(salesforce_[a-z_]+)\"|skip(?:ped\\(input, |: )\"([a-z_]+)\"")

@@ -3186,6 +3186,23 @@ public partial class PageClaimsTests
         Assert.Contains($"`{name}`", Page(page.Split('/')), StringComparison.Ordinal);
 
     /// <summary>
+    /// The pages that say what an unavailable plugin stops say that a journal kind granted to it waits, for the other plugins
+    /// granted it too, as the check does and as the plugin guide says; none says that nothing else stops.
+    /// </summary>
+    [Theory]
+    [InlineData("docs/INSTALL.md")]
+    [InlineData("skills/runtime/operating-the-installation/SKILL.md")]
+    [InlineData("skills/runtime/troubleshooting-jason/SKILL.md")]
+    public void The_pages_say_that_a_kind_granted_to_an_unavailable_plugin_waits(string page)
+    {
+        var text = Flat(Page(page.Split('/')));
+
+        Assert.Contains("waits at the line it reached, and every other plugin granted that kind waits with it", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("a notification plugin delivers nothing; nothing else stops", text, StringComparison.Ordinal);
+        Assert.Contains("its kind waits at the line it reached", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The golden path says the check names a plugin's problem codes, as the check does and as the install page says: the
     /// text of a problem is a sentence about this machine, and the check never quotes it.
     /// </summary>

@@ -7,14 +7,20 @@ namespace Jason.Cli.Tests.Status;
 /// jason status names every plugin this machine holds back, with the codes <c>plugin.list</c> gives it, so the cause of
 /// provider work failing at the claim is in the answer rather than one listing away. Optional, so it never decides
 /// readiness: an installation with no plugin at all, or no route, is ready while no provider work can run, and work
-/// routed to an unavailable plugin fails at the claim, a notification plugin delivers nothing, and nothing else stops.
+/// routed to an unavailable plugin fails at the claim, and a notification plugin delivers nothing. A journal kind granted to
+/// one waits for it, and every other plugin granted that kind with it, so then the fact names both and the way out.
 /// </summary>
 public class PluginAvailabilityCheckTests
 {
     private const string Name = "plugin_availability";
 
-    /// <summary>What an unavailable plugin stops, and that nothing else stops: said once, in the words the fact ends with.</summary>
+    /// <summary>What an unavailable plugin granted no journal kind stops, and that nothing else stops: said once, in the words the fact ends with.</summary>
     private const string WhatStops = "Work routed to such a plugin fails at the claim, and a notification plugin delivers nothing; nothing else stops, so this check never decides readiness.";
+
+    /// <summary>How such a wait ends, in the words the fact says after the plugins that are waited for.</summary>
+    private const string WayOut = " Such a kind waits until a reload makes the plugin available or takes it out of the chain, and no line is lost:"
+        + " repair the plugin, or take its kinds back with `jason plugin revoke <id> --subscription <kind>`, each as it was granted."
+        + " This check never decides readiness.";
 
     /// <summary>A package root as the fake's listing gives it, which the fact never quotes.</summary>
     private const string PackageRoot = "/home/ada/.jason";
@@ -93,6 +99,89 @@ public class PluginAvailabilityCheckTests
         Assert.Equal(CheckState.Failed, check.State);
         Assert.StartsWith("notifier is unavailable; its problems: probe_timed_out. ", check.Fact, StringComparison.Ordinal);
         Assert.Contains(WhatStops, check.Fact, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A journal kind granted to an unavailable plugin waits at the line it reached, for every plugin granted it: the fact
+    /// names the plugin that is waited for, the plugins that wait, and the two ways out, and never says that nothing else
+    /// stops. A plugin that shares no kind with it waits for nothing and is not named. The installation stays ready.
+    /// </summary>
+    [Fact]
+    public async Task Plugins_that_share_a_kind_with_an_unavailable_one_wait_for_it_and_the_fact_says_so_with_the_way_out()
+    {
+        using var dir = new TempPaths();
+        StatusCommandTests.Running(dir, registry: Registry(
+            Subscriber("forwarder", PluginStatus.Valid, "suppression_added", "workitem_failed"),
+            Subscriber("crm", PluginStatus.Valid, "suppression_added"),
+            Subscriber("auditor", PluginStatus.Valid, "campaign_created"),
+            Subscriber("salesforce", PluginStatus.Unavailable, "suppression_added", "message_sent_observed")));
+        var output = new StringWriter();
+
+        var exit = await CliApp.RunAsync(["status"], StatusCommandTests.Machine(dir, output), Ct);
+
+        var report = StatusCommandTests.Read(output);
+        var check = Assert.Single(report.Checks, c => c.Name == Name);
+        Assert.Equal(CheckState.Failed, check.State);
+        Assert.Contains(
+            "Work routed to such a plugin fails at the claim, and a notification plugin delivers nothing."
+            + " Each journal kind granted to salesforce waits at the line it reached, and crm, forwarder wait with it for the kinds they share."
+            + WayOut,
+            check.Fact,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("nothing else stops", check.Fact, StringComparison.Ordinal);
+        Assert.DoesNotContain("auditor", check.Fact, StringComparison.Ordinal);
+        Assert.True(report.Ready);
+        Assert.Equal(ExitCodes.Success, exit);
+    }
+
+    /// <summary>An unavailable plugin that alone is granted its kinds still stops them, so the fact says that they wait.</summary>
+    [Fact]
+    public async Task An_unavailable_plugin_that_shares_no_kind_has_its_own_kinds_waiting()
+    {
+        var check = await CheckAsync(Registry(
+            Subscriber("forwarder", PluginStatus.Valid, "workitem_failed"),
+            Subscriber("salesforce", PluginStatus.Unavailable, "suppression_added")));
+
+        Assert.Contains(" Each journal kind granted to salesforce waits at the line it reached." + WayOut, check.Fact, StringComparison.Ordinal);
+        Assert.DoesNotContain("nothing else stops", check.Fact, StringComparison.Ordinal);
+        Assert.DoesNotContain("forwarder", check.Fact, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Subscribers are granted kinds and an unavailable plugin is granted none, declared or not: nobody waits, and the
+    /// sentence that nothing else stops stays.
+    /// </summary>
+    [Fact]
+    public async Task An_unavailable_plugin_granted_no_kind_holds_nobody_back()
+    {
+        var check = await CheckAsync(Registry(
+            Subscriber("forwarder", PluginStatus.Valid, "suppression_added"),
+            Subscriber("salesforce", PluginStatus.Unavailable),
+            Plugin("reply", PluginStatus.Unavailable, "executable_missing")));
+
+        Assert.Contains(WhatStops, check.Fact, StringComparison.Ordinal);
+        Assert.DoesNotContain("waits at the line", check.Fact, StringComparison.Ordinal);
+    }
+
+    /// <summary>Two unavailable subscribers are each waited for, each by the other where they share a kind; past ten, plugins are counted, and an id no package can have is counted, never quoted.</summary>
+    [Fact]
+    public async Task Each_plugin_that_is_waited_for_is_named_and_the_plugins_that_wait_are_named_to_ten()
+    {
+        var two = await CheckAsync(Registry(
+            Subscriber("crm", PluginStatus.Unavailable, "suppression_added"),
+            Subscriber("salesforce", PluginStatus.Unavailable, "suppression_added")));
+        var many = await CheckAsync(Registry([
+            .. Enumerable.Range(0, 11).Select(n => Subscriber($"plugin-{n:D2}", PluginStatus.Valid, "suppression_added")),
+            Subscriber("Not An Id", PluginStatus.Valid, "suppression_added"),
+            Subscriber("salesforce", PluginStatus.Unavailable, "suppression_added")]));
+
+        Assert.Contains(
+            " Each journal kind granted to crm waits at the line it reached, and salesforce waits with it for the kinds they share."
+            + " Each journal kind granted to salesforce waits at the line it reached, and crm waits with it for the kinds they share." + WayOut,
+            two.Fact,
+            StringComparison.Ordinal);
+        Assert.Contains($"and {string.Join(", ", Enumerable.Range(0, 10).Select(n => $"plugin-{n:D2}"))} and 2 more wait with it for the kinds they share.", many.Fact, StringComparison.Ordinal);
+        Assert.DoesNotContain("Not An Id", many.Fact, StringComparison.Ordinal);
     }
 
     /// <summary>The fact is held to a line a table can show: ten plugins are named, and the rest are counted.</summary>
@@ -285,6 +374,8 @@ public class PluginAvailabilityCheckTests
         Assert.True(optional >= 0, text);
         Assert.True(text.IndexOf("every plugin installed is available", StringComparison.Ordinal) > optional, text);
         Assert.Contains("The availability check names each plugin 'jason plugin list' reports unavailable, with its problem codes", text, StringComparison.Ordinal);
+        Assert.Contains("A journal kind granted to such a plugin waits at the line it reached, and every other plugin granted that kind waits with it", text, StringComparison.Ordinal);
+        Assert.Contains("'jason plugin revoke <id> --subscription <kind>'", text, StringComparison.Ordinal);
     }
 
     /// <summary>The problem's own sentence, which the runtime writes about this machine and the fact never quotes.</summary>
@@ -306,6 +397,12 @@ public class PluginAvailabilityCheckTests
         plugins,
         null,
         Activated: true);
+
+    private static PluginDto Subscriber(string id, PluginStatus status, params string[] granted)
+    {
+        var plugin = Plugin(id, status, PluginKind.Subscriber, status == PluginStatus.Unavailable ? ["executable_missing"] : []);
+        return plugin with { Capabilities = plugin.Capabilities with { Subscriptions = new ListCapabilityDto(["suppression_added", "campaign_created"], granted) } };
+    }
 
     private static PluginDto Plugin(string id, PluginStatus status, params string[] codes) => Plugin(id, status, PluginKind.Provider, codes);
 

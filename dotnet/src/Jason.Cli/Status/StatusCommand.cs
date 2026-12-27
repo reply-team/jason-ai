@@ -137,7 +137,11 @@ public static class StatusCommand
         The availability check names each plugin 'jason plugin list' reports unavailable, with its problem codes
         and never their text. Each is about this machine rather than the package — most often a program the
         plugin runs is not where the runtime looks. Work routed to such a plugin fails at the claim, and a
-        notification plugin delivers nothing; nothing else stops, so the check never decides readiness.
+        notification plugin delivers nothing. A journal kind granted to such a plugin waits at the line it
+        reached, and every other plugin granted that kind waits with it, until a reload makes the plugin
+        available or takes it out of the chain; no line is lost. The check then names who is waited for and
+        who waits. The way out is to repair the plugin, or to take its kinds back with
+        'jason plugin revoke <id> --subscription <kind>'. The check never decides readiness.
         'jason plugin list' says what each problem is, and 'jason plugin reload' reads the plugins again once
         it is repaired.
 

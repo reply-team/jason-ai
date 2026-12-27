@@ -301,8 +301,10 @@ and any problems that make it unavailable. A plugin reported `unavailable` is us
 program it needs is not on the `PATH` this runtime started with, which is why a plugin that works from your
 terminal can be unavailable to a runtime that started at logon. `jason status` names each unavailable plugin
 with its problem codes in its optional `plugin_availability` check, which never makes the installation not
-ready: work routed to such a plugin fails at the claim, and a notification plugin delivers nothing; nothing
-else stops. Beside it, the optional `plugin_grants` check names each plugin, an unavailable one included, that asks
+ready: work routed to such a plugin fails at the claim, and a notification plugin delivers nothing. A journal
+kind granted to such a plugin waits at the line it reached, and every other plugin granted that kind waits with
+it; no line is lost, and the check names who is waited for. The way out is to repair the plugin and reload, or to
+take its kinds back with `jason plugin revoke <id> --subscription <kind>`. Beside it, the optional `plugin_grants` check names each plugin, an unavailable one included, that asks
 for a capability and is granted nothing of it, by its id and the capability's key under `Plugins:Grants:<id>`, and
 not for a variable that stands in for a setting holding a value; it never decides `ready` either, and `jason plugin list --human` says what the plugin asks for, the key and the
 settings file.
