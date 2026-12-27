@@ -9,7 +9,7 @@ import {
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import type { RowWatch } from './agents-core'
-import { cardGroupDrawn, cardGroupFixed } from './card'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
 import type { ProcessRun } from './installation'
 
@@ -86,7 +86,7 @@ export const decideTool = { name: DECIDE, description: DESCRIPTION, inputSchema:
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const DECIDE_JUDGED =
-  'Jason\'s decide strip only reads the items the card showed and draws the person\'s own buttons under it; it decides nothing.'
+  'Jason\'s decide strip only reads the items the card showed and draws the person\'s own buttons under it, Approve, Reject and a question\'s options, which record a decision only when pressed, and Refresh, which only sends a fixed sentence as the person\'s message; it decides nothing.'
 
 export const registerDecide = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): whatever
@@ -157,6 +157,8 @@ export const registerDecide = (on: On, rows: RowWatch): void => {
     const handler = (block: Extract<Block, { kind: 'open' }>, act: Act) =>
       async (press: UiPressArgument): Promise<void> => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
+        // A press of the card's own button in this row may have moved it: for a second after one, nothing here acts.
+        if (await cardGroupPressed($)) return
         const slot = slotOf(e.requestId, block.id)
         // Every press's moment, by the engine's clock and by its shape (decide-core.ts, momentOf): R1 holds a press of any
         // button for decideWaitMs after the strip's moment, the last press or the last deciding command's end
@@ -252,7 +254,7 @@ export const registerDecide = (on: On, rows: RowWatch): void => {
 
     const why = !isDecidingSurface(e.surface) ? IN_WORDS
       : call.installation === null ? null
-        : call.account === null ? 'No buttons: this session\'s account name cannot stand as the person. Decide these in words.'
+        : call.account === null ? 'No buttons to decide with: this session\'s account name cannot stand as the person. Decide these in words.'
           : null
     return (
       <Box flexDirection="column">

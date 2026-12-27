@@ -128,7 +128,7 @@ anything: a sign-in and an added account are the person's own presses on the con
 word: in Claude Code's desktop app a press of Go under the card sends it as their own message, which is their go;
 elsewhere they say it in words. Where your host refuses the `connect` call (Claude
 Code's auto mode may), say in one sentence that the buttons were not drawn and why, that nothing was signed in or
-connected, and that the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop's Accounts page;
+connected, that they say go in words, and that the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop's Accounts page;
 never call it again unasked, and never work around it. Where the tools are absent, or answer in text only, step 3 stands as written.
 
 ## 4. A sample only on request

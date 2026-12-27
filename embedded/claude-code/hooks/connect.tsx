@@ -9,7 +9,7 @@ import {
 } from './connect-core'
 import type { Act, Facts, Press, Tools } from './connect-core'
 import type { RowWatch } from './agents-core'
-import { cardGroupDrawn, cardGroupFixed, cardGroupStands } from './card'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed, cardGroupStands } from './card'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
@@ -147,7 +147,7 @@ export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchem
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const CONNECT_JUDGED =
-  'Jason\'s connect strip only reads which Reply account Jason uses and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card; it signs in and connects nothing.'
+  'Jason\'s connect strip only reads which Reply account Jason uses and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card: Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn and Check again, which act only when pressed, and Go and Refresh, each of which only sends a fixed sentence as the person\'s message. It signs in and connects nothing itself.'
 
 export const registerConnect = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
@@ -210,6 +210,8 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
     // computer the session runs on. Any of them gone, it runs nothing.
     const mayPress = async (surface: string): Promise<boolean> => {
       if (!isDecidingSurface(surface) || (await inert($))) return false
+      // Go and Refresh stand above in this row, and a press there may have moved it: for a second after one, nothing here acts.
+      if (await cardGroupPressed($)) return false
       const { platform } = await $.session.info()
       const installation = await installationIn($, platform as Platform | undefined)
       if (!installation.ok) {

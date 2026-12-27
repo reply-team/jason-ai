@@ -6,7 +6,7 @@ import { revealSent } from './agents'
 import { maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, pressesFrom, REVEAL_SENT, STILL_WORKING } from './agents-core'
 import type { Expected, RowWatch } from './agents-core'
 import { answered } from './bridge-core'
-import { cardGroupDrawn, cardGroupFixed } from './card'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { callNumber } from './card-order'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
@@ -50,7 +50,7 @@ export const pluginTool = { name: PLUGIN, description: DESCRIPTION, inputSchema:
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const PLUGIN_JUDGED =
-  'Jason\'s plugin strip reads nothing, runs nothing and installs nothing: it draws the person\'s own Install button under the Plugin card, which only sends a fixed sentence as the person\'s message.'
+  'Jason\'s plugin strip reads nothing, runs nothing and installs nothing: it draws the person\'s own buttons under the Plugin card, Install and All plugins, each of which only sends a fixed sentence as the person\'s message.'
 
 /** The strip, its presses waiting for their rows in `rows`, the one watch it shares with the agents strip and the bridge. */
 export const registerPlugin = (on: On, rows: RowWatch): void => {
@@ -116,6 +116,8 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
       if (!isDecidingSurface(press.surface) || (await inert($))) return
       const now = await $.clock.now().catch(() => null)
       if (typeof now !== 'number' || !Number.isFinite(now) || now < 0) return
+      // A press of the card's own button in this row may have moved it: for a second after one, nothing here acts.
+      if (await cardGroupPressed($)) return
       let acts = false
       await update($, presses, stored => {
         const decided = pressAt(stored, now)

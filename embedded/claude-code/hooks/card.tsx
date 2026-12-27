@@ -3,11 +3,11 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonCardCall, JasonCardGo, JasonCardLast } from '../types'
 import { revealSent } from './agents'
-import { agentsWaitMs, maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, REVEAL_SENT, STILL_WORKING } from './agents-core'
+import { agentsWaitMs, isBusyAt, maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, pressesFrom, REVEAL_SENT, STILL_WORKING } from './agents-core'
 import type { Expected, RowWatch } from './agents-core'
 import { answered, CARD_TOOLS } from './bridge-core'
 import {
-  actsOf, alsoHere, answerSentence, cardFrom, consentOf, GO_SENT, isGo, LATER_START, leavesSome, lineOf, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct,
+  actsOf, alsoHere, answerSentence, cardFrom, consentOf, GO_SENT, isGo, LATER_START, leavesSome, lineOf, notHere, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct,
 } from './card-core'
 import type { CardAct, CardName } from './card-core'
 import { callNumber } from './card-order'
@@ -52,7 +52,7 @@ export const cardTool = { name: CARD, description: DESCRIPTION, inputSchema: INP
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const CARD_JUDGED =
-  'Jason\'s card strip starts nothing and runs nothing: it draws the person\'s own buttons under a card, each of which only sends a fixed sentence as the person\'s message.'
+  'Jason\'s card strip starts nothing and runs nothing: it draws the person\'s own buttons under a card (Go, Needs you, Review, Refresh, More for a status, All plugins), each of which only sends a fixed sentence as the person\'s message.'
 
 type Site = Parameters<EngineInterface['ui']['resolve']>[0] & { readonly requestId: string; readonly surface: string }
 
@@ -157,10 +157,24 @@ async function fix($: EngineInterface, requestId: string, card: CardName | null)
 /** Keeps the buttons of the last card, where it is `card`, at that strip's call `requestId`; answers what its model is told of them. */
 export async function cardGroupFixed($: EngineInterface, requestId: string, card: CardName, desktop: boolean): Promise<string> {
   try {
-    return alsoHere(await fix($, requestId, card), desktop)
+    const last = await read($, lastCard)
+    const acts = await fix($, requestId, card)
+    return (desktop && last !== null && last.card !== card ? notHere(card) : '') + alsoHere(acts, desktop)
   } catch {
     return alsoHere([], desktop)
   }
+}
+
+/**
+ * Whether a press of a card's own button is under way, or was made or ended less than a second ago: no button of the strip
+ * it stands in acts then, since that press may have moved the row. The one wait of the other direction is `besides`, in
+ * `drawActs`. A clock that cannot be read holds nothing here: each strip's own rule reads it again.
+ */
+export async function cardGroupPressed($: EngineInterface): Promise<boolean> {
+  const now = await $.clock.now().catch(() => null)
+  if (typeof now !== 'number') return false
+  const { began, last } = pressesFrom(await read($, presses))
+  return isBusyAt(began, now) || (now >= last && now - last < agentsWaitMs)
 }
 
 /** Whether a group was kept for the call `requestId`: its row then draws the card's own buttons too. */

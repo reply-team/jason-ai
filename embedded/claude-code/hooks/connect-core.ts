@@ -586,10 +586,10 @@ export const actWords: Readonly<Record<Act, string>> = {
 export const finishInBrowser = 'Finish in your browser, then Check again.'
 
 /** What the strip says in place of its buttons on a surface that draws none. */
-export const NO_BUTTONS_HERE = 'No buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+export const NO_BUTTONS_HERE = 'No account buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 /** What the strip says on the desktop app where the session does not run on the computer in front of the person. */
-export const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+export const NOT_HERE = 'No account buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 /** What the strip says under its buttons: which computer's browser a link opens in. */
 export const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
@@ -669,7 +669,7 @@ export const NOT_READ = 'The account buttons could not be drawn: sign in to Repl
 
 /** The one sentence the model is answered with: the program's state, and where the person's buttons are. */
 export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean; readonly here: boolean }): string {
-  if (gate.unset !== null || facts === null) return `No buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
+  if (gate.unset !== null || facts === null) return `No account buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
   const never = 'You are told in a sentence when the person signs in or checks again; never run these steps yourself.'
   if (facts.program === 'missing') {
     return `The Reply CLI is not installed: install it with ${installCommand} (it needs Node.js and npm), then call this tool again.`
@@ -677,7 +677,7 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   if (facts.program === 'unrun') {
     return `${unrunSentence} If it is not installed, install it with ${installCommand} (it needs Node.js and npm); then call this tool again.`
   }
-  if (facts.program === 'refused') return `${stateLine(facts)} No buttons are drawn.`
+  if (facts.program === 'refused') return `${stateLine(facts)} No account buttons are drawn.`
   if (facts.program === 'below') {
     return `The Reply CLI ${facts.version ?? '(its version could not be read)'} is older than ${replyMinimumVersion}, the oldest Jason uses: update it with ${installCommand}, then call this tool again.`
   }
@@ -688,8 +688,8 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   const said = facts.account === null ? noAccount(facts, true) : `${replyAccount(facts.account)}: ${accountState(facts, true)}`
   const state = `${said}${waiting}${absent}`
   const elsewhere = 'the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
-  if (!gate.desktop) return `${state} No buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`
-  if (!gate.here) return `${state} No buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; ${elsewhere}`
+  if (!gate.desktop) return `${state} No account buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`
+  if (!gate.here) return `${state} No account buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; ${elsewhere}`
   const what = actsOf(facts).length === 1 ? 'checking again'
     : facts.signedIn ? 'connecting a Gmail or Outlook mailbox or a LinkedIn account to it and checking again' : 'signing it in and checking again'
   return `${state} The person's own buttons, ${what}, are under this call in Claude Code's desktop app. ${never}`

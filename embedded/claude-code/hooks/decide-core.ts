@@ -77,7 +77,7 @@ export const NOT_THROUGH = 'This call did not go through, so it has no buttons: 
 export const EARLIER_SESSION = 'These buttons belonged to an earlier session: ask for the Needs you card again.'
 
 /** What a block says in place of its buttons on a surface that draws none. */
-export const IN_WORDS = 'Decide these in words in the conversation: no buttons are drawn here.'
+export const IN_WORDS = 'Decide these in words in the conversation: no buttons to decide with are drawn here.'
 
 // --- The commands --------------------------------------------------------------------------------------------
 
@@ -406,9 +406,9 @@ export type Gate = { readonly account: string | null; readonly installation: str
 export function answerSentence(blocks: readonly Block[], gate: Gate): string {
   const never = 'You decide none of them; read them again later to learn what was decided.'
   const words = 'The person decides in words, as the approvals-and-questions skill says.'
-  if (gate.installation !== null) return `No buttons are drawn: ${gate.installation} ${words} ${never}`
-  if (gate.account === null) return `No buttons are drawn: this session's account name cannot stand as the person. ${words} ${never}`
-  if (!gate.desktop) return `No buttons are drawn: this session is not open in Claude Code's desktop app. ${words} ${never}`
+  if (gate.installation !== null) return `No buttons to decide with are drawn: ${gate.installation} ${words} ${never}`
+  if (gate.account === null) return `No buttons to decide with are drawn: this session's account name cannot stand as the person. ${words} ${never}`
+  if (!gate.desktop) return `No buttons to decide with are drawn: this session is not open in Claude Code's desktop app. ${words} ${never}`
   const open = blocks.filter(block => block.kind === 'open').length
   const why = 'decided, changed since the card, not shown whole, or decided in Jason Desktop or in words'
   if (open === 0) return `None of these has a button (${why}); call show_needs again for what waits. ${never}`

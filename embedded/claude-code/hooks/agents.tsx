@@ -7,7 +7,7 @@ import {
   followSent, pressAt, pressEnded, pressesFrom, REVEAL_SENT, revealLine, revealWaitMs, STILL_WORKING,
 } from './agents-core'
 import type { Act, Expected, RowWatch } from './agents-core'
-import { cardGroupDrawn, cardGroupFixed } from './card'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 
@@ -39,7 +39,7 @@ export const agentsTool = { name: AGENTS, description: DESCRIPTION, inputSchema:
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const AGENTS_JUDGED =
-  'Jason\'s agents strip reads nothing and runs nothing: it draws the person\'s own two buttons under the Agents card, each of which only sends a fixed sentence as the person\'s message.'
+  'Jason\'s agents strip reads nothing and runs nothing: it draws the person\'s own buttons under the Agents card, New agent, Refresh and More for a status, each of which only sends a fixed sentence as the person\'s message.'
 
 /** One line of the engine's debug log, nothing on screen; a log that fails is let go. */
 function log($: EngineInterface, line: string): void {
@@ -138,6 +138,8 @@ export const registerAgents = (on: On, rows: RowWatch): void => {
       if (!isDecidingSurface(press.surface) || (await inert($))) return
       const now = await $.clock.now().catch(() => null)
       if (typeof now !== 'number' || !Number.isFinite(now) || now < 0) return
+      // A press of the card's own button in this row may have moved it: for a second after one, nothing here acts.
+      if (await cardGroupPressed($)) return
       let acts = false
       await update($, presses, stored => {
         const decided = pressAt(stored, now)

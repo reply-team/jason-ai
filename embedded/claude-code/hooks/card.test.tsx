@@ -7,6 +7,7 @@ import { cardTool } from './card'
 import {
   actNames, actsOf, cardFrom, consentOf, GO_SENT, LATER_START, MORE_BY_STATUS, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct, STARTABLE_SUMMARY,
 } from './card-core'
+import { OFFERED_SUMMARY } from './plugin-core'
 import { formOf, sentenceTable } from './sentences'
 
 // The card strip, under each card: the buttons of that card which send a sentence. A press sends one closed sentence as
@@ -496,7 +497,10 @@ for (const [strip, name, args, summary, buttons] of beside) {
     await elsewhere.unmount()
     // A card of another kind drawn since: a new call of this strip draws none of its buttons.
     await card($, 'show_today')
-    expect(await other($, strip, 'toolu_2')).not.toContain('under this call too')
+    const told = await other($, strip, 'toolu_2')
+    expect(told).not.toContain('under this call too')
+    // The model is told which are missing and how they come back; no history of cards is kept.
+    expect(told).toContain('not drawn here, because another card was asked for after the')
     const after = await $.ui.mount(rowOf(strip, 'toolu_2'))
     expect(await own(after)).toEqual([])
     await after.unmount()
@@ -543,3 +547,28 @@ test('for a second after a press of the strip it stands beside, the card\'s own 
   expect(submitted.map(each => each.text)).toEqual(['Show the Agents card again.', 'Show the Agents card for the status active.'])
   await ui.unmount()
 })
+
+// The wait holds both ways: a press of the card's own button may move the row too, so for a second after it, and while it
+// is under way, no button of the strip it stands in acts.
+
+for (const [strip, name, summary, mine, theirs, sentence] of [
+  ['agents', 'show_agents', `120 agents. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`, 'card:agents-by-status:active', 'agents:new', 'I want a new agent: a new campaign set up with me. Tell me where to begin.'],
+  ['plugin', 'show_plugin', OFFERED_SUMMARY.split('{id}').join('telegram'), 'card:all-plugins', 'plugin:install', 'Install the plugin telegram.'],
+] as const) {
+  test(`for a second after a press of the card's own button, no button of the ${strip} strip beside it acts`, async ($, on) => {
+    const { answers, submitted, clock } = setUp($, on)
+    answers.next = summary
+    await card($, name)
+    await other($, strip, 'toolu_1')
+    const ui = await $.ui.mount(rowOf(strip, 'toolu_1'))
+    await ui.press({ key: mine })
+    await ui.press({ key: theirs })
+    await clock.advance(agentsWaitMs - 1)
+    await ui.press({ key: theirs })
+    expect(submitted).toHaveLength(1)
+    await clock.advance(1)
+    await ui.press({ key: theirs })
+    expect(submitted.map(each => each.text).slice(1)).toEqual([sentence])
+    await ui.unmount()
+  })
+}

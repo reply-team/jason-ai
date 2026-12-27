@@ -296,7 +296,7 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
     expect(said).toContain('the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toContain('Reply account “default”: not signed in.')
-    expect(await texts(ui)).toContain('No buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.')
+    expect(await texts(ui)).toContain('No account buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.')
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
     await ui.unmount()
   })
@@ -769,7 +769,7 @@ test('while one act runs no button is drawn in any row, and the strip says it is
 // --- The zone critics' rulings: this machine, this program, the link, the program's words ----------------------------
 
 const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
-const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+const NOT_HERE = 'No account buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 for (const [named, setting] of [
   ['a hosted session', { info: { isHosted: true } }],
@@ -1460,5 +1460,49 @@ test('Check again makes one run at a time, as every act does', async ($, on) => 
   first.release()
   await pressed
   expect(replyArgs().slice(made)).toEqual(['--version', '--profile default auth status --json', ...FOUR])
+  await ui.unmount()
+})
+
+test('for a second after Go or Refresh is pressed no account button acts, Add LinkedIn and its name field among them', async ($, on) => {
+  const { replyArgs, clock } = setUp(on, { current: signedIn })
+  await startCard($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const refreshed = async (then: () => Promise<unknown>): Promise<void> => {
+    const pressed = ui.press({ key: 'card:refresh-start' })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await then()
+    await clock.advance(actWaitMs - 1)
+    await then()
+    await clock.advance(revealWaitMs)
+    await pressed
+  }
+  const made = replyArgs().length
+  await refreshed(() => ui.press({ key: 'connect:check' }))
+  await refreshed(() => ui.press({ key: 'connect:add-gmail' }))
+  await refreshed(() => ui.press({ key: 'connect:add-linkedin' }))
+  expect(await ui.find({ type: 'Input', key: 'connect:linkedin-name' })).toBeUndefined()
+  // Past the second the field opens, and it is held the same way.
+  await ui.press({ key: 'connect:add-linkedin' })
+  await refreshed(() => ui.input({ key: 'connect:linkedin-name', text: 'Robin' }))
+  expect(replyArgs()).toHaveLength(made)
+  await ui.press({ key: 'connect:check' })
+  expect(replyArgs().length).toBeGreaterThan(made)
+  await ui.unmount()
+})
+
+test('Go stays live while an account act runs, past the act\'s first second', async ($, on) => {
+  const signing = heldRun('--profile default auth login')
+  const { prompts, clock } = setUp(on, { current: { ...signedOut, 'auth login': { exitCode: 0 } } }, { hold: signing.hold })
+  await startCard($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const signIn = ui.press({ key: 'connect:sign-in' })
+  await signing.asked
+  await clock.advance(actWaitMs)
+  await goPressed(ui, clock)
+  expect(prompts).toEqual(['Go: create this agent as proposed.'])
+  signing.release()
+  await signIn
   await ui.unmount()
 })

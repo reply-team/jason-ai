@@ -301,7 +301,7 @@ agrees nothing for anybody. A press on the connect strip is the person signing i
 the direction is agreed by their go: in Claude Code's desktop app a press of Go under the card sends its sentence as
 their own message, which is their go; elsewhere they say it in words. Should your host refuse
 the `connect` call, as Claude Code's auto mode can, tell the person in one sentence why no buttons were drawn, that
-nothing was signed in or connected, and that they sign in and connect mailboxes and LinkedIn accounts on Jason
+nothing was signed in or connected, that they say go in words, and that they sign in and connect mailboxes and LinkedIn accounts on Jason
 Desktop's Accounts page; do not call it again unasked or work around it. Without that tool, propose it in text, as the section above says.
 
 ## Commit it

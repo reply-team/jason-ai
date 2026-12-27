@@ -201,6 +201,20 @@ export const GO_SENT = 'Go was already sent for this card. Ask the agent to show
 /** What every strip's answer ends with: a sentence keeps the strip out of a run of tool calls, which the app folds away. */
 export const ONE_SENTENCE = 'Write one sentence to the person before any further tool call; the card shows the rest.'
 
+/** What the strip of each card draws of the card's own, as the model is told of it where it is missing. */
+const ownOf: Readonly<Partial<Record<CardName, readonly [string, string]>>> = {
+  start: ['Go and Refresh are', 'Start'],
+  needs: ['Refresh is', 'Needs you'],
+  agents: ['More for a status is', 'Agents'],
+  plugin: ['All plugins is', 'Plugin'],
+}
+
+/** What a strip's answer says where another card was asked for between its card and its call: what is missing, and how it comes back. */
+export function notHere(card: CardName): string {
+  const [what, name] = ownOf[card] ?? ['The card\'s own buttons are', 'last']
+  return ` ${what} not drawn here, because another card was asked for after the ${name} card: show the ${name} card again, then call this tool.`
+}
+
 /** What another strip's answer adds for the card's own buttons in its row, and the sentence every answer ends with. */
 export function alsoHere(acts: readonly CardAct[], desktop: boolean): string {
   if (!desktop || acts.length === 0) return ` ${ONE_SENTENCE}`
