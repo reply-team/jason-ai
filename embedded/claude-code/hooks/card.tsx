@@ -7,7 +7,7 @@ import { maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, REVEAL_SENT, STILL
 import type { Expected, RowWatch } from './agents-core'
 import { answered, CARD_TOOLS } from './bridge-core'
 import {
-  actsOf, answerSentence, cardFrom, consentOf, GO_SENT, isGo, LATER_START, lineOf, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct,
+  actsOf, answerSentence, cardFrom, consentOf, GO_SENT, isGo, LATER_START, leavesSome, lineOf, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct,
 } from './card-core'
 import type { CardAct } from './card-core'
 import { callNumber } from './card-order'
@@ -15,7 +15,7 @@ import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 
 // The card strip: a tool the model calls right after a card, and under its row the buttons of that card which send a
-// sentence: Refresh, More, Review, Go, All plugins. A press sends one closed sentence as the person's own message, a turn
+// sentence: Refresh, Needs you, Review, Go, More for a status, All plugins. A press sends one closed sentence as the person's own message, a turn
 // of the agent as if they had typed it, and does nothing else: no program is started, no file is read or written, nothing
 // is written in Jason. Go is sent once for a Start card's call, and only from under the last one. When a press may send is
 // the agents strip's rule, and the view follows the message it sent as after the agents strip's.
@@ -24,10 +24,10 @@ import { isDecidingSurface } from './decide-core'
 export const CARD = 'card'
 export const CARD_TOOL = 'mcp__jason__card'
 
-const calls = atom({ plugin: 'jason', key: 'cardCalls' } as const, null, { shape: 'card-call-1' })
+const calls = atom({ plugin: 'jason', key: 'cardCalls' } as const, null, { shape: 'card-call-2' })
 const presses = atom({ plugin: 'jason', key: 'cardPresses' } as const, noPresses, { shape: 'card-presses-1' })
 /** The buttons of the last card asked for, whichever it was, with its call's number; null before any card's call. */
-const lastCard = atom({ plugin: 'jason', key: 'cardLast' } as const, null, { shape: 'card-last-1' })
+const lastCard = atom({ plugin: 'jason', key: 'cardLast' } as const, null, { shape: 'card-last-2' })
 /** The Go of the last Start card asked for: its call's number, and whether its Go was sent. */
 const lastGo = atom({ plugin: 'jason', key: 'cardGo' } as const, { seq: 0, sent: false }, { shape: 'card-go-1' })
 
@@ -66,12 +66,13 @@ export const registerCard = (on: On, rows: RowWatch): void => {
       const card = cardFrom(tool)
       if (card === null || seq === 0) return result
       const acts = answered(result) ? actsOf(card, e as unknown as Readonly<Record<string, unknown>>, result.result) : []
+      const rest = answered(result) && leavesSome(card, result.result)
       try {
         if (card === 'start') {
           await update($, lastGo, held => (held.seq > seq ? held : { seq, sent: false } satisfies JasonCardGo))
         }
         await update($, lastCard, held =>
-          held !== null && held.seq > seq ? held : { acts, go: card === 'start' ? seq : 0, seq } satisfies JasonCardLast)
+          held !== null && held.seq > seq ? held : { acts, rest, go: card === 'start' ? seq : 0, seq } satisfies JasonCardLast)
       } catch {
         // The card is the server's answer and stands; its strip draws what was kept before, or nothing.
       }
@@ -84,7 +85,7 @@ export const registerCard = (on: On, rows: RowWatch): void => {
     if (await inert($)) return { deny: 'The card strip is not available in this session.' }
     const surfaces = await $.session.surfaces()
     const last = await read($, lastCard)
-    const call: JasonCardCall = { acts: last?.acts ?? [], go: last?.go ?? 0, line: null }
+    const call: JasonCardCall = { acts: last?.acts ?? [], rest: last?.rest ?? false, go: last?.go ?? 0, line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     return { result: answerSentence(surfaces.some(isDecidingSurface), call.acts as readonly CardAct[]) }
   }).catch(() => ({ deny: 'The card strip could not be drawn. The person says in words what they want next.' }))
@@ -171,7 +172,7 @@ export const registerCard = (on: On, rows: RowWatch): void => {
       <Box flexDirection="column">
         {row}
         <Box flexDirection="column" paddingX={1}>
-          <Text dimColor>{lineOf(acts)}</Text>
+          <Text dimColor>{lineOf(acts, call.rest)}</Text>
           {call.line === null ? null : <Text>{call.line}</Text>}
           <Box flexDirection="row" flexWrap="wrap" gap={1} rowGap={1}>
             {acts.map((act, at) => (
