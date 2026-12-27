@@ -11,7 +11,7 @@ const FIELDS = "FROM TO CC SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES X-FAILED-RE
 const TEXT = 12000;
 
 // { folder, letters, sent }: every letter of the conversation, the last hundred where it is longer (Gmail begins a new one there), the oldest
-// first, and those of them this plugin sent. Null where the mailbox holds no such conversation, or it is not the plugin's own, or
+// first, and those this plugin sent, here or, where an answer began a conversation of its own, elsewhere. Null where the mailbox holds no such conversation, or it is not the plugin's own, or
 // nothing in it answers the plugin's letter yet; then no letter of it was asked for.
 export function read(box, account, thread) {
   const folder = /^[1-9][0-9]{0,19}$/.test(thread) ? box.folder("all") : null;
@@ -19,7 +19,7 @@ export function read(box, account, thread) {
   if (found.answers.length === 0) {
     return null;
   }
-  const held = judged(box.heads(folder, found.all.slice(-HEADS), FIELDS), account);
+  const [held] = judged(box, folder, [known(box.heads(folder, found.all.slice(-HEADS), FIELDS), account)], account);
   return held.sent.length === 0 ? null : { folder, ...held };
 }
 
@@ -47,16 +47,16 @@ export function list(box, account, { contact, campaign }, since) {
     heads.push(...box.heads(folder, letters.slice(at, at + HEADS).map((each) => each.uid), FIELDS));
   }
 
+  const read = threads.map((thread) => known(heads.filter((each) => each.thread === thread), account)).filter((each) => each.length > 0);
   const found = [];
-  for (const thread of threads) {
-    const held = judged(heads.filter((each) => each.thread === thread), account);
+  for (const held of judged(box, folder, read, account)) {
     const answers = held.letters.filter((each) => each.answers);
     const about = held.sent.map((each) => each.mark)
       .filter((each) => (contact === null ? each.campaign === campaign : each.contact === contact)).pop();
     const last = answers[answers.length - 1];
     if (about !== undefined && last !== undefined && (since === null || last.moment >= since)) {
       found.push({
-        thread,
+        thread: last.thread,
         moment: last.moment,
         unread: held.letters.some((each) => !each.seen && !each.own),
         subject: held.letters[0].subject,
@@ -68,11 +68,33 @@ export function list(box, account, { contact, campaign }, since) {
   return found.sort((a, b) => b.moment - a.moment || (a.thread < b.thread ? -1 : 1));
 }
 
-// The letters of one conversation by their heads, the oldest first: { letters, sent }. An unsent draft is no letter. `answers` says of a letter
-// that it is an answer to one of the plugin's: it says so itself, or it comes from an address the plugin wrote to there.
-function judged(heads, account) {
+// Conversations by their letters: { letters, sent } of each, `sent` the letters this plugin sent. Gmail begins a new conversation under a
+// new subject, so an answer may stand in one with none of them; the letter it names, which is the plugin's, is then looked up by its whole
+// Message-ID and counts as sent there, though it is no letter of that conversation. `answers` says of a letter that it is an answer to one of
+// the plugin's: it says so itself, or it comes from an address the plugin wrote to there.
+function judged(box, folder, conversations, account) {
+  const held = conversations.map((letters) => ({ letters, sent: letters.filter((each) => each.mark !== null) }));
+  const names = ({ letters }) => letters.filter((each) => !each.own && !each.notice && each.answer !== null && each.answer.sure).map((each) => each.answer.mark.id);
+  const alone = held.filter((each) => each.sent.length === 0);
+  const wanted = box.findAll(folder, [...new Set(alone.flatMap(names))].slice(0, HEADS));
+  const lent = known(box.heads(folder, wanted, FIELDS), account).filter((each) => each.mark !== null);
+  for (const each of alone) {
+    each.sent = lent.filter((letter) => names(each).includes(letter.id));
+  }
+  for (const { letters, sent } of held) {
+    const wrote = new Set(sent.flatMap((each) => each.to.map(mail.canonical)));
+    for (const letter of letters) {
+      letter.answers = !letter.own && !letter.notice
+        && ((letter.answer !== null && letter.answer.sure) || (letter.from !== null && wrote.has(mail.canonical(letter.from))));
+    }
+  }
+  return held;
+}
+
+// Letters by their heads, the oldest first. An unsent draft is no letter.
+function known(heads, account) {
   const mailbox = mail.canonical(account.address);
-  const letters = heads
+  return heads
     .filter((each) => !each.draft)
     .map((each) => {
       const all = incoming.fields(each.head);
@@ -81,6 +103,7 @@ function judged(heads, account) {
       const own = from !== null && mail.canonical(from) === mailbox;
       return {
         uid: each.uid,
+        thread: each.thread,
         moment: each.moment,
         seen: each.seen,
         size: each.size,
@@ -97,13 +120,6 @@ function judged(heads, account) {
       };
     })
     .sort((a, b) => a.moment - b.moment || a.uid - b.uid);
-  const sent = letters.filter((each) => each.mark !== null);
-  const wrote = new Set(sent.flatMap((each) => each.to.map(mail.canonical)));
-  for (const letter of letters) {
-    letter.answers = !letter.own && !letter.notice
-      && ((letter.answer !== null && letter.answer.sure) || (letter.from !== null && wrote.has(mail.canonical(letter.from))));
-  }
-  return { letters, sent };
 }
 
 // A Message-ID that may stand in a header of ours, whoever wrote it.

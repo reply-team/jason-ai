@@ -33,6 +33,9 @@ thread and not an answer to the plugin's. An answer from another address of the 
 by hand. A letter that could not be delivered: Gmail's notice stays in your mailbox. An automatic answer is noticed as any answer is, and
 Jason judges what it is.
 
+**An answer under another subject.** Gmail begins a new conversation where the subject changes. Such an answer is noticed, read and answered as
+any other, in its own conversation, which does not show the letter it answers.
+
 **What a list holds.** The hundred conversations answered last, at most, each with the moment of its last answer. A campaign is linked by the
 first list that names it by its own identifier in Jason, `cmp_...`.
 

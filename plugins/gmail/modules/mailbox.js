@@ -156,6 +156,11 @@ export function open(account, left, raise) {
       return found.length === 0 ? null : found[0];
     },
 
+    // The UIDs of the letters with these Message-IDs, of those that are there.
+    findAll(where, ids) {
+      return ids.length === 0 ? [] : ask(...ids.map((id) => ({ folder: where, command: 'UID SEARCH HEADER Message-ID "' + id + '"' }))).flatMap((said) => uids(said).slice(0, 1));
+    },
+
     // Of each pair, a Message-ID and an address, whether that letter went to that address.
     went(where, pairs) {
       return pairs.length === 0 ? [] : ask(...pairs.map(({ id, to }) => (

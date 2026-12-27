@@ -19,7 +19,7 @@ using System.Text.RegularExpressions;
 /// <c>keeps</c>, and <c>on</c>, the beginning of the only commands it stands for. Every run is a line of <c>curl.calls</c>, its arguments
 /// and its options in order; every letter a line of <c>curl.letters</c>: <c>source</c>, <c>came</c>, <c>seen</c>, <c>draft</c>, <c>thread</c> and
 /// <c>uid</c>, which is the line's number where it is left out. A draft is known by its label alone, as at Gmail: no flag says it; and the UID of every unread letter that a read marked as read, and nothing marked unread again, a line of
-/// <c>curl.marked</c>. A letter with no <c>thread</c> is in that of a letter it names, or in one of its own.
+/// <c>curl.marked</c>. A letter with no <c>thread</c> is in that of a letter it names, unless its subject is another, or in one of its own.
 /// </para>
 /// </summary>
 internal static partial class CurlCli
@@ -31,6 +31,9 @@ internal static partial class CurlCli
         public string Head => Source[..(Source.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 2)];
 
         public string? Id => Field("Message-ID") is { } id ? id.Split(' ')[0] : null;
+
+        /// <summary>The subject without what an answer puts before it: under another one Gmail begins a new conversation.</summary>
+        public string? About => Field("Subject") is { } subject ? Regex.Replace(subject, "^((re|fwd?):\\s*)+", string.Empty, RegexOptions.IgnoreCase) : null;
 
         public string? Field(string name) =>
             Regex.Match(Head, "^" + name + ": (.*\r\n(?:[ \t].*\r\n)*)", RegexOptions.Multiline | RegexOptions.IgnoreCase) is { Success: true } field ? field.Groups[1].Value.TrimEnd() : null;
@@ -373,14 +376,15 @@ internal static partial class CurlCli
             var node = JsonNode.Parse(line)!;
             var source = node["source"]!.GetValue<string>();
             var named = Ids().Matches(source[..(source.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 2)]).Select(id => id.Value).ToHashSet();
-            var above = kept.FirstOrDefault(letter => letter.Id is { } id && named.Contains(id));
-            kept.Add(new Letter(
+            var read = new Letter(
                 node["uid"]?.GetValue<int>() ?? kept.Count + 1,
                 source,
                 node["came"]!.GetValue<DateTimeOffset>(),
                 node["seen"]?.GetValue<bool>() ?? false,
                 node["draft"]?.GetValue<bool>() ?? false,
-                node["thread"]?.GetValue<string>() ?? above?.Thread ?? string.Create(CultureInfo.InvariantCulture, $"18512345678901{kept.Count + 1:D5}")));
+                node["thread"]?.GetValue<string>() ?? string.Create(CultureInfo.InvariantCulture, $"18512345678901{kept.Count + 1:D5}"));
+            var above = kept.FirstOrDefault(letter => letter.Id is { } id && named.Contains(id) && (read.About is null || letter.About is null || read.About == letter.About));
+            kept.Add(node["thread"] is null && above is not null ? read with { Thread = above.Thread } : read);
         }
 
         return kept;

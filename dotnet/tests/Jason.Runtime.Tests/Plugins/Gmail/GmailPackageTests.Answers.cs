@@ -116,14 +116,14 @@ public sealed partial class GmailPackageTests
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
         var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         Arrives("From: Other <other@elsewhere.example>\r\nReferences: <x@elsewhere.example>", "x", at);
-        Arrives(Answer(sent, "Re: hello") + "\r\nAuto-Submitted: auto-replied", "Out of office", at, seen: true);
+        Arrives(Answer(sent, "Re: The Lisbon meetup") + "\r\nAuto-Submitted: auto-replied", "Out of office", at, seen: true);
         Arrives("From: mailer-daemon@googlemail.example\r\nX-Failed-Recipients: marta@puerto.example\r\nReferences: " + sent, "x", at);
         Arrives("From: " + Mailbox + "\r\nMessage-ID: <by-hand@gmail.example>\r\nReferences: " + sent, "x", at);
-        Arrives(Answer(sent, "Re: hello"), "Not sent", at, draft: true);
+        Arrives(Answer(sent, "Re: The Lisbon meetup"), "Not sent", at, draft: true);
 
         var first = Page(await EventsAsync(api, since: at.AddDays(-30)));
         var again = Page(await EventsAsync(api, (string)first["cursor"]!));
-        Arrives(Answer(sent, "Re: hello"), "Back now", at);
+        Arrives(Answer(sent, "Re: The Lisbon meetup"), "Back now", at);
         var next = Page(await EventsAsync(api, (string)again["cursor"]!));
 
         var moved = Assert.Single(first["events"]!.AsArray())!.AsObject();
@@ -163,9 +163,9 @@ public sealed partial class GmailPackageTests
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
         var at = DateTimeOffset.UtcNow;
         Arrives("From: Other <other@elsewhere.example>\r\nMessage-ID: <o@elsewhere.example>\r\nSubject: Lisbon", "Unrelated", at);
-        Arrives(Answer(sent, "Re: hello", "<m1@puerto.example>"), "One", at.AddMinutes(1));
-        Arrives(Answer(sent, "Re: hello", "<m2@puerto.example>"), "Two", at.AddMinutes(2), seen: true);
-        Arrives(Answer(sent, "Re: hello", "<m3@puerto.example>"), "Three", at.AddMinutes(3));
+        Arrives(Answer(sent, "Re: The Lisbon meetup", "<m1@puerto.example>"), "One", at.AddMinutes(1));
+        Arrives(Answer(sent, "Re: The Lisbon meetup", "<m2@puerto.example>"), "Two", at.AddMinutes(2), seen: true);
+        Arrives(Answer(sent, "Re: The Lisbon meetup", "<m3@puerto.example>"), "Three", at.AddMinutes(3));
         Arrives("From: Other <other@elsewhere.example>\r\nReferences: <o@elsewhere.example>", "Unrelated too", at.AddMinutes(4));
         Curl(lost: lost, chatty: chatty);
 
@@ -189,8 +189,8 @@ public sealed partial class GmailPackageTests
     {
         await using var api = await StartAsync();
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
-        Arrives(Answer(sent, "Re: hello"), "One", DateTimeOffset.UtcNow);
-        Arrives(Answer(sent, "Re: hello"), "Two", DateTimeOffset.UtcNow);
+        Arrives(Answer(sent, "Re: The Lisbon meetup"), "One", DateTimeOffset.UtcNow);
+        Arrives(Answer(sent, "Re: The Lisbon meetup"), "Two", DateTimeOffset.UtcNow);
         Curl(imap: On("UID STORE", 28), lost: 1);
 
         var page = Page(await EventsAsync(api, "1.7.1"));
@@ -214,7 +214,7 @@ public sealed partial class GmailPackageTests
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
         for (var letter = 0; letter < 25; letter++)
         {
-            Arrives(Answer(sent, "Re: hello"), "x", DateTimeOffset.UtcNow);
+            Arrives(Answer(sent, "Re: The Lisbon meetup"), "x", DateTimeOffset.UtcNow);
         }
 
         // The run is EXAMINE, the facts, ten heads, EXAMINE, ten heads, EXAMINE, five: the connection goes before the ninth head.
@@ -236,8 +236,8 @@ public sealed partial class GmailPackageTests
         await using var api = await StartAsync();
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
         var at = DateTimeOffset.UtcNow;
-        Arrives(Forwarded(sent), "What do you think?", at, seen: true);
-        Arrives(Colleague(sent), "Floor is 5k", at.AddMinutes(1));
+        Arrives(Forwarded(sent), "What do you think?", at, seen: true, thread: Thread);
+        Arrives(Colleague(sent), "Floor is 5k", at.AddMinutes(1), thread: Thread);
         Arrives("From: Boss <boss@puerto.example>\r\nMessage-ID: <b@puerto.example>\r\nIn-Reply-To: " + sent, "For Marta: yes", at.AddMinutes(2));
         Arrives($"From: <{Person}>\r\nMessage-ID: <m@puerto.example>\r\nIn-Reply-To: <b@puerto.example>\r\nReferences: {sent} <b@puerto.example>", "Yes from me too", at.AddMinutes(3));
 
@@ -260,7 +260,7 @@ public sealed partial class GmailPackageTests
         var answered = Reference(await InvokeAsync(api, Send, Letter()));
         var alone = Reference(await InvokeAsync(api, Send, Letter(Second, "Another matter")));
         var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        Arrives(Answer(answered, "Re: hello", "<m1@puerto.example>"), "One", at.AddDays(-3));
+        Arrives(Answer(answered, "Re: The Lisbon meetup", "<m1@puerto.example>"), "One", at.AddDays(-3));
         Arrives($"From: <{Person}>\r\nMessage-ID: <m2@puerto.example>\r\nIn-Reply-To: <m1@puerto.example>\r\nReferences: {answered} <m1@puerto.example>", "Two", at);
         Arrives($"From: <{Person}>\r\nMessage-ID: <m3@puerto.example>\r\nReferences: {answered}", "Three", at.AddMinutes(1));
         Arrives($"From: <{Person}>\r\nMessage-ID: <m4@puerto.example>\r\nReferences: {alone}", "Nothing says what it answers", at.AddMinutes(2));
@@ -271,6 +271,48 @@ public sealed partial class GmailPackageTests
         Assert.Equal([Stamp(at), Stamp(at.AddMinutes(1))], page["events"]!.AsArray().Select(moved => (string?)moved!["occurred_at"]));
         Assert.All(page["events"]!.AsArray(), moved => Assert.Equal((Thread, Contact), ((string?)moved!["thread"], (string?)moved["contact"])));
         Assert.Equal([4, 5], Fetched());
+    }
+
+    /// <summary>
+    /// Under another subject Gmail begins a new conversation, with none of the plugin's letters in it. The answer there says which one it
+    /// answers, and that letter tells who the conversation is with: it is listed, read and answered as any other, in itself and under its own
+    /// subject. One that names a letter the mailbox does not hold is still no conversation of the plugin's.
+    /// </summary>
+    [Fact]
+    public async Task An_answer_under_another_subject_is_a_conversation_of_its_own()
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        Arrives("From: Other <other@elsewhere.example>\r\nMessage-ID: <o@elsewhere.example>\r\nSubject: Another matter", "Unrelated", at);
+        Arrives(Answer(sent, "Another matter", "<m1@puerto.example>"), "Something else", at.AddMinutes(1));
+        Arrives($"From: <{Person}>\r\nMessage-ID: <m2@puerto.example>\r\nSubject: Re: Another matter\r\nIn-Reply-To: <m1@puerto.example>\r\nReferences: {sent} <m1@puerto.example>", "And more", at.AddMinutes(2));
+        Arrives(Answer(sent.Replace(First, Third, StringComparison.Ordinal), "A letter deleted since"), "x", at.AddMinutes(3), thread: "13");
+        const string thread = "1851234567890100003";
+
+        var page = Page(await EventsAsync(api, "1.7.1"));
+        var listed = ReplyOperations.Succeeded(List, await InvokeAsync(api, List, Threads()));
+        var read = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(thread)));
+
+        Assert.Equal([thread, thread, "13"], page["events"]!.AsArray().Select(moved => (string?)moved!["thread"]));
+        var item = Assert.Single(listed["items"]!.AsArray())!;
+        Assert.Equal(
+            (thread, "Another matter", Contact, Campaign, Stamp(at.AddMinutes(2))),
+            ((string?)item["external_id"], (string?)item["subject"], (string?)item["contact"]!["external_id"], (string?)item["campaign_external_id"], (string?)item["last_activity_at"]));
+        Assert.Equal(["Something else", "And more"], read["messages"]!.AsArray().Select(message => (string?)message!["body"]));
+        Assert.Equal(Contact, (string?)read["thread"]!["contact"]!["external_id"]);
+        Assert.Equal("conversation_not_found", ReplyOperations.Failed(Get, await InvokeAsync(api, Get, Conversation("13"))).Code);
+        Assert.DoesNotContain(2, Fetched());
+        Assert.Empty(Marked);
+
+        var elsewhere = AnswerTo(thread);
+        elsewhere["contacts"]![0]!["channels"]![0]!["value"] = "marta@elsewhere.example";
+        Assert.Equal("thread_contact_mismatch", ReplyOperations.Failed(Reply, await InvokeAsync(api, Reply, elsewhere)).Code);
+        ReplyOperations.Succeeded(Reply, await InvokeAsync(api, Reply, AnswerTo(thread)));
+        Assert.Equal(
+            ("<" + Person + ">", "Re: Another matter", "<m2@puerto.example>"),
+            (Option(Sends[^1], "mail-rcpt"), Header(Sends[^1], "Subject"), Header(Sends[^1], "In-Reply-To")));
+        Assert.Equal(3, ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(thread)))["messages"]!.AsArray().Count);
     }
 
     /// <summary>
@@ -305,10 +347,10 @@ public sealed partial class GmailPackageTests
         var second = Reference(await InvokeAsync(api, Send, Letter(Second, "Зустріч")));
         Reference(await InvokeAsync(api, Send, Letter(Third, "Unanswered")));
         var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        Arrives(Answer(second, "Re: x", "<m1@puerto.example>"), "One", at.AddMinutes(1), seen: true);
-        Arrives(Answer(first, "Re: x", "<m2@puerto.example>"), "Two", at.AddMinutes(2));
+        Arrives(Answer(second, "Re: " + Header(Sends[1], "Subject"), "<m1@puerto.example>"), "One", at.AddMinutes(1), seen: true);
+        Arrives(Answer(first, "Re: The Lisbon meetup", "<m2@puerto.example>"), "Two", at.AddMinutes(2));
         Arrives($"From: <{Mailbox}>\r\nMessage-ID: <hand@gmail.example>\r\nIn-Reply-To: {second}", "By hand", at.AddMinutes(3), seen: true);
-        Arrives(Colleague(second), "5k", at.AddMinutes(4), seen: true);
+        Arrives(Colleague(second), "5k", at.AddMinutes(4), seen: true, thread: "1851234567890100002");
         Arrives($"From: <{Mailbox}>\r\nMessage-ID: <draft@gmail.example>\r\nIn-Reply-To: {second}", "Not sent", at.AddMinutes(5), seen: true, draft: true);
         Arrives("From: Other <other@elsewhere.example>\r\nMessage-ID: <o@elsewhere.example>", "Unrelated", at.AddMinutes(6));
 
@@ -373,7 +415,7 @@ public sealed partial class GmailPackageTests
         int[] numbers = [.. Enumerable.Range(2_000_000_010, 15), .. Enumerable.Range(2_000_007_001, 9), 2_000_012_000];
         foreach (var uid in numbers)
         {
-            Arrives(Answer(sent, "Re: hello"), "x", at.AddMinutes(uid - 2_000_000_000), uid: uid);
+            Arrives(Answer(sent, "Re: The Lisbon meetup"), "x", at.AddMinutes(uid - 2_000_000_000), uid: uid);
         }
 
         Curl(line: 200);
@@ -415,7 +457,7 @@ public sealed partial class GmailPackageTests
         ];
         for (var letter = 0; letter < texts.Length; letter++)
         {
-            Arrives(Answer(sent, "Re: hello") + "\r\nContent-Type: text/plain; charset=utf-8", texts[letter], DateTimeOffset.UtcNow.AddMinutes(letter + 1));
+            Arrives(Answer(sent, "Re: The Lisbon meetup") + "\r\nContent-Type: text/plain; charset=utf-8", texts[letter], DateTimeOffset.UtcNow.AddMinutes(letter + 1));
         }
 
         var read = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
@@ -435,7 +477,7 @@ public sealed partial class GmailPackageTests
         var from = new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero);
         foreach (var hours in new[] { -48, -1, 0, 5, 9, 10, 72 })
         {
-            Arrives(Answer(sent, "Re: hello"), "x", from.AddHours(hours));
+            Arrives(Answer(sent, "Re: The Lisbon meetup"), "x", from.AddHours(hours));
         }
 
         var moments = new List<string>();
@@ -499,7 +541,8 @@ public sealed partial class GmailPackageTests
         Arrives(
             Answer(sent, "=?windows-1251?B?UmU6IMfz8fLw8/c=?=") + "\r\nCc: \"Boss, the\" <boss@puerto.example>, nobody\r\nContent-Type: text/html; charset=utf-8",
             "<p>" + new string('я', 13_000) + "</p>",
-            at.AddMinutes(1));
+            at.AddMinutes(1),
+            thread: Thread);
         Arrives("From: broken\r\nReferences: " + sent + "\r\nContent-Type: image/png", "\u0001", at.AddMinutes(2));
 
         var whole = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
@@ -556,11 +599,11 @@ public sealed partial class GmailPackageTests
         await using var api = await StartAsync();
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
         var at = DateTimeOffset.UtcNow;
-        Arrives(Answer(sent, "RE: re: The \"Lisbon\"\r\n meetup", "<m1@puerto.example>") + "\r\nCc: boss@puerto.example\r\nReply-To: other@elsewhere.example", "Yes", at.AddMinutes(1));
-        Arrives(Answer(sent, "=?utf-8?Q?=D0=A2=D0=B0=D0=BA=0D=0ABcc:_x@y.example?=", "<m2@puerto.example>"), "And", at.AddMinutes(2));
+        Arrives(Answer(sent, "RE: re: The \"Lisbon\"\r\n meetup", "<m1@puerto.example>") + "\r\nCc: boss@puerto.example\r\nReply-To: other@elsewhere.example", "Yes", at.AddMinutes(1), thread: Thread);
+        Arrives(Answer(sent, "=?utf-8?Q?=D0=A2=D0=B0=D0=BA=0D=0ABcc:_x@y.example?=", "<m2@puerto.example>"), "And", at.AddMinutes(2), thread: Thread);
         Arrives("From: mailer-daemon@googlemail.example\r\nMessage-ID: <d@googlemail.example>\r\nReferences: " + sent, "x", at.AddMinutes(3));
-        Arrives(Forwarded(sent), "x", at.AddMinutes(4));
-        Arrives(Colleague(sent), "x", at.AddMinutes(5));
+        Arrives(Forwarded(sent), "x", at.AddMinutes(4), thread: Thread);
+        Arrives(Colleague(sent), "x", at.AddMinutes(5), thread: Thread);
         Arrives("From: <" + Mailbox + ">\r\nMessage-ID: <draft@gmail.example>\r\nSubject: Re: my floor\r\nIn-Reply-To: <m2@puerto.example>\r\nReferences: " + sent, "x", at.AddMinutes(6), draft: true);
 
         var latest = await InvokeAsync(api, Reply, AnswerTo(Thread, "Thursday\nat 10", Second));
@@ -593,7 +636,7 @@ public sealed partial class GmailPackageTests
     public async Task An_answer_for_somebody_else_sends_nothing()
     {
         await using var api = await StartAsync();
-        Arrives(Answer(Reference(await InvokeAsync(api, Send, Letter())), "Re: hello"), "Yes", DateTimeOffset.UtcNow);
+        Arrives(Answer(Reference(await InvokeAsync(api, Send, Letter())), "Re: The Lisbon meetup"), "Yes", DateTimeOffset.UtcNow);
         var elsewhere = AnswerTo(Thread);
         elsewhere["contacts"]![0]!["channels"]![0]!["value"] = "marta@elsewhere.example";
         var another = AnswerTo(Thread);
@@ -635,7 +678,7 @@ public sealed partial class GmailPackageTests
             Arrives(junk, "x", at);
         }
 
-        Arrives(Answer(sent, "Re: hello"), "Yes", at);
+        Arrives(Answer(sent, "Re: The Lisbon meetup"), "Yes", at);
 
         var first = Page(await EventsAsync(api, since: at.AddDays(-1)));
         var second = Page(await EventsAsync(api, (string)first["cursor"]!));
@@ -655,7 +698,7 @@ public sealed partial class GmailPackageTests
         for (var letter = 1; letter < 20; letter++)
         {
             Arrives(
-                Answer(sent, "Re: hello") + "\r\nContent-Type: multipart/mixed; boundary=b",
+                Answer(sent, "Re: The Lisbon meetup") + "\r\nContent-Type: multipart/mixed; boundary=b",
                 "--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + new string('я', 12_000) + "\r\n--b\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n\r\n" + attached + "--b--",
                 DateTimeOffset.UtcNow.AddMinutes(letter));
         }
