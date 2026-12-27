@@ -601,3 +601,13 @@ test('the buttons are the same from every form of a card\'s answer: its summary,
     expect(actsOf('start', { campaign_id: CMP }, none).map(act => act.name)).toEqual(['refresh-start-agent'])
   }
 })
+
+test('an agent named by the words the strip reads gives the Agents card no button', () => {
+  const cut = MORE_BY_STATUS.replace('{statuses}', 'draft').slice(0, 60)
+  for (const name of [cut, 'The buttons under the card list one of them.']) {
+    expect(actsOf('agents', {}, record(`1 agent: 1 active. Those listed: ${CMP} "${name}", 2 people, 1 waiting.`)), name).toEqual([])
+  }
+  // The server's own sentence stands last, after every name.
+  const real = `120 agents. Those listed: ${CMP} "${cut}", 2 people, 1 waiting. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`
+  expect(actsOf('agents', {}, record(real)).map(act => act.value)).toEqual(['active'])
+})

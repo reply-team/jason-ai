@@ -28,14 +28,14 @@ export const CONNECT = 'connect'
 export const CONNECT_TOOL = 'mcp__jason__connect'
 
 // A call stored by an earlier shape (one whose facts name no Reply account, say) reads as no call: no button.
-const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-3' })
+const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-4' })
 // The act under way and the end of the last one, since connect-busy-3; a mark of an earlier shape reads as none.
 const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, noActs, { shape: 'connect-busy-3' })
 const told = atom({ plugin: 'jason', key: 'connectTold' } as const, null, { shape: 'connect-told-1' })
 
 const DESCRIPTION = [
-  'Call this right after show_start drew the Start card. It reads the Reply account Jason uses, its default, in the',
-  'Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
+  'Call this right after show_start drew the Start card. It reads the Reply account the card\'s agent sends through, or',
+  'Jason\'s default where there is none, in the Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
   'and the connections made and not finished yet. In Claude Code\'s',
   'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
   'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
@@ -121,8 +121,8 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
  * there (`bounded`) the read is given `startReadLimitMs` in all: past it the accounts are said not read, with Check again,
  * and nothing the program answers later is written over the row. Null where the read failed whole.
  */
-async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean): Promise<Facts | null> {
-  if (!bounded) return toolsOn($, platform).then(tools => readFacts(tools, true)).catch(() => null)
+async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean, campaign: string | null): Promise<Facts | null> {
+  if (!bounded) return toolsOn($, platform).then(tools => readFacts(tools, true, campaign)).catch(() => null)
   // Past the bound the read starts no further run: the one under way ends by its own limit, and what it says is let go.
   let over = false
   const until = <A extends readonly unknown[], R>(run: (...given: A) => Promise<R>) => async (...given: A): Promise<R> => {
@@ -130,7 +130,7 @@ async function factsFor($: EngineInterface, platform: Platform | undefined, boun
     return run(...given)
   }
   const reading = toolsOn($, platform)
-    .then(tools => readFacts({ ...tools, run: until(tools.run), jason: until(tools.jason) }, true))
+    .then(tools => readFacts({ ...tools, run: until(tools.run), jason: until(tools.jason) }, true, campaign))
     .catch(() => null)
   const ended = typeof AbortController === 'function' ? new AbortController() : null
   // A clock that cannot wait bounds nothing: the read's own limits then stand alone.
@@ -149,11 +149,11 @@ export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchem
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const CONNECT_JUDGED =
-  'Jason\'s connect strip only reads which Reply account Jason uses and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card: Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn and Check again, which act only when pressed, and Go and Refresh, each of which only sends a fixed sentence as the person\'s message. It signs in and connects nothing itself.'
+  'Jason\'s connect strip only reads which Reply account the card\'s agent sends through, or Jason\'s default, and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card: Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn and Check again, which act only when pressed, and Go and Refresh, each of which only sends a fixed sentence as the person\'s message. It signs in and connects nothing itself.'
 
 export const registerConnect = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
-  // below never reads its input, and it only reads Jason's routes (`jason route list`) and the Reply CLI (`--version`,
+  // below never reads its input, and it only reads Jason's routes (`jason route list`, `jason route resolve`) and the Reply CLI (`--version`,
   // `profile list`, `auth status`, `account list`, `account pending`) and fixes what the row draws; a sign-in and a
   // connected mailbox or LinkedIn account are the person's own presses. Never in a person's place: this event is raised
   // only where the classifier would be asked, after every rule, hook and check a person may answer. An organization's
@@ -171,9 +171,9 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
     const [{ platform }, here] = await Promise.all([$.session.info(), onThisMachine($)])
     const installation = await installationIn($, platform as Platform | undefined)
     let unset = installation.ok ? null : installation.sentence
-    const facts = unset === null ? await factsFor($, platform as Platform | undefined, desktop && (await cardGoStands($, e.tool_use_id))) : null
+    const facts = unset === null ? await factsFor($, platform as Platform | undefined, desktop && (await cardGoStands($, e.tool_use_id)), also.campaign) : null
     if (unset === null && facts === null) unset = NOT_READ
-    const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
+    const call: JasonConnectCall = { unset, facts, line: null, naming: false, here, campaign: also.campaign }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     const said = answerSentence(facts, { unset, desktop, here }) + also.said
     // A program to install, update or start first, and this call to make again: never said to be the turn's last.
@@ -256,7 +256,7 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
         // the person sees above the button.
         const account = (await read($, member))?.facts?.account ?? null
         await update($, member, held => (held === null ? held : { ...held, line: null }))
-        const done = await perform(await toolsOn($, platform as Platform | undefined), press, account)
+        const done = await perform(await toolsOn($, platform as Platform | undefined), press, account, call.campaign)
         await update($, member, held => (held === null ? held : { ...held, facts: done.facts ?? held.facts, line: done.line, naming: false }))
         // Check again alone is told only when its sentence differs from the last one told: four presses that find the
         // same are one turn, not four. Any other act that ran (a sign-in, an add that made a link) clears the mark, so

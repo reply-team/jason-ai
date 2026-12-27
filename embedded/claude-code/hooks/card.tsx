@@ -156,7 +156,13 @@ async function fix($: EngineInterface, requestId: string, card: CardName | null)
 // where this group cannot be read the other strip stands alone, and the other way round.
 
 /** What a strip's model is told of the group: its words, whether it is drawn, and whether another card took its place. */
-export type CardGroup = { readonly said: string; readonly drawn: boolean; readonly gone: boolean }
+export type CardGroup = {
+  readonly said: string
+  readonly drawn: boolean
+  readonly gone: boolean
+  /** The agent of a Start card drawn for one, by its id as the card's call gave it and held to an id's shape; else null. */
+  readonly campaign: string | null
+}
 
 /** Keeps the buttons of the last card, where it is `card`, at that strip's call `requestId`. */
 export async function cardGroupFixed($: EngineInterface, requestId: string, card: CardName, desktop: boolean): Promise<CardGroup> {
@@ -164,9 +170,9 @@ export async function cardGroupFixed($: EngineInterface, requestId: string, card
     const last = await read($, lastCard)
     const acts = await fix($, requestId, card)
     const gone = desktop && last !== null && last.card !== card
-    return { said: (gone ? notHere(card) : '') + alsoHere(acts, desktop), drawn: desktop && acts.length > 0, gone }
+    return { said: (gone ? notHere(card) : '') + alsoHere(acts, desktop), drawn: desktop && acts.length > 0, gone, campaign: acts.find(act => act.name === 'refresh-start-agent')?.value ?? null }
   } catch {
-    return { said: '', drawn: false, gone: false }
+    return { said: '', drawn: false, gone: false, campaign: null }
   }
 }
 

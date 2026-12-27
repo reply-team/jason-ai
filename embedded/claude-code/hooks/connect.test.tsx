@@ -39,6 +39,13 @@ const routes = (fallback: unknown): Answer => ({
   stdout: json({ routing_snapshot_id: 'rts_1', plugin_snapshot_id: 'snp_1', global: { default: fallback, operations: {}, channels: {} }, campaigns: [] }),
 })
 
+/** What `jason route resolve` prints: the runtime's answer (docs/api/fixtures/route.resolve/) for a campaign's sends on a channel. */
+const through = (binding: unknown, plugin = 'reply'): Answer => ({
+  exitCode: 0,
+  stdout: json({ operation: 'message.send', campaign_id: 'cmp_5', plugin_id: plugin, plugin_status: 'valid', scope: 'campaign', binding, usable: true, problems: [] }),
+})
+const noRoute: Answer = { exitCode: 1, stdout: json({ error: { code: 'no_route', message: 'No route sends it.', retryable: false } }) }
+
 /** A profile's sign-in and lists as the Reply CLI answers them, signed in as `username`. */
 const signedInAs = (profile: string, username: string): Replies => ({
   '--version': { exitCode: 0, stdout: '0.25.0\n' },
@@ -106,6 +113,8 @@ type Setting = {
   profiles?: Record<string, Replies>
   /** What the installation's `jason route list` answers, or `deny` where it cannot be started; a global default to `reply` naming the account unless said. */
   routes?: Answer | 'deny'
+  /** What its `jason route resolve` answers for a campaign's sends on each channel; no route on either unless said. */
+  sends?: { email?: Answer; linkedin?: Answer }
   /** What `reply profile list --json` answers; the account and the current profile, the current one current, unless said. */
   profileList?: Answer
 }
@@ -158,6 +167,11 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
     const fallback: Answer = { exitCode: 1, stderr: json({ error: { code: 'not_stood_in' } }) }
     if (argv[0] === jason) {
       const said = argv.slice(1).join(' ') === 'route list' ? setting.routes ?? routes({ plugin_id: 'reply', binding: { profile: account } }) : fallback
+      const resolved = /^route resolve --campaign (\S+) --operation message\.send --channel (email|linkedin)$/.exec(argv.slice(1).join(' '))
+      if (resolved !== null) {
+        const answer = setting.sends?.[resolved[2] as 'email' | 'linkedin'] ?? noRoute
+        return { value: { exitCode: answer.exitCode, stdout: answer.stdout ?? '', stderr: answer.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+      }
       if (said === 'deny') return { deny: 'spawn jason ENOENT' }
       return { value: { exitCode: said.exitCode, stdout: said.stdout ?? '', stderr: said.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
@@ -1124,8 +1138,8 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
   expect(tool).toEqual(connectTool)
   expect(connectTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
   expect(connectTool.description).toBe([
-    'Call this right after show_start drew the Start card. It reads the Reply account Jason uses, its default, in the',
-    'Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
+    'Call this right after show_start drew the Start card. It reads the Reply account the card\'s agent sends through, or',
+    'Jason\'s default where there is none, in the Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
     'and the connections made and not finished yet. In Claude Code\'s',
     'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
     'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
@@ -1573,4 +1587,116 @@ test('on another computer Go stands with no account button, and the answer says 
   expect(said).toContain('No account buttons are drawn')
   expect(said).toContain('Go, Refresh are under this call too')
   expect(said).toContain('The buttons stand under the card now')
+})
+
+// Under a Start card of an agent the strip is about the Reply account that agent's sends go through, as Jason's own
+// `route resolve` answers it: never a name the model wrote or a card's text holds.
+
+const AGENT = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+const resolves = ['email', 'linkedin'].map(channel => ['/opt/jason/jason', 'route', 'resolve', '--campaign', AGENT, '--operation', 'message.send', '--channel', channel])
+/** Two accounts the Reply CLI holds: `dev`, the agent's, and `default`, another. */
+const dev = (setting: Setting = {}): Setting => ({
+  account: 'dev', current: 'default', profiles: { default: signedInAs('default', 'other@example.test'), li: signedInAs('li', 'li@example.test') },
+  routes: routes(null), sends: { email: through({ profile: 'dev' }), linkedin: through({ profile: 'dev' }) }, ...setting,
+})
+
+test('under a Start card every read and every act is of the account the agent sends through, and the line names it', async ($, on) => {
+  const replies = { current: signedInAs('dev', 'ada@example.test') }
+  const { replyArgs, jasonRuns } = setUp(on, replies, dev())
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Reply account “dev”: signed in.')
+  expect(jasonRuns().map(run => run.argv)).toEqual(resolves)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain('Reply account “dev”: signed in as ada@example.test.')
+  await ui.press({ key: 'connect:add-gmail' })
+  await ui.unmount()
+  const runs = replyArgs().filter(args => args !== '--version')
+  expect(runs).toContain('--profile dev account connect --channel email --provider gmail --json')
+  for (const args of runs) expect(args).toMatch(/^--profile dev /)
+})
+
+test('signed out, Sign in is of that account; Check again asks Jason afresh, so a route changed since is followed', async ($, on) => {
+  const setting = dev()
+  const { replyArgs, clock } = setUp(on, { current: { ...signedOutAs('dev'), 'auth login': { exitCode: 0 } } }, setting)
+  await startCard($, on, { campaign_id: AGENT })
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'connect:sign-in' })
+  expect(replyArgs()).toContain('--profile dev auth login')
+  await clock.advance(actWaitMs)
+  setting.sends = { email: through({ profile: 'li' }), linkedin: through({ profile: 'li' }) }
+  await ui.press({ key: 'connect:check' })
+  expect(await texts(ui)).toContain('Reply account “li”: signed in as li@example.test.')
+  await ui.unmount()
+})
+
+for (const [named, sends, profile] of [
+  ['no route sends the agent\'s messages', {}, 'default'],
+  ['another plugin sends them', { email: through({ profile: 'dev' }, 'smtp') }, 'default'],
+  ['Reply sends them and the route names no account, so the one the Reply CLI is set to', { email: through(null) }, 'li'],
+  ['Reply sends LinkedIn alone', { linkedin: through({ profile: 'dev' }) }, 'dev'],
+] as const) {
+  test(`which account the strip is about, where ${named}: ${profile}`, async ($, on) => {
+    setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends, current: 'li' }))
+    await startCard($, on, { campaign_id: AGENT })
+    expect(await call($)).toContain(`Reply account “${profile}”: signed in.`)
+  })
+}
+
+test('where the agent\'s route could not be read the strip says so, runs nothing of any account and offers Check again alone', async ($, on) => {
+  const failed: Answer = { exitCode: 3, stderr: 'Jason is not running. Start it with jason runtime start.' }
+  const { replyArgs, jasonRuns } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends: { email: through({ profile: 'dev' }), linkedin: failed } }))
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Which Reply account this agent sends through could not be read.')
+  expect(replyArgs()).toEqual(['--version'])
+  // Jason's default is never read in its place.
+  expect(jasonRuns().map(run => run.argv)).toEqual(resolves)
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await keys(ui)).filter(key => key?.startsWith('connect:'))).toEqual(['connect:check'])
+  await ui.unmount()
+})
+
+test('where email and LinkedIn go through two accounts the strip is about email\'s, names LinkedIn\'s, and adds no LinkedIn account to the wrong one', async ($, on) => {
+  const { replyArgs } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev({ sends: { email: through({ profile: 'dev' }), linkedin: through({ profile: 'li' }) } }))
+  await startCard($, on, { campaign_id: AGENT })
+  const OTHER = 'This agent’s LinkedIn messages go through Reply account “li”: sign it in and connect it on Jason Desktop’s Accounts page.'
+  expect(await call($)).toContain(OTHER)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain(OTHER)
+  expect((await keys(ui)).filter(key => key?.startsWith('connect:'))).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:check'])
+  expect(replyArgs().filter(args => args.includes('--profile li'))).toEqual([])
+  await ui.unmount()
+})
+
+test('an account\'s name is one argument whatever words it holds, and one of another shape reaches no run', async ($, on) => {
+  const odd = 'work --profile default'
+  const setting = dev({ account: odd, sends: { email: through({ profile: odd }) } })
+  const { runs, replyArgs } = setUp(on, { current: signedInAs(odd, 'ada@example.test') }, setting)
+  await startCard($, on, { campaign_id: AGENT })
+  await call($, 'toolu_1')
+  const named = runs.filter(run => run.argv.includes('--profile'))
+  expect(named.length).toBeGreaterThan(0)
+  for (const run of named) expect(run.argv.slice(1, 3)).toEqual(['--profile', odd])
+  for (const [at, bad] of ['a\nb', '  ', 'x'.repeat(65)].entries()) {
+    setting.sends = { email: through({ profile: bad }) }
+    const made = replyArgs().length
+    await call($, `toolu_bad_${at}`)
+    expect(replyArgs().slice(made), JSON.stringify(bad)).toEqual(['--version'])
+  }
+})
+
+test('a campaign\'s id of another shape, as a model may write one, is asked of nobody: Jason\'s default, as with no agent', async ($, on) => {
+  const { jasonRuns } = setUp(on, { current: signedInAs('dev', 'ada@example.test') }, dev())
+  await startCard($, on, { campaign_id: `${AGENT} --operation x`, who: 'Founders' })
+  expect(await call($)).toContain('Reply account “default”')
+  expect(jasonRuns().map(run => run.argv.slice(1).join(' '))).toEqual(['route list'])
+})
+
+test('an account of an agent whose name begins with a hyphen goes through as the value of --profile, as with the default', async ($, on) => {
+  const { runs } = setUp(on, { current: signedInAs('-dev', 'ada@example.test') }, dev({ account: '-dev', sends: { email: through({ profile: '-dev' }), linkedin: through({ profile: '-dev' }) } }))
+  await startCard($, on, { campaign_id: AGENT })
+  expect(await call($)).toContain('Reply account “-dev”: signed in.')
+  const named = runs.filter(run => run.argv.includes('--profile'))
+  expect(named).toHaveLength(5)
+  for (const run of named) expect(run.argv.slice(1, 3)).toEqual(['--profile', '-dev'])
 })

@@ -81,6 +81,10 @@ Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's
   free plan, and it takes no phone numbers. `jason plugin install apollo` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/apollo/README.md) gives the key, the grant
   and the route, which is set on the command line.
+- **The cards answer for the agent in front of you.** Under a Start card the sign-in and account buttons use the Reply account
+  that agent sends through, and the line above them names it. Asked which agents you have, the Agents card's answer names
+  the agent with the most people.
+  [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 - **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
   facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
   the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
