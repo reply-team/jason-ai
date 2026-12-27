@@ -992,7 +992,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   for a reason of the runtime's own, the moment it is offered again, as `rest_until`. That is not `in_flight.retry_at`,
   a handler's own retry within a chain, and a restart forgets a rest, so `rest_until` is null after one.
 - `subscription.runs`: the records of one kind's chains, newest first: each handler's outcome, how the chain ended, and
-  the envelope the last handler returned.
+  the envelope the last handler that succeeded returned. A chain in which any handler failed is `failed`, and its `failure`
+  is the first one; `handlers` says which others failed or succeeded.
 - `subscription.rewind`: a person moves a kind's cursor back, to just before a line of the kind or to just before the
   first line written at or after a moment, so the chain hands those lines to its plugins again; never forward, and each
   rewind is a `subscription_cursor_rewound` line. A line is stamped before it is saved, so a line stamped before the

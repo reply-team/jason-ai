@@ -3204,17 +3204,28 @@ public partial class PageClaimsTests
 
     /// <summary>
     /// The install page says of a subscriber that lacks a grant what the plugin guide says of a handler that fails: the
-    /// handlers after it are not handed the line, and a rewind hands it again.
+    /// handlers after it are handed the line all the same, and a rewind hands it again. No page that tells of a failed line
+    /// says that it is kept from the others.
     /// </summary>
     [Fact]
-    public void The_install_page_says_whom_a_subscriber_that_lacks_a_grant_keeps_a_line_from()
+    public void The_pages_say_that_a_line_a_subscriber_failed_goes_on_to_the_others()
     {
         var text = Flat(Page("docs", "INSTALL.md"));
 
-        Assert.Contains("the line ends there: the subscribers after it in the kind's order are not handed it, and the check names them", text, StringComparison.Ordinal);
+        Assert.Contains("runs without what it is not granted, and nothing else stops. Where one that is granted a journal kind fails on a line for want of a grant, the line goes on to the kind's other subscribers", text, StringComparison.Ordinal);
         Assert.Contains("`jason subscription rewind` hands the kind's lines again, to every subscriber of the kind", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("runs without what it is not granted, and nothing else stops", text, StringComparison.Ordinal);
-        Assert.Contains("ends the chain at that handler, for that line: the handlers after it are not invoked", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("keeps the line from nobody: the handlers after it are handed the line", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("A handler that had failed for good is passed over", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("though not to a handler that had failed for good", Flat(Page("docs", "contracts", "subscriptions", "subscription.handle.md")), StringComparison.Ordinal);
+        Assert.Contains("keeps the line from nobody: the handlers after it are handed it", Flat(Page("docs", "contracts", "subscriptions", "subscription.handle.md")), StringComparison.Ordinal);
+        Assert.Contains("The plugins after it are handed the line all the same", Flat(Page("skills", "runtime", "troubleshooting-jason", "SKILL.md")), StringComparison.Ordinal);
+        foreach (var plugin in new[] { "hubspot", "pipedrive", "journal-forwarder", "attio", "notion", "salesforce" })
+        {
+            var readme = Flat(Page("plugins", plugin, "README.md"));
+            Assert.DoesNotContain("ends the chain", readme, StringComparison.Ordinal);
+            Assert.DoesNotContain("withheld from", readme, StringComparison.Ordinal);
+            Assert.DoesNotContain("withholds that line", readme, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>

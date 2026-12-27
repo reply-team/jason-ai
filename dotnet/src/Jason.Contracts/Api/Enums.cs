@@ -462,8 +462,9 @@ public enum ReplyNature
 
 /// <summary>
 /// Where the chain started for one journal line stands. <c>Running</c> while its handlers run or one waits to be tried
-/// again; <c>succeeded</c> when every handler answered; <c>failed</c> when one ended it; <c>superseded</c> when its kind's
-/// position moved under it — a rewind, or the kind left without a subscriber — so its end recorded nothing further.
+/// again; <c>succeeded</c> when every handler answered; <c>failed</c> when any failed for good; <c>superseded</c> when a
+/// rewind moved its kind's position under it, or the kind was left without a subscriber and none had failed, so its end said
+/// nothing further.
 /// </summary>
 public enum SubscriptionRunStatus
 {

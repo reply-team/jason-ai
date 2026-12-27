@@ -49,7 +49,7 @@ public sealed class SubscriptionsOptions
     /// </summary>
     public int EnvelopeBytes { get; set; } = 65_536;
 
-    /// <summary>How many times a handler whose invocation ended transient is run again before the chain ends.</summary>
+    /// <summary>How many times a handler whose invocation ended transient is run again before it has failed for good.</summary>
     public int TransientRetries { get; set; } = 3;
 
     /// <summary>

@@ -14,7 +14,7 @@ export function invoke(operation, input, context) {
   const response = host.http({ method: "POST", url: "https://api.example.com/events", headers, body: JSON.stringify({ line: input.line }) });
 
   if (response.status === 0 || response.status === 429 || response.status >= 500) {
-    // Only a transient failure is tried again; every other class ends the chain for this line.
+    // Only a transient failure is tried again; any other is final for this line, which goes on to the next subscriber.
     throw host.fail({ class: "transient", code: "receiver_unreachable", message: "the receiver cannot take the line for now (" + response.status + ")" });
   }
   if (response.status < 200 || response.status >= 300) {

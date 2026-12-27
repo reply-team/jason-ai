@@ -5,11 +5,11 @@ namespace Jason.Runtime.Persistence;
 
 /// <summary>
 /// The record of the chain started for one journal line of a subscribed kind: which line, how each handler ended, the
-/// envelope the last one returned, and, where a handler ended it, which one and how. A kind has at most one running.
+/// envelope as the last one left it, and, where a handler failed, the first that did and how. A kind has at most one running.
 /// </summary>
 /// <remarks>
 /// Records are kept to a bound per kind and pruned at each insert, a running one never; the permanent record of a
-/// failure is the journal's <c>subscription_failed</c> line, never this row.
+/// failure is the journal's <c>subscription_failed</c> line, one for each handler that failed, never this row.
 /// </remarks>
 public sealed class SubscriptionRun
 {
@@ -35,12 +35,13 @@ public sealed class SubscriptionRun
     /// </summary>
     public JsonArray Handlers { get; set; } = [];
 
-    /// <summary>The envelope the last handler returned; null while running and where a handler ended the chain.</summary>
+    /// <summary>The envelope the last handler that succeeded returned; null while running, where none succeeded, and where superseded.</summary>
     public JsonObject? Envelope { get; set; }
 
+    /// <summary>The first handler that failed for good; <see cref="Handlers"/> holds every one's outcome.</summary>
     public string? FailedPluginId { get; set; }
 
-    /// <summary>The class the failing handler ended with, as the contract's word.</summary>
+    /// <summary>The class that handler ended with, as the contract's word.</summary>
     public string? FailureClass { get; set; }
 
     public string? FailureCode { get; set; }

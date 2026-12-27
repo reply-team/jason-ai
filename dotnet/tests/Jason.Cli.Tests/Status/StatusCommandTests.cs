@@ -1742,11 +1742,6 @@ public class StatusCommandTests
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DispatcherInfo> DispatcherAnswers = [];
 
-    /// <summary>The chains <c>subscription.list</c> answers with, each a kind and its plugins in order.</summary>
-    internal static void Chains(TempPaths dir, params (string Kind, string[] Ids)[] chains) => ChainAnswers[dir.Paths.Root] = chains;
-
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Kind, string[] Ids)[]> ChainAnswers = [];
-
     /// <summary>What the runtime's <c>system.info</c> says of its plugins; without it, none and the last load accepted.</summary>
     internal static void Plugins(TempPaths dir, PluginsInfo plugins) => PluginAnswers[dir.Paths.Root] = plugins;
 
@@ -1891,13 +1886,6 @@ public class StatusCommandTests
         if (route.EndsWith(Operations.PluginList, StringComparison.Ordinal) && answers.Registry is { } registry)
         {
             return RuntimeVerbs.Response(HttpStatusCode.OK, JsonSerializer.Serialize(registry, JasonJson.Options));
-        }
-
-        // Only where a fact names the chains: otherwise subscription.list goes unanswered, as it fails.
-        if (route.EndsWith(Operations.SubscriptionList, StringComparison.Ordinal) && ChainAnswers.TryGetValue(dir.Paths.Root, out var chains))
-        {
-            var kinds = new Page<SubscriptionKindDto>([.. chains.Select(chain => new SubscriptionKindDto(chain.Kind, chain.Ids, null, null, 0, [], null, null))], null);
-            return RuntimeVerbs.Response(HttpStatusCode.OK, JsonSerializer.Serialize(kinds, JasonJson.Options));
         }
 
         if (route.EndsWith(Operations.RouteList, StringComparison.Ordinal))

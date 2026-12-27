@@ -11,8 +11,9 @@ namespace Jason.Runtime.Plugins.Subscriptions;
 /// The step of a scan that keeps the subscribed kinds moving, last, after the notifier: it offers the subscription runner
 /// each kind that has a position, a line after it, no chain in flight and a chain whose every member can run, the kind
 /// whose next line is oldest first, while the runner has a free child. It reads the positions and the journal in one
-/// query, and the line a kind waits at only until its wait has been said under the load; it never invokes a plugin,
-/// never writes, and never waits for a chain.
+/// query, and the line a kind waits at only until its wait has been said under the load; it never invokes a plugin
+/// and never waits for a chain, and the one thing it has written is the end of a record left running whose line nobody hands
+/// again, its kind having lost its last subscriber: no turn of that kind would come to end it.
 /// </summary>
 /// <remarks>
 /// A draining dispatcher offers nothing: a drain waits for the work in flight to end, and a chain started now would be
@@ -26,8 +27,14 @@ public sealed class SubscriptionScan(PluginRegistry plugins, SubscriptionRunner 
     public async Task<int> ScanAsync(JasonDbContext db, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
+        if (status.State != DispatcherState.Running)
+        {
+            return 0;
+        }
+
+        await runner.EndUnreachableAsync(ct).ConfigureAwait(false);
         var snapshot = plugins.Snapshot;
-        if (status.State != DispatcherState.Running || snapshot.Subscriptions.Kinds.Count == 0 || !runner.HasFreeChild)
+        if (snapshot.Subscriptions.Kinds.Count == 0 || !runner.HasFreeChild)
         {
             return 0;
         }

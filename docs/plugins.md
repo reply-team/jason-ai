@@ -2376,13 +2376,13 @@ what it may answer; this section says how the runtime runs the chains.
 
 **What it is handed.** `operation` is the line's kind, so one `main.js` tells the kinds it subscribes to apart as a
 provider tells its operations apart; `input` is `{ line, envelope, attempt }`: the line as `journal.list` returns it,
-the envelope the handler before it returned — the empty object for the first — and how many times this plugin has been
+the envelope the last handler before it that succeeded returned — the empty object where none did, so for the first — and how many times this plugin has been
 handed this line in this chain's record, this time included; a rewind opens a new chain, which counts from 1 again. The correlation id is the line's id, and the context names no campaign, work item
 or attempt. A handler granted a Runtime API family (§9) carries a door for the line, and reads and writes Jason through
 `host.call` (§6).
 
 **What it answers.** `{ result: { envelope } }`: an object, handed as it stands to the next handler and kept with the
-chain's run when this handler is the last. It pins no identifier, and an envelope longer than
+chain's run when no handler after this one succeeds. It pins no identifier, and an envelope longer than
 `Subscriptions:EnvelopeBytes` — 64 KiB unless set otherwise, in bytes of the compact JSON the runtime writes to the handler — is refused against the handler
 that returned it, as `subscription_envelope_too_large`; an answer of any other shape is `subscription_answer_invalid`.
 
@@ -2395,7 +2395,9 @@ run at once across every kind. Each handler is given the contract's own timeout 
 
 **At least once.** The runtime records each handler's start before the child exists and its outcome after it ends, so a
 runtime stopped in the middle of a chain writes nothing more, and the next start runs the chain for the same line again
-from its first handler, each handler that was handed the line before seeing `attempt` above 1. An effect a handler
+from its first handler, each handler that was handed the line before seeing `attempt` above 1. A handler that had failed
+for good is passed over: its failure stands, and is said when the chain ends, also where the plugin has left the chain
+meanwhile. Only a rewind hands it the line again. An effect a handler
 causes is one it can tell it already caused. A turn that cannot finish for a reason of the runtime's own is logged, once
 for as long as the same failure repeats, and the kind holds no child and is not offered again, from the same line, until
 a wait has passed: `Subscriptions:RetryBackoffSeconds` after the first such turn, doubled after each one in a row and
@@ -2407,10 +2409,15 @@ which offers the kind at once, and it is not `in_flight.retry_at`, which is a ha
 `Subscriptions:TransientRetries` times — 3 unless set otherwise. The first wait is `Subscriptions:RetryBackoffSeconds` —
 30 unless set otherwise, the same number that paces a turn that could not finish — and each one after doubles it, held
 to an hour; a chain waiting out its backoff holds no child, so other kinds run meanwhile, and the kind waits at that
-line. Every other class, and a transient one whose retries are spent, ends the chain at that handler, for that line: the
-handlers after it are not invoked, the runtime writes one `subscription_failed` line naming the kind, the line, the
-plugin, the class, the code and the attempts — never the envelope or the failure's message — and the kind moves on to
-its next line. A chain that ends well writes no journal line.
+line, the handlers after this one with it. Every other class, and a transient one whose retries are spent, is final for
+that handler and that line, and keeps the line from nobody: the handlers after it are handed the line, with the envelope
+as it stood before the one that failed. When the last handler has ended, the runtime writes one `subscription_failed` line
+for each handler that failed, naming the kind, the line, the plugin, the class, the code and the attempts — never the
+envelope or the failure's message — and the kind moves on to its next line. A chain whose handlers all succeed writes no
+journal line. To hand a line again to the one that failed, a person rewinds the kind, which hands it to every handler
+again; a rewind ends the chain it
+overtakes, which writes nothing more and hands the line to no further handler. Where a load leaves the kind with no subscriber in the middle of a chain,
+nobody hands the line again, so the failures it had are written.
 
 **A plugin that cannot run.** A member of a chain that loaded `unavailable` keeps its place (§16), and its kind waits at
 the line it reached, logged once for each load, until a reload makes the plugin available or takes it out of the chain.
@@ -2432,9 +2439,10 @@ over whoever wrote it, but what the role creates afterwards — new work items, 
 is the role's own work, handed out as any work is.
 
 **The record.** The runtime keeps a record of each chain it started — its line, each handler's attempts and outcomes,
-and the envelope the last one returned — and keeps `Subscriptions:RunRecordsPerKind` of them for each kind, 1000 unless
+the first failure where any handler failed, which makes the whole record `failed`, and the envelope the last handler that
+succeeded returned, none where no handler did — and keeps `Subscriptions:RunRecordsPerKind` of them for each kind, 1000 unless
 set otherwise; the oldest beyond that are deleted when the kind's next chain starts, and a chain in flight is never
-deleted. The lasting record of a failure is its `subscription_failed` line. The numbers under `Subscriptions` apply
+deleted. The lasting record of each failure is its `subscription_failed` line. The numbers under `Subscriptions` apply
 live; the order is read at a start and at each reload (§16).
 
 **The smallest complete subscriber.** [`plugins/journal-forwarder`](../plugins/journal-forwarder/README.md) is a

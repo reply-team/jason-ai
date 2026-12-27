@@ -18,8 +18,8 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 
 /// <summary>
 /// The runner as the runtime composes it, with real children: two subscribers in the order the settings give, the second
-/// handed the envelope the first returned, and a handler's own failure ending the chain in one line that carries its
-/// class and code and never its words.
+/// handed the envelope the first returned, and a handler's own failure said by one line that carries its class and code
+/// and never its words.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
 public class SubscriptionChildTests
@@ -58,12 +58,12 @@ public class SubscriptionChildTests
     }
 
     /// <summary>
-    /// A subscriber that lacks a grant it needs fails on a line, and the subscriber after it is not handed that line. Once
-    /// the grant is given, a person's rewind hands the line to both. It is what the <c>plugin_grants</c> check of
+    /// A subscriber that lacks a grant it needs fails on a line, and the subscriber after it is handed that line all the
+    /// same. Once the grant is given, a person's rewind hands the line to both again. It is what the <c>plugin_grants</c> check of
     /// <c>jason status</c> says.
     /// </summary>
     [Fact]
-    public async Task A_subscriber_that_lacks_a_grant_keeps_its_line_from_the_one_after_it_until_a_rewind()
+    public async Task A_subscriber_that_lacks_a_grant_keeps_its_line_from_nobody_and_a_rewind_hands_it_again()
     {
         await using var api = await PluginInvokerTests.StartAsync(paths =>
         {
@@ -91,7 +91,8 @@ public class SubscriptionChildTests
         var handed = await LastRunAsync(api);
 
         Assert.Equal((SubscriptionRunStatus.Failed, "first", "capability_not_granted"), (failed.Status, failed.FailedPluginId, failed.FailureCode));
-        Assert.Equal(["first"], failed.Handlers.Select(handler => handler!["plugin_id"]!.GetValue<string>()));
+        Assert.Equal(["first|permanent", "second|succeeded"], failed.Handlers.Select(handler => $"{handler!["plugin_id"]}|{handler["outcome"]}"));
+        Assert.Equal($$"""{"second":"{{line}}"}""", failed.Envelope!.ToJsonString());
         Assert.Equal(SubscriptionRunStatus.Succeeded, handed.Status);
         Assert.Equal($$"""{"first":"{{line}}","second":"{{line}}"}""", handed.Envelope!.ToJsonString());
     }

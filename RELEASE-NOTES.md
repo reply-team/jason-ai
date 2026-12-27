@@ -26,6 +26,10 @@ Jason 0.54.0 holds everything 0.53.2 does, which
 
 ## What is new since 0.53.2
 
+- **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
+  facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
+  the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
+  plugins after it still wait.
 - **The journal forwarder's README shows how to start an n8n workflow and fill a Google Sheet.** A Webhook node takes each line Jason writes
   of the kinds you grant; a row in a sheet comes through n8n or through a script in the sheet.
 - **A card's buttons stand right under it, and one press is your own message.** In Claude Code's desktop app Refresh,
@@ -91,3 +95,7 @@ Jason 0.54.0 holds everything 0.53.2 does, which
 ## Upgrading from 0.53.2
 
 - **The database does not change.**
+- **Lines an earlier Jason kept from a plugin do not come by themselves.** Where a plugin before it had failed, hand them
+  again with `jason subscription rewind --kind <kind> --line <jrn_id> --actor human:<Your name>`; every plugin told that
+  kind gets them again. A subscriber you wrote that reads what an earlier plugin put in the envelope has to allow for it
+  missing: that plugin may have failed.

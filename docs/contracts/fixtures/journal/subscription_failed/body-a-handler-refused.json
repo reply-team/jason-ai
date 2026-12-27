@@ -1,7 +1,7 @@
 {
   "kind": "subscription_failed",
   "version": 1,
-  "case": "a handler's permanent failure ended the chain at its first attempt",
+  "case": "a handler failed for good at its first attempt",
   "body": {
     "key": "workitem_failed",
     "old": null,
