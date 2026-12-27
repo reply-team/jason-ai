@@ -111,7 +111,10 @@ export function open(account, left, raise) {
       }
     });
     if (marked.length > 0) {
-      run([{ folder: where, command: "UID STORE " + marked.join(",") + " -FLAGS.SILENT (\\Seen)" }]);
+      const back = run([{ folder: where, command: "UID STORE " + marked.join(",") + " -FLAGS.SILENT (\\Seen)" }]);
+      if (back.trouble) {
+        host.log("warn", "letters that were unread may stay marked as read", { letters: marked.length });
+      }
     }
     if (answer.trouble) {
       raise(answer);

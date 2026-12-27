@@ -181,6 +181,28 @@ public sealed partial class GmailPackageTests
     }
 
     /// <summary>
+    /// Where the unread mark cannot be put back, the read goes on, and one line says how many letters may stay marked as read, and not which.
+    /// </summary>
+    [Fact]
+    public async Task A_mark_that_cannot_be_put_back_is_said_by_its_count()
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        Arrives(Answer(sent, "Re: hello"), "One", DateTimeOffset.UtcNow);
+        Arrives(Answer(sent, "Re: hello"), "Two", DateTimeOffset.UtcNow);
+        Curl(imap: On("UID STORE", 28), lost: 1);
+
+        var page = Page(await EventsAsync(api, "1.7.1"));
+
+        Assert.Equal(2, page["events"]!.AsArray().Count);
+        Assert.Equal(["2", "3"], Marked);
+        var line = Assert.Single(
+            Files(api.Resolve<JasonPaths>().PluginWorkDirectory).Split('\n'), each => each.Contains("may stay marked as read", StringComparison.Ordinal));
+        var said = JsonNode.Parse(line)!;
+        Assert.Equal(("warn", """{"letters":2}"""), ((string?)said["level"], said["data"]!.ToJsonString()));
+    }
+
+    /// <summary>
     /// The mailbox is opened read-only again after every ten letters of a run, so what a lost connection can mark is the few letters up to
     /// there, and those alone are marked unread again.
     /// </summary>
