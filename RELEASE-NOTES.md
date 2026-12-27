@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.53.3-rc.1
+# Jason 0.53.3-rc.2
 
 Jason 0.53.3 is a short release about Jason's cards in Claude Code's desktop app. It holds everything 0.53.2 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.2/RELEASE-NOTES.md) tell.
@@ -31,7 +31,8 @@ Jason 0.53.3 is a short release about Jason's cards in Claude Code's desktop app
   you, with no question from the app in between, and Go is your yes to the agent the card shows. Open on a row stays in
   the card. [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 - **Go is sent once for each Start card, and only under the last one.** The line over it names the agent it starts.
-- **Every Start card comes with its sign-in strip,** so an account can be added right where an agent is about to start.
+- **Every card has one strip with all its buttons.** Under Start it holds Go, Refresh and the buttons that sign in and
+  add an account.
 - **Needs you says when more waits than it lists.** Ask the agent for the rest in words, and it gives the items the card
   did not list.
 

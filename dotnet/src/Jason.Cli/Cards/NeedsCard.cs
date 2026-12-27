@@ -12,6 +12,9 @@ namespace Jason.Cli.Cards;
 /// </summary>
 internal static class NeedsCard
 {
+    /// <summary>Whether a Needs you card hands the decide strip an item: then its summary names that strip, which draws Refresh too.</summary>
+    public static bool Decides(JsonObject? card) => card?["decide"]?["items"] is JsonArray { Count: > 0 };
+
     /// <summary>How many rows the card carries; the rest are counted.</summary>
     public const int Rows = 50;
 
@@ -115,12 +118,19 @@ internal static class NeedsCard
         var where = campaign is null ? string.Empty : $" in the agent {CardFacts.Text(campaign["id"]) ?? "whose id was not read"}";
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
         summary += note + Unseen(rows, opened, CardFacts.More(approvals) || CardFacts.More(questions));
+        // The strip's input: the opened item by its id and its mark, where it has one, and nothing else of the item.
+        var decide = new JsonObject
+        {
+            ["items"] = opened?["mark"] is JsonValue mark
+                ? new JsonArray(new JsonObject { ["id"] = CardFacts.Text(opened["id"]), ["mark"] = mark.DeepClone() })
+                : new JsonArray(),
+        };
         if (opened is not null)
         {
             var id = CardFacts.Text(opened["id"]);
             summary += opened["mark"] is null
-                ? string.Create(CultureInfo.InvariantCulture, $" {id} is shown, but the card does not draw all of it, so it is not decided under the card: it is decided in Jason Desktop, or in words; do not call mcp__jason__decide for it.")
-                : string.Create(CultureInfo.InvariantCulture, $" {id} is shown whole. Right after this card, call mcp__jason__decide with exactly the decide member of this answer, so the person decides under the card; never decide it yourself.");
+                ? string.Create(CultureInfo.InvariantCulture, $" {id} is shown, but the card does not draw all of it, so it is not decided under the card: it is decided in Jason Desktop, or in words, and has no strip to decide it by.")
+                : string.Create(CultureInfo.InvariantCulture, $" {id} is shown whole. Right after this card, call mcp__jason__decide with {decide.ToJsonString()}, so the person decides under the card; never decide it yourself.{CardTools.Alone}");
         }
 
         return CardAnswer.Of(new JsonObject
@@ -137,38 +147,34 @@ internal static class NeedsCard
             ["not_shown"] = Math.Max(0, rows.Count - Rows),
             ["opened"] = opened,
             ["settled"] = settled,
-            // Exactly the input of the strip's tool, for the agent to pass on as it is: the opened item, where it has a mark.
-            ["decide"] = new JsonObject
-            {
-                ["items"] = opened?["mark"] is JsonValue mark
-                    ? new JsonArray(new JsonObject { ["id"] = CardFacts.Text(opened["id"]), ["mark"] = mark.DeepClone() })
-                    : new JsonArray(),
-            },
+            // Exactly the input of the strip's tool; the summary carries the same object.
+            ["decide"] = decide,
         });
     }
 
+    /// <summary>How many of the items the person has not seen the summary names by id; the ones past them are the lists'.</summary>
+    private const int NamedUnseen = 10;
+
     /// <summary>
     /// Where more waits than the page lists: how many it lists of how many, that the person has not seen the others, and
-    /// which rows of this answer they are, so that a request for the rest is answered with them; empty where the page lists
-    /// every item. The page draws the opened item apart and lists the others in the rows' order.
+    /// which they are, by their ids and nothing else of them, so that a request for the rest is answered with
+    /// them. Empty where the page lists every item. The page draws the opened item apart and lists
+    /// the others in the rows' order.
     /// </summary>
     private static string Unseen(List<JsonObject> rows, JsonObject? opened, bool further)
     {
         var openedId = CardFacts.Text(opened?["id"]);
-        var apart = openedId is not null && rows.Any(row => CardFacts.Text(row["id"]) == openedId);
-        var unseen = rows.Count - (apart ? 1 : 0) - ListedRows;
-        if (unseen <= 0)
+        var others = rows.Select(row => CardFacts.Text(row["id"])).Where(id => openedId is null || id != openedId).ToList();
+        var unseen = others.Skip(ListedRows).OfType<string>().ToList();
+        if (unseen.Count == 0)
         {
             return string.Empty;
         }
 
         var plus = further ? "+" : string.Empty;
-        var carried = Math.Min(rows.Count, Rows);
-        return string.Create(CultureInfo.InvariantCulture, $" Of the {rows.Count}{plus} that wait, the card lists {ListedRows} in the conversation{(apart ? " beside the item it opened" : string.Empty)}, and the person has not seen the other {unseen}{plus} there.")
-            + string.Create(CultureInfo.InvariantCulture, $" Asked for the rest, give those: this answer's rows{(apart ? ", the opened item left out," : string.Empty)} after the first {ListedRows}")
-            + (further || rows.Count > Rows
-                ? string.Create(CultureInfo.InvariantCulture, $", and past this answer's {carried} rows what `jason approval list` and `jason decision list` hold.")
-                : ".");
+        return string.Create(CultureInfo.InvariantCulture, $" Of the {rows.Count}{plus} that wait, the card lists {ListedRows} in the conversation{(others.Count < rows.Count ? " beside the item it opened" : string.Empty)}, and the person has not seen the other {unseen.Count}{plus} there.")
+            + $" Asked for the rest, give those, each read with `jason approval get` or `jason decision get`: {string.Join(", ", unseen.Take(NamedUnseen))}"
+            + (further || unseen.Count > NamedUnseen ? ", and then the ones past them in `jason approval list` and `jason decision list`." : ".");
     }
 
     /// <summary>

@@ -190,7 +190,7 @@ export function offersInstall(facts: PluginFacts): boolean {
  * or, where it is placed here, the one that updates it where the catalog lists a newer version. A Coming soon entry shows
  * no command, version, digest or stars. The card draws no Install: a press inside a card reaches Claude Code's desktop
  * app as an app's message, so Install is the plugin strip's, under the card, where `offersInstall` holds, and All
- * plugins the card strip's.
+ * plugins is on the strip there too.
  */
 export function pluginView(facts: PluginFacts): Html {
     const plugin = facts.plugin;

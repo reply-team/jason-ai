@@ -3,9 +3,11 @@ import type { On, UiPressArgument } from 'claude-code'
 
 import type { JasonPluginCall, JasonPluginCard } from '../types'
 import { revealSent } from './agents'
-import { maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, REVEAL_SENT, STILL_WORKING } from './agents-core'
+import { maySendIn, noPresses, NOT_SENT, pressAt, pressEnded, pressesFrom, REVEAL_SENT, STILL_WORKING } from './agents-core'
 import type { Expected, RowWatch } from './agents-core'
 import { answered } from './bridge-core'
+import { closing } from './card-core'
+import { cardGroupDrawn, cardGroupFixed, cardGroupPressed } from './card'
 import { callNumber } from './card-order'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
@@ -38,7 +40,9 @@ const DESCRIPTION = [
   'and reads nothing. In Claude Code\'s desktop app the person\'s own Install button then stands right under the card,',
   'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one sentence as the',
   'person\'s own message, "Install the plugin <id>." with the id of the plugin that card shows, which you answer as the',
-  'card\'s summary says. The strip installs, changes and runs nothing itself.',
+  'card\'s summary says. All plugins stands beside it. The strip installs, changes and runs nothing itself.',
+  'Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the',
+  'buttons. End with a short line of text to the person.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -48,7 +52,7 @@ export const pluginTool = { name: PLUGIN, description: DESCRIPTION, inputSchema:
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const PLUGIN_JUDGED =
-  'Jason\'s plugin strip reads nothing, runs nothing and installs nothing: it draws the person\'s own Install button under the Plugin card, which only sends a fixed sentence as the person\'s message.'
+  'Jason\'s plugin strip reads nothing, runs nothing and installs nothing: it draws the person\'s own buttons under the Plugin card, Install and All plugins, each of which only sends a fixed sentence as the person\'s message.'
 
 /** The strip, its presses waiting for their rows in `rows`, the one watch it shares with the agents strip and the bridge. */
 export const registerPlugin = (on: On, rows: RowWatch): void => {
@@ -80,7 +84,10 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
     const card = await read($, lastCard)
     const call: JasonPluginCall = { install: card?.install === true, plugin: card?.plugin ?? null, seq: card?.seq ?? 0, line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(surfaces.some(isDecidingSurface), call.install, call.plugin) }
+    const desktop = surfaces.some(isDecidingSurface)
+    const also = await cardGroupFixed($, e.tool_use_id, 'plugin', desktop)
+    const drawn = also.drawn || (desktop && call.install && installSentenceOf(call.plugin) !== null)
+    return { result: answerSentence(desktop, call.install, call.plugin) + also.said + closing(drawn && !also.gone) }
   }).catch(() => ({ deny: 'The plugin strip could not be drawn. The person says in words whether to install the plugin.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -92,6 +99,7 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
     const call = await read($, member)
     const desktop = isDecidingSurface(e.surface)
     const drawn = call === null ? null : installSentenceOf(call.plugin)
+    const beside = await cardGroupDrawn($, e, rows, async () => pressesFrom(await read($, presses)).last)
     if (call === null || !desktop || !call.install || drawn === null) {
       const said = call === null ? NO_CALL : !desktop ? NO_BUTTONS_HERE : NO_INSTALL
       return (
@@ -100,6 +108,7 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
           <Box flexDirection="column" paddingX={1}>
             <Text dimColor>{said}</Text>
           </Box>
+          {beside}
         </Box>
       )
     }
@@ -111,6 +120,8 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
       if (!isDecidingSurface(press.surface) || (await inert($))) return
       const now = await $.clock.now().catch(() => null)
       if (typeof now !== 'number' || !Number.isFinite(now) || now < 0) return
+      // A press of the card's own button in this row may have moved it: for a second after one, nothing here acts.
+      if (await cardGroupPressed($)) return
       let acts = false
       await update($, presses, stored => {
         const decided = pressAt(stored, now)
@@ -163,6 +174,7 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
             <Button key="plugin:install" variant="primary" onPress={handler}>{INSTALL_WORDS}</Button>
           </Box>
         </Box>
+        {beside}
       </Box>
     )
   })
