@@ -26,7 +26,8 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   the last 30 days, a window the card names under the table, and Open. The counts are over every agent, not only the
   rows; where a filter counts more agents than the card lists, it says how many it shows of how many ("50 of 120"),
   and More for a status, on the agents strip under the card, asks for the Agents card of that status. Up to 1000 agents
-  are read; beyond them the card says "1000+". New agent and Refresh stand on the agents strip under it (section 3).
+  are read; beyond them the card says "1000+". Your agent is told each listed agent's people and how many wait, by the
+  agent's id and never by a name, ten at most, and which agent has the most people. New agent and Refresh stand on the agents strip under it (section 3).
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open
@@ -225,10 +226,12 @@ While a sign-in runs, which may take minutes, Go stays live: a press of it is yo
   the strip, and after a block of it settles, no button of it acts. The buttons are drawn in the desktop app only:
   elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason Desktop or by
   telling the agent.
-- **connect**, right under the Start card: Refresh, and Go where the card strip's rule below gives it, and under them the Reply account Jason uses, by its name, whether it is signed in and its
+- **connect**, right under the Start card: Refresh, and Go where the card strip's rule below gives it, and under them one Reply account, by its name, whether it is signed in and its
   connections waiting to be finished ("Reply account “work”: signed in as …"), read from the Reply CLI on the computer
   the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name first) and Check again.
-  It is the account Jason Desktop's Reply card outside Accounts shows: the one Jason's default sends through, or the
+  Under the card of an agent it is the account that agent sends through, so signing in and adding an account act on it;
+  where its email and LinkedIn go through two accounts, it is email's, and a line names LinkedIn's. With no agent yet, or one
+  that sends through no Reply account, it is the account Jason Desktop's Reply card outside Accounts shows: the one Jason's default sends through, or the
   profile `default` where Jason has no global default to `reply`. Every read and press names it, whatever profile the
   Reply CLI is set to; where which account it is could not be read, or its sign-in could not be read, the strip says so
   and offers only Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session runs on,

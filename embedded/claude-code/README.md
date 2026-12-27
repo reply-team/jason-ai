@@ -112,7 +112,16 @@ its connections made and not finished yet, and the buttons of Jason Desktop's Re
 Refresh, the card strip's ("One card, one strip", below). The tool reads and answers
 the model one sentence; it signs in and connects nothing.
 
-The strip is about one Reply account, the one Jason Desktop's Reply card outside its Accounts page shows: the profile
+The strip is about one Reply account. Under a Start card drawn for an agent it is the one that agent's sends go through:
+the strip runs the installation's own `jason route resolve` for that campaign's `message.send` on each channel and takes
+the profile the route's binding names, email's, or LinkedIn's where Reply sends LinkedIn alone; a route to `reply` that
+names none follows the profile the Reply CLI is set to. The campaign is the one the card was drawn for, by its id, held to
+an id's shape and kept with the call, so Check again and every act stay with it. The name comes from Jason's answer alone,
+never from the model or a card's text, and goes to a run as one argument of at most 64 characters. Where LinkedIn goes
+through another Reply account, a line names that one and Add LinkedIn is not drawn. Where a route could not be read, the
+strip says "Which Reply account this agent sends through could not be read." and draws Check again alone.
+
+With no agent, or one whose sends go through no Reply account, it is the one Jason Desktop's Reply card outside its Accounts page shows: the profile
 Jason's global default route names; for a global default to `reply` whose binding names no profile, the profile the
 Reply CLI is set to (`reply profile list --json`), which that route follows; with no global default to `reply`, the
 profile `default`. The strip learns it at each read from the installation's own `jason route list`, run as the decide
@@ -593,7 +602,7 @@ and its verdict on the model's call of a strip's tool is not stable: a refused c
 the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its five tools
 that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
 Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
-installation's own program); the connect strip's run never reads its input and only runs `jason route list`, through
+installation's own program); the connect strip's run never reads its input and only runs `jason route list` and `jason route resolve`, through
 the same program, and the Reply CLI's own read verbs (`--version`, `profile list`, `auth status`, `account list`,
 `account pending`), and what those do to their own sign-in is the CLI's; the agents, plugin and card strips' runs
 never read their input and run nothing. Each run fixes what its row draws, and every decision, sign-in, connected mailbox or LinkedIn account
