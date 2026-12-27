@@ -130,7 +130,7 @@ public sealed class McpServerTests
         Assert.Null(agents["inputSchema"]!["required"]);
         Assert.Equal(["status"], agents["inputSchema"]!["properties"]!.AsObject().Select(pair => pair.Key));
         Assert.Equal(["draft", "active", "paused"], agents["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(each => each!.GetValue<string>()));
-        Assert.Contains("Read-only. After that call, say one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("Read-only. After that call, write one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
 
         // The catalog's two cards: the list takes nothing; one entry takes its id. Both read the web, and say so.
         var plugins = tools[5]!;
@@ -1261,7 +1261,7 @@ public sealed class NeedsCardTests
         var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.Contains("only when its decide member holds an item", description, StringComparison.Ordinal);
-        Assert.Contains("do not call mcp__jason__decide", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("mcp__jason__decide", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -1313,7 +1313,7 @@ public sealed class PluginsCardTests
     /// with what a package would give written in anyway, a state this Jason does not know, one malformed, and one whose
     /// words carry control characters and run long.
     /// </summary>
-    private static string Catalog() => new JsonObject
+    internal static string Catalog() => new JsonObject
     {
         ["schemaVersion"] = PluginCatalog.SchemaVersion,
         ["generatedAt"] = "2026-12-18T07:57:40.042Z",
@@ -1510,7 +1510,7 @@ public sealed class PluginsCardTests
             + "That press sends the sentence \"Install the plugin reply.\" as the person's message: that sentence names reply and is the person's yes "
             + "to installing it, whatever other Plugin cards showed, so install it with no question. "
             + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
-            + "ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.",
+            + "ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 
@@ -1549,7 +1549,7 @@ public sealed class PluginsCardTests
         Assert.Equal("1.4.0", card["placed_version"]!.GetValue<string>());
         Assert.Null(card["update_command"]);
         Assert.Equal(
-            "reply is ready and one of Jason's own, and it is placed here: 1.4.0, the version the catalog lists. The card installs nothing.",
+            "reply is ready and one of Jason's own, and it is placed here: 1.4.0, the version the catalog lists. The card installs nothing." + CardTools.Strip,
             card["summary"]!.GetValue<string>());
     }
 
@@ -1566,7 +1566,7 @@ public sealed class PluginsCardTests
         Assert.Equal("1.3.9", card["placed_version"]!.GetValue<string>());
         Assert.Equal("jason plugin update reply", card["update_command"]!.GetValue<string>());
         Assert.Equal(
-            "reply is ready and one of Jason's own, and it is placed here: 1.3.9. The catalog lists 1.4.0: `jason plugin update reply` brings it to what this release publishes, and `jason update check` says whether a newer release publishes more. The card installs nothing.",
+            "reply is ready and one of Jason's own, and it is placed here: 1.3.9. The catalog lists 1.4.0: `jason plugin update reply` brings it to what this release publishes, and `jason update check` says whether a newer release publishes more. The card installs nothing." + CardTools.Strip,
             card["summary"]!.GetValue<string>());
     }
 
@@ -1653,7 +1653,7 @@ public sealed class PluginsCardTests
         Assert.Null(plugin["license"]);
         Assert.False(card["placed"]!.GetValue<bool>());
         Assert.Equal(
-            "whatsapp-cloud is coming soon: planned, not installable yet. It is not placed here. The card installs nothing.",
+            "whatsapp-cloud is coming soon: planned, not installable yet. It is not placed here. The card installs nothing." + CardTools.Strip,
             card["summary"]!.GetValue<string>());
     }
 

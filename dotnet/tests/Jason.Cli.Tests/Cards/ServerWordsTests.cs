@@ -177,41 +177,121 @@ public sealed class ServerWordsTests
     }
 
     /// <summary>
-    /// The card strip, a card's own buttons, is the model's to call: every card's description names it, and so does the
-    /// summary where the host draws the page, but for the Agents card's, which names it only where a status is listed in
-    /// part, and the Plugin card's, which the plugin strip reads whole. A host that draws no page draws no strip.
+    /// Claude Code's desktop app folds a run of two or more tool calls into one line, and a folded strip hides its buttons:
+    /// so every card has one strip. No summary names more than one strip tool, where the host draws the page each names the
+    /// one of its card, and each says to call it alone and to write a sentence before any further call. A host that draws no
+    /// page draws no strip, and there a summary still names no second one.
     /// </summary>
-    [Fact]
-    public async Task Every_card_names_the_card_strip_in_its_description_and_where_the_page_is_drawn_in_its_summary()
+    [Theory]
+    [InlineData("show_today", "{}", "card")]
+    [InlineData("show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}", "card")]
+    [InlineData("show_needs", "{}", "decide")]
+    [InlineData("show_needs", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"item_id\":\"dec_01ARZ3NDEKTSV4RRFFQ69G5F01\"}", "card")]
+    [InlineData("show_needs", "partly", "card")]
+    [InlineData("show_agents", "{}", "agents")]
+    [InlineData("show_agents", "many", "agents")]
+    [InlineData("show_plugins", "{}", "card")]
+    [InlineData("show_plugin", "offered", "plugin")]
+    [InlineData("show_plugin", "placed", "card")]
+    [InlineData("show_plugin", "unlisted", "card")]
+    [InlineData("show_start", "{\"who\":\"Founders\"}", "connect")]
+    [InlineData("show_start", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}", "connect")]
+    [InlineData("show_start", "unrouted", "connect")]
+    public async Task No_card_s_summary_names_more_than_one_strip_and_each_says_to_call_it_alone(string tool, string given, string strip)
     {
         using var runtime = new CardsRuntime();
-        string[] asked = [Call("show_today", "{}"), Call("show_agent", $"{{\"campaign_id\":\"{Read}\"}}"), Call("show_needs", "{}")];
-
-        var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
-        Assert.Equal(7, tools.Count);
-        Assert.All(tools, tool => Assert.Contains("call mcp__jason__card", tool!["description"]!.GetValue<string>(), StringComparison.Ordinal));
-
-        // An agent that drew two cards for one message often called the strip for one of them alone: every tool says, before
-        // a card is asked for, to show them one at a time, and every summary, after it, to call the strip for each.
-        Assert.All(tools, tool => Assert.EndsWith(" Where you show more than one card, show them one at a time: ask for the next only once this one's strips are called.", tool!["description"]!.GetValue<string>(), StringComparison.Ordinal));
-
-        foreach (var answer in await runtime.PageTranscriptAsync(asked))
+        var arguments = given;
+        switch (given)
         {
-            var result = answer["result"]!;
-            var summary = result["structuredContent"]!["summary"]!.GetValue<string>();
-
-            // Only a card another strip may stand under says to call that one first.
-            var another = result["structuredContent"]!["card"]!.GetValue<string>() == "needs" ? ", and after any other strip named here," : ",";
-            Assert.EndsWith(
-                $" Right after this card{another} call mcp__jason__card so the person's own buttons for the card stand under it. Call it once for each card whose words name it, right after that card and before you ask for the next one, also where you called it for an earlier card: it draws the last card's buttons alone.",
-                summary,
-                StringComparison.Ordinal);
-            Assert.Equal(summary, result["content"]![0]!["text"]!.GetValue<string>());
+            case "partly":
+                // An approval the card does not draw whole, so nothing is handed to the decide strip.
+                runtime.Answer("approval.get", CopyPromptTests.Fixture("approval.get", "search-first"));
+                arguments = "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}";
+                break;
+            case "many":
+                var list = JsonNode.Parse(CopyPromptTests.Fixture("campaign.list", "screen"))!;
+                var one = list["items"]![0]!;
+                one["status"] = "active";
+                list["items"] = new JsonArray([.. Enumerable.Range(10, 60).Select(at =>
+                {
+                    var item = one.DeepClone();
+                    item["id"] = $"cmp_01ARZ3NDEKTSV4RRFFQ69G5F{at}";
+                    return item;
+                })]);
+                runtime.Answer("campaign.list", list.ToJsonString());
+                arguments = "{}";
+                break;
+            case "offered" or "placed" or "unlisted":
+                arguments = given == "unlisted" ? "{\"plugin_id\":\"nope\"}" : "{\"plugin_id\":\"reply\"}";
+                break;
+            default:
+                break;
         }
 
-        foreach (var answer in await runtime.TranscriptAsync(asked))
+        runtime.Answer("plugin.list", given is "offered" or "placed" or "unlisted"
+            ? given == "placed" ? """{"plugins":[{"id":"reply","version":"1.4.0","status":"valid"}]}""" : """{"plugins":[]}"""
+            : CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"));
+        runtime.Answer("route.list", CopyPromptTests.Fixture("route.list", "card-accounts-reply"));
+        runtime.Answer("route.resolve", CopyPromptTests.Fixture("route.resolve", "card-plan-email"));
+        runtime.Answer("system.info", CopyPromptTests.Fixture("system.info", "without-ui"));
+        if (tool == "show_plugin" || tool == "show_plugins")
         {
-            Assert.DoesNotContain(CardTools.StripTool, answer["result"]!["structuredContent"]!["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+            runtime.Catalog = PluginsCardTests.Catalog();
+        }
+
+        if (given == "unrouted")
+        {
+            // The next step names the connect strip too: the same one, never a second.
+            var draft = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+            draft["status"] = "draft";
+            runtime.Answer("campaign.get", draft.ToJsonString());
+            runtime.Answer("sender.list", """{"items":[],"has_more":false,"channels":{"email":"listed","linkedin":"listed"}}""");
+            arguments = "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}";
+        }
+
+        static string Summary(JsonNode answer) => answer["result"]!["structuredContent"]!["summary"]!.GetValue<string>();
+        static string[] Strips(string summary) =>
+            [.. System.Text.RegularExpressions.Regex.Matches(summary, "mcp__jason__[a-z]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Value).Distinct(StringComparer.Ordinal)];
+
+        var drawn = Summary((await runtime.PageTranscriptAsync(Call(tool, arguments)))[0]);
+        Assert.Equal([$"mcp__jason__{strip}"], Strips(drawn));
+        Assert.Contains("alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.", drawn, StringComparison.Ordinal);
+
+        Assert.InRange(Strips(Summary((await runtime.TranscriptAsync(Call(tool, arguments)))[0])).Length, 0, 1);
+    }
+
+    /// <summary>
+    /// The descriptions are read before a card is asked for: each names the strips its answer may name, and says to call the
+    /// one it names alone, and to show cards one at a time.
+    /// </summary>
+    [Fact]
+    public async Task Every_card_s_description_names_its_strips_and_says_to_call_the_one_its_answer_names_alone()
+    {
+        using var runtime = new CardsRuntime();
+        var strips = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["show_today"] = ["card"],
+            ["show_agent"] = ["card"],
+            ["show_needs"] = ["decide", "card"],
+            ["show_start"] = ["connect"],
+            ["show_agents"] = ["agents"],
+            ["show_plugins"] = ["card"],
+            ["show_plugin"] = ["plugin", "card"],
+        };
+
+        var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
+
+        Assert.Equal(strips.Count, tools.Count);
+        foreach (var tool in tools)
+        {
+            var description = tool!["description"]!.GetValue<string>();
+            Assert.Equal(
+                strips[tool["name"]!.GetValue<string>()].Select(each => $"mcp__jason__{each}"),
+                System.Text.RegularExpressions.Regex.Matches(description, "mcp__jason__[a-z]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Value));
+            Assert.EndsWith(
+                " Call the one strip its answer names alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. Where you show more than one card, show them one at a time: ask for the next only once this one's strip is called.",
+                description,
+                StringComparison.Ordinal);
         }
     }
 

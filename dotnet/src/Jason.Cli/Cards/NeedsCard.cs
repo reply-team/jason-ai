@@ -12,6 +12,9 @@ namespace Jason.Cli.Cards;
 /// </summary>
 internal static class NeedsCard
 {
+    /// <summary>Whether a Needs you card hands the decide strip an item: then its summary names that strip, which draws Refresh too.</summary>
+    public static bool Decides(JsonObject? card) => card?["decide"]?["items"] is JsonArray { Count: > 0 };
+
     /// <summary>How many rows the card carries; the rest are counted.</summary>
     public const int Rows = 50;
 
@@ -119,8 +122,8 @@ internal static class NeedsCard
         {
             var id = CardFacts.Text(opened["id"]);
             summary += opened["mark"] is null
-                ? string.Create(CultureInfo.InvariantCulture, $" {id} is shown, but the card does not draw all of it, so it is not decided under the card: it is decided in Jason Desktop, or in words; do not call mcp__jason__decide for it.")
-                : string.Create(CultureInfo.InvariantCulture, $" {id} is shown whole. Right after this card, call mcp__jason__decide with exactly the decide member of this answer, so the person decides under the card; never decide it yourself.");
+                ? string.Create(CultureInfo.InvariantCulture, $" {id} is shown, but the card does not draw all of it, so it is not decided under the card: it is decided in Jason Desktop, or in words, and has no strip to decide it by.")
+                : string.Create(CultureInfo.InvariantCulture, $" {id} is shown whole. Right after this card, call mcp__jason__decide with exactly the decide member of this answer, so the person decides under the card; never decide it yourself.{CardTools.Alone}");
         }
 
         return CardAnswer.Of(new JsonObject

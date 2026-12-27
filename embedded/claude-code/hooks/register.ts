@@ -27,16 +27,17 @@ export const register: Register = on => {
     }
     return started
   })
-  registerDecide(on)
-  registerConnect(on)
   // The rows of the messages the plugin sends, watched once, through one hook, for the presses of the agents, plugin
   // and card strips and the composer bridge's sends alike: after any of them, the view follows the message it sent.
   const rows = rowWatch()
   watchRows(on, rows)
   registerAgents(on, rows)
+  // One card has one strip: each of these draws its card's own buttons, the card strip's, in its row too.
+  registerDecide(on, rows)
+  registerConnect(on, rows)
   // The plugin strip: Install under the card of one plugin, where that card offers it.
   registerPlugin(on, rows)
-  // The card strip: the buttons of a card that send a sentence, right under it.
+  // The card strip: the buttons of a card that send a sentence, under a card no other strip belongs to.
   registerCard(on, rows)
   // The composer bridge: a card's closed sentence, put into the message box by the card's page, sent as the person's.
   registerBridge(on, rows)

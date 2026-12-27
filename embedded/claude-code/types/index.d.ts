@@ -173,8 +173,8 @@ export type JasonPluginCard = { readonly install: boolean; readonly plugin: stri
 /** One button of a card: its sentence's name, the agent's id or the status the sentence carries, and the button's words. */
 export type JasonCardAct = { readonly name: string; readonly value: string | null; readonly words: string }
 
-/** What the last card asked for left: its buttons, whether more waits than it lists, its call's number, and for a Start card that number as its Go's; 0 for any other card. */
-export type JasonCardLast = { readonly acts: readonly JasonCardAct[]; readonly rest: boolean; readonly go: number; readonly seq: number }
+/** What the last card asked for left: which card it is, its buttons, whether more waits than it lists, its call's number, and for a Start card that number as its Go's; 0 for any other card. */
+export type JasonCardLast = { readonly card: string; readonly acts: readonly JasonCardAct[]; readonly rest: boolean; readonly go: number; readonly seq: number }
 
 /** One call of the strip, its card's buttons fixed when the model made it. */
 export type JasonCardCall = {

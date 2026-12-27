@@ -646,6 +646,9 @@ export const morePending = (facts: Facts): string | null => {
 /** What a row says whose call this session never recorded, or whose call did not go through. */
 export const NO_CALL = 'These buttons belonged to a call this session does not hold: ask for the Start card again.'
 
+/** What the strip says where the read of the accounts failed whole: Go and Refresh, which stand apart, are not touched by it. */
+export const NOT_READ = 'The account buttons could not be drawn: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+
 /** The one sentence the model is answered with: the program's state, and where the person's buttons are. */
 export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean; readonly here: boolean }): string {
   if (gate.unset !== null || facts === null) return `No buttons are drawn: ${gate.unset ?? 'nothing was read.'}`

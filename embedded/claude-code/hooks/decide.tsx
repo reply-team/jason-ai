@@ -4,10 +4,12 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 import type { JasonDecideCall } from '../types'
 import {
   accountOf, answerSentence, APPROVE_LABEL, askedOf, askedLimit, askedToReject, blockOf, CANCEL_LABEL, EARLIER_SESSION,
-  IN_WORDS, isAsking, isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, momentOf, noPresses,
+  IN_WORDS, isAsking, isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, lastPressOf, momentOf, noPresses,
   NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
+import type { RowWatch } from './agents-core'
+import { cardGroupDrawn, cardGroupFixed } from './card'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
 import type { ProcessRun } from './installation'
 
@@ -39,7 +41,8 @@ const DESCRIPTION = [
   'the card, for a letter or a question; anywhere else, and for any other approval, the person decides in words.',
   'It decides nothing and is read-only: only the person\'s press decides, and you are never told of a press;',
   'read the items again later to learn what was decided. An item passed without its mark, or whose text changed',
-  'since the card, gets no button. Do not call it for items the card did not show.',
+  'since the card, gets no button. Do not call it for items the card did not show. Refresh stands under the decisions.',
+  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
 ].join(' ')
 
 const INPUT_SCHEMA = {
@@ -85,7 +88,7 @@ export const decideTool = { name: DECIDE, description: DESCRIPTION, inputSchema:
 export const DECIDE_JUDGED =
   'Jason\'s decide strip only reads the items the card showed and draws the person\'s own buttons under it; it decides nothing.'
 
-export const registerDecide = (on: On): void => {
+export const registerDecide = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): whatever
   // the input, the run below only reads each item through `jason approval get` or `jason decision get` and fixes what
   // the row draws, and every decision is the person's own press. Never in a person's place: this event is raised only
@@ -100,6 +103,8 @@ export const registerDecide = (on: On): void => {
     const env = await environment($)
     if (isLaunchedRun(env)) return { deny: 'The decide strip is not available in this session.' }
     const asked = askedOf(e)
+    // Kept before the items are read, so the card's own buttons stand whatever those reads come to.
+    const also = await cardGroupFixed($, e.tool_use_id, 'needs', (await $.session.surfaces()).some(isDecidingSurface))
     const [{ platform }, surfaces] = await Promise.all([$.session.info(), $.session.surfaces()])
     const account = accountOf(platform as Platform | undefined, env)
     const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
@@ -119,7 +124,7 @@ export const registerDecide = (on: On): void => {
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     // Where the session draws as the model calls: the sentence names buttons only where the desktop app draws them.
     const desktop = surfaces.some(isDecidingSurface)
-    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence, desktop }) }
+    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence, desktop }) + also }
   }).catch(() => ({ deny: 'The decide strip could not be drawn. The person decides in words, as the approvals-and-questions skill says.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -128,6 +133,7 @@ export const registerDecide = (on: On): void => {
     if (isLaunchedRun(await environment($)) || e.props.isRunning) return row
     const { Box, Text, Button } = $.ui.resolve(e)
     const call = await read($, memberOf(calls, e))
+    const beside = await cardGroupDrawn($, e, rows, async () => lastPressOf(await read($, presses)))
     if (call === null) {
       // No call is recorded for the row: one of this session that errored, was refused or stopped says so; any other
       // is a row of an earlier session, whose state this session never held.
@@ -136,6 +142,7 @@ export const registerDecide = (on: On): void => {
         <Box flexDirection="column">
           {row}
           <Text dimColor>{why}</Text>
+          {beside}
         </Box>
       )
     }
@@ -254,6 +261,7 @@ export const registerDecide = (on: On): void => {
           {lines}
           {why === null ? null : <Text dimColor>{why}</Text>}
         </Box>
+        {beside}
       </Box>
     )
   })

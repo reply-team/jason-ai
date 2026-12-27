@@ -56,13 +56,13 @@ internal static class AgentsCard
     public const string ListKey = "jason/agents";
 
     /// <summary>The summary's next step: the strip under the card holds New agent and Refresh, as the Start card's holds the sign-in.</summary>
-    private const string Strip = "Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
+    private const string Strip = $"Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.{CardTools.Alone}";
 
     /// <summary>
     /// What the summary ends with where a status has more agents than the card lists, <c>{statuses}</c> being those
-    /// statuses: the card strip draws More for each, and reads them from this sentence.
+    /// statuses: the strip under the card draws More for each, and reads them from this sentence.
     /// </summary>
-    public const string MoreByStatus = $"The card lists only part of the agents of the status {{statuses}}; call {CardTools.StripTool} so the person can list one of them under the card.";
+    public const string MoreByStatus = "The card lists only part of the agents of the status {statuses}; the buttons under the card list one of them.";
 
     /// <summary>How many of the rows' reads (<c>campaign.get</c> and the two series of each row) are in flight at once.</summary>
     public const int InFlight = 4;

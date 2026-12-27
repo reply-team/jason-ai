@@ -100,7 +100,8 @@ test('the tool is registered at the session start, not deferred, takes nothing, 
   expect(registered.find(each => (each as { name?: string }).name === 'card')).toEqual(cardTool)
   expect(cardTool.isDeferred).toBe(false)
   expect(cardTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
-  expect(cardTool.description).toContain('Call this right after any of Jason\'s cards')
+  expect(cardTool.description).toContain('Call this right after one of Jason\'s cards whose words name it.')
+  expect(cardTool.description).toContain('Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.')
   expect(cardTool.description).toContain('Call it once for each card, before the next one is asked for: it draws the last card\'s buttons alone.')
 })
 
@@ -207,7 +208,7 @@ test('every sentence a strip alone sends is made by one: the card strip\'s by na
 test('under a card: one line that says what each press does, its buttons keyed, with no hotkey, autoFocus or action', async ($, on) => {
   const { ran } = setUp($, on)
   await card($, 'show_today')
-  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Say one sentence; the card shows the rest.')
+  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual(['A press sends its words as your message: Needs you shows what waits for your decision, Refresh draws this card again.'])
   expect(await keys(ui)).toEqual(['card:more', 'card:refresh-today'])
@@ -462,4 +463,83 @@ test('a card\'s call is passed through untouched: its answer is the server\'s', 
   const { answers } = setUp($, on)
   answers.next = 'Nothing waits for your decision.'
   expect(await card($, 'show_today')).toMatchObject({ result: record(answers.next), text: answers.next })
+})
+
+// One card has one strip: another strip draws this one's buttons in its own row, for the card it belongs to. Here nothing
+// can be run or read, so the other group is at its least: what stands of this one does not hang on it.
+
+const beside: readonly (readonly [string, string, Record<string, unknown>, string, readonly string[]])[] = [
+  ['decide', 'show_needs', {}, '1 approval waits for your decision.', ['card:refresh-needs']],
+  ['connect', 'show_start', { campaign_id: CMP }, startable(), ['card:go-start', 'card:refresh-start-agent']],
+  ['agents', 'show_agents', {}, `120 agents. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`, ['card:agents-by-status:active']],
+  ['plugin', 'show_plugin', { plugin_id: 'telegram' }, 'telegram is coming soon.', ['card:all-plugins']],
+]
+/** Another strip's call, as the model makes it: decide's with the item its card opened. */
+const other = async ($: Caller, strip: string, id: string): Promise<string> =>
+  String(((await $.tool.call({ tool: `mcp__jason__${strip}`, tool_use_id: id, ...(strip === 'decide' ? { items: [{ id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5FAV', mark: '0123456789abcdef' }] } : {}) } as never)) as { result?: unknown }).result)
+const rowOf = (strip: string, id: string, surface: Surface = 'desktop') => {
+  const drawn = row(surface, id)
+  return { ...drawn, props: { ...drawn.props, tool: `mcp__jason__${strip}` } } as const
+}
+const own = async (ui: Parameters<typeof keys>[0]) => (await keys(ui)).filter(key => key?.startsWith('card:'))
+
+for (const [strip, name, args, summary, buttons] of beside) {
+  test(`the ${strip} strip draws its card's own buttons too, on the desktop app, and only where that card is the last drawn`, async ($, on) => {
+    const { answers, submitted } = setUp($, on)
+    answers.next = summary
+    await card($, name, args)
+    expect(await other($, strip, 'toolu_1')).toContain('under this call too: a press sends the person\'s own message')
+    const ui = await $.ui.mount(rowOf(strip, 'toolu_1'))
+    expect(await own(ui)).toEqual([...buttons])
+    const elsewhere = await $.ui.mount(rowOf(strip, 'toolu_1', 'terminal'))
+    expect(await own(elsewhere)).toEqual([])
+    await elsewhere.unmount()
+    // A card of another kind drawn since: a new call of this strip draws none of its buttons.
+    await card($, 'show_today')
+    expect(await other($, strip, 'toolu_2')).not.toContain('under this call too')
+    const after = await $.ui.mount(rowOf(strip, 'toolu_2'))
+    expect(await own(after)).toEqual([])
+    await after.unmount()
+    await ui.press({ key: buttons[0]! })
+    expect(submitted).toHaveLength(1)
+    await ui.unmount()
+  })
+}
+
+test('one Go for a Start card, whichever strip it is pressed on', async ($, on) => {
+  const { answers, submitted, clock } = setUp($, on)
+  answers.next = startable()
+  await card($, 'show_start', { campaign_id: CMP })
+  await other($, 'connect', 'toolu_1')
+  await call($, 'toolu_2')
+  const start = await $.ui.mount(rowOf('connect', 'toolu_1'))
+  const alone = await $.ui.mount(row('desktop', 'toolu_2'))
+  await start.press({ key: 'card:go-start' })
+  await clock.advance(agentsWaitMs)
+  await alone.press({ key: 'card:go-start' })
+  expect(submitted.map(each => each.text)).toEqual([`Go: start the agent ${CMP}.`])
+  expect(await texts(alone)).toContain(GO_SENT)
+  // A later Start card ends the Go under the earlier one there too.
+  await card($, 'show_start', { campaign_id: CMP })
+  await clock.advance(agentsWaitMs)
+  await start.press({ key: 'card:go-start' })
+  expect(submitted).toHaveLength(1)
+  expect(await texts(start)).toContain(LATER_START)
+  await start.unmount()
+  await alone.unmount()
+})
+
+test('for a second after a press of the strip it stands beside, the card\'s own button there does not act', async ($, on) => {
+  const { answers, submitted, clock } = setUp($, on)
+  answers.next = `120 agents. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`
+  await card($, 'show_agents')
+  await other($, 'agents', 'toolu_1')
+  const ui = await $.ui.mount(rowOf('agents', 'toolu_1'))
+  await ui.press({ key: 'agents:refresh' })
+  await ui.press({ key: 'card:agents-by-status:active' })
+  expect(submitted).toHaveLength(1)
+  await clock.advance(agentsWaitMs)
+  await ui.press({ key: 'card:agents-by-status:active' })
+  expect(submitted.map(each => each.text)).toEqual(['Show the Agents card again.', 'Show the Agents card for the status active.'])
+  await ui.unmount()
 })

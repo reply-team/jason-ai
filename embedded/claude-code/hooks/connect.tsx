@@ -4,10 +4,12 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 import type { JasonConnectCall } from '../types'
 import {
   actsFrom, actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
-  NO_BUTTONS_HERE, NO_CALL, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
+  NO_BUTTONS_HERE, NO_CALL, NOT_READ, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
   readFacts, sentences, shownLine, stateLine, unlistedLines,
 } from './connect-core'
 import type { Act, Press, Tools } from './connect-core'
+import type { RowWatch } from './agents-core'
+import { cardGroupDrawn, cardGroupFixed } from './card'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
@@ -36,8 +38,10 @@ const DESCRIPTION = [
   'and the connections made and not finished yet. In Claude Code\'s',
   'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
   'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
-  'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
+  'signs in or connects nothing itself; never run those steps yourself. Above them stand Refresh and, where the agent can be',
+  'created or started, Go, whose press sends the person\'s own go as their message. You are told in one sentence when the person',
   'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
+  'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -117,7 +121,7 @@ export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchem
 export const CONNECT_JUDGED =
   'Jason\'s connect strip only reads which Reply account Jason uses and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card; it signs in and connects nothing.'
 
-export const registerConnect = (on: On): void => {
+export const registerConnect = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
   // below never reads its input, and it only reads Jason's routes (`jason route list`) and the Reply CLI (`--version`,
   // `profile list`, `auth status`, `account list`, `account pending`) and fixes what the row draws; a sign-in and a
@@ -131,13 +135,17 @@ export const registerConnect = (on: On): void => {
   // The model's call: the program read once, the facts kept for the row to draw. Reads only.
   on('tool.run', { tool: CONNECT_TOOL }, async ($, e) => {
     if (await inert($)) return { deny: 'The connect strip is not available in this session.' }
-    const [{ platform }, surfaces, here] = await Promise.all([$.session.info(), $.session.surfaces(), onThisMachine($)])
+    const desktop = (await $.session.surfaces()).some(isDecidingSurface)
+    // Kept before the accounts are read, so Go and Refresh stand whatever that read comes to.
+    const also = await cardGroupFixed($, e.tool_use_id, 'start', desktop)
+    const [{ platform }, here] = await Promise.all([$.session.info(), onThisMachine($)])
     const installation = await installationIn($, platform as Platform | undefined)
-    const unset = installation.ok ? null : installation.sentence
-    const facts = unset === null ? await readFacts(await toolsOn($, platform as Platform | undefined)) : null
+    let unset = installation.ok ? null : installation.sentence
+    const facts = unset === null ? await toolsOn($, platform as Platform | undefined).then(readFacts).catch(() => null) : null
+    if (unset === null && facts === null) unset = NOT_READ
     const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(facts, { unset, desktop: surfaces.some(isDecidingSurface), here }) }
+    return { result: answerSentence(facts, { unset, desktop, here }) + also }
   }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -147,10 +155,16 @@ export const registerConnect = (on: On): void => {
     const { Box, Text, Button, Input } = $.ui.resolve(e)
     const member = memberOf(calls, e)
     const call = await read($, member)
+    // Go and Refresh, above the accounts: a sign-in redraws what stands below them and never moves Go under the pointer.
+    const own = await cardGroupDrawn($, e, rows, async () => {
+      const acts = actsFrom(await read($, busy))
+      return Math.max(acts.began, acts.ended)
+    })
     if (call === null || call.unset !== null || call.facts === null) {
       return (
         <Box flexDirection="column">
           {row}
+          {own}
           <Box flexDirection="column" paddingX={1}>
             <Text dimColor>{call?.unset ?? NO_CALL}</Text>
           </Box>
@@ -263,6 +277,7 @@ export const registerConnect = (on: On): void => {
     return (
       <Box flexDirection="column">
         {row}
+        {own}
         <Box flexDirection="column" paddingX={1}>
           <Text bold>{stateLine(facts)}</Text>
           {facts.pending.slice(0, pendingShown).map((each, place) => {

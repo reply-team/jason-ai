@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, ProcessRunResult } from 'claude-code'
 
+import { revealWaitMs } from './agents-core'
 import { connectTool } from './connect'
-import { actWaitMs, NO_BUTTONS_HERE } from './connect-core'
+import { actWaitMs, NO_BUTTONS_HERE, NOT_READ } from './connect-core'
 import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 
 // The connect strip. Every child process stands in: a fake `reply` answers by its arguments, the opener records its
@@ -1128,8 +1129,10 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
     'and the connections made and not finished yet. In Claude Code\'s',
     'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
     'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
-    'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
+    'signs in or connects nothing itself; never run those steps yourself. Above them stand Refresh and, where the agent can be',
+    'created or started, Go, whose press sends the person\'s own go as their message. You are told in one sentence when the person',
     'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
+    'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
   ].join(' '))
 })
 
@@ -1276,4 +1279,79 @@ test('E23: PATHEXT is read in its PathExt spelling: with .CMD first, the npm shi
   })
   await call($)
   expect(runs[0]?.argv).toEqual(['C:\\tools\\node.exe', 'C:\\tools\\node_modules\\reply-cli\\dist\\index.js', '--version'])
+})
+
+// Go and Refresh, the card strip's buttons, stand in this strip's row, above the accounts: the Start card has one strip.
+
+const START = 'mcp__plugin_jason_jason__show_start'
+/** The Start card's call that proposes an agent, as the model makes it: its strip offers Go. */
+async function startCard($: { tool: { call: (input: never) => Promise<unknown> } }, on: On): Promise<void> {
+  on('tool.call', { tool: START } as never, () => ({ ref: 1, result: [{ type: 'text', text: 'Start: no agent is created yet.' }], text: 'Start: no agent is created yet.' }) as never)
+  await $.tool.call({ tool: START, tool_use_id: 'toolu_card', who: 'Founders' } as never)
+}
+/** Go pressed where it sends: no transcript row is drawn here, so the view's wait for one runs to its end. */
+async function goPressed(ui: { press: (q: { key: string }) => Promise<unknown> }, clock: { advance: (ms: number) => Promise<void> }): Promise<void> {
+  const pressed = ui.press({ key: 'card:go-create' })
+  await clock.advance(revealWaitMs)
+  await pressed
+}
+const GO_LINE = 'A press sends its words as your message: Go is your yes to creating the agent proposed here, Refresh draws this card again.'
+
+test('after a Start card one call draws both groups, Go and Refresh above the accounts, and the model is told of both', async ($, on) => {
+  const { prompts, clock } = setUp(on, { current: signedIn })
+  await startCard($, on)
+  const said = await call($)
+  expect(said).toContain('are under this call in Claude Code\'s desktop app.')
+  expect(said).toContain('Go, Refresh are under this call too: a press sends the person\'s own message, which you answer as if they had typed it.')
+  expect(said.endsWith('Write one sentence to the person before any further tool call; the card shows the rest.')).toBe(true)
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await texts(ui))[0]).toBe(GO_LINE)
+  expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
+  await goPressed(ui, clock)
+  expect(prompts).toEqual(['Go: create this agent as proposed.'])
+  await ui.unmount()
+})
+
+test('where the Reply CLI is missing, or the installation names no Jason, or the read fails whole, Go and Refresh still stand', async ($, on) => {
+  const setting: Setting = {}
+  const env = { USER: 'robin', get PATH(): string { if (failing) throw new Error('the environment cannot be read'); return '/usr/local/bin:/usr/bin' } }
+  let failing = false
+  const files: Record<string, string> = {}
+  setUp(on, { current: signedIn }, Object.assign(setting, { env, files }))
+  await startCard($, on)
+  for (const [at, how] of ['missing', 'unset', 'failed'].entries()) {
+    if (how === 'unset') setting.installation = null
+    if (how === 'failed') { delete setting.installation; failing = true }
+    expect(await call($, `toolu_${at}`), how).toContain('Go, Refresh are under this call too')
+    const ui = await $.ui.mount(row('desktop', `toolu_${at}`))
+    expect((await keys(ui)).slice(0, 2), how).toEqual(['card:go-create', 'card:refresh-start'])
+    if (how === 'failed') expect(await texts(ui)).toContain(NOT_READ)
+    await ui.unmount()
+  }
+})
+
+test('a sign-in pressed holds Go for a second after it ends, and the accounts\' own second is as it was', async ($, on) => {
+  const replies = { current: signedIn }
+  const { prompts, clock } = setUp(on, replies)
+  await startCard($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'connect:check' })
+  const told = prompts.length
+  await ui.press({ key: 'card:go-create' })
+  await clock.advance(actWaitMs - 1)
+  await ui.press({ key: 'card:go-create' })
+  expect(prompts).toHaveLength(told)
+  await clock.advance(1)
+  await goPressed(ui, clock)
+  expect(prompts.slice(told)).toEqual(['Go: create this agent as proposed.'])
+  await ui.unmount()
+})
+
+test('with no Start card drawn last the strip draws the accounts alone', async ($, on) => {
+  setUp(on, { current: signedIn })
+  expect(await call($)).not.toContain('under this call too')
+  const ui = await $.ui.mount(row('desktop'))
+  expect((await keys(ui)).filter(each => each?.startsWith('card:'))).toEqual([])
+  await ui.unmount()
 })

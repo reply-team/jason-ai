@@ -54,7 +54,7 @@ const plugin = (change: Record<string, unknown> = {}, entry: Record<string, unkn
 
 /** The summary the card's server wrote in the desktop app for a ready plugin of Jason's own not placed here, verbatim but the id. */
 const offeredSummary = (id = 'telegram'): string =>
-  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin ${id}." as the person's message: that sentence names ${id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.`
+  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin ${id}." as the person's message: that sentence names ${id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, ask which plugin, naming those the cards showed, and install nothing before the answer. Call mcp__jason__plugin alone, never in one batch with another tool call, and write one sentence to the person before any further tool call. The card installs nothing.`
 
 /** The summaries the card's server writes, in a host that draws its page, where the card offers no Install. */
 const PLACED_SUMMARY = 'telegram is ready and one of Jason\'s own, and it is placed here: 1.0.0, the version the catalog lists. The card installs nothing.'
@@ -135,8 +135,13 @@ const row = (surface: Surface, id = 'toolu_1', tool = TOOL, flags: Flags = {}) =
   props: { tool_use_id: id, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, ...flags },
 } as const)
 
-const texts = async (ui: { findAll: (q: { type: string }) => Promise<{ text: string }[]> }) => (await ui.findAll({ type: 'Text' })).map(each => each.text)
-const keys = async (ui: { findAll: (q: { type: string }) => Promise<{ key?: string }[]> }) => (await ui.findAll({ type: 'Button' })).map(each => each.key)
+// All plugins, the card strip's button, stands in this strip's row too, with its own line: these read the strip's own part
+// alone, and `card.test.tsx` holds the two together.
+const ALSO_SAID = ' All plugins is under this call too: a press sends the person\'s own message, which you answer as if they had typed it.'
+const SAID_LAST = ' Write one sentence to the person before any further tool call; the card shows the rest.'
+const ALSO = 'A press sends its words as your message: All plugins shows the Plugins card.'
+const texts = async (ui: { findAll: (q: { type: string }) => Promise<{ text: string }[]> }) => (await ui.findAll({ type: 'Text' })).map(each => each.text).filter(each => each !== ALSO)
+const keys = async (ui: { findAll: (q: { type: string }) => Promise<{ key?: string }[]> }) => (await ui.findAll({ type: 'Button' })).map(each => each.key).filter(each => each !== 'card:all-plugins')
 
 test('the tool is registered at the session start, not deferred, and its description and schema are pinned', async ($, on) => {
   const { registered } = setUp($, on)
@@ -150,7 +155,8 @@ test('the tool is registered at the session start, not deferred, and its descrip
     'and reads nothing. In Claude Code\'s desktop app the person\'s own Install button then stands right under the card,',
     'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one sentence as the',
     'person\'s own message, "Install the plugin <id>." with the id of the plugin that card shows, which you answer as the',
-    'card\'s summary says. The strip installs, changes and runs nothing itself.',
+    'card\'s summary says. All plugins stands beside it. The strip installs, changes and runs nothing itself.',
+    'Call it alone, never in one batch with another tool call, and write one sentence to the person before any further tool call.',
   ].join(' '))
 })
 
@@ -211,7 +217,7 @@ test('the Install sentence word for word in a card that offers no Install draws 
   await pluginCard($)
   expect(await said($)).toContain('offers no Install')
   const ui = await $.ui.mount(row('desktop'))
-  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await keys(ui)).toEqual([])
   expect(submitted).toEqual([])
   await ui.unmount()
 })
@@ -273,7 +279,7 @@ for (const crafted of ['Telegram', 'tele"gram', `a${'b'.repeat(64)}`, 'tele.gram
     await pluginCard($)
     expect(await said($)).toContain('offers no Install')
     const ui = await $.ui.mount(row('desktop'))
-    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await keys(ui)).toEqual([])
     expect(await texts(ui)).toEqual([NO_INSTALL])
     expect(submitted).toEqual([])
     await ui.unmount()
@@ -286,7 +292,7 @@ test('in the desktop app, a result handed whole that offers Install names no plu
   await pluginCard($)
   expect(await said($)).toContain('offers no Install')
   const ui = await $.ui.mount(row('desktop'))
-  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await keys(ui)).toEqual([])
   expect(submitted).toEqual([])
   await ui.unmount()
 })
@@ -329,7 +335,7 @@ for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as 
     await pluginCard($)
     expect(await call($)).toMatchObject({ isError: true, text: 'The plugin strip is not available in this session.' })
     const ui = await $.ui.mount(row('desktop'))
-    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await keys(ui)).toEqual([])
     expect(await ui.findAll({ type: 'Text' })).toEqual([])
     expect(submitted).toEqual([])
     await ui.unmount()
@@ -340,7 +346,7 @@ test('on the desktop app, after a Plugin card that offers Install: one line and 
   const { ran } = setUp($, on)
   await pluginCard($)
   const answer = await said($)
-  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin telegram.", which you answer as the card\'s summary says. Say one sentence; the card shows the rest.')
+  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin telegram.", which you answer as the card\'s summary says. All plugins is under this call too: a press sends the person\'s own message, which you answer as if they had typed it. Write one sentence to the person before any further tool call; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual([LINE])
   expect(await keys(ui)).toEqual([INSTALL])
@@ -375,10 +381,10 @@ for (const [name, card] of offersNone) {
       setting.card = card
       await pluginCard($)
     }
-    expect(await said($)).toBe('The last Plugin card drawn offers no Install, so no button is drawn under this call: the person says in words what they want. Say one sentence; the card shows the rest.')
+    expect(await said($)).toBe('The last Plugin card drawn offers no Install, so no Install is drawn under this call: the person says in words what they want.' + (card === null ? '' : ALSO_SAID) + SAID_LAST)
     const ui = await $.ui.mount(row('desktop'))
     expect(await texts(ui)).toEqual([NO_INSTALL])
-    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await keys(ui)).toEqual([])
     expect(submitted).toEqual([])
     await ui.unmount()
   })
@@ -408,7 +414,7 @@ for (const failed of [{ error: true }, { deny: true }] as const) {
     await pluginCard($, 'toolu_card_1')
     setting.card = failed
     await pluginCard($, 'toolu_card_2')
-    expect(await said($, 'toolu_1')).toBe('The last Plugin card drawn offers no Install, so no button is drawn under this call: the person says in words what they want. Say one sentence; the card shows the rest.')
+    expect(await said($, 'toolu_1')).toBe('The last Plugin card drawn offers no Install, so no Install is drawn under this call: the person says in words what they want.' + SAID_LAST)
     const ui = await $.ui.mount(row('desktop', 'toolu_1'))
     expect(await keys(ui)).toEqual([])
     expect(await texts(ui)).toEqual([NO_INSTALL])
@@ -426,10 +432,10 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
     setUp($, on, { surfaces: [surface] })
     await pluginCard($)
-    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install (in the desktop app its press would send "Install the plugin telegram."): the person says in words whether to install. Say one sentence; the card shows the rest.')
+    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install (in the desktop app its press would send "Install the plugin telegram."): the person says in words whether to install. Write one sentence to the person before any further tool call; the card shows the rest.')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toEqual([NO_BUTTONS])
-    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await keys(ui)).toEqual([])
     await ui.unmount()
   })
 }
@@ -618,7 +624,7 @@ test('a row with no recorded call draws no button and says so', async ($, on) =>
   setUp($, on)
   await pluginCard($)
   const ui = await $.ui.mount(row('desktop', 'toolu_unknown'))
-  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await keys(ui)).toEqual([])
   expect(await texts(ui)).toEqual(['This button belonged to a call this session does not hold: ask for the plugin\'s card again.'])
   await ui.unmount()
 })
@@ -631,7 +637,7 @@ test('while the call still runs, and for another tool, the row is the engine\'s 
   expect(await running.findAll({ type: 'Button' })).toEqual([])
   await running.unmount()
   const other = await $.ui.mount(row('desktop', 'toolu_1', 'mcp__jason__connect'))
-  expect(await other.findAll({ type: 'Button' })).toEqual([])
+  expect(await keys(other)).toEqual([])
   await other.unmount()
 })
 

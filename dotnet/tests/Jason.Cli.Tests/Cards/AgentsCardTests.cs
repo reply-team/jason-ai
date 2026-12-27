@@ -331,7 +331,7 @@ public sealed class AgentsCardTests
     private const int AgentsCardRows = 50;
 
     /// <summary>The summary's next step, as the Start card's names its strip.</summary>
-    private const string Strip = " Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
+    private const string Strip = " Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card." + CardTools.Alone;
 
     /// <summary>Ruling 16: the list is read up to 1000 agents; beyond it the counts are over those and the card says "1000+".</summary>
     [Fact]
