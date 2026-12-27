@@ -18,8 +18,9 @@ namespace Jason.Runtime.Plugins.Subscriptions;
 /// the runner sees at its next line.
 /// </summary>
 /// <remarks>
-/// A rewind bumps the cursor's revision, so a chain in flight for the kind ends superseded at its end's guarded update,
-/// and the next scan offers the kind from where the rewind put it.
+/// A rewind ends the kind's running record superseded in its own transaction and bumps the cursor's revision, so a chain in
+/// flight writes nothing more and runs no further handler, a start finds no record from before the rewind to take up, and
+/// the next scan offers the kind from where the rewind put it.
 /// </remarks>
 public sealed class SubscriptionService(JasonDbContext db, JournalWriter journal, PluginRegistry plugins, SubscriptionRunner runner, TimeProvider clock)
 {
@@ -153,6 +154,13 @@ public sealed class SubscriptionService(JasonDbContext db, JournalWriter journal
         cursor.AfterLine = target;
         cursor.Revision++;
         cursor.UpdatedAt = now;
+        await db.SubscriptionRuns
+            .Where(run => run.Kind == kind && run.Status == SubscriptionRunStatus.Running)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(run => run.Status, SubscriptionRunStatus.Superseded)
+                .SetProperty(run => run.EndedAt, now)
+                .SetProperty(run => run.RetryAt, (DateTime?)null), ct)
+            .ConfigureAwait(false);
         journal.Append(
             db,
             actor,

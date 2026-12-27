@@ -579,7 +579,7 @@ public sealed class SubscriptionRunner(
 
     /// <summary>
     /// A line's chain begins: the bound in force now, the line as the journal reads it, and its record — one left running
-    /// at this line taken up with the failures it holds, one left running at another line or from before a rewind ended,
+    /// at this line taken up with the failures it holds, one left running at another line ended,
     /// otherwise a new one — with the kind's oldest ended records beyond the bound deleted.
     /// </summary>
     private async Task<(Chain Chain, IReadOnlyList<Failure> Failures)> StartAsync(
@@ -604,9 +604,8 @@ public sealed class SubscriptionRunner(
             .SingleOrDefaultAsync(run => run.Kind == kind && run.Status == SubscriptionRunStatus.Running, ct)
             .ConfigureAwait(false);
 
-        // A position is written before a line's start or by a move of a person's or a load's: one written after the start is
-        // a rewind to this same line, which hands it to every handler afresh, under a record of its own.
-        if (left is not null && (left.LineId != lineId || cursor.UpdatedAt > left.StartedAt))
+        // A record still running at this line is this line's own chain cut short: a rewind ends the one it overtakes itself.
+        if (left is not null && left.LineId != lineId)
         {
             await EndLeftAsync(db, journal, left, ct).ConfigureAwait(false);
             left = null;

@@ -391,29 +391,67 @@ public class SubscriptionRunnerTests
     }
 
     /// <summary>
-    /// A rewind hands the line to every handler again, the one that failed among them, also where the runtime stopped
-    /// before the chain in flight had ended: that record says nothing, and the line's new one counts from 1.
+    /// A rewind hands the line to every handler again, the one that failed among them, whether or not the runtime stopped
+    /// before the chain in flight had ended, and whatever the clock says: a rewind at the moment of the chain's start, or
+    /// after the clock was set back, is one like any other. The rewind itself ends the record, which says nothing; the
+    /// chain it overtakes runs no further handler, and the line's new record counts from 1.
     /// </summary>
-    [Fact]
-    public async Task A_rewind_before_a_stop_past_a_failure_hands_the_line_to_every_handler_again_after_the_start()
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(0, true)]
+    [InlineData(-60, true)]
+    [InlineData(5, false)]
+    [InlineData(0, false)]
+    [InlineData(-60, false)]
+    public async Task A_rewind_past_a_failure_hands_the_line_to_every_handler_again_whatever_the_clock_says(int seconds, bool stopped)
     {
         using var harness = new DispatchHarness(Noon);
-        await BusyPastAFailureAsync(harness);
-        harness.Clock.Advance(TimeSpan.FromSeconds(5));
+        var line = await BusyPastAFailureAsync(harness);
+        harness.Clock.Now = harness.Clock.Now.AddSeconds(seconds);
         await using (var db = harness.Open())
         {
-            var cursor = await db.SubscriptionCursors.SingleAsync(Ct);
-            cursor.Revision++;
-            cursor.UpdatedAt = harness.Clock.Now.UtcDateTime;
-            await db.SaveChangesAsync(Ct);
+            var service = new SubscriptionService(db, new JournalWriter(harness.Clock), harness.Resolve<PluginRegistry>(), harness.SubscriptionRunner, harness.Clock);
+            await service.RewindAsync(new SubscriptionRewindRequest(Failed, await PublicIdOfAsync(harness, line), null, new ActorRef(ActorType.Human, "Ada"), null), Ct);
         }
 
-        await NewRunner(harness).RunNextAsync(Failed, Ct);
+        var overtaken = Assert.Single(await RunsAsync(harness));
+        Assert.Equal((SubscriptionRunStatus.Superseded, (DateTime?)null), (overtaken.Status, overtaken.RetryAt));
+        if (stopped)
+        {
+            await NewRunner(harness).RunNextAsync(Failed, Ct);
+        }
+        else
+        {
+            harness.Clock.Now = new DateTimeOffset(Noon.AddSeconds(30));
+            Assert.Equal(SubscriptionTurn.Superseded, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+            await harness.SubscriptionRunner.RunNextAsync(Failed, Ct);
+        }
 
         Assert.Equal(["alpha", "beta", "alpha", "beta", "gamma"], harness.Handlers.Invoked);
         Assert.Equal([1, 1, 1, 1, 1], harness.Handlers.Requests.Select(request => request.Input["attempt"]!.GetValue<int>()));
         Assert.Equal([SubscriptionRunStatus.Superseded, SubscriptionRunStatus.Succeeded], (await RunsAsync(harness)).Select(run => run.Status));
         Assert.Empty(await SaidAsync(harness));
+    }
+
+    /// <summary>A clock set back between two lines is no rewind: the second line's failure is final over a stop, and said once.</summary>
+    [Fact]
+    public async Task A_clock_set_back_between_two_lines_is_not_taken_for_a_rewind()
+    {
+        using var harness = new DispatchHarness(Noon);
+        Chain(harness, "alpha", "beta");
+        Line(harness, Failed);
+        await CursorAsync(harness, Failed);
+        Assert.Equal(SubscriptionTurn.Head, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+        harness.Clock.Now = harness.Clock.Now.AddSeconds(-60);
+        Line(harness, Failed);
+        harness.Handlers.Answer("alpha", Failure("alpha_unsure", FailureClass.Ambiguous));
+        harness.Handlers.Answer("beta", Failure("beta_busy", FailureClass.Transient));
+        Assert.Equal(SubscriptionTurn.Backoff, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+
+        await NewRunner(harness).RunNextAsync(Failed, Ct);
+
+        Assert.Equal(["alpha", "beta", "alpha", "beta", "beta"], harness.Handlers.Invoked);
+        Assert.Equal(["alpha|alpha_unsure|1"], await SaidAsync(harness));
     }
 
     /// <summary>A rewind under a chain in which a handler failed leaves the record superseded and says no failure; the line then goes to every handler again.</summary>
@@ -1301,15 +1339,16 @@ public class SubscriptionRunnerTests
         return Load(harness, new Dictionary<string, string[]> { [Failed] = chain }, [.. chain.Select(id => Subscriber(id, Failed))]);
     }
 
-    /// <summary>One line whose chain waits: alpha failed for good, and beta waits out a backoff.</summary>
-    private static async Task BusyPastAFailureAsync(DispatchHarness harness)
+    /// <summary>One line whose chain waits, alpha having failed for good and beta waiting out a backoff: the line's id.</summary>
+    private static async Task<int> BusyPastAFailureAsync(DispatchHarness harness)
     {
         Chain(harness);
-        Line(harness, Failed);
+        var line = Line(harness, Failed);
         await CursorAsync(harness, Failed);
         harness.Handlers.Answer("alpha", Failure("alpha_unsure", FailureClass.Ambiguous));
         harness.Handlers.Answer("beta", Failure("beta_busy", FailureClass.Transient));
         Assert.Equal(SubscriptionTurn.Backoff, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+        return line;
     }
 
     /// <summary>Runs the kind's turn until beta cuts it short as named, and answers the runner that takes it up again.</summary>

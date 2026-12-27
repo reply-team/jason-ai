@@ -18,8 +18,8 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 
 /// <summary>
 /// Where each subscribed kind stands, the records of its chains, and a person's rewind of a kind's cursor: back to just
-/// before a line of the kind or to a moment, never forward, by a person only, said in a journal line of its own, and seen by
-/// a chain in flight as a position that moved under it.
+/// before a line of the kind or to a moment, never forward, by a person only, said in a journal line of its own, and ending
+/// the record of a chain in flight.
 /// </summary>
 public class SubscriptionServiceTests
 {
@@ -353,8 +353,8 @@ public class SubscriptionServiceTests
     }
 
     /// <summary>
-    /// A rewind while a handler runs bumps the revision the chain started from, so the chain's end matches nothing: its
-    /// record ends superseded, no failure is said, and the next scan offers the kind from where the rewind put it.
+    /// A rewind while a handler runs ends the chain's record superseded, so nothing the handler answers is written: no
+    /// failure is said, and the next scan offers the kind from where the rewind put it.
     /// </summary>
     [Fact]
     public async Task A_chain_in_flight_during_a_rewind_ends_superseded()

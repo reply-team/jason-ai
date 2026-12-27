@@ -2415,7 +2415,8 @@ as it stood before the one that failed. When the last handler has ended, the run
 for each handler that failed, naming the kind, the line, the plugin, the class, the code and the attempts — never the
 envelope or the failure's message — and the kind moves on to its next line. A chain whose handlers all succeed writes no
 journal line. To hand a line again to the one that failed, a person rewinds the kind, which hands it to every handler
-again; a chain a rewind overtakes writes nothing. Where a load leaves the kind with no subscriber in the middle of a chain,
+again; a rewind ends the chain it
+overtakes, which writes nothing more and hands the line to no further handler. Where a load leaves the kind with no subscriber in the middle of a chain,
 nobody hands the line again, so the failures it had are written.
 
 **A plugin that cannot run.** A member of a chain that loaded `unavailable` keeps its place (§16), and its kind waits at
