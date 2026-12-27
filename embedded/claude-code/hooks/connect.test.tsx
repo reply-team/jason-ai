@@ -382,8 +382,8 @@ test('a channel the Reply account lacks says so in Desktop\'s words and offers n
   })
   const said = await call($)
   expect(said).toContain('This Reply account has no LinkedIn.')
+  expect(said).not.toContain('could not be read')
   expect(replyArgs()).toContain('--profile default account pending --channel email --json')
-  expect(replyArgs()).not.toContain('--profile default account pending --channel linkedin --json')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toContain('This Reply account has no LinkedIn.')
   expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:check'])
@@ -1405,4 +1405,60 @@ test('with no Start card drawn last the read of the accounts has no such bound: 
   release()
   await calling
   expect(said).toContain('are under this call in Claude Code\'s desktop app.')
+})
+
+const FOUR = ['account list --channel email --json', 'account list --channel linkedin --json', 'account pending --channel email --json', 'account pending --channel linkedin --json']
+  .map(args => `--profile default ${args}`)
+/** A run of the Reply CLI held until the test lets it go, and the moment it was made. */
+function heldRun(args: string) {
+  let release = (): void => {}
+  let reached = (): void => {}
+  const asked = new Promise<void>(resolve => { reached = resolve })
+  return { asked, release: () => release(), hold: { args, until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() } }
+}
+
+test('at the call, once the sign-in is read, both channels\' accounts and links are asked for side by side, before the first answers', async ($, on) => {
+  const first = heldRun(FOUR[0]!)
+  const { replyArgs } = setUp(on, { current: signedIn }, { hold: first.hold })
+  const calling = call($)
+  await first.asked
+  await new Promise(resolve => setTimeout(resolve, 0))
+  // The runs before them need each other's answers, so they are made one after another.
+  expect(replyArgs()).toEqual(['--version', '--profile default auth status --json', ...FOUR])
+  first.release()
+  expect(await calling).toContain('connection')
+})
+
+test('what the four come to does not hang on which ends first: the order of the rows and what could not be read are as asked', async ($, on) => {
+  const slow = heldRun(FOUR[2]!)
+  const replies = { current: { ...signedIn, 'account pending --channel linkedin --json': { exitCode: 1, stderr: json({ error: { code: 'store.read' } }) } } }
+  setUp(on, replies, { hold: slow.hold })
+  const calling = call($)
+  await slow.asked
+  await new Promise(resolve => setTimeout(resolve, 0))
+  slow.release()
+  await calling
+  const ui = await $.ui.mount(row('desktop'))
+  const late = await texts(ui)
+  await ui.unmount()
+  expect(late).toContain('LinkedIn links still waiting could not be read. Check again.')
+  expect(late).not.toContain('Email links still waiting could not be read. Check again.')
+})
+
+test('Check again makes one run at a time, as every act does', async ($, on) => {
+  const setting: Setting = {}
+  const { replyArgs } = setUp(on, { current: signedIn }, setting)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const made = replyArgs().length
+  const first = heldRun(FOUR[0]!)
+  setting.hold = first.hold
+  const pressed = ui.press({ key: 'connect:check' })
+  await first.asked
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(replyArgs().slice(made)).toEqual(['--version', '--profile default auth status --json', FOUR[0]!])
+  first.release()
+  await pressed
+  expect(replyArgs().slice(made)).toEqual(['--version', '--profile default auth status --json', ...FOUR])
+  await ui.unmount()
 })

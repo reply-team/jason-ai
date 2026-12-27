@@ -307,8 +307,12 @@ export const outOfTime: Facts = { ...nothing, program: 'current', notRead: ['tim
  * One read of the program, as Desktop's Reply card reads it (setup.ts:1036-1124, `#reply`): its version; for a current
  * program, which Reply account Jason uses and its sign-in; and for one signed in, each channel and its connections
  * waiting to be finished. A program below the minimum is asked nothing of an account, as Desktop asks it nothing.
+ *
+ * `together`, at the model's call, makes the last four runs, both channels' accounts and connections, side by side: none
+ * needs another's answer, and the row waits for them all. They may find the sign-in due for a refresh at once; the Reply
+ * CLI refreshes it one process at a time, from the oldest version the strip takes on. A press makes one run at a time.
  */
-export async function readFacts(tools: Tools): Promise<Facts> {
+export async function readFacts(tools: Tools, together = false): Promise<Facts> {
   const launch = await tools.find()
   if (launch.kind === 'missing') return { ...nothing, program: 'missing' }
   if (launch.kind === 'refused') return { ...nothing, program: 'refused', refused: launch.sentence }
@@ -333,14 +337,19 @@ export async function readFacts(tools: Tools): Promise<Facts> {
   const pending: Pending[] = []
   const pendingUnread: Channel[] = []
   // One read per channel: without --channel a channel the plan or role lacks fails the whole command.
-  for (const channel of channels) {
-    const listed = channelRead(await ran(tools, launch, asAccount(account, ['account', 'list', '--channel', channel, '--json']), replyActLimitMs))
+  const listing = (channel: Channel) => ran(tools, launch, asAccount(account, ['account', 'list', '--channel', channel, '--json']), replyActLimitMs)
+  const waiting = (channel: Channel) => ran(tools, launch, asAccount(account, pendingArguments(channel)), replyActLimitMs)
+  // Begun together, and read below in the channels' own order, whichever ends first; `ran` never rejects.
+  const lists = together ? channels.map(listing) : []
+  const waits = together ? channels.map(waiting) : []
+  for (const [at, channel] of channels.entries()) {
+    const listed = channelRead(await (lists[at] ?? listing(channel)))
     if (listed === 'absent') absent.push(channel)
     else if (listed === 'unread') unread.push(channel)
   }
-  for (const channel of channels) {
+  for (const [at, channel] of channels.entries()) {
     if (absent.includes(channel) || unread.includes(channel)) continue
-    const ending = endingOf(await ran(tools, launch, asAccount(account, pendingArguments(channel)), replyActLimitMs))
+    const ending = endingOf(await (waits[at] ?? waiting(channel)))
     const rows = ending.kind === 'done' ? readPending(ending.stdout) : null
     // A read that failed is said, never drawn as none waiting.
     if (rows === null) pendingUnread.push(channel)

@@ -120,7 +120,7 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
  * and nothing the program answers later is written over the row. Null where the read failed whole.
  */
 async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean): Promise<Facts | null> {
-  if (!bounded) return toolsOn($, platform).then(readFacts).catch(() => null)
+  if (!bounded) return toolsOn($, platform).then(tools => readFacts(tools, true)).catch(() => null)
   // Past the bound the read starts no further run: the one under way ends by its own limit, and what it says is let go.
   let over = false
   const until = <A extends readonly unknown[], R>(run: (...given: A) => Promise<R>) => async (...given: A): Promise<R> => {
@@ -128,7 +128,7 @@ async function factsFor($: EngineInterface, platform: Platform | undefined, boun
     return run(...given)
   }
   const reading = toolsOn($, platform)
-    .then(tools => readFacts({ ...tools, run: until(tools.run), jason: until(tools.jason) }))
+    .then(tools => readFacts({ ...tools, run: until(tools.run), jason: until(tools.jason) }, true))
     .catch(() => null)
   const ended = typeof AbortController === 'function' ? new AbortController() : null
   // A clock that cannot wait bounds nothing: the read's own limits then stand alone.
