@@ -19,9 +19,9 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-rc.3
+# Jason 0.54.0-rc.4
 
-Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's record. It holds everything 0.53.3 does, which
+Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.3 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
 
 ## What is new since 0.53.3
@@ -81,6 +81,13 @@ Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's
   free plan, and it takes no phone numbers. `jason plugin install apollo` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/apollo/README.md) gives the key, the grant
   and the route, which is set on the command line.
+- **A Gmail plugin sends from your own mailbox.** Jason's letters go one at a time from your Gmail or Google Workspace mailbox,
+  each on your approval, and a follow-up goes into the thread of the letter it follows. Jason notices the answers to them by
+  itself, reads them and can answer them, and reads no letter outside these conversations. It needs a Google app password, which takes 2-Step
+  Verification and stands as plain text in Jason's settings, and a `curl` with SMTP and IMAP. A letter that could not be
+  delivered and an answer in Spam are not noticed. `jason plugin install gmail` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/gmail/README.md) gives the settings, the grant
+  and the routes.
 - **The cards answer for the agent in front of you.** Under a Start card the sign-in and account buttons use the Reply account
   that agent sends through, and the line above them names it. Asked which agents you have, the Agents card's answer names
   the agent with the most people.

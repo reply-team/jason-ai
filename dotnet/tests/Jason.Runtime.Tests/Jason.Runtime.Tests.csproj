@@ -53,6 +53,8 @@
     <None Include="../../../plugins/salesforce/**" LinkBase="Fixtures/plugins/salesforce" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Apollo provider, linked the same way. -->
     <None Include="../../../plugins/apollo/**" LinkBase="Fixtures/plugins/apollo" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Gmail provider, linked the same way. -->
+    <None Include="../../../plugins/gmail/**" LinkBase="Fixtures/plugins/gmail" CopyToOutputDirectory="PreserveNewest" />
     <!-- The one table of LinkedIn profile links, which the migration that re-keys stored links is fed. -->
     <Compile Include="../Jason.Contracts.Tests/Channels/LinkedInKeyVectors.cs" Link="LinkedInKeyVectors.cs" />
   </ItemGroup>

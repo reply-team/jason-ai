@@ -51,6 +51,7 @@ public sealed partial class ShippedPluginConfigTests
         ["pipedrive"] = [new("token", true, true, "PIPEDRIVE_API_TOKEN", null), new("create_persons", false, false, null, null, "true,false")],
         ["hunter"] = [new("api_key", true, true, "HUNTER_API_KEY", null)],
         ["apollo"] = [new("api_key", true, true, "APOLLO_API_KEY", null)],
+        ["gmail"] = [new("address", false, true, null, null), new("app_password", true, true, null, null), new("name", false, false, null, null)],
         ["attio"] =
         [
             new("token", true, true, "ATTIO_ACCESS_TOKEN", null),
