@@ -22,7 +22,7 @@ namespace Jason.Runtime.Tests.Plugins.Gmail;
 /// refusals are of the form https://support.google.com/a/answer/3726730 lists, its folders of the form
 /// https://developers.google.com/workspace/gmail/imap/imap-extensions shows.
 /// </summary>
-public sealed class GmailPackageTests : IDisposable
+public sealed partial class GmailPackageTests : IDisposable
 {
     private const string Id = "gmail";
     private const string Send = "message.send";
@@ -221,7 +221,8 @@ public sealed class GmailPackageTests : IDisposable
         Assert.Equal((first, first), (Header(sends[1], "In-Reply-To"), Header(sends[1], "References")));
         Assert.Equal((second, first + "\r\n " + second), (Header(sends[2], "In-Reply-To"), Header(sends[2], "References")));
         Assert.All(sends[1..], send => Assert.Equal("Re: " + subject, Decoded(Header(send, "Subject"))));
-        Assert.Contains(Runs, run => Option(run, "url").StartsWith("imaps://imap.gmail.com/%5BGmail%5D%2FUsa%20%26BB8-/;UID=1/", StringComparison.Ordinal));
+        Assert.Contains(Runs, run =>
+            Option(run, "url") == "imaps://imap.gmail.com/%5BGmail%5D%2FUsa%20%26BB8-" && Option(run, "request").StartsWith("UID FETCH 1 (", StringComparison.Ordinal));
         Assert.All(Runs, run => Assert.Equal(["-q", "-K", "-"], run["args"]!.AsArray().Select(arg => (string?)arg)));
     }
 
@@ -401,8 +402,10 @@ public sealed class GmailPackageTests : IDisposable
         Assert.True(listed[^1] == line, $"Append this line to plugins/{Id}.digests, after the last edit to the package:{Environment.NewLine}{line}");
     }
 
-    private Task<RuntimeApiFixture> StartAsync(string? address = Mailbox, string? password = Password, string? name = null) => RuntimeApiFixture.StartAsync(
+    private Task<RuntimeApiFixture> StartAsync(
+        string? address = Mailbox, string? password = Password, string? name = null, Action<JasonPaths>? prepare = null, TimeProvider? clock = null) => RuntimeApiFixture.StartAsync(
         Ct,
+        clock: clock,
         prepare: paths =>
         {
             File.WriteAllText(paths.UserSettingsFile, RuntimeApiFixture.DispatcherOff);
@@ -420,6 +423,7 @@ public sealed class GmailPackageTests : IDisposable
 
             settings["Plugins"]!["Config"] = new JsonObject { [Id] = configuration };
             File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+            prepare?.Invoke(paths);
         },
         configureServices: services =>
         {
@@ -428,7 +432,7 @@ public sealed class GmailPackageTests : IDisposable
         });
 
     /// <summary>What the stand-in answers from now on; its folder of all letters has a name in another language.</summary>
-    private void Curl(JsonObject? smtp = null, JsonObject? imap = null, string[]? folders = null)
+    private void Curl(JsonObject? smtp = null, JsonObject? imap = null, string[]? folders = null, long validity = 7)
     {
         folders ??=
         [
@@ -440,6 +444,7 @@ public sealed class GmailPackageTests : IDisposable
         _programs.Add("curl.json", new JsonObject
         {
             ["version"] = "8.16.0",
+            ["validity"] = validity,
             ["folders"] = new JsonArray([.. folders.Select(folder => (JsonNode)folder)]),
             ["smtp"] = smtp,
             ["imap"] = imap,

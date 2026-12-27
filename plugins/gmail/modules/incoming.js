@@ -53,12 +53,29 @@ function every(all, name) {
   return all.filter(([each]) => each === name).map(([, value]) => value).join(" ");
 }
 
-// The one address of a From: the last <…> outside quotes and comments, or the bare address; lower case, or null.
+// The one address of a From:, in lower case, or null.
 export function address(value) {
-  if (value === null) {
-    return null;
+  return value === null ? null : one(bare(value));
+}
+
+// The addresses of a To: or a Cc:, at most so many, each once; a name with no address beside it is passed over.
+export function addresses(value, most) {
+  const found = [];
+  for (const each of value === null ? [] : bare(value).split(/[,;]/)) {
+    const read = one(each);
+    if (read !== null && !found.includes(read)) {
+      found.push(read);
+      if (found.length === most) {
+        break;
+      }
+    }
   }
-  let bare = "";
+  return found;
+}
+
+// What stands outside quotes and comments, to a bound.
+function bare(value) {
+  let outside = "";
   let depth = 0;
   let inQuotes = false;
   for (let at = 0; at < Math.min(value.length, 4096); at += 1) {
@@ -72,13 +89,23 @@ export function address(value) {
     } else if (!inQuotes && c === ")" && depth > 0) {
       depth -= 1;
     } else if (!inQuotes && depth === 0) {
-      bare += c;
+      outside += c;
     }
   }
-  const open = bare.lastIndexOf("<");
-  const close = bare.indexOf(">", open + 1);
-  const inside = (open >= 0 && close > open ? bare.slice(open + 1, close) : bare).trim().toLowerCase();
+  return outside;
+}
+
+// The address in the last <...>, or the whole; lower case, or null where it is none.
+function one(text) {
+  const open = text.lastIndexOf("<");
+  const close = text.indexOf(">", open + 1);
+  const inside = (open >= 0 && close > open ? text.slice(open + 1, close) : text).trim().toLowerCase();
   return /^[^\s@<>,;:]{1,64}@[^\s@<>,;:]{1,255}$/.test(inside) ? inside : null;
+}
+
+// Whether these fields are of a mail server's notice that a letter could not be delivered.
+export function notice(all) {
+  return first(all, "x-failed-recipients") !== null || /^(mailer-daemon|postmaster)@/.test(address(first(all, "from")) || "");
 }
 
 // Whether a letter answers one this mailbox sent through this plugin, by its headers alone: { contact, campaign, id } of the
@@ -86,8 +113,7 @@ export function address(value) {
 // delivered. An automatic answer is one: whether a person wrote it is judged by whoever reads it.
 export function answers(block, mailbox) {
   const all = fields(block);
-  const from = address(first(all, "from"));
-  if (from === mailbox.toLowerCase() || first(all, "x-failed-recipients") !== null || (from !== null && /^(mailer-daemon|postmaster)@/.test(from))) {
+  if (address(first(all, "from")) === mailbox.toLowerCase() || notice(all)) {
     return null;
   }
   return mark.lastIn(every(all, "in-reply-to"), mailbox) || mark.lastIn(every(all, "references"), mailbox);

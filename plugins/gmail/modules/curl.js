@@ -74,20 +74,17 @@ function refusal(code, enhanced) {
   return code < 500 ? "busy" : "refused";
 }
 
-// One IMAP command in one mailbox ("" for none). Answers { text } or { trouble, code }.
-export function read(account, seconds, mailbox, command) {
-  return imap(account, seconds, encodeURIComponent(mailbox), [["request", command]]);
-}
-
-// The named header fields of one letter, as the server holds them.
-export function headers(account, seconds, mailbox, uid, fields) {
-  return imap(account, seconds, encodeURIComponent(mailbox) + "/;UID=" + uid + "/;SECTION=HEADER.FIELDS%20(" + fields.join("%20") + ")", []);
-}
-
-function imap(account, seconds, path, options) {
-  const ran = run(account, seconds, [["url", IMAP + "/" + path], ...options]);
+// One IMAP command in one mailbox ("" for none). Answers { text } or { trouble, code }. curl prints the lines of an answer it
+// takes for the command's and leaves out what the server sent by its length; `whole` asks for every line the server said, that
+// among them (modules/mailbox.js reads both).
+export function read(account, seconds, mailbox, command, whole) {
+  const ran = run(account, seconds, [
+    ["url", IMAP + "/" + encodeURIComponent(mailbox)],
+    ["request", command],
+    ...(whole ? [["dump-header", "-"]] : []),
+  ]);
   if (ran.exit_code === 0 && !ran.timed_out) {
-    return ran.truncated.stdout ? { trouble: "refused", code: "answer too large" } : { text: ran.stdout };
+    return ran.truncated.stdout ? { trouble: "too_large", code: "answer cut" } : { text: ran.stdout };
   }
   return ran.exit_code === 67 ? { trouble: "password_refused", code: "curl 67" } : local(ran);
 }

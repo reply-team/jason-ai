@@ -1,18 +1,26 @@
-// The Gmail provider: letters from the person's own mailbox, one work item one letter to one person. curl speaks SMTP and IMAP
-// to Gmail (modules/curl.js) with an app password; the letter's own format is in modules/mail.js.
+// The Gmail provider: letters from the person's own mailbox, one work item one letter to one person, and the answers to them. curl
+// speaks SMTP and IMAP to Gmail (modules/curl.js) with an app password. A letter to send is written by modules/mail.js; the mailbox
+// is read by modules/mailbox.js alone, and a letter somebody else wrote by modules/incoming.js.
 //
 // A letter's Message-ID is made of Jason's own identifiers: the work item, the campaign and the contact. So every attempt of a
 // send carries the same one, a repeat finds the letter an earlier attempt sent, and an answer names, in its References, whose
 // letter it answers (modules/mark.js). Nothing is stored, and no address stands in an identifier.
 
+import * as conversation from "./modules/conversation.js";
 import * as curl from "./modules/curl.js";
+import * as feed from "./modules/feed.js";
+import * as incoming from "./modules/incoming.js";
 import * as mail from "./modules/mail.js";
+import * as mailbox from "./modules/mailbox.js";
 import * as mark from "./modules/mark.js";
 
 // The one mailbox, as sender.list names it and a send names its sender.
 const MAILBOX = "mailbox";
 
 const READ_SECONDS = 15;
+
+// How many letters one page of events looks at.
+const LETTERS = 250;
 const SEND_SECONDS = 45;
 
 // How long after a lost attempt began a letter the mailbox does not show yet may still appear in it.
@@ -31,10 +39,14 @@ const TROUBLES = {
   busy: { class: "transient", code: "rate_limited", says: "Gmail refused for now" },
   unavailable: { class: "transient", code: "provider_unavailable", says: "Gmail could not be reached, or did not answer in time" },
   refused: { class: "permanent", code: "provider_call_failed", says: "Gmail or curl refused the call" },
+  too_large: { class: "permanent", code: "provider_call_failed", says: "Gmail's answer was larger than a plugin may read" },
   certificate: { class: "permanent", code: "provider_call_failed", says: "the server's certificate could not be verified, so nothing was handed over" },
   not_started: { class: "permanent", code: "provider_call_failed", says: "curl did not start" },
   no_mail: { class: "permanent", code: "provider_call_failed", says: "the curl on this computer cannot send or read mail, because it was built without SMTP or IMAP: install the full curl package, then run `jason plugin reload`" },
 };
+
+// The same in the events contract's four codes; what is not here is events_unreachable, and read again later.
+const EVENTS = { password_refused: "events_unauthorized", no_mail: "events_unsupported" };
 
 function fail(kind, code, message, ids) {
   throw host.fail({ class: kind, code, message, ...(ids ? { external_ids: ids } : {}) });
@@ -52,21 +64,21 @@ function raise(answer, ids) {
 }
 
 // The mailbox the person named, with its password. Google shows an app password in groups of four; the spaces are not part of it.
-function account() {
+function account(refuse = fail) {
   const address = (host.config("address") || "").trim();
   const password = (host.config("app_password") || "").replace(/ /g, "");
   if (address === "" || password === "") {
-    fail("permanent", "unauthorized", "no mailbox is set: the plugin needs its settings address and app_password");
+    refuse("permanent", "unauthorized", "no mailbox is set: the plugin needs its settings address and app_password");
   }
   if (!mail.isAddress(address)) {
-    fail("permanent", "provider_call_failed", "the setting address is not one plain email address");
+    refuse("permanent", "provider_call_failed", "the setting address is not one plain email address");
   }
   if (!/^[\x21-\x7e]{1,128}$/.test(password)) {
-    fail("permanent", "provider_call_failed", "the setting app_password holds a character no app password has");
+    refuse("permanent", "provider_call_failed", "the setting app_password holds a character no app password has");
   }
   const name = (host.config("name") || "").trim();
   if (/[\u0000-\u001f\u007f\u2028\u2029]/.test(name) || name.length > 200) {
-    fail("permanent", "provider_call_failed", "the setting name is not one line of at most 200 characters");
+    refuse("permanent", "provider_call_failed", "the setting name is not one line of at most 200 characters");
   }
   return { address, password, name: name === "" ? null : name };
 }
@@ -77,6 +89,12 @@ export function invoke(operation, input, context) {
       return senders(input.args);
     case "message.send":
       return send(input, context);
+    case "conversation.get":
+      return get(input.args, context);
+    case "conversation.reply":
+      return reply(input, context);
+    case "events.read":
+      return events(input);
     default:
       throw host.fail({ class: "validation", code: "unknown_operation", message: "unknown operation " + operation });
   }
@@ -157,43 +175,59 @@ function send(input, context) {
     external_ids: { contact: person.id, send: id },
   });
 
-  if (context.attempt_number > 1 && alreadySent(mine, id, context, ids)) {
+  const box = mailbox.open(mine, (answer) => raise(answer, ids));
+  if (context.attempt_number > 1 && alreadySent(box, id, context, ids)) {
     host.log("info", "found the letter an earlier attempt sent; nothing was sent again");
     return done();
   }
 
-  const followed = input.follows && input.follows.reference ? thread(mine, input.follows.reference, person, to, ids) : null;
+  const followed = input.follows && input.follows.reference ? thread(box, mine, input.follows.reference, person, to, ids) : null;
   const headers = [
-    "From: " + (mine.name === null ? "" : mail.encoded(mine.name) + " ") + "<" + mine.address + ">",
-    "To: <" + to + ">",
+    ...opening(mine, to, id),
     "Subject: " + (followed === null ? mail.subject(args.message.subject) : followed.subject),
-    "Date: " + mail.date(new Date()),
-    "Message-ID: " + id,
   ];
   if (followed !== null) {
     headers.push("In-Reply-To: " + followed.id, "References: " + followed.references.join("\r\n "));
   }
 
-  // curl's limit ends before the invocation's, so a send cut short is still said to be one.
-  const left = Math.floor((new Date(context.deadline).getTime() - Date.now()) / 1000) - 10;
-  if (left < 15) {
-    fail("transient", "provider_unavailable", "too little time was left to send; nothing was sent", ids);
-  }
-  const answer = curl.send(mine, Math.min(SEND_SECONDS, left), { to, headers, body: mail.body(args.message.body) });
-  if (answer.trouble) {
-    raise(answer, ids);
-  }
+  hand(mine, to, headers, args.message.body, context, ids);
   return done();
 }
 
+// The headers every letter begins with.
+function opening(mine, to, id) {
+  return [
+    "From: " + (mine.name === null ? "" : mail.encoded(mine.name) + " ") + "<" + mine.address + ">",
+    "To: <" + to + ">",
+    "Date: " + mail.date(new Date()),
+    "Message-ID: " + id,
+  ];
+}
+
+function left(context) {
+  return Math.floor((new Date(context.deadline).getTime() - Date.now()) / 1000);
+}
+
+// Hands a letter over, or fails. curl's limit ends before the invocation's, so a send cut short is still said to be one.
+function hand(mine, to, headers, text, context, ids) {
+  const seconds = left(context) - 10;
+  if (seconds < 15) {
+    fail("transient", "provider_unavailable", "too little time was left to send; nothing was sent", ids);
+  }
+  const answer = curl.send(mine, Math.min(SEND_SECONDS, seconds), { to, headers, body: mail.body(text) });
+  if (answer.trouble) {
+    raise(answer, ids);
+  }
+}
+
 // Whether an earlier attempt's letter is in the mailbox. An absence right after a lost attempt settles nothing yet.
-function alreadySent(mine, id, context, ids) {
-  const mailbox = lettersMailbox(mine, ids);
-  if (mailbox === null) {
+function alreadySent(box, id, context, ids) {
+  const folder = box.folder("all") || box.folder("sent");
+  if (folder === null) {
     fail("permanent", "send_not_settled",
       "the mailbox shows no All Mail or Sent folder over IMAP, so whether an earlier attempt sent the letter cannot be told; nothing was sent now", ids);
   }
-  if (find(mine, mailbox, id, ids) !== null) {
+  if (box.find(folder, id) !== null) {
     return true;
   }
   if (context.unsettled_since && Date.now() - new Date(context.unsettled_since).getTime() < SETTLES_MS) {
@@ -203,61 +237,169 @@ function alreadySent(mine, id, context, ids) {
 }
 
 // The letter to follow, as the mailbox holds it: one this plugin sent, to this person at this address.
-function thread(mine, reference, person, to, ids) {
+function thread(box, mine, reference, person, to, ids) {
   const letter = mark.read(reference, mine.address);
   if (letter === null || letter.contact !== person.id) {
     fail("permanent", "follows_not_found", "the letter to follow is not one this plugin sent to this person; nothing was sent", ids);
   }
-  const mailbox = lettersMailbox(mine, ids);
-  const uid = mailbox === null ? null : find(mine, mailbox, reference, ids);
-  if (uid === null) {
+  const folder = box.folder("all") || box.folder("sent");
+  const uid = folder === null ? null : box.find(folder, reference);
+  const [held] = uid === null ? [] : box.heads(folder, [uid], "SUBJECT TO REFERENCES");
+  if (held === undefined) {
     fail("permanent", "follows_not_found", "the mailbox does not show the letter to follow; nothing was sent", ids);
   }
-  const answer = curl.headers(mine, READ_SECONDS, mailbox, uid, ["SUBJECT", "TO", "REFERENCES"]);
-  if (answer.trouble) {
-    raise(answer, ids);
-  }
-  const sentTo = mail.field(answer.text, "To");
-  if (sentTo === null || sentTo.replace(/^.*<|>.*$/g, "").toLowerCase() !== to.toLowerCase()) {
+  const all = incoming.fields(held.head);
+  if (!incoming.addresses(incoming.first(all, "to"), 10).includes(to.toLowerCase())) {
     fail("permanent", "follows_not_found", "the letter to follow went to another address; nothing was sent", ids);
   }
-  const held = mail.field(answer.text, "Subject");
-  const subject = held === null ? null : mail.replySubject(held);
+  const subject = mail.replySubject(incoming.first(all, "subject") || "");
   if (subject === null) {
     fail("permanent", "follows_not_placed", "the subject of the letter to follow could not be read; nothing was sent", ids);
   }
-  const earlier = (mail.field(answer.text, "References") || "").split(/\s+/).filter((each) => mark.read(each, mine.address) !== null && each !== reference);
+  const earlier = (incoming.first(all, "references") || "").split(/\s+/).filter((each) => mark.read(each, mine.address) !== null && each !== reference);
   return { id: reference, subject, references: [...earlier.slice(-10), reference] };
 }
 
-// The folder that holds every letter, or else the sent ones. Its name is in the account's language, so it is found by what LIST
-// says it is for (https://developers.google.com/workspace/gmail/imap/imap-extensions), or null where IMAP shows neither.
-function lettersMailbox(mine, ids) {
-  const answer = curl.read(mine, READ_SECONDS, "", 'LIST "" "*"');
-  if (answer.trouble) {
-    raise(answer, ids);
-  }
-  const named = {};
-  for (const line of answer.text.split(/\r?\n/)) {
-    const found = /^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (?:"((?:[^"\\]|\\.)*)"|([^\s"{]+))$/.exec(line);
-    const use = found && /\\(All|Sent)(?= |$)/i.exec(found[1]);
-    if (use) {
-      named[use[1].toLowerCase()] = found[2] === undefined ? found[3] : found[2].replace(/\\(.)/g, "$1");
+// One of the plugin's own conversations, the oldest letter first. A letter whose text cannot be read is there without it.
+function get(args, context) {
+  const mine = account();
+  const box = mailbox.open(mine, (answer) => {
+    if (answer.trouble === "too_large") {
+      fail("permanent", "provider_answer_too_large", "a letter of the conversation is larger than a plugin may read");
     }
+    raise(answer);
+  });
+  const held = conversation.read(box, mine, args.thread.external_id);
+  if (held === null) {
+    fail("permanent", "conversation_not_found", NOT_OURS);
   }
-  return named.all || named.sent || null;
+  const messages = [];
+  let weight = 8192;
+  for (const letter of held.letters.slice(args.offset, args.offset + args.limit)) {
+    // Each letter's text is a sign-in of its own: a page ends short rather than run out of its time.
+    if (messages.length > 0 && left(context) < 25) {
+      break;
+    }
+    const message = conversation.message(letter, box.letter(held.folder, letter.uid));
+    weight += conversation.weigh(message);
+    if (messages.length > 0 && weight > 786432) {
+      break;
+    }
+    messages.push(message);
+  }
+  return {
+    result: {
+      thread: {
+        external_id: args.thread.external_id,
+        channel: "email",
+        subject: conversation.cut(held.letters[0].subject, 1000) || null,
+        contact: { external_id: held.sent[held.sent.length - 1].mark.contact, name: null },
+        campaign_external_id: null,
+        unread: held.letters.some((each) => !each.seen && !each.own),
+        vendor: { category: null, has_ai_draft: false },
+      },
+      messages,
+      has_more: args.offset + messages.length < held.letters.length,
+      vendor: { ordering: "oldest_first" },
+    },
+  };
 }
 
-// The UID of the letter with this Message-ID in one folder, or null.
-function find(mine, mailbox, id, ids) {
-  const answer = curl.read(mine, READ_SECONDS, mailbox, 'UID SEARCH HEADER Message-ID "' + id + '"');
-  if (answer.trouble) {
-    raise(answer, ids);
+const NOT_OURS = "the mailbox holds no conversation of this identifier that this plugin's letters are in";
+
+// An answer in one of the plugin's own conversations, to the person it wrote to there and to nobody else on it.
+function reply(input, context) {
+  const { args } = input;
+  const person = input.contacts[0];
+  if (args.channel !== "email") {
+    fail("validation", "channel_mismatch", "a Gmail conversation is on email; nothing was sent");
   }
-  const found = /^\* SEARCH((?: \d+)*)\s*$/m.exec(answer.text);
-  if (found === null) {
-    raise({ trouble: "unavailable", code: "no search result" }, ids);
+  if (args.body.includes("\u0000")) {
+    fail("validation", "message_invalid", "the answer holds a NUL character; nothing was sent");
   }
-  const uids = found[1].trim();
-  return uids === "" ? null : uids.split(" ")[0];
+  const mine = account();
+  const held = conversation.read(mailbox.open(mine, raise), mine, args.thread.external_id);
+  if (held === null) {
+    fail("permanent", "conversation_not_found", NOT_OURS + "; nothing was sent");
+  }
+  const to = person.channels[0].value.trim();
+  const pinned = person.external_ids.contact === undefined || person.external_ids.contact === person.id;
+  if (!pinned || !mail.isAddress(to) || !held.sent.some((each) => each.mark.contact === person.id && each.to.includes(to.toLowerCase()))) {
+    fail("validation", "thread_contact_mismatch", "this plugin wrote to somebody else, or to another address, in this conversation; nothing was sent");
+  }
+  const ids = { contact: person.id };
+  const letters = held.letters.filter((each) => !each.notice);
+  const answered = args.reply_to_message ? letters.find((each) => each.id === args.reply_to_message.external_id) : letters[letters.length - 1];
+  if (answered === undefined) {
+    fail("permanent", "provider_call_failed", "the conversation holds no letter of the identifier to answer; nothing was sent", ids);
+  }
+  const id = mark.make(input.idempotency_key, input.campaign.id, person.id, mine.address);
+  hand(mine, to, [...opening(mine, to, id), ...conversation.answering(answered)], args.body, context, ids);
+  return {
+    result: {
+      items: [{
+        contact_id: person.id,
+        status: "sent",
+        thread_external_id: args.thread.external_id,
+        channel: "email",
+        message: { external_id: id, sent_at: null },
+        external_ids: ids,
+      }],
+    },
+    external_ids: ids,
+  };
+}
+
+// The answers to this plugin's letters that reached the mailbox after the cursor, or since a moment, each a thread the other side
+// moved. Only headers are read, and any other letter leaves nothing: no event, no count and no line.
+function events(input) {
+  const refuse = (kind, code, message) => fail("permanent", code === "unauthorized" ? "events_unauthorized" : "events_unsupported", message);
+  const mine = account(refuse);
+  const box = mailbox.open(mine, (answer) => {
+    const code = EVENTS[answer.trouble];
+    fail(code === undefined ? "transient" : "permanent", code || "events_unreachable", TROUBLES[answer.trouble].says + " (" + answer.code + ")");
+  });
+  const folder = box.folder("all");
+  if (folder === null) {
+    fail("permanent", "events_unsupported", "the mailbox does not show All Mail over IMAP: show it in IMAP in Gmail's settings, under Labels");
+  }
+  const { validity, next } = box.numbering(folder);
+  const place = input.cursor === null
+    ? { validity, uid: 0, since: new Date(input.since).getTime(), until: input.until === null ? null : new Date(input.until).getTime() }
+    : feed.resume(input.cursor, validity);
+  if (place === null) {
+    fail("permanent", "events_cursor_unknown", "the mailbox numbers its letters anew, or the cursor is not one this plugin wrote");
+  }
+
+  const uids = box.after(folder, place);
+  const page = uids.slice(0, LETTERS);
+  const found = [];
+  let last = page.length === 0 ? place.uid : page[page.length - 1];
+  for (const letter of box.heads(folder, page, "FROM IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS")) {
+    const answered = letter.uid > place.uid && feed.within(place, letter.moment) ? incoming.answers(letter.head, mine.address) : null;
+    if (answered === null) {
+      continue;
+    }
+    found.push({
+      kind: "thread_moved",
+      id: null,
+      occurred_at: new Date(letter.moment).toISOString(),
+      thread: letter.thread,
+      contact: answered.contact,
+      campaign: null,
+      moved_by: "other_side",
+      channel: "email",
+      unread: !letter.seen,
+      has_meeting_intent: null,
+    });
+    if (found.length === input.limit) {
+      last = letter.uid;
+      break;
+    }
+  }
+
+  const more = last < (uids.length === 0 ? 0 : uids[uids.length - 1]);
+  // Once nothing is left, the next read starts at the letters still to come, whatever this one began from.
+  const cursor = more ? { ...place, uid: last } : { validity, uid: Math.max(last, next - 1), since: null, until: null };
+  return { result: { events: found, cursor: feed.write(cursor), has_more: more } };
 }

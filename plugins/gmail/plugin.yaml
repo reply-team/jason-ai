@@ -3,12 +3,13 @@ id: gmail
 version: 1.0.0
 kind: provider
 name: Gmail
-description: Sends Jason's letters from your own Gmail mailbox, one at a time, each follow-up in the thread of the letter it follows. It signs in with a Google app password and runs curl to do it.
+description: Sends Jason's letters from your own Gmail mailbox, one at a time, each follow-up in the thread of the letter it follows, and notices and reads the answers to them, and no other letter. It signs in with a Google app password and runs curl to do it.
 homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/gmail
 contracts:
   protocol: [1]
   operations: [1]
-operations: [message.send, sender.list]
+  events: [1]
+operations: [message.send, conversation.get, conversation.reply, sender.list]
 # A letter that follows an earlier one goes into its thread.
 arguments:
   message.send:
@@ -27,6 +28,10 @@ capabilities:
       - name: curl
         min_version: 7.56.0
         version_command: ["--version"]
+# The host counts what a run allocates and not what it holds. The largest page of a conversation, measured against the test
+# stand-in, fits in 192 MiB and not in 128.
+limits:
+  memory_mb: 192
 config:
   - key: address
     label: Gmail address

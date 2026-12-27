@@ -1,17 +1,31 @@
 # The Gmail plugin
 
-Jason's letters, sent from your own Gmail mailbox. Each one waits for your approval, unless you gave a standing one, and goes
-to one person; a follow-up goes into the thread of the letter it follows.
+Jason's letters, sent from your own Gmail mailbox, and the answers to them. Each letter waits for your approval, unless you gave a
+standing one, and goes to one person; a follow-up goes into the thread of the letter it follows. Jason notices the answers by itself.
 
 ## What it does
 
 | Operation | What it does in Gmail |
 |---|---|
 | [`message.send`](../../docs/contracts/operations/message.send.md) | sends one letter by SMTP, a plain text with your subject; a follow-up goes under the subject of the letter it follows |
+| [`events.read`](../../docs/contracts/events/events.read.md) | notices each answer to one of these letters, every ten minutes unless you set it otherwise |
+| [`conversation.get`](../../docs/contracts/operations/conversation.get.md) | reads the conversation of one of these letters |
+| [`conversation.reply`](../../docs/contracts/operations/conversation.reply.md) | answers the person in that conversation, and nobody else on it |
 | [`sender.list`](../../docs/contracts/operations/sender.list.md) | the one mailbox you set, and whether Gmail takes its sign-in |
 
-It sends at once: a moment to send at (`send_after`) and a template are refused before anything goes. It reads no answers, so Jason
-does not notice a reply or a bounce by itself; read those in Gmail.
+It sends at once: a moment to send at (`send_after`) and a template are refused before anything goes.
+
+**Which letters it reads.** Only those that answer one it sent. To find them it asks Gmail for four headers of each new letter: the
+sender, the two that name the letters it answers, and the one a failed delivery's notice carries. Any other letter leaves nothing in Jason:
+no text, no address, no count. It opens a whole conversation only where one of its own letters is in it, and then reads every letter
+there, those you or others wrote by hand too. Reading marks nothing as read.
+
+**What it does not notice.** A letter that could not be delivered: Gmail's notice stays in your mailbox. An answer that names none
+of the letters above it, as a new letter to you does. An automatic answer is noticed as any answer is, and Jason judges what it is.
+
+**Two campaigns that wrote to one person.** An answer is given to a campaign's responder only where that campaign alone had written to the
+person through this plugin. Where two had, each campaign that holds the person hears of the answer, and neither answers it by itself: its
+manager looks at it.
 
 ## It runs curl, and what that means
 
@@ -32,8 +46,8 @@ The plugin speaks to Gmail through [`curl`](https://curl.se), a program of your 
   one with Advanced Protection, and a Workspace admin can forbid them. Changing the account's password revokes them all.
 - **A curl that speaks SMTP and IMAP**, 7.56.0 or later. `curl --version` must list `smtps` and `imaps`. Windows' own does.
   Fedora's `curl-minimal` does not: install `curl` in its place.
-- **All Mail or Sent shown in IMAP**, in Gmail's settings under Labels, as Gmail has them at first. A follow-up and a repeat look
-  for the earlier letter there.
+- **All Mail shown in IMAP**, in Gmail's settings under Labels, as Gmail has it at first. The answers are looked for there, and so is
+  the earlier letter a follow-up goes under.
 
 An app password opens the whole mailbox, not sending alone. Google limits how many letters a mailbox may send in a day, and
 may close an account that sends unwanted mail.
@@ -62,11 +76,13 @@ jason plugin set-config gmail name --actor human:<Your name>
 jason plugin grant gmail --exec curl --actor human:<Your name>
 ```
 
-**4. Send a campaign's letters through it:**
+**4. Send a campaign's letters through it**, and read and answer what comes back:
 
 ```sh
 jason route set --campaign <cmp_id> --operation message.send --plugin gmail --actor human:<Your name>
 jason route set --campaign <cmp_id> --operation sender.list --plugin gmail --actor human:<Your name>
+jason route set --campaign <cmp_id> --operation conversation.get --plugin gmail --actor human:<Your name>
+jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmail --actor human:<Your name>
 ```
 
 ## When it fails
@@ -81,6 +97,10 @@ jason route set --campaign <cmp_id> --operation sender.list --plugin gmail --act
 | `provider_answer_lost` | the answer was lost, so the letter may have gone; the next attempt looks for it first |
 | `send_not_settled` | the mailbox shows no folder to look in, so nothing was sent; look in Sent yourself |
 | `follows_not_found`, `follows_not_placed` | the letter to follow is not in the mailbox, went to another address, or has a subject that cannot be read; nothing was sent |
+| `conversation_not_found` | the conversation holds no letter this plugin sent from this mailbox, or is not there |
+| `thread_contact_mismatch` | the plugin wrote to somebody else, or to another address, in that conversation; nothing was sent |
+| `events_unsupported` | All Mail is not shown in IMAP, or `curl` has no mail protocols; the message says which |
+| `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password |
 | `sender_mismatch` | the approved letter names another address than the mailbox set now |
 | `invalid_channel_value` | the person's address is not one plain ASCII address |
 | `provider_call_failed` | Gmail refused the letter, or curl could not be used; the message says which, with the server's code |
@@ -93,4 +113,5 @@ for it before it sends. A letter you deleted for good in between is not found, a
 
 The letter goes to Gmail's servers, and the sign-in with it. The letter's Message-ID, which the person receives, holds Jason's
 identifiers for the work item, the campaign and the contact, a short digest of your address, and its domain. Jason keeps that Message-ID as the
-letter's reference. The plugin writes no address, name, subject, text or password to a log.
+letter's reference. The plugin writes no address, name, subject, text or password to a log. What Jason keeps of an answer it noticed is Gmail's
+identifier of the conversation, whose answer it is and when it came; its text is kept only in the result of a read of the conversation.

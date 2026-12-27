@@ -1,4 +1,4 @@
-// The Message-ID of a letter this plugin sends, and the reading of one: <wi_….cmp_….cnt_….mailbox@domain>. It holds Jason's own
+// The Message-ID of a letter this plugin sends, and the reading of one: <wi_*.cmp_*.cnt_*.mailbox@domain>. It holds Jason's own
 // identifiers of the work item, the campaign and the contact, and a short digest of the mailbox's address, which tells a letter of
 // this mailbox from one that somebody else's Jason sent from the same domain.
 
