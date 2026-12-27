@@ -734,7 +734,10 @@ names the build it compared with.
 `plugin_availability` names each plugin `jason plugin list` reports `unavailable`, with its problem codes and never
 their text — `reply is unavailable; its problems: executable_missing.` Such a problem is about this machine rather than
 the package, most often a program the plugin runs that is not on the PATH the runtime started with. Work routed to such
-a plugin fails at the claim, and a notification plugin delivers nothing; nothing else stops, so the check never decides
+a plugin fails at the claim, and a notification plugin delivers nothing. A journal kind granted to such a plugin waits at
+the line it reached, and every other plugin granted that kind waits with it, until a reload makes the plugin available or
+takes it out of the chain; no line is lost, and the check names who is waited for and who waits. The way out is to repair
+the plugin, or to take its kinds back with `jason plugin revoke <id> --subscription <kind>`. The check never decides
 `ready`. `jason plugin list` says what each problem is, and once it is repaired `jason plugin reload` reads the plugins
 again.
 
@@ -750,7 +753,10 @@ installation. `jason plugin list` says which kinds each plugin declares and whic
 `plugin_grants` names each plugin, an unavailable one included, that asks for a capability and is granted nothing of
 it, with the keys under `Plugins:Grants:<id>` that would grant it — `reply is granted nothing it asks for under Exec.`
 It quotes a plugin's id and those keys and never what the manifest asks for, and it never decides `ready`: such a
-plugin runs without what it is not granted, and nothing else stops. `jason plugin list --human` says what each asks
+plugin runs without what it is not granted. Where one that is granted a journal kind fails on a line for want of a grant,
+the line ends there: the subscribers after it in the kind's order are not handed it, and the check names them. Once it is
+granted, `jason subscription rewind` hands the kind's lines again, to every subscriber of the kind, from a line or a moment
+a person names. `jason plugin list --human` says what each asks
 for and the `jason plugin grant` command that grants it, in force at once. A variable the manifest declares as the
 stand-in of a setting is not asked for by either while that setting holds a value, from the settings file or a
 `JASON_` variable: the plugin reads the setting first, so the grant would add nothing.

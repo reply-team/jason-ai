@@ -156,7 +156,7 @@ public partial class PageClaimsTests
         ("notion", "1.0.0 sha256:8ce614138098681fe786e14e3243caaaf8973480e54cafaeddd8bf8bc80fb7ef"),
         ("people-data-labs", "1.0.0 sha256:efa7014b8aaa8e20b72fb7c72a8420ec5fa723f3d4c10d5cdbe903dc8d5d8637"),
         ("matrix", "1.0.0 sha256:c76bcc3893cd0d1c46b4bbafa31f17a9badf0c1d0fa9b1d5936a777a376dff93"),
-        ("salesforce", "1.0.0 sha256:180664c5328d75bef31012891ba0b84c7b8ea072c8ba3fed7d913f5c40d68ed8"),
+        ("salesforce", "1.0.0 sha256:89b5cdb1d65f4cbaaeed6742d2d8eb6c58ff3a0f7beed44b2e9f2fb1ccbc55e9"),
         ("apollo", "1.0.0 sha256:d4ea13d44375715c75aefd439cd0afc12e538e9075afd1f03aa533e4811f7485"),
     ];
 
