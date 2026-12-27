@@ -13,7 +13,8 @@ using System.Text.RegularExpressions;
 /// command, either the first alone with exit 0 or its text line by line as if the server had said it.
 /// <para>
 /// <c>curl.json</c> holds <c>version</c>, the <c>validity</c> of the one folder's numbering, the <c>folders</c> LIST answers with, the longest
-/// <c>line</c>, <c>lost</c>, the transfer before which the connection is lost and opened anew, <c>literals</c> (<c>first</c> or <c>protocol</c>), the <c>login</c> answer where it is not OK, and under <c>smtp</c> or
+/// <c>line</c>, <c>lost</c>, the transfer before which the connection is lost and opened anew, <c>chatty</c> where the server says something unasked behind
+/// its answer to every EXAMINE, on which curl 8.7.1 and 8.16.0 give the connection up, <c>literals</c> (<c>first</c> or <c>protocol</c>), the <c>login</c> answer where it is not OK, and under <c>smtp</c> or
 /// <c>imap</c> an answer in place of the usual one: <c>exit</c>, <c>stdout</c>, <c>stderr</c>, <c>sleep_ms</c>, for a letter kept all the same
 /// <c>keeps</c>, and <c>on</c>, the beginning of the only commands it stands for. Every run is a line of <c>curl.calls</c>, its arguments
 /// and its options in order; every letter a line of <c>curl.letters</c>: <c>source</c>, <c>came</c>, <c>seen</c>, <c>draft</c>, <c>thread</c> and
@@ -44,11 +45,16 @@ internal static partial class CurlCli
 
         public int Opened { get; set; }
 
+        public bool Waiting { get; set; }
+
         public bool Open { get; set; }
 
         public bool ReadOnly { get; set; }
 
-        public string Next() => string.Create(CultureInfo.InvariantCulture, $"A{++Tag:D3}");
+        /// <summary>curl's letter for the connection: a new one has the next.</summary>
+        public char Letter { get; set; } = 'A';
+
+        public string Next() => string.Create(CultureInfo.InvariantCulture, $"{Letter}{++Tag:D3}");
     }
 
     public static async Task<int> RunAsync(string[] args)
@@ -103,9 +109,10 @@ internal static partial class CurlCli
         }
 
         connection.Opened = connection.Transfers == 0 ? 1 : 0;
-        if (connection.Transfers++ == set["lost"]?.GetValue<int>())
+        if (connection.Transfers++ == set["lost"]?.GetValue<int>() || connection.Waiting)
         {
-            (connection.Tag, connection.Open, connection.ReadOnly, connection.Opened) = (0, false, false, 1);
+            (connection.Tag, connection.Open, connection.ReadOnly, connection.Opened, connection.Waiting) = (0, false, false, 1, false);
+            connection.Letter++;
         }
 
         var behind = smtp
@@ -213,6 +220,12 @@ internal static partial class CurlCli
         }
 
         Server(tag + " OK Success\r\n");
+        if (set["chatty"]?.GetValue<bool>() == true && request.StartsWith("EXAMINE ", StringComparison.Ordinal))
+        {
+            connection.Waiting = true;
+            Server(string.Create(CultureInfo.InvariantCulture, $"* {kept.Count} EXISTS\r\n"));
+        }
+
         return (0, said.ToString());
     }
 

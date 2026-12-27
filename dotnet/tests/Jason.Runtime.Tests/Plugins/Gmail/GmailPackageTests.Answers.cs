@@ -147,15 +147,16 @@ public sealed partial class GmailPackageTests
     /// <summary>
     /// A letter that is neither the plugin's nor an answer to one is never asked for, so its unread mark cannot change, whatever becomes of the
     /// connection. Those that are asked for stay as unread as they were: where the connection is lost on the way, before any of the
-    /// transfers, what was unread is marked so again and what was read is left.
+    /// transfers, or given up each time because the server said something unasked, what was unread is marked so again and what was read is left.
     /// </summary>
     [Theory]
-    [InlineData(null)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    public async Task A_letter_stays_as_unread_as_it_was(int? lost)
+    [InlineData(null, false)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    [InlineData(null, true)]
+    public async Task A_letter_stays_as_unread_as_it_was(int? lost, bool chatty)
     {
         await using var api = await StartAsync();
         var sent = Reference(await InvokeAsync(api, Send, Letter()));
@@ -165,7 +166,7 @@ public sealed partial class GmailPackageTests
         Arrives(Answer(sent, "Re: hello", "<m2@puerto.example>"), "Two", at.AddMinutes(2), seen: true);
         Arrives(Answer(sent, "Re: hello", "<m3@puerto.example>"), "Three", at.AddMinutes(3));
         Arrives("From: Other <other@elsewhere.example>\r\nReferences: <o@elsewhere.example>", "Unrelated too", at.AddMinutes(4));
-        Curl(lost: lost);
+        Curl(lost: lost, chatty: chatty);
 
         var page = Page(await EventsAsync(api, since: at.AddDays(-1)));
         var read = ReplyOperations.Succeeded(Get, await InvokeAsync(api, Get, Conversation(Thread)));
@@ -175,8 +176,31 @@ public sealed partial class GmailPackageTests
         Assert.Equal([1, 3, 4, 5], Fetched().Distinct().Order());
         Assert.Empty(Marked);
         var unread = Runs.Select(Request).Where(request => request.StartsWith("UID STORE ", StringComparison.Ordinal)).ToList();
-        Assert.Equal(lost is not null, unread.Count > 0);
+        Assert.Equal(lost is not null || chatty, unread.Count > 0);
         Assert.All(unread, request => Assert.Matches("^UID STORE (3|5|3,5) -FLAGS\\.SILENT \\(\\\\Seen\\)$", request));
+    }
+
+    /// <summary>
+    /// The mailbox is opened read-only again after every ten letters of a run, so what a lost connection can mark is the few letters up to
+    /// there, and those alone are marked unread again.
+    /// </summary>
+    [Fact]
+    public async Task A_lost_connection_reaches_no_further_than_the_next_opening()
+    {
+        await using var api = await StartAsync();
+        var sent = Reference(await InvokeAsync(api, Send, Letter()));
+        for (var letter = 0; letter < 25; letter++)
+        {
+            Arrives(Answer(sent, "Re: hello"), "x", DateTimeOffset.UtcNow);
+        }
+
+        // The run is EXAMINE, the facts, ten heads, EXAMINE, ten heads, EXAMINE, five: the connection goes before the ninth head.
+        Curl(lost: 10);
+        var page = Page(await EventsAsync(api, "1.7.1"));
+
+        Assert.Equal(25, page["events"]!.AsArray().Count);
+        Assert.Equal("UID STORE 10,11 -FLAGS.SILENT (\\Seen)", Request(Runs[^1]));
+        Assert.Empty(Marked);
     }
 
     /// <summary>
@@ -504,7 +528,7 @@ public sealed partial class GmailPackageTests
 
         // The folder, the conversation, its heads, and its letters: as many of them in one run as fit in what may be read at once.
         Assert.Equal(1 + 4, Starts.Length);
-        Assert.Equal([1, 1, 2, 22, 13], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
+        Assert.Equal([1, 1, 2, 23, 14], Starts.Select(start => start["options"]!.AsArray().Count(option => (string?)option![0] == "url")));
 
         // Twelve thousand letters outside ASCII are 72 kB of a result, so ten of them and the first letter fill a page.
         Assert.Equal((11, true), (page["messages"]!.AsArray().Count, (bool)page["has_more"]!));

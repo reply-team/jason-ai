@@ -81,9 +81,11 @@ function refusal(code, enhanced) {
 // Several IMAP transfers in one run. Each is { folder, command }, "" for no folder, or { folder, uid, section, most }, a part of one letter or
 // "" for the whole, to so many bytes. Answers { texts, opened }, one for each, and { trouble, code } beside
 // them where the run is not whole. A command's text is every line the server said,
-// some of them twice, and ends in its word that the command is done; a letter's is its own bytes and nothing else. A line of random
+// some of them twice, and ends in its word that the command is done and in what it
+// adds unasked; a letter's is its own bytes and nothing else. A line of random
 // digits ends each text: nobody who wrote a letter can know it. `opened` says, of each transfer that was begun, how many connections it
-// had to open: one for the first, and none for those after it unless the connection was lost in between.
+// had to open: one for the first, and none for those after it unless the connection was lost in between, or curl gave it up because the server had
+// said something unasked.
 export function read(account, seconds, transfers) {
   const mark = [1, 2, 3].map(() => Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0")).join("");
   const ran = run(account, seconds, transfers.map(({ folder, command, uid, section, most }) => [
@@ -104,6 +106,8 @@ export function read(account, seconds, transfers) {
   return { ...judged(ran, transfers, texts), texts, opened };
 }
 
+// Whether a run is whole. The server's word that a command is done begins with curl's tag for it, a letter for the connection, "A" for the
+// first, and a number.
 function judged(ran, transfers, texts) {
   if (ran.timed_out) {
     return { trouble: "unavailable", code: "no answer in time" };
@@ -113,12 +117,12 @@ function judged(ran, transfers, texts) {
       return { trouble: "too_large", code: "answer cut" };
     }
     const whole = texts.length === transfers.length
-      && transfers.every(({ command }, at) => command === undefined || /(^|\n)A\d+ OK[^\r\n]*\r?\n$/.test(texts[at]));
+      && transfers.every(({ command }, at) => command === undefined || /(^|\n)[A-Z]\d+ OK[^\r\n]*\r?\n(\* [^\r\n]*\r?\n)*$/.test(texts[at]));
     return whole ? {} : { trouble: "unavailable", code: "answer not whole" };
   }
   if (ran.exit_code === 67) {
     // A refused password, a folder that cannot be opened and too many connections are all this one; the server's words tell them apart.
-    const refused = /^A\d+ NO [^\r\n]*(AUTHENTICATIONFAILED|invalid credentials|application-specific password|web login)/im.test(texts[0] || "");
+    const refused = /^[A-Z]\d+ NO [^\r\n]*(AUTHENTICATIONFAILED|invalid credentials|application-specific password|web login)/im.test(texts[0] || "");
     return { trouble: refused ? "password_refused" : "unavailable", code: "curl 67" };
   }
   // A line longer than curl reads: 100 from curl 8.6 on, and 27, out of memory, before.

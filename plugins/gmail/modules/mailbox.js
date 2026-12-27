@@ -3,8 +3,8 @@
 // Every run of curl is a sign-in, and Gmail counts those, so what can be asked together is. A letter's own words, its headers and its
 // text, are asked for by a URL and never by a command of ours: curl hands those over byte for byte, where a command's answer it reads
 // line by line, letters and all, and some versions stop after the first. Which letters are asked for is known
-// before, from an answer of numbers alone, and nothing marks one as read: the folder is opened read-only first, and where the connection
-// was lost and curl opened the folder anew by itself, what was unread is marked unread again. And every answer is whole or it is a failure: by curl's exit, and by the server's own word that a command is done.
+// before, from an answer of numbers alone, and nothing marks one as read: the folder is opened read-only first, and where curl opened a
+// new connection on the way, and the folder anew by itself, what was unread is marked unread again. And every answer is whole or it is a failure: by curl's exit, and by the server's own word that a command is done.
 
 import * as curl from "./curl.js";
 import * as feed from "./feed.js";
@@ -19,6 +19,9 @@ const DAY = 86400000;
 const HEAD = 16384;
 const LETTER = 262144;
 const TOGETHER = 3145728;
+
+// After how many letters of a run the folder is opened read-only again.
+const AGAIN = 10;
 export const HEADS = 100;
 
 // curl reads no line over 64 kB, and a search answers in one. So many numbers of ten digits always fit.
@@ -80,24 +83,40 @@ export function open(account, left, raise) {
     return { validity: Number(validity[1]), next: Number(next[1]) };
   }
 
-  // Letters by their URLs, with the commands that go before them in the same run. curl opens a folder so that reading a letter in it marks it
-  // as read, so the run begins by opening it again, read-only, and curl goes on there. A connection lost on the way is opened anew by curl,
-  // and the folder with it, as at first: the letters read from there on are marked unread again, but for those that `seen` says were read.
+  // Letters by their URLs, behind the commands in `before`, in one run: { before, wanted }, the text of each. curl opens a folder so that
+  // reading a letter in it marks it as read, so the run opens it again, read-only, and curl goes on there. Where the connection is lost on
+  // the way, or curl gives it up because the server said something unasked, curl opens a new one, and the folder as at first. So the folder is
+  // opened read-only again after every few letters, and the letters read in between are marked unread again, but for those that `seen` says
+  // were read before.
   function parts(where, before, wanted, seen) {
-    const answer = run([{ folder: where, command: "EXAMINE " + named(where) }, ...before, ...wanted.map((each) => ({ folder: where, ...each }))]);
-    const anew = answer.opened.findIndex((count, at) => at > 0 && count > 0);
-    if (anew > 0) {
-      const first = 1 + before.length;
-      // The transfer that failed may have reached its letter too.
-      const marked = wanted.filter((each, at) => at + first >= anew && at + first <= answer.opened.length && !seen(answer.texts, each.uid)).map((each) => each.uid);
-      if (marked.length > 0) {
-        run([{ folder: where, command: "UID STORE " + marked.join(",") + " -FLAGS.SILENT (\\Seen)" }]);
+    const readOnly = { folder: where, command: "EXAMINE " + named(where) };
+    const transfers = [readOnly, ...before];
+    const places = wanted.map((each, index) => {
+      if (index > 0 && index % AGAIN === 0) {
+        transfers.push(readOnly);
       }
+      return transfers.push({ folder: where, ...each }) - 1;
+    });
+    const answer = run(transfers);
+    const said = { before: answer.texts.slice(1, 1 + before.length), wanted: places.map((place) => answer.texts[place]) };
+
+    // Every transfer that was begun, the one that failed among them: it may have reached its letter.
+    const marked = [];
+    let safe = false;
+    answer.opened.forEach((count, at) => {
+      const { command, uid } = transfers[at];
+      safe = command === readOnly.command || (safe && count === 0);
+      if (uid !== undefined && !safe && !seen(said.before, uid)) {
+        marked.push(uid);
+      }
+    });
+    if (marked.length > 0) {
+      run([{ folder: where, command: "UID STORE " + marked.join(",") + " -FLAGS.SILENT (\\Seen)" }]);
     }
     if (answer.trouble) {
       raise(answer);
     }
-    return answer.texts;
+    return said;
   }
 
   return {
@@ -158,12 +177,12 @@ export function open(account, left, raise) {
         where,
         [{ folder: where, command: "UID FETCH " + some.join(",") + " (UID FLAGS INTERNALDATE RFC822.SIZE X-GM-THRID)" }],
         some.map((uid) => ({ uid, section: "HEADER.FIELDS (" + fields + ")", most: HEAD })),
-        (texts, uid) => (letters(texts[1] || "").get(uid) || { seen: true }).seen);
-      const facts = letters(said[1]);
+        ([facts], uid) => (letters(facts || "").get(uid) || { seen: true }).seen);
+      const facts = letters(said.before[0]);
       if (!some.every((uid) => facts.has(uid))) {
         raise({ trouble: "unavailable", code: "not every letter asked for came" });
       }
-      return some.map((uid, at) => ({ ...facts.get(uid), head: said[at + 2] }));
+      return some.map((uid, at) => ({ ...facts.get(uid), head: said.wanted[at] }));
     },
 
     // Letters as they stand, each to a bound, in as few runs as their sizes let them. `take` is handed each letter and its source, and
@@ -177,9 +196,9 @@ export function open(account, left, raise) {
           size += Math.min(some[at + together.length].size, LETTER);
           together.push(some[at + together.length]);
         }
-        const said = parts(where, [], together.map(({ uid }) => ({ uid, section: "", most: LETTER })), (texts, uid) => together.find((each) => each.uid === uid).seen);
+        const said = parts(where, [], together.map(({ uid }) => ({ uid, section: "", most: LETTER })), (none, uid) => together.find((each) => each.uid === uid).seen);
         for (let one = 0; one < together.length; one += 1) {
-          if (!take(together[one], said[one + 1])) {
+          if (!take(together[one], said.wanted[one])) {
             return;
           }
         }

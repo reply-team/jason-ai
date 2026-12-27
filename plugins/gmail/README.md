@@ -20,10 +20,12 @@ those alone; any other letter leaves nothing in Jason: no text, no address, no c
 of the plugin's, whoever wrote it, or where it stands under one and comes from the address that one went to. What a colleague answers
 you, after you passed a letter on, is none. The plugin opens a whole conversation only where one of its own letters is in it, and
 then reads every letter there, those you or others wrote by hand too, but no unsent draft. It opens the mailbox read-only, so nothing
-is marked as read; where the connection is lost in the middle of a read, it marks the letters it was reading unread again if they were.
+is marked as read. Where the connection is opened anew in the middle of a read, of the answers or of a conversation, the letters read just then
+are marked as read, and the plugin marks those that were unread so again; if Gmail cannot be reached at that moment, they stay marked as read.
 
 **What it does not notice.** An answer that Gmail put into Spam: look there now and then. An answer that names none of the letters above
-it, as a new letter to you does. A letter that could not be delivered: Gmail's notice stays in your mailbox. An automatic answer is noticed as
+it, as a new letter to you does. An answer from somebody the person passed the letter to, where it is a letter of their own in the thread and not an
+answer to the plugin's. An answer from another address of the person's, where it answers a letter you wrote in the thread by hand. A letter that could not be delivered: Gmail's notice stays in your mailbox. An automatic answer is noticed as
 any answer is, and Jason judges what it is.
 
 **Two campaigns that wrote to one person.** An answer is given to a campaign's responder only where that campaign alone had written to the
