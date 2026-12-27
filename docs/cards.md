@@ -3,7 +3,7 @@
 In Claude Code's desktop app, the agent can answer some questions about Jason with a card in the conversation instead
 of a list in text: what waits for you, how one agent is doing, which agents there are, the day at a glance, the start
 of a first campaign, and the plugins of the plugin store's catalog.
-Under a card a small strip of buttons follows, sometimes two. This page says what each card is,
+Under a card a small strip of buttons follows, one for each card. This page says what each card is,
 where it is drawn, what the buttons do and what they never do, and the limits that are known.
 
 ## 1. The seven cards
@@ -25,7 +25,7 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   with its project under it, its status, People, Waiting (the people waiting on you), and Contacted and Replied over
   the last 30 days, a window the card names under the table, and Open. The counts are over every agent, not only the
   rows; where a filter counts more agents than the card lists, it says how many it shows of how many ("50 of 120"),
-  and More for a status, on the card strip under the card, asks for the Agents card of that status. Up to 1000 agents
+  and More for a status, on the agents strip under the card, asks for the Agents card of that status. Up to 1000 agents
   are read; beyond them the card says "1000+". New agent and Refresh stand on the agents strip under it (section 3).
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
@@ -37,14 +37,14 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   the letter ends with "End of the letter.", and Expand shows it whole.
 - **Start** (`show_start`): the agent's proposal for a first campaign (who, what is offered, who it is written as, the
   channels), which provider each channel's sends go through, the accounts Jason can send from on each channel, what is
-  on record, and that every message waits for your yes; Go stands on the card strip under it (section 3). For each channel the card names the account its sends
+  on record, and that every message waits for your yes; Go stands on the connect strip under it (section 3). For each channel the card names the account its sends
   go out as, the profile the route names, under the plugin's own name ("This agent’s email goes through Reply account
   “work”."); a route to Reply that names no profile follows whichever profile the Reply CLI is set to, which the card
   does not read, and it says "whichever Reply account is current". A route that names a plugin which cannot be used now
   is said as that, never as no provider connected: "Reply cannot be used now" where something on this machine holds the
   plugin back, such as a program it needs that is missing or too old, and "The route to Reply cannot send now" where the
   route is the cause, such as a plugin that does not send messages or a binding it refuses. The agent is told all of
-  this too, with where to look for the fix, and it is given the card's data, the profile's name included: for each
+  this too, with where to look for the fix, and the summary it reads holds the profile's name: for each
   channel the plugin's id is followed by the account, as in (account "work"). A profile's name is text anyone who can
   write a route can write, so it stands in the summary as a quoted name, with a quote of its own made a plain one and
   a line or paragraph break of any kind a space.
@@ -75,7 +75,7 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   showed. Your agent asks which plugin you mean, and installs nothing before your answer, only where your own words name
   no plugin while Plugin cards showed Install for more than one. A press under the strip of an older Plugin card, after a later one was drawn, sends nothing: the
   strip says "This is no longer the last Plugin card. Ask the agent to show this plugin's card again, or tell it in
-  words which plugin to install." All plugins, on the card strip under the card, asks for the Plugins card. An id the catalog does not list is said as
+  words which plugin to install." All plugins, on the strip under the card, asks for the Plugins card. An id the catalog does not list is said as
   that.
 
 Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
@@ -206,7 +206,17 @@ the exception: they are drawn from the catalog all the same, and say that what i
 
 ## 3. The five strips
 
-- **decide**, right under the Needs you card: for the item the card opened whole, a letter, a reply or a question, one
+One card has one strip, right under it. Claude Code's desktop app folds tool calls your agent makes in a run into one line,
+"Used jason 2 times", say, and a strip folded into it shows no button until you open the line. So where a strip of its own
+belongs to a card, under Start, Needs you, Agents and a plugin you can install, that one strip draws all the card's
+buttons, those of the **card** strip below among them, and your agent is told to call it alone, never beside another
+tool call, to do what else you asked for first, and to end with the card, its strip and a line to you. The two groups
+in one strip stand apart: where the accounts cannot be read, or are not read within five seconds where Go is drawn, Go
+and Refresh still stand. A press in one group may move the row, so for a second after it no button of the other acts.
+While a sign-in runs, which may take minutes, Go stays live: a press of it is your yes then too.
+
+- **decide**, right under the Needs you card, called with the opened item's id and its mark, as the card's summary
+  gives them: for the item the card opened whole, a letter, a reply or a question, one
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records
   your decision at once, under your name, with no model in between, through the same commands a terminal would run
   (`jason approval approve`, `jason approval reject`, `jason decision answer`). Reject asks a second time first, since a
@@ -215,7 +225,7 @@ the exception: they are drawn from the catalog all the same, and say that what i
   the strip, and after a block of it settles, no button of it acts. The buttons are drawn in the desktop app only:
   elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason Desktop or by
   telling the agent.
-- **connect**, right under the Start card: the Reply account Jason uses, by its name, whether it is signed in and its
+- **connect**, right under the Start card: Refresh, and Go where the card strip's rule below gives it, and under them the Reply account Jason uses, by its name, whether it is signed in and its
   connections waiting to be finished ("Reply account “work”: signed in as …"), read from the Reply CLI on the computer
   the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name first) and Check again.
   It is the account Jason Desktop's Reply card outside Accounts shows: the one Jason's default sends through, or the
@@ -225,7 +235,8 @@ the exception: they are drawn from the catalog all the same, and say that what i
   since a press opens that computer's browser: never where the session is hosted or reached over SSH. Elsewhere a line
   says to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop's Accounts page. A link a press
   makes is handed to the system's own opener and never shown or kept.
-- **agents**, right under the Agents card: one line and two buttons, New agent and Refresh. A press sends one fixed
+- **agents**, right under the Agents card: one line and two buttons, New agent and Refresh, and More for a status the card
+  lists only part of. A press sends one fixed
   sentence as your own message, as if you had typed it, and starts a turn of the agent; it writes nothing in Jason and
   runs no program. New agent asks for a new agent to be set up with you ("I want a new agent: a new campaign set up with
   me. Tell me where to begin."); Refresh asks for the Agents card again ("Show the Agents card again."). Neither
@@ -236,7 +247,7 @@ the exception: they are drawn from the catalog all the same, and say that what i
   its turn has ended." The buttons are drawn in the desktop app only: elsewhere a line
   says to ask the agent in words for a new agent or for the Agents card again.
 - **plugin**, right under the card of one plugin, where that card shows a ready plugin of Jason's own known not to be
-  placed here, the one rule the card itself read before Install left it: one line and one button, Install. The card's
+  placed here, the one rule the card itself read before Install left it: one line and Install, and under it All plugins. The card's
   summary has your agent call the strip there. A press sends one sentence as your own message, as the agents strip's
   do and on the same rules: "Install the plugin <id>.", with the id of the card's plugin and no other word of the
   catalog. The id is read only from the card's summary, where it is, whole, the one Jason's server writes for a card
@@ -246,16 +257,14 @@ the exception: they are drawn from the catalog all the same, and say that what i
   longer the last Plugin card. Ask the agent to show this plugin's card again, or tell it in words which plugin to
   install." An older strip is silent, and the way back to its plugin is its card shown again or your words. A Plugin
   card whose call failed or was refused counts as a later card, and offers no Install. Where the last Plugin card drawn offers no Install, or none was
-  drawn, the strip says so in a line and draws no button. The button is drawn in the desktop app only: elsewhere a line says to tell the agent in words
+  drawn, the strip says so in a line and draws no Install. The button is drawn in the desktop app only: elsewhere a line says to tell the agent in words
   whether to install the plugin.
 
-- **card**, right under every card: the buttons of that card which ask your agent for something, and one line that says
+- **card**, right under every card no other strip belongs to, and inside the strip of one that has its own: the buttons of that card which ask your agent for something, and one line that says
   what a press of each does. Under Today, Needs you, which shows the Needs you card, and Refresh. Under an Agent report,
   Review where something waits in that agent, and Refresh. Under Needs you, Refresh; where more waits than the card
   lists, the line says to ask your agent for the rest in words. Under Start, Refresh, and Go where the card proposes an agent, or shows a draft that can be started. Under
-  Agents, More for each status the card lists only part of, and otherwise your agent does not call it, since New agent
-  and Refresh are the agents strip's. Under Plugins, Refresh; under one plugin, All plugins. It stands after the strip
-  above that belongs to the same card, where there is one, and draws none of that strip's buttons again. A press sends
+  Agents, More for each status the card lists only part of. Under Plugins, Refresh; under one plugin, All plugins. A press sends
   one closed sentence as your own message, on the agents strip's rules: fixed words, with the agent's id or one of the
   words draft, active and paused where the sentence takes one, and never a name. There is no button for each row: a
   waiting item is opened by its row's Open, or by asking for it in words.

@@ -6,6 +6,12 @@ import { CARD_JUDGED } from './card'
 import { CONNECT_JUDGED } from './connect'
 import { DECIDE_JUDGED } from './decide'
 import { PLUGIN_JUDGED } from './plugin'
+import { actWords as agentWords } from './agents-core'
+import { actsOf, MORE_BY_STATUS, STARTABLE_SUMMARY } from './card-core'
+import type { CardName } from './card-core'
+import { actWords as accountWords } from './connect-core'
+import { APPROVE_LABEL, REJECT_LABEL } from './decide-core'
+import { INSTALL_WORDS } from './plugin-core'
 
 // Auto mode's question about one call, raised as the engine raises it before its classifier. The classifier is played
 // by a hook of the test, which stands beneath every plugin and refuses, so whatever answers above it is told apart from
@@ -105,5 +111,28 @@ test('never in a person\'s place: the check a mode that asks the person makes is
   on('tool.check', () => ({ decision: 'ask', reason: 'The person is asked about this call.' }))
   for (const tool of [DECIDE, CONNECT, AGENTS, PLUGIN, CARD]) {
     expect(await $.tool.check({ tool, input: {} })).toMatchObject({ decision: 'ask', reason: 'The person is asked about this call.' })
+  }
+})
+
+test('each reason names every button its strip may draw, the card\'s own beside them, by the words on it', () => {
+  const CMP = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  /** The words of the buttons a card has, More standing for each status. */
+  const own = (card: CardName, summary: string, args: Record<string, unknown> = { campaign_id: CMP }): string[] =>
+    actsOf(card, args, summary).map(act => act.words.split(` ${act.value}`)[0]!)
+  const start = own('start', STARTABLE_SUMMARY.replace('{id}', CMP).replace('{plugin}', 'reply'))
+  const agents = own('agents', MORE_BY_STATUS.replace('{statuses}', 'draft'), {})
+  const plugin = own('plugin', '', {})
+  const needs = own('needs', '')
+  const alone = [...own('today', '', {}), ...own('agent', '1 approval waits for your decision.'), ...own('plugins', '', {})]
+  expect(start).toEqual(['Go', 'Refresh'])
+  expect(agents).toEqual(['More'])
+  for (const [reason, words] of [
+    [CONNECT_JUDGED, [...Object.values(accountWords), ...start]],
+    [AGENTS_JUDGED, [...Object.values(agentWords), ...agents]],
+    [PLUGIN_JUDGED, [INSTALL_WORDS, ...plugin]],
+    [DECIDE_JUDGED, [APPROVE_LABEL, REJECT_LABEL, ...needs]],
+    [CARD_JUDGED, [...alone, ...start, ...agents, ...plugin, ...needs]],
+  ] as const) {
+    for (const each of words) expect(reason).toMatch(new RegExp(`\\b${each}\\b`))
   }
 })

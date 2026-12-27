@@ -103,7 +103,7 @@ function startable(summary: string, id: string): boolean {
  * The sentence an Agents card's summary ends with where a status has more agents than the card lists, `{statuses}` those
  * statuses, a comma and a space between them: More stands for each. A test of the CLI holds it to the server's.
  */
-export const MORE_BY_STATUS = 'The card lists only part of the agents of the status {statuses}; call mcp__jason__card so the person can list one of them under the card.'
+export const MORE_BY_STATUS = 'The card lists only part of the agents of the status {statuses}; the buttons under the card list one of them.'
 
 function statusesBeyond(summary: string): readonly string[] {
   const [before = '', after = ''] = MORE_BY_STATUS.split('{statuses}')
@@ -112,6 +112,30 @@ function statusesBeyond(summary: string): readonly string[] {
   const rest = summary.slice(at + before.length)
   const end = rest.indexOf(after)
   return end < 0 ? [] : rest.slice(0, end).split(', ').filter(each => sentenceOfAct('agents-by-status', each) !== null)
+}
+
+/** A plain object, as JSON carries one; null for anything else. */
+const bagOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+/**
+ * The summary of a card's answer, from any form of it: the summary itself, the card's data as JSON text, or the MCP result
+ * whole, with its `structuredContent`. Only the
+ * `summary` of that data is taken, never a row or any other text in it. Empty where there is none to read.
+ */
+function summaryOf(record: unknown): string {
+  const whole = bagOf(bagOf(record)?.['structuredContent'])
+  const text = whole === null ? soleText(record) : null
+  let data = whole
+  if (text?.startsWith('{') === true) {
+    try {
+      data = bagOf(JSON.parse(text))
+    } catch {
+      return ''
+    }
+  } else if (text !== null) return text
+  const summary = data?.['summary']
+  return typeof summary === 'string' ? summary : ''
 }
 
 /** An argument of a card's call as its server reads it: text with the space around it taken off, null for none or blank. */
@@ -123,7 +147,7 @@ const given = (value: unknown): string | null => (typeof value === 'string' && v
  * item the decide strip's: none of them is drawn here a second time.
  */
 export function actsOf(card: CardName, args: Readonly<Record<string, unknown>>, record: unknown): readonly CardAct[] {
-  const summary = soleText(record) ?? ''
+  const summary = summaryOf(record)
   const id = given(args['campaign_id'])
   if (id !== null && !CAMPAIGN.test(id)) return []
   const act = (name: ActName, words: string, value: string | null = null): CardAct => ({ name, value, words })
@@ -153,7 +177,7 @@ export function actsOf(card: CardName, args: Readonly<Record<string, unknown>>, 
  * rest, since the card asked for again lists the same ones, so the strip's line says to ask for them in words.
  */
 export function leavesSome(card: CardName, record: unknown): boolean {
-  const summary = soleText(record) ?? ''
+  const summary = summaryOf(record)
   const opened = / (?:apr|dec)_[0-9A-HJKMNP-TV-Z]{26} is shown/.test(summary) ? 1 : 0
   return card === 'needs' && waiting(summary) - opened > rowsListed
 }
@@ -198,9 +222,35 @@ export const LATER_START = 'This is no longer the last Start card, so Go was not
 /** Go pressed again under a Start card whose Go was sent: nothing is sent. */
 export const GO_SENT = 'Go was already sent for this card. Ask the agent to show the Start card again to send another.'
 
+/**
+ * What every strip's answer ends with, the last thing the model reads before it chooses its next step. Where buttons stand,
+ * a further tool call would fold the strip into a run and hide them; where none do, it is not said that they stand.
+ */
+export const closing = (drawn: boolean): string => drawn
+  ? ' The buttons stand under the card now: let this be the turn\'s last tool call, since a further one hides them. Only another card the person asked for comes next, with its own strip. End with a short line of text to the person; the card shows the rest.'
+  : ' End with a short line of text to the person; the card shows the rest.'
+
+/** What the strip of each card draws of the card's own, as the model is told of it where it is missing. */
+const ownOf: Readonly<Partial<Record<CardName, readonly [string, string]>>> = {
+  start: ['Go and Refresh are', 'Start'],
+  needs: ['Refresh is', 'Needs you'],
+  agents: ['More for a status is', 'Agents'],
+  plugin: ['All plugins is', 'Plugin'],
+}
+
+/** What a strip's answer says where another card was asked for between its card and its call: what is missing, and how it comes back. */
+export function notHere(card: CardName): string {
+  const [what, name] = ownOf[card] ?? ['The card\'s own buttons are', 'last']
+  return ` ${what} not drawn here, because another card was asked for after the ${name} card: show the ${name} card again, then call this tool.`
+}
+
+/** What another strip's answer adds for the card's own buttons in its row; nothing where none are drawn. */
+export const alsoHere = (acts: readonly CardAct[], desktop: boolean): string => !desktop || acts.length === 0 ? ''
+  : ` ${acts.map(act => act.words).join(', ')} ${acts.length === 1 ? 'is' : 'are'} under this call too: a press sends the person's own message, which you answer as if they had typed it.`
+
 /** What the model is told at its call: which buttons stand under it, or why none is drawn. */
 export function answerSentence(desktop: boolean, acts: readonly CardAct[]): string {
-  if (!desktop) return 'This session is not open in Claude Code\'s desktop app, so no buttons are drawn under this call: the person says in words what they want next. Say one sentence; the card shows the rest.'
-  if (acts.length === 0) return 'The last card drawn has no button for this strip, so none is drawn under this call: the person says in words what they want next. Say one sentence; the card shows the rest.'
-  return `${acts.map(act => act.words).join(', ')} ${acts.length === 1 ? 'is' : 'are'} under this call in Claude Code's desktop app: a press sends the person's own message, which you answer as if they had typed it. Say one sentence; the card shows the rest.`
+  if (!desktop) return 'This session is not open in Claude Code\'s desktop app, so no buttons are drawn under this call: the person says in words what they want next.' + closing(false)
+  if (acts.length === 0) return 'The last card drawn has no button for this strip, so none is drawn under this call: the person says in words what they want next.' + closing(false)
+  return `${acts.map(act => act.words).join(', ')} ${acts.length === 1 ? 'is' : 'are'} under this call in Claude Code's desktop app: a press sends the person's own message, which you answer as if they had typed it.${closing(true)}`
 }

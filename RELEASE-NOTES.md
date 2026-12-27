@@ -19,23 +19,13 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-rc.2
+# Jason 0.54.0-rc.3
 
-Jason 0.54.0 holds everything 0.53.2 does, which
-[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.2/RELEASE-NOTES.md) tell.
+Jason 0.54.0 brings seven new plugins, from finding people to keeping your CRM's record. It holds everything 0.53.3 does, which
+[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
 
-## What is new since 0.53.2
+## What is new since 0.53.3
 
-- **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
-  facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
-  the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
-  plugins after it still wait.
-- **The journal forwarder's README shows how to start an n8n workflow and fill a Google Sheet.** A Webhook node takes each line Jason writes
-  of the kinds you grant; a row in a sheet comes through n8n or through a script in the sheet.
-- **A card's buttons stand right under it, and one press is your own message.** In Claude Code's desktop app Refresh,
-  Review, More, Go and All plugins moved from inside Jason's cards to a strip under each: a press sends its sentence as
-  you, with no question from the app in between, and Go is your yes to the agent the card shows. Open on a row stays in
-  the card. [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 - **A Hunter plugin finds the people for a campaign.** You give the web domains of the companies, and
   [Hunter](https://hunter.io) gives the people it knows there with their work email addresses, by department, seniority, job
   title or how sure the address is. A preview counts them for free, and Jason asks you before a search spends anything,
@@ -91,8 +81,14 @@ Jason 0.54.0 holds everything 0.53.2 does, which
   free plan, and it takes no phone numbers. `jason plugin install apollo` installs it, and
   [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/apollo/README.md) gives the key, the grant
   and the route, which is set on the command line.
+- **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
+  facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
+  the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
+  plugins after it still wait.
+- **The journal forwarder's README shows how to start an n8n workflow and fill a Google Sheet.** A Webhook node takes each line Jason writes
+  of the kinds you grant; a row in a sheet comes through n8n or through a script in the sheet.
 
-## Upgrading from 0.53.2
+## Upgrading from 0.53.3
 
 - **The database does not change.**
 - **Lines an earlier Jason kept from a plugin do not come by themselves.** Where a plugin before it had failed, hand them

@@ -300,12 +300,19 @@ async function accountOf(tools: Tools, launch: Extract<Launch, { kind: 'found' }
   return currentProfileOf(await ran(tools, launch, ['profile', 'list', '--json'], replyActLimitMs))
 }
 
+/** The facts of a read not done in time: nothing is known of the accounts, and Check again alone is offered. */
+export const outOfTime: Facts = { ...nothing, program: 'current', notRead: ['time'] }
+
 /**
  * One read of the program, as Desktop's Reply card reads it (setup.ts:1036-1124, `#reply`): its version; for a current
  * program, which Reply account Jason uses and its sign-in; and for one signed in, each channel and its connections
  * waiting to be finished. A program below the minimum is asked nothing of an account, as Desktop asks it nothing.
+ *
+ * `together`, at the model's call, makes the last four runs, both channels' accounts and connections, side by side: none
+ * needs another's answer, and the row waits for them all. They may find the sign-in due for a refresh at once; the Reply
+ * CLI refreshes it one process at a time, from the oldest version the strip takes on. A press makes one run at a time.
  */
-export async function readFacts(tools: Tools): Promise<Facts> {
+export async function readFacts(tools: Tools, together = false): Promise<Facts> {
   const launch = await tools.find()
   if (launch.kind === 'missing') return { ...nothing, program: 'missing' }
   if (launch.kind === 'refused') return { ...nothing, program: 'refused', refused: launch.sentence }
@@ -330,14 +337,19 @@ export async function readFacts(tools: Tools): Promise<Facts> {
   const pending: Pending[] = []
   const pendingUnread: Channel[] = []
   // One read per channel: without --channel a channel the plan or role lacks fails the whole command.
-  for (const channel of channels) {
-    const listed = channelRead(await ran(tools, launch, asAccount(account, ['account', 'list', '--channel', channel, '--json']), replyActLimitMs))
+  const listing = (channel: Channel) => ran(tools, launch, asAccount(account, ['account', 'list', '--channel', channel, '--json']), replyActLimitMs)
+  const waiting = (channel: Channel) => ran(tools, launch, asAccount(account, pendingArguments(channel)), replyActLimitMs)
+  // Begun together, and read below in the channels' own order, whichever ends first; `ran` never rejects.
+  const lists = together ? channels.map(listing) : []
+  const waits = together ? channels.map(waiting) : []
+  for (const [at, channel] of channels.entries()) {
+    const listed = channelRead(await (lists[at] ?? listing(channel)))
     if (listed === 'absent') absent.push(channel)
     else if (listed === 'unread') unread.push(channel)
   }
-  for (const channel of channels) {
+  for (const [at, channel] of channels.entries()) {
     if (absent.includes(channel) || unread.includes(channel)) continue
-    const ending = endingOf(await ran(tools, launch, asAccount(account, pendingArguments(channel)), replyActLimitMs))
+    const ending = endingOf(await (waits[at] ?? waiting(channel)))
     const rows = ending.kind === 'done' ? readPending(ending.stdout) : null
     // A read that failed is said, never drawn as none waiting.
     if (rows === null) pendingUnread.push(channel)
@@ -504,8 +516,17 @@ export const ACCOUNT_UNREAD = 'Which Reply account is the default could not be r
 export const ACCOUNT_NAME_REFUSED = 'The Reply account Jason uses has a name that is blank or holds a control character or a line break, which cannot be shown here, so nothing is run for it. Sign it in and connect its mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
 const ACCOUNT_NAME_REFUSED_TOLD = 'The Reply account Jason uses has a name that is blank or holds a control character or a line break, which cannot be shown here, so nothing is run for it. The person signs it in and connects its mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
 
+/** How long the read of the accounts may hold back a row that draws Go too, all its runs together. */
+export const startReadLimitMs = 5_000
+
+/** What the strip says where that read was not done in time, naming no culprit: the Reply CLI or Jason's own read of its routes. */
+export const OUT_OF_TIME = 'The accounts were not read within five seconds.'
+
+/** Beside it, only where Check again is drawn. */
+export const CHECK_READS = 'Check again reads them.'
+
 /** The line for facts that name no account: its name refused, or which it is not read; `told`, as the model is told it. */
-const noAccount = (facts: Facts, told: boolean): string => (!facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)
+const noAccount = (facts: Facts, told: boolean): string => (facts.notRead.includes('time') ? OUT_OF_TIME : !facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)
 
 /** What the strip says under a Reply account the Reply CLI does not hold; `told`, what the model is told. */
 export const UNHELD = 'Sign it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.'
@@ -568,10 +589,10 @@ export const actWords: Readonly<Record<Act, string>> = {
 export const finishInBrowser = 'Finish in your browser, then Check again.'
 
 /** What the strip says in place of its buttons on a surface that draws none. */
-export const NO_BUTTONS_HERE = 'No buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+export const NO_BUTTONS_HERE = 'No account buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 /** What the strip says on the desktop app where the session does not run on the computer in front of the person. */
-export const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+export const NOT_HERE = 'No account buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 /** What the strip says under its buttons: which computer's browser a link opens in. */
 export const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
@@ -646,9 +667,15 @@ export const morePending = (facts: Facts): string | null => {
 /** What a row says whose call this session never recorded, or whose call did not go through. */
 export const NO_CALL = 'These buttons belonged to a call this session does not hold: ask for the Start card again.'
 
+/** What the answer ends with where the Reply CLI is to be installed, updated or started and the strip called again. */
+export const REPAIR_OR_END = ' Do that now, or end with a short line of text to the person that says so.'
+
+/** What the strip says where the read of the accounts failed whole: Go and Refresh, which stand apart, are not touched by it. */
+export const NOT_READ = 'The account buttons could not be drawn: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
+
 /** The one sentence the model is answered with: the program's state, and where the person's buttons are. */
 export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean; readonly here: boolean }): string {
-  if (gate.unset !== null || facts === null) return `No buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
+  if (gate.unset !== null || facts === null) return `No account buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
   const never = 'You are told in a sentence when the person signs in or checks again; never run these steps yourself.'
   if (facts.program === 'missing') {
     return `The Reply CLI is not installed: install it with ${installCommand} (it needs Node.js and npm), then call this tool again.`
@@ -656,7 +683,7 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   if (facts.program === 'unrun') {
     return `${unrunSentence} If it is not installed, install it with ${installCommand} (it needs Node.js and npm); then call this tool again.`
   }
-  if (facts.program === 'refused') return `${stateLine(facts)} No buttons are drawn.`
+  if (facts.program === 'refused') return `${stateLine(facts)} No account buttons are drawn.`
   if (facts.program === 'below') {
     return `The Reply CLI ${facts.version ?? '(its version could not be read)'} is older than ${replyMinimumVersion}, the oldest Jason uses: update it with ${installCommand}, then call this tool again.`
   }
@@ -667,8 +694,8 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   const said = facts.account === null ? noAccount(facts, true) : `${replyAccount(facts.account)}: ${accountState(facts, true)}`
   const state = `${said}${waiting}${absent}`
   const elsewhere = 'the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
-  if (!gate.desktop) return `${state} No buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`
-  if (!gate.here) return `${state} No buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; ${elsewhere}`
+  if (!gate.desktop) return `${state} No account buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`
+  if (!gate.here) return `${state} No account buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; ${elsewhere}`
   const what = actsOf(facts).length === 1 ? 'checking again'
     : facts.signedIn ? 'connecting a Gmail or Outlook mailbox or a LinkedIn account to it and checking again' : 'signing it in and checking again'
   return `${state} The person's own buttons, ${what}, are under this call in Claude Code's desktop app. ${never}`

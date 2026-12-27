@@ -312,7 +312,7 @@ function start(facts: StartFacts): Html {
               ${accountsBlock(facts)} ${sendingBlock(facts)}`;
     return html`${body} ${modesBlock(facts)}
         ${
-            // What Go waits for, apart from How messages go; Go itself stands on the card strip under the card.
+            // What Go waits for, apart from How messages go; Go itself stands on the strip under the card.
             go.missing === null
                 ? null
                 : html`<div class="ask-a jcards-waits-for"><span class="meta">${go.missing}</span></div>`

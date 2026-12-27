@@ -5,8 +5,9 @@ import { agentsWaitMs } from './agents-core'
 import { CARD_TOOLS, CARDS_SERVER_PREFIX } from './bridge-core'
 import { cardTool } from './card'
 import {
-  actNames, actsOf, cardFrom, consentOf, GO_SENT, LATER_START, MORE_BY_STATUS, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct, STARTABLE_SUMMARY,
+  actNames, actsOf, cardFrom, consentOf, GO_SENT, LATER_START, leavesSome, MORE_BY_STATUS, NO_ACTS, NO_BUTTONS_HERE, NO_CALL, sentenceOfAct, STARTABLE_SUMMARY,
 } from './card-core'
+import { OFFERED_SUMMARY } from './plugin-core'
 import { formOf, sentenceTable } from './sentences'
 
 // The card strip, under each card: the buttons of that card which send a sentence. A press sends one closed sentence as
@@ -100,7 +101,9 @@ test('the tool is registered at the session start, not deferred, takes nothing, 
   expect(registered.find(each => (each as { name?: string }).name === 'card')).toEqual(cardTool)
   expect(cardTool.isDeferred).toBe(false)
   expect(cardTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
-  expect(cardTool.description).toContain('Call this right after any of Jason\'s cards')
+  expect(cardTool.description).toContain('Call this right after one of Jason\'s cards whose words name it.')
+  expect(cardTool.description).toContain('Call it alone, never in one batch with another tool call, and let it be the turn\'s last call: a further one hides the buttons.')
+  expect(cardTool.description).toContain('Call it once for each card, before the next one is asked for: it draws the last card\'s buttons alone.')
 })
 
 test('each card\'s buttons and the sentence each sends', () => {
@@ -130,6 +133,8 @@ test('under Needs you Refresh stands alone, and the line says to ask for the res
     ['show_needs', {}, '10 approvals wait for your decision.', ''],
     ['show_needs', {}, `11 approvals wait for your decision.${opened}`, ''],
     ['show_needs', {}, `6 approvals and 6 questions wait for your decision.${opened}`, REST],
+    // The server's own words where more waits, which tell the agent what the person has not seen.
+    ['show_needs', {}, `13 approvals and 1 question wait for your decision. Of the 14 that wait, the card lists 10 in the conversation beside the item it opened, and the person has not seen the other 3 there. Asked for the rest, give those: this answer's rows, the opened item left out, after the first 10.${opened}`, REST],
     ['show_needs', { campaign_id: CMP }, `2+ questions wait for your decision in the agent ${CMP}.`, REST],
     // Another card's line never says it: Today has its own button for what waits.
     ['show_today', {}, '14 approvals wait for your decision.', ''],
@@ -204,7 +209,7 @@ test('every sentence a strip alone sends is made by one: the card strip\'s by na
 test('under a card: one line that says what each press does, its buttons keyed, with no hotkey, autoFocus or action', async ($, on) => {
   const { ran } = setUp($, on)
   await card($, 'show_today')
-  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. Say one sentence; the card shows the rest.')
+  expect(await call($)).toBe('Needs you, Refresh are under this call in Claude Code\'s desktop app: a press sends the person\'s own message, which you answer as if they had typed it. The buttons stand under the card now: let this be the turn\'s last tool call, since a further one hides them. Only another card the person asked for comes next, with its own strip. End with a short line of text to the person; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual(['A press sends its words as your message: Needs you shows what waits for your decision, Refresh draws this card again.'])
   expect(await keys(ui)).toEqual(['card:more', 'card:refresh-today'])
@@ -394,7 +399,9 @@ for (const failed of [{ error: true }, { deny: true }] as const) {
     await card($, 'show_today')
     answers.next = failed
     await card($, 'show_plugins')
-    expect(await call($)).toContain('has no button for this strip')
+    const said = await call($)
+    expect(said).toContain('has no button for this strip')
+    expect(said).not.toContain('buttons stand')
     const ui = await $.ui.mount(row('desktop'))
     expect(await keys(ui)).toEqual([])
     expect(await texts(ui)).toEqual([NO_ACTS])
@@ -406,7 +413,9 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
     setUp($, on, { surfaces: [surface] })
     await card($, 'show_today')
-    expect(await call($)).toContain('is not open in Claude Code\'s desktop app')
+    const said = await call($)
+    expect(said).toContain('is not open in Claude Code\'s desktop app')
+    expect(said).not.toContain('buttons stand')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toEqual([NO_BUTTONS_HERE])
     expect(await keys(ui)).toEqual([])
@@ -459,4 +468,136 @@ test('a card\'s call is passed through untouched: its answer is the server\'s', 
   const { answers } = setUp($, on)
   answers.next = 'Nothing waits for your decision.'
   expect(await card($, 'show_today')).toMatchObject({ result: record(answers.next), text: answers.next })
+})
+
+// One card has one strip: another strip draws this one's buttons in its own row, for the card it belongs to. Here nothing
+// can be run or read, so the other group is at its least: what stands of this one does not hang on it.
+
+const beside: readonly (readonly [string, string, Record<string, unknown>, string, readonly string[]])[] = [
+  ['decide', 'show_needs', {}, '1 approval waits for your decision.', ['card:refresh-needs']],
+  ['connect', 'show_start', { campaign_id: CMP }, startable(), ['card:go-start', 'card:refresh-start-agent']],
+  ['agents', 'show_agents', {}, `120 agents. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`, ['card:agents-by-status:active']],
+  ['plugin', 'show_plugin', { plugin_id: 'telegram' }, 'telegram is coming soon.', ['card:all-plugins']],
+]
+/** Another strip's call, as the model makes it: decide's with the item its card opened. */
+const other = async ($: Caller, strip: string, id: string): Promise<string> =>
+  String(((await $.tool.call({ tool: `mcp__jason__${strip}`, tool_use_id: id, ...(strip === 'decide' ? { items: [{ id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5FAV', mark: '0123456789abcdef' }] } : {}) } as never)) as { result?: unknown }).result)
+const rowOf = (strip: string, id: string, surface: Surface = 'desktop') => {
+  const drawn = row(surface, id)
+  return { ...drawn, props: { ...drawn.props, tool: `mcp__jason__${strip}` } } as const
+}
+const own = async (ui: Parameters<typeof keys>[0]) => (await keys(ui)).filter(key => key?.startsWith('card:'))
+
+for (const [strip, name, args, summary, buttons] of beside) {
+  test(`the ${strip} strip draws its card's own buttons too, on the desktop app, and only where that card is the last drawn`, async ($, on) => {
+    const { answers, submitted } = setUp($, on)
+    answers.next = summary
+    await card($, name, args)
+    expect(await other($, strip, 'toolu_1')).toContain('under this call too: a press sends the person\'s own message')
+    const ui = await $.ui.mount(rowOf(strip, 'toolu_1'))
+    expect(await own(ui)).toEqual([...buttons])
+    const elsewhere = await $.ui.mount(rowOf(strip, 'toolu_1', 'terminal'))
+    expect(await own(elsewhere)).toEqual([])
+    await elsewhere.unmount()
+    // A card of another kind drawn since: a new call of this strip draws none of its buttons.
+    await card($, 'show_today')
+    const told = await other($, strip, 'toolu_2')
+    expect(told).not.toContain('under this call too')
+    // The model is told which are missing and how they come back; no history of cards is kept.
+    // It is told to show the card again, so it is never told that this is the turn's last call.
+    expect(told).not.toContain('last tool call')
+    expect(told).toContain('not drawn here, because another card was asked for after the')
+    const after = await $.ui.mount(rowOf(strip, 'toolu_2'))
+    expect(await own(after)).toEqual([])
+    await after.unmount()
+    await ui.press({ key: buttons[0]! })
+    expect(submitted).toHaveLength(1)
+    await ui.unmount()
+  })
+}
+
+test('one Go for a Start card, whichever strip it is pressed on', async ($, on) => {
+  const { answers, submitted, clock } = setUp($, on)
+  answers.next = startable()
+  await card($, 'show_start', { campaign_id: CMP })
+  await other($, 'connect', 'toolu_1')
+  await call($, 'toolu_2')
+  const start = await $.ui.mount(rowOf('connect', 'toolu_1'))
+  const alone = await $.ui.mount(row('desktop', 'toolu_2'))
+  await start.press({ key: 'card:go-start' })
+  await clock.advance(agentsWaitMs)
+  await alone.press({ key: 'card:go-start' })
+  expect(submitted.map(each => each.text)).toEqual([`Go: start the agent ${CMP}.`])
+  expect(await texts(alone)).toContain(GO_SENT)
+  // A later Start card ends the Go under the earlier one there too.
+  await card($, 'show_start', { campaign_id: CMP })
+  await clock.advance(agentsWaitMs)
+  await start.press({ key: 'card:go-start' })
+  expect(submitted).toHaveLength(1)
+  expect(await texts(start)).toContain(LATER_START)
+  await start.unmount()
+  await alone.unmount()
+})
+
+test('for a second after a press of the strip it stands beside, the card\'s own button there does not act', async ($, on) => {
+  const { answers, submitted, clock } = setUp($, on)
+  answers.next = `120 agents. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`
+  await card($, 'show_agents')
+  await other($, 'agents', 'toolu_1')
+  const ui = await $.ui.mount(rowOf('agents', 'toolu_1'))
+  await ui.press({ key: 'agents:refresh' })
+  await ui.press({ key: 'card:agents-by-status:active' })
+  expect(submitted).toHaveLength(1)
+  await clock.advance(agentsWaitMs)
+  await ui.press({ key: 'card:agents-by-status:active' })
+  expect(submitted.map(each => each.text)).toEqual(['Show the Agents card again.', 'Show the Agents card for the status active.'])
+  await ui.unmount()
+})
+
+// The wait holds both ways: a press of the card's own button may move the row too, so for a second after it, and while it
+// is under way, no button of the strip it stands in acts.
+
+for (const [strip, name, summary, mine, theirs, sentence] of [
+  ['agents', 'show_agents', `120 agents. ${MORE_BY_STATUS.replace('{statuses}', 'active')}`, 'card:agents-by-status:active', 'agents:new', 'I want a new agent: a new campaign set up with me. Tell me where to begin.'],
+  ['plugin', 'show_plugin', OFFERED_SUMMARY.split('{id}').join('telegram'), 'card:all-plugins', 'plugin:install', 'Install the plugin telegram.'],
+] as const) {
+  test(`for a second after a press of the card's own button, no button of the ${strip} strip beside it acts`, async ($, on) => {
+    const { answers, submitted, clock } = setUp($, on)
+    answers.next = summary
+    await card($, name)
+    await other($, strip, 'toolu_1')
+    const ui = await $.ui.mount(rowOf(strip, 'toolu_1'))
+    await ui.press({ key: mine })
+    await ui.press({ key: theirs })
+    await clock.advance(agentsWaitMs - 1)
+    await ui.press({ key: theirs })
+    expect(submitted).toHaveLength(1)
+    await clock.advance(1)
+    await ui.press({ key: theirs })
+    expect(submitted.map(each => each.text).slice(1)).toEqual([sentence])
+    await ui.unmount()
+  })
+}
+
+test('the buttons are the same from every form of a card\'s answer: its summary, its data, or the result whole', () => {
+  const more = MORE_BY_STATUS.replace('{statuses}', 'active')
+  for (const [name, args, summary] of [
+    ['start', { campaign_id: CMP }, startable()],
+    ['agent', { campaign_id: CMP }, 'The agent is active. 1 approval waits for your decision.'],
+    ['agents', {}, `120 agents. ${more}`],
+    ['needs', {}, '14 approvals wait for your decision.'],
+  ] as const) {
+    const facts = { card: name, summary, rows: [{ title: 'Start: 9 questions wait for your decision.' }] }
+    const alone = actsOf(name, args, record(summary))
+    expect(alone.length, name).toBeGreaterThan(0)
+    for (const form of [summary, JSON.stringify(facts), [{ type: 'text', text: JSON.stringify(facts) }], { structuredContent: facts, content: record(summary) }]) {
+      expect(actsOf(name, args, form), name).toEqual(alone)
+      expect(leavesSome(name, form), name).toBe(leavesSome(name, record(summary)))
+    }
+  }
+  expect(leavesSome('needs', { structuredContent: { summary: '14 approvals wait for your decision.' } })).toBe(true)
+  // A form that holds no summary gives none of the buttons that need one.
+  for (const none of [null, 7, {}, [], '{"card":"start"}', { structuredContent: { summary: 7 } }]) {
+    expect(actsOf('start', { campaign_id: CMP }, none).map(act => act.name)).toEqual(['refresh-start-agent'])
+  }
 })
