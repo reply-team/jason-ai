@@ -5,6 +5,7 @@ using Jason.Contracts.Subscriptions;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Plugins.Invocation;
+using Jason.Runtime.Plugins.Registry;
 using Jason.Runtime.Plugins.Subscriptions;
 using Jason.Runtime.Tests.Dispatch;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,8 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// subscriber in the order the load froze, each handler given the envelope the one before returned. A handler that fails
 /// in a final class is said by one <c>subscription_failed</c> line and keeps the line from nobody: the handlers after it
 /// are given the envelope as it stood before it. A transient one is tried again after a backoff that holds no child, the
-/// handlers after it waiting; a stop writes nothing, and the next start takes the line again from the first handler. The position moves only where it still stands as the line's start read it.
+/// handlers after it waiting; a stop writes nothing, and the next start takes the line again from the first handler, passing
+/// over the ones that failed for good. The position moves only where it still stands as the line's start read it.
 /// </summary>
 public class SubscriptionRunnerTests
 {
@@ -202,54 +204,216 @@ public class SubscriptionRunnerTests
         Assert.Equal(["beta|beta_busy|2"], await SaidAsync(harness));
     }
 
+    /// <summary>The ways a chain is cut short past a failure, with the runner that takes it up again: the next start's, or the same one after a give-out.</summary>
+    public static TheoryData<string, FailureClass> CutShort => new()
+    {
+        { "stopped in a backoff", FailureClass.Ambiguous },
+        { "stopped in a backoff", FailureClass.Permanent },
+        { "stopped in a handler", FailureClass.Ambiguous },
+        { "gave out", FailureClass.Ambiguous },
+    };
+
     /// <summary>
-    /// A stop after a handler failed for good and before the chain ended: the next start runs the line from the first
-    /// handler, as after any stop, and what is said is how each handler ended then, once. One that takes the line then
-    /// has not failed it.
+    /// A final failure is final over a restart and a give-out too: the chain is run again from its first handler, the one
+    /// that failed is not handed the line again, though it would take it now, and its failure is said once, at the chain's end.
     /// </summary>
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task A_start_after_a_stop_past_a_failure_says_each_handler_as_it_then_ended_and_once(bool duringAHandler, bool failsAgain)
+    [MemberData(nameof(CutShort))]
+    public async Task A_handler_that_failed_for_good_is_not_run_again_when_its_chain_is_taken_up_and_is_said_once(string how, FailureClass failure)
+    {
+        using var harness = new DispatchHarness(Noon);
+        Chain(harness, "first", "alpha", "beta", "gamma");
+        var line = Line(harness, Failed);
+        var id = await PublicIdOfAsync(harness, line);
+        await CursorAsync(harness, Failed);
+        harness.Handlers.Answer("alpha", Failure("alpha_unsure", failure));
+
+        var next = await CutShortAsync(harness, how);
+        Assert.Empty(await SaidAsync(harness));
+        Assert.Equal(SubscriptionTurn.Head, (await next.RunNextAsync(Failed, Ct))!.Ended);
+
+        Assert.Equal(["first", "alpha", "beta", "first", "beta", "gamma"], harness.Handlers.Invoked);
+        Assert.Equal([1, 1, 1, 2, 2, 1], harness.Handlers.Requests.Select(request => request.Input["attempt"]!.GetValue<int>()));
+        var run = Assert.Single(await RunsAsync(harness));
+        Assert.Equal((SubscriptionRunStatus.Failed, "alpha", "alpha_unsure"), (run.Status, run.FailedPluginId, run.FailureCode));
+        Assert.Equal($$"""{"first":"{{id}}#2","beta":"{{id}}#2","gamma":"{{id}}#1"}""", run.Envelope!.ToJsonString());
+        Assert.Equal(["alpha|alpha_unsure|1"], await SaidAsync(harness));
+        Assert.Equal([$"{Failed}|{line}|1"], await PositionsAsync(harness));
+    }
+
+    /// <summary>
+    /// Wherever the runtime stopped between a handler's end and the chain's, the record as that moment left it is enough:
+    /// each plugin whose last entry is a final failure is carried and not run, and every other one is run.
+    /// </summary>
+    [Theory]
+    [InlineData("alpha=ambiguous", "beta,gamma", "alpha")]
+    [InlineData("alpha=ambiguous beta", "beta,gamma", "alpha")]
+    [InlineData("alpha=ambiguous beta=transient", "beta,gamma", "alpha")]
+    [InlineData("alpha=ambiguous beta=succeeded", "beta,gamma", "alpha")]
+    [InlineData("alpha=ambiguous beta=succeeded gamma", "beta,gamma", "alpha")]
+    [InlineData("alpha=ambiguous beta=succeeded gamma=permanent", "beta", "alpha,gamma")]
+    [InlineData("alpha=blocked beta=validation gamma=permanent", "", "alpha,beta,gamma")]
+    [InlineData("alpha=succeeded beta=permanent", "alpha,gamma", "beta")]
+    [InlineData("alpha=succeeded beta=permanent alpha=permanent", "gamma", "beta,alpha")]
+    public async Task A_record_left_at_any_point_past_a_failure_says_each_failure_and_runs_the_others(string left, string run, string said)
     {
         using var harness = new DispatchHarness(Noon);
         Chain(harness);
         var line = Line(harness, Failed);
         await CursorAsync(harness, Failed);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        harness.Handlers.Answer("alpha", Failure("alpha_refused", FailureClass.Permanent));
-        if (failsAgain)
-        {
-            harness.Handlers.Answer("alpha", Failure("alpha_refused", FailureClass.Permanent));
-        }
-
-        if (duringAHandler)
-        {
-            harness.Handlers.Answer("beta", (_, _) =>
-            {
-                stop.Cancel();
-                return Protocol(ProtocolCodes.PluginKilled);
-            });
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.SubscriptionRunner.RunNextAsync(Failed, stop.Token));
-        }
-        else
-        {
-            harness.Handlers.Answer("beta", Failure("beta_busy", FailureClass.Transient));
-            Assert.Equal(SubscriptionTurn.Backoff, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
-        }
-
-        Assert.Empty(await SaidAsync(harness));
+        await LeftAsync(harness, line, left);
 
         Assert.Equal(SubscriptionTurn.Head, (await NewRunner(harness).RunNextAsync(Failed, Ct))!.Ended);
 
-        Assert.Equal(["alpha", "beta", "alpha", "beta", "gamma"], harness.Handlers.Invoked);
-        Assert.Equal([1, 1, 2, 2, 1], harness.Handlers.Requests.Select(request => request.Input["attempt"]!.GetValue<int>()));
-        var run = Assert.Single(await RunsAsync(harness));
-        Assert.Equal(failsAgain ? SubscriptionRunStatus.Failed : SubscriptionRunStatus.Succeeded, run.Status);
-        Assert.Equal(failsAgain ? ["alpha|alpha_refused|2"] : [], await SaidAsync(harness));
+        Assert.Equal(run, string.Join(',', harness.Handlers.Invoked));
+        Assert.Equal(said, string.Join(',', (await SaidAsync(harness)).Select(each => each.Split('|')[0])));
+        var record = Assert.Single(await RunsAsync(harness));
+        Assert.Equal((SubscriptionRunStatus.Failed, said.Split(',')[0]), (record.Status, record.FailedPluginId));
+        Assert.Equal(run.Length == 0, record.Envelope is null);
         Assert.Equal([$"{Failed}|{line}|1"], await PositionsAsync(harness));
+    }
+
+    /// <summary>A transient handler whose retries were spent failed for good like any other: a start gives it no further run.</summary>
+    [Fact]
+    public async Task A_handler_whose_retries_were_spent_is_not_run_again_by_the_next_start()
+    {
+        using var harness = new DispatchHarness(Noon);
+        harness.Subscriptions.CurrentValue.TransientRetries = 1;
+        Chain(harness);
+        Line(harness, Failed);
+        await CursorAsync(harness, Failed);
+        harness.Handlers.Answer("alpha", Failure("alpha_busy", FailureClass.Transient), Failure("alpha_busy", FailureClass.Transient));
+        harness.Handlers.Answer("beta", Failure("beta_busy", FailureClass.Transient));
+        await harness.SubscriptionRunner.RunNextAsync(Failed, Ct);
+        harness.Clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(SubscriptionTurn.Backoff, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+
+        await NewRunner(harness).RunNextAsync(Failed, Ct);
+
+        Assert.Equal(["alpha", "alpha", "beta", "beta", "gamma"], harness.Handlers.Invoked);
+        Assert.Equal(["alpha|alpha_busy|2"], await SaidAsync(harness));
+    }
+
+    /// <summary>A plugin that failed for good and is out of the kind's chain at the next start is said all the same, and the record is failed.</summary>
+    [Fact]
+    public async Task A_failure_of_a_plugin_that_left_the_chain_before_the_next_start_is_said_and_the_record_is_failed()
+    {
+        using var harness = new DispatchHarness(Noon);
+        await BusyPastAFailureAsync(harness);
+        Chain(harness, "beta", "gamma");
+
+        await NewRunner(harness).RunNextAsync(Failed, Ct);
+
+        Assert.Equal(["alpha", "beta", "beta", "gamma"], harness.Handlers.Invoked);
+        var run = Assert.Single(await RunsAsync(harness));
+        Assert.Equal((SubscriptionRunStatus.Failed, "alpha", "alpha_unsure"), (run.Status, run.FailedPluginId, run.FailureCode));
+        Assert.Equal(["beta", "gamma"], run.Envelope!.Select(member => member.Key));
+        Assert.Equal(["alpha|alpha_unsure|1"], await SaidAsync(harness));
+    }
+
+    /// <summary>
+    /// A load that leaves the kind with no subscriber takes its position away, and one that admits the kind again places it
+    /// at the head: nobody hands the line again, so the chain under way says its failures when it ends.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_chain_whose_kind_lost_its_position_says_its_failures_when_it_ends(bool admittedAgain)
+    {
+        using var harness = new DispatchHarness(Noon);
+        await BusyPastAFailureAsync(harness);
+        await PlaceAsync(harness, Load(harness));
+        if (admittedAgain)
+        {
+            await PlaceAsync(harness, Chain(harness));
+        }
+
+        harness.Clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(SubscriptionTurn.Superseded, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+        await harness.SubscriptionScanAsync(Ct);
+
+        var run = Assert.Single(await RunsAsync(harness));
+        Assert.Equal((SubscriptionRunStatus.Failed, "alpha"), (run.Status, run.FailedPluginId));
+        Assert.Equal(["alpha|alpha_unsure|1"], await SaidAsync(harness));
+    }
+
+    /// <summary>
+    /// The same where the runtime stopped, or the turn gave out, before the load: no chain of the kind is left to end, so
+    /// the scan ends the record, with no subscriber at all or with the kind admitted again and no line of it yet.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_record_left_where_nobody_hands_its_line_again_is_ended_by_the_scan_with_its_failures(bool admittedAgain)
+    {
+        using var harness = new DispatchHarness(Noon);
+        Chain(harness);
+        var line = Line(harness, Failed);
+        await CursorAsync(harness, Failed);
+        await LeftAsync(harness, line, "alpha=ambiguous beta=transient");
+        await PlaceAsync(harness, Load(harness));
+        if (admittedAgain)
+        {
+            await PlaceAsync(harness, Chain(harness));
+        }
+
+        await harness.SubscriptionScanAsync(Ct);
+        await harness.SubscriptionScanAsync(Ct);
+
+        Assert.Empty(harness.Handlers.Invoked);
+        var run = Assert.Single(await RunsAsync(harness));
+        Assert.Equal((SubscriptionRunStatus.Failed, "alpha", Noon), (run.Status, run.FailedPluginId, run.EndedAt));
+        Assert.Equal(["alpha|alpha_code|1"], await SaidAsync(harness));
+    }
+
+    /// <summary>A record the scan must not end: its chain is in flight, or its line is still to be handed out.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_scan_ends_no_record_whose_chain_is_in_flight_or_whose_line_is_still_to_come(bool inFlight)
+    {
+        using var harness = new DispatchHarness(Noon);
+        await BusyPastAFailureAsync(harness);
+        if (inFlight)
+        {
+            await PlaceAsync(harness, Load(harness));
+            await harness.SubscriptionScanAsync(Ct);
+        }
+        else
+        {
+            // A runner that has just started, over a kind that waits for an unavailable plugin.
+            Load(harness, Subscriber("beta", PluginStatus.Unavailable, Failed));
+            await NewRunner(harness).EndUnreachableAsync(Ct);
+        }
+
+        Assert.Equal(SubscriptionRunStatus.Running, Assert.Single(await RunsAsync(harness)).Status);
+        Assert.Empty(await SaidAsync(harness));
+    }
+
+    /// <summary>
+    /// A rewind hands the line to every handler again, the one that failed among them, also where the runtime stopped
+    /// before the chain in flight had ended: that record says nothing, and the line's new one counts from 1.
+    /// </summary>
+    [Fact]
+    public async Task A_rewind_before_a_stop_past_a_failure_hands_the_line_to_every_handler_again_after_the_start()
+    {
+        using var harness = new DispatchHarness(Noon);
+        await BusyPastAFailureAsync(harness);
+        harness.Clock.Advance(TimeSpan.FromSeconds(5));
+        await using (var db = harness.Open())
+        {
+            var cursor = await db.SubscriptionCursors.SingleAsync(Ct);
+            cursor.Revision++;
+            cursor.UpdatedAt = harness.Clock.Now.UtcDateTime;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await NewRunner(harness).RunNextAsync(Failed, Ct);
+
+        Assert.Equal(["alpha", "beta", "alpha", "beta", "gamma"], harness.Handlers.Invoked);
+        Assert.Equal([1, 1, 1, 1, 1], harness.Handlers.Requests.Select(request => request.Input["attempt"]!.GetValue<int>()));
+        Assert.Equal([SubscriptionRunStatus.Superseded, SubscriptionRunStatus.Succeeded], (await RunsAsync(harness)).Select(run => run.Status));
+        Assert.Empty(await SaidAsync(harness));
     }
 
     /// <summary>A rewind under a chain in which a handler failed leaves the record superseded and says no failure; the line then goes to every handler again.</summary>
@@ -686,11 +850,12 @@ public class SubscriptionRunnerTests
 
     /// <summary>
     /// The position a line's chain started from is the one its end moves: one moved, removed, or removed and placed again
-    /// under it — the same revision, a new row — leaves the record superseded, writes no failure line, and ends the turn.
+    /// under it — the same revision, a new row — ends the turn. Where the line is handed again the record is superseded and
+    /// says no failure; where the position is gone nobody hands it again, and the failure is said.
     /// </summary>
     [Theory]
     [MemberData(nameof(MovesUnderAChain))]
-    public async Task A_position_that_moved_under_a_chain_supersedes_its_record_and_ends_the_turn(string move)
+    public async Task A_position_that_moved_under_a_chain_ends_the_turn_and_its_failure_is_said_only_where_nobody_hands_the_line_again(string move)
     {
         using var harness = new DispatchHarness(Noon);
         Load(harness, Subscriber("watcher", Failed));
@@ -719,9 +884,10 @@ public class SubscriptionRunnerTests
         Assert.Equal(new SubscriptionTurn(Failed, 1, 0, SubscriptionTurn.Superseded), await harness.SubscriptionRunner.RunNextAsync(Failed, Ct));
 
         var run = Assert.Single(await RunsAsync(harness));
-        Assert.Equal((SubscriptionRunStatus.Superseded, Noon), (run.Status, run.EndedAt));
-        Assert.Null(run.FailedPluginId);
-        Assert.Empty(await JournalAsync(harness, JournalKinds.SubscriptionFailed));
+        var gone = move == "removed";
+        Assert.Equal((gone ? SubscriptionRunStatus.Failed : SubscriptionRunStatus.Superseded, Noon), (run.Status, run.EndedAt));
+        Assert.Equal(gone ? "watcher" : null, run.FailedPluginId);
+        Assert.Equal(gone ? ["watcher|watcher_refused|1"] : [], await SaidAsync(harness));
         Assert.Equal(move == "removed" ? [] : [$"{Failed}|0|{(move == "rewound" ? 1 : 0)}"], await PositionsAsync(harness));
     }
 
@@ -1128,9 +1294,86 @@ public class SubscriptionRunnerTests
         RetryAt = retryAt,
     };
 
-    /// <summary>Three subscribers of one kind, in the order alpha, beta, gamma.</summary>
-    private static void Chain(DispatchHarness harness) =>
-        Load(harness, new Dictionary<string, string[]> { [Failed] = ["alpha", "beta", "gamma"] }, Subscriber("alpha", Failed), Subscriber("beta", Failed), Subscriber("gamma", Failed));
+    /// <summary>Subscribers of one kind in the order given; alpha, beta, gamma where none is.</summary>
+    private static PluginSnapshot Chain(DispatchHarness harness, params string[] ids)
+    {
+        string[] chain = ids.Length > 0 ? ids : ["alpha", "beta", "gamma"];
+        return Load(harness, new Dictionary<string, string[]> { [Failed] = chain }, [.. chain.Select(id => Subscriber(id, Failed))]);
+    }
+
+    /// <summary>One line whose chain waits: alpha failed for good, and beta waits out a backoff.</summary>
+    private static async Task BusyPastAFailureAsync(DispatchHarness harness)
+    {
+        Chain(harness);
+        Line(harness, Failed);
+        await CursorAsync(harness, Failed);
+        harness.Handlers.Answer("alpha", Failure("alpha_unsure", FailureClass.Ambiguous));
+        harness.Handlers.Answer("beta", Failure("beta_busy", FailureClass.Transient));
+        Assert.Equal(SubscriptionTurn.Backoff, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+    }
+
+    /// <summary>Runs the kind's turn until beta cuts it short as named, and answers the runner that takes it up again.</summary>
+    private static async Task<SubscriptionRunner> CutShortAsync(DispatchHarness harness, string how)
+    {
+        switch (how)
+        {
+            case "stopped in a backoff":
+                harness.Handlers.Answer("beta", Failure("beta_busy", FailureClass.Transient));
+                Assert.Equal(SubscriptionTurn.Backoff, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+                return NewRunner(harness);
+            case "stopped in a handler":
+                using (var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct))
+                {
+                    harness.Handlers.Answer("beta", (_, _) =>
+                    {
+                        stop.Cancel();
+                        return Protocol(ProtocolCodes.PluginKilled);
+                    });
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.SubscriptionRunner.RunNextAsync(Failed, stop.Token));
+                }
+
+                return NewRunner(harness);
+            default:
+                harness.Handlers.Answer("beta", (_, _) => throw new InvalidOperationException(Sentinel));
+                Assert.Equal(SubscriptionTurn.GaveOut, (await harness.SubscriptionRunner.RunNextAsync(Failed, Ct))!.Ended);
+                harness.Clock.Advance(TimeSpan.FromSeconds(30));
+                return harness.SubscriptionRunner;
+        }
+    }
+
+    /// <summary>A record a runtime that stopped left running at the line: its entries as <c>plugin=outcome</c>, or the plugin alone where none was written.</summary>
+    private static async Task LeftAsync(DispatchHarness harness, int line, string entries)
+    {
+        var run = Running(Failed, line);
+        foreach (var entry in entries.Split(' '))
+        {
+            var (plugin, outcome) = entry.Split('=') is [var id, var word] ? (id, word) : (entry, null);
+            var handler = new JsonObject { ["plugin_id"] = plugin, ["started_at"] = "2026-11-04T12:00:00.000Z" };
+            if (outcome is not null)
+            {
+                handler["outcome"] = outcome;
+                handler["duration_ms"] = 1;
+                if (outcome != "succeeded")
+                {
+                    handler["code"] = $"{plugin}_code";
+                }
+            }
+
+            run.Handlers.Add(handler);
+        }
+
+        await using var db = harness.Open();
+        db.SubscriptionRuns.Add(run);
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>The positions kept in step with a load, as its activation does.</summary>
+    private static async Task PlaceAsync(DispatchHarness harness, PluginSnapshot load)
+    {
+        await using var db = harness.Open();
+        await SubscriptionCursors.ReconcileAsync(db, load.Subscriptions, Noon, Ct);
+        await db.SaveChangesAsync(Ct);
+    }
 
     /// <summary>The <c>subscription_failed</c> lines, oldest first, as <c>plugin|code|attempts</c>.</summary>
     private static async Task<List<string>> SaidAsync(DispatchHarness harness) =>

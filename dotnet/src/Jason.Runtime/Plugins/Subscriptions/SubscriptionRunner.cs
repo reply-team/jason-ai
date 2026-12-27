@@ -37,13 +37,14 @@ namespace Jason.Runtime.Plugins.Subscriptions;
 /// </para>
 /// <para>
 /// Delivery is at least once: a handler entry is written before its child starts, so a stop, a crash or a backoff that
-/// outlives the runtime leaves a record the next start takes up and runs from the first handler, and each handler is
+/// outlives the runtime leaves a record the next start takes up and runs from the first handler, passing over each one
+/// whose last entry is a final failure, which the record carries to the chain's end; each handler is
 /// told by <c>attempt</c> how many times it has been handed the line. A transient failure is tried again after a backoff
 /// that holds no child, and the handlers after it wait; every other failure, and a transient one whose retries are spent,
 /// is that handler's own: the handlers after it are handed the line, and the chain's end says one
-/// <c>subscription_failed</c> line for each handler that failed in the pass that reached it, in the transaction that moves
-/// the position. A failure met before a stop is not said by itself, since the next start runs that handler again and says
-/// how it then ended. A line a plugin wrote, or one about work a plugin
+/// <c>subscription_failed</c> line for each handler that failed, in the transaction that moves the position. Where the
+/// position is gone, so that nobody hands the line again, the failures are said all the same; where a rewind moved it, none
+/// is, since every handler is handed the line again. A line a plugin wrote, or one about work a plugin
 /// created, is passed over: a handler's own acts never start another chain.
 /// </para>
 /// <para>
@@ -69,6 +70,10 @@ public sealed class SubscriptionRunner(
     public const int MaximumBackoffSeconds = 3_600;
 
     private const string Contract = "subscription.handle";
+
+    private const string Succeeded = "succeeded";
+
+    private const string Transient = "transient";
 
     private const string Stamp = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
 
@@ -147,6 +152,29 @@ public sealed class SubscriptionRunner(
             {
                 return [.. _flight.Select(flight => flight.Kind)];
             }
+        }
+    }
+
+    /// <summary>
+    /// Ends each record left running that no chain will take up again: its kind has no chain in flight, and no position
+    /// from which its line is still to come, because a load left the kind with no subscriber. Its known failures are said.
+    /// The scan asks this, since such a kind is never offered; it takes no child and runs no handler.
+    /// </summary>
+    internal async Task EndUnreachableAsync(CancellationToken ct)
+    {
+        // Read first: a chain in flight ends its own record, and only the scan, which waits here, puts one in flight.
+        var inFlight = InFlight;
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
+        var left = await db.SubscriptionRuns
+            .AsNoTracking()
+            .Where(run => run.Status == SubscriptionRunStatus.Running
+                && !db.SubscriptionCursors.Any(cursor => cursor.Kind == run.Kind && cursor.AfterLine < run.LineId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        foreach (var run in left.Where(run => !inFlight.Contains(run.Kind)))
+        {
+            await EndLeftAsync(db, scope.ServiceProvider.GetRequiredService<JournalWriter>(), run, ct).ConfigureAwait(false);
         }
     }
 
@@ -519,8 +547,8 @@ public sealed class SubscriptionRunner(
             }
 
             tally.Lines++;
-            var chain = await StartAsync(db, snapshot, members, cursor, batch[0].Id, ct).ConfigureAwait(false);
-            var end = await ChainAsync(chain, 0, [], [], ct).ConfigureAwait(false);
+            var (chain, failed) = await StartAsync(db, scope.ServiceProvider.GetRequiredService<JournalWriter>(), snapshot, members, cursor, batch[0].Id, ct).ConfigureAwait(false);
+            var end = await ChainAsync(chain, 0, [], failed, ct).ConfigureAwait(false);
             if (end.Paused is not null)
             {
                 return (new SubscriptionTurn(kind, tally.Lines, tally.Skipped, SubscriptionTurn.Backoff), end.Paused);
@@ -550,12 +578,13 @@ public sealed class SubscriptionRunner(
     }
 
     /// <summary>
-    /// A line's chain begins: the bound in force now, the line as the journal reads it, and its record — a record left
-    /// running at another line superseded, one left running at this line taken up, otherwise a new one — with the kind's
-    /// oldest ended records beyond the bound deleted.
+    /// A line's chain begins: the bound in force now, the line as the journal reads it, and its record — one left running
+    /// at this line taken up with the failures it holds, one left running at another line or from before a rewind ended,
+    /// otherwise a new one — with the kind's oldest ended records beyond the bound deleted.
     /// </summary>
-    private async Task<Chain> StartAsync(
+    private async Task<(Chain Chain, IReadOnlyList<Failure> Failures)> StartAsync(
         JasonDbContext db,
+        JournalWriter journal,
         PluginSnapshot snapshot,
         IReadOnlyList<string> members,
         SubscriptionCursor cursor,
@@ -570,28 +599,35 @@ public sealed class SubscriptionRunner(
         var line = JsonSerializer.SerializeToNode(dto, JasonJson.Options)!.AsObject();
         var now = clock.GetUtcNow().UtcDateTime;
 
+        var left = await db.SubscriptionRuns
+            .AsNoTracking()
+            .SingleOrDefaultAsync(run => run.Kind == kind && run.Status == SubscriptionRunStatus.Running, ct)
+            .ConfigureAwait(false);
+
+        // A position is written before a line's start or by a move of a person's or a load's: one written after the start is
+        // a rewind to this same line, which hands it to every handler afresh, under a record of its own.
+        if (left is not null && (left.LineId != lineId || cursor.UpdatedAt > left.StartedAt))
+        {
+            await EndLeftAsync(db, journal, left, ct).ConfigureAwait(false);
+            left = null;
+        }
+
         int runId;
+        IReadOnlyList<Failure> failures = [];
         await using (var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false))
         {
-            var left = await db.SubscriptionRuns
-                .SingleOrDefaultAsync(run => run.Kind == kind && run.Status == SubscriptionRunStatus.Running, ct)
-                .ConfigureAwait(false);
-            if (left is not null && left.LineId != lineId)
-            {
-                left.Status = SubscriptionRunStatus.Superseded;
-                left.EndedAt = now;
-                await db.SaveChangesAsync(ct).ConfigureAwait(false);
-                left = null;
-            }
-
             if (left is not null)
             {
-                left.RetryAt = null;
-                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                failures = FinalFailures(left.Handlers);
+                await db.SubscriptionRuns
+                    .Where(run => run.Id == left.Id && run.Status == SubscriptionRunStatus.Running)
+                    .ExecuteUpdateAsync(set => set.SetProperty(run => run.RetryAt, (DateTime?)null), ct)
+                    .ConfigureAwait(false);
+                runId = left.Id;
             }
             else
             {
-                left = new SubscriptionRun
+                var made = new SubscriptionRun
                 {
                     PublicId = PublicId.New("sbr"),
                     Kind = kind,
@@ -600,11 +636,11 @@ public sealed class SubscriptionRunner(
                     Status = SubscriptionRunStatus.Running,
                     StartedAt = now,
                 };
-                db.SubscriptionRuns.Add(left);
+                db.SubscriptionRuns.Add(made);
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                runId = made.Id;
             }
 
-            runId = left.Id;
             var cutoff = await db.SubscriptionRuns
                 .Where(run => run.Kind == kind && run.Status != SubscriptionRunStatus.Running)
                 .OrderByDescending(run => run.Id)
@@ -624,12 +660,62 @@ public sealed class SubscriptionRunner(
         }
 
         Started(logger, kind, entry.PublicId, null);
-        return new Chain(snapshot, members, runId, lineId, entry.PublicId, line, cursor.Id, kind, cursor.Revision, bound);
+        return (new Chain(snapshot, members, runId, lineId, entry.PublicId, line, cursor.Id, kind, cursor.Revision, bound), failures);
     }
 
     /// <summary>
+    /// The failures a record holds that are final: of each plugin, in the chain now or not, whose last entry ended in any
+    /// class but transient, or transient with its retries spent, in the order they ended. A plugin whose last entry
+    /// succeeded, has no outcome or may be tried again holds none.
+    /// </summary>
+    private List<Failure> FinalFailures(JsonArray handlers)
+    {
+        var retries = settings.Current.TransientRetries;
+        return [.. handlers.OfType<JsonObject>()
+            .Select((entry, index) => (Entry: entry, Index: index, Plugin: entry["plugin_id"]!.GetValue<string>()))
+            .GroupBy(each => each.Plugin, StringComparer.Ordinal)
+            .Select(group => group.Last())
+            .Where(last => last.Entry["outcome"]?.GetValue<string>() is { } outcome && outcome != Succeeded
+                && (outcome != Transient || TransientEntries(handlers, last.Plugin) > retries))
+            .OrderBy(last => last.Index)
+            .Select(last => new Failure(
+                last.Plugin,
+                last.Entry["outcome"]!.GetValue<string>(),
+                last.Entry["code"]!.GetValue<string>(),
+                Entries(handlers, last.Plugin).Count()))];
+    }
+
+    /// <summary>
+    /// Ends a record no chain runs any more. Where a position of its kind stands before its line, the line is handed again
+    /// and the record is superseded, saying nothing; where none does, nobody hands it again, so the failures it holds are
+    /// said and it is failed, or superseded where it holds none. A record another writer already ended is left as it is.
+    /// </summary>
+    private async Task EndLeftAsync(JasonDbContext db, JournalWriter journal, SubscriptionRun run, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<Failure> failures = await IsHandedAgainAsync(db, run.Kind, run.LineId, ct).ConfigureAwait(false) ? [] : FinalFailures(run.Handlers);
+        if (!await EndRecordAsync(db, run.Id, failures.Count > 0 ? SubscriptionRunStatus.Failed : SubscriptionRunStatus.Superseded, null, failures, now, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await AppendFailuresAsync(db, journal, run.Kind, run.LinePublicId, failures, ct).ConfigureAwait(false);
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+        LogFailures(run.Kind, run.LinePublicId, failures);
+    }
+
+    /// <summary>
+    /// Whether a line of the kind is still to be handed out. A rewind leaves the position before the line; a load that left
+    /// the kind with no subscriber took the position away, and one that admits the kind again places it at the head.
+    /// </summary>
+    private static Task<bool> IsHandedAgainAsync(JasonDbContext db, string kind, int lineId, CancellationToken ct) =>
+        db.SubscriptionCursors.AnyAsync(row => row.Kind == kind && row.AfterLine < lineId, ct);
+
+    /// <summary>
     /// Runs the chain from the handler given to its last, handed the envelope as it stood before that handler and the
-    /// failures of the handlers before it. A handler that failed for good adds one and leaves the envelope as it was.
+    /// failures known already, whose handlers are passed over. A handler that fails for good adds one and leaves the envelope
+    /// as it was.
     /// </summary>
     private async Task<ChainEnd> ChainAsync(Chain chain, int from, JsonObject envelope, IReadOnlyList<Failure> before, CancellationToken ct)
     {
@@ -637,6 +723,11 @@ public sealed class SubscriptionRunner(
         for (var index = from; index < chain.Members.Count; index++)
         {
             var pluginId = chain.Members[index];
+            if (failures.Exists(failure => failure.PluginId == pluginId))
+            {
+                continue;
+            }
+
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
 
@@ -680,7 +771,7 @@ public sealed class SubscriptionRunner(
             ct.ThrowIfCancellationRequested();
             var duration = (long)clock.GetElapsedTime(started).TotalMilliseconds;
             var (failure, code, answered) = Read(result.Outcome, chain.Bound);
-            var outcome = failure is { } failed ? Word(failed) : "succeeded";
+            var outcome = failure is { } failed ? Word(failed) : Succeeded;
 
             var done = (JsonObject)handlers[^1]!;
             done["outcome"] = outcome;
@@ -705,7 +796,7 @@ public sealed class SubscriptionRunner(
 
             if (failure == FailureClass.Transient)
             {
-                var spent = Entries(handlers, pluginId).Count(entry => entry["outcome"]?.GetValue<string>() == "transient");
+                var spent = TransientEntries(handlers, pluginId);
                 var current = settings.Current;
                 if (spent <= current.TransientRetries)
                 {
@@ -769,8 +860,9 @@ public sealed class SubscriptionRunner(
     /// <summary>
     /// A line's chain ends in one transaction: the position moves past the line where it still stands as the line's start
     /// read it, and the record ends succeeded, or failed where any handler failed, with the first failure in its columns and
-    /// one journal line for each — or superseded where the position moved, saying no failure. The envelope is kept as it
-    /// stood after the last handler, unless none succeeded. A record another writer already ended ends nothing, and the
+    /// one journal line for each — or superseded where a rewind moved the position, saying no failure, since the line is
+    /// handed again. Where the position is gone instead, the failures are said and the record is failed, superseded where
+    /// there is none. The envelope is kept as it stood after the last handler, unless none succeeded. A record another writer already ended ends nothing, and the
     /// turn ends.
     /// </summary>
     /// <returns>Whether the position moved.</returns>
@@ -786,57 +878,79 @@ public sealed class SubscriptionRunner(
                 .SetProperty(row => row.UpdatedAt, now), ct)
             .ConfigureAwait(false) == 1;
 
-        var status = !moved ? SubscriptionRunStatus.Superseded : failures.Count == 0 ? SubscriptionRunStatus.Succeeded : SubscriptionRunStatus.Failed;
-        var kept = moved && failures.Count < chain.Members.Count ? envelope : null;
-        IReadOnlyList<Failure> recorded = moved ? failures : [];
-        var first = recorded.Count > 0 ? recorded[0] : null;
-        var (failedPlugin, failedClass, failedCode) = (first?.PluginId, first?.Class, first?.Code);
-        var ended = await db.SubscriptionRuns
-            .Where(run => run.Id == chain.RunId && run.Status == SubscriptionRunStatus.Running)
-            .ExecuteUpdateAsync(set => set
-                .SetProperty(run => run.Status, status)
-                .SetProperty(run => run.EndedAt, now)
-                .SetProperty(run => run.RetryAt, (DateTime?)null)
-                .SetProperty(run => run.Envelope, kept)
-                .SetProperty(run => run.FailedPluginId, failedPlugin)
-                .SetProperty(run => run.FailureClass, failedClass)
-                .SetProperty(run => run.FailureCode, failedCode), ct)
-            .ConfigureAwait(false);
-        if (ended == 0)
+        IReadOnlyList<Failure> recorded = moved || !await IsHandedAgainAsync(db, chain.Kind, chain.LineId, ct).ConfigureAwait(false) ? failures : [];
+        var status = recorded.Count > 0 ? SubscriptionRunStatus.Failed : moved ? SubscriptionRunStatus.Succeeded : SubscriptionRunStatus.Superseded;
+        var anySucceeded = chain.Members.Any(id => !failures.Any(failure => failure.PluginId == id));
+        var kept = status != SubscriptionRunStatus.Superseded && anySucceeded ? envelope : null;
+        if (!await EndRecordAsync(db, chain.RunId, status, kept, recorded, now, ct).ConfigureAwait(false))
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
             return false;
         }
 
-        foreach (var failure in recorded)
+        await AppendFailuresAsync(db, journal, chain.Kind, chain.LinePublicId, recorded, ct).ConfigureAwait(false);
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+        LogFailures(chain.Kind, chain.LinePublicId, recorded);
+        return moved;
+    }
+
+    /// <summary>One guarded write that ends a running record, the first failure in its columns; false once another writer has ended it.</summary>
+    private static async Task<bool> EndRecordAsync(
+        JasonDbContext db,
+        int runId,
+        SubscriptionRunStatus status,
+        JsonObject? envelope,
+        IReadOnlyList<Failure> failures,
+        DateTime now,
+        CancellationToken ct)
+    {
+        var first = failures.Count > 0 ? failures[0] : null;
+        var (failedPlugin, failedClass, failedCode) = (first?.PluginId, first?.Class, first?.Code);
+        return await db.SubscriptionRuns
+            .Where(run => run.Id == runId && run.Status == SubscriptionRunStatus.Running)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(run => run.Status, status)
+                .SetProperty(run => run.EndedAt, now)
+                .SetProperty(run => run.RetryAt, (DateTime?)null)
+                .SetProperty(run => run.Envelope, envelope)
+                .SetProperty(run => run.FailedPluginId, failedPlugin)
+                .SetProperty(run => run.FailureClass, failedClass)
+                .SetProperty(run => run.FailureCode, failedCode), ct)
+            .ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>One <c>subscription_failed</c> line for each failure, inside the caller's transaction.</summary>
+    private static async Task AppendFailuresAsync(JasonDbContext db, JournalWriter journal, string kind, string linePublicId, IReadOnlyList<Failure> failures, CancellationToken ct)
+    {
+        foreach (var failure in failures)
         {
             journal.Append(
                 db,
                 Actors.Dispatcher,
                 JournalKinds.SubscriptionFailed,
                 campaign: null,
-                key: chain.Kind,
+                key: kind,
                 updated: new JsonObject
                 {
-                    ["kind"] = chain.Kind,
-                    ["line"] = chain.LinePublicId,
+                    ["kind"] = kind,
+                    ["line"] = linePublicId,
                     ["plugin_id"] = failure.PluginId,
                     ["class"] = failure.Class,
                     ["code"] = failure.Code,
                     ["attempts"] = failure.Attempts,
                 });
 
-            // Saved one by one, so the lines stand in the journal in the chain's order.
+            // Saved one by one, so the lines stand in the journal in the failures' order.
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }
+    }
 
-        await tx.CommitAsync(ct).ConfigureAwait(false);
-        foreach (var failure in recorded)
+    private void LogFailures(string kind, string linePublicId, IReadOnlyList<Failure> failures)
+    {
+        foreach (var failure in failures)
         {
-            ChainFailed(logger, chain.Kind, chain.LinePublicId, failure.PluginId, failure.Class, failure.Code, null);
+            ChainFailed(logger, kind, linePublicId, failure.PluginId, failure.Class, failure.Code, null);
         }
-
-        return moved;
     }
 
     /// <summary>The record's handler entries while it runs; null once another writer has ended it.</summary>
@@ -863,11 +977,15 @@ public sealed class SubscriptionRunner(
     private static IEnumerable<JsonObject> Entries(JsonArray handlers, string pluginId) =>
         handlers.OfType<JsonObject>().Where(entry => entry["plugin_id"]?.GetValue<string>() == pluginId);
 
+    private static int TransientEntries(JsonArray handlers, string pluginId) =>
+        Entries(handlers, pluginId).Count(entry => entry["outcome"]?.GetValue<string>() == Transient);
+
     private static string Word(FailureClass failure) => failure.ToString().ToLowerInvariant();
 
     /// <summary>
     /// What a start finds left running by the runtime before, once per runner: a record at its kind's next line is taken
-    /// up and its retry time cleared, for the kind's next turn to run from the first handler; any other is superseded. A
+    /// up and its retry time cleared, for the kind's next turn to run from the first handler; any other is ended
+    /// (<see cref="EndLeftAsync"/>). A
     /// settle that fails is said as the turn's failure and tried again at the next turn.
     /// </summary>
     private async Task SettleAsync(CancellationToken ct)
@@ -882,8 +1000,7 @@ public sealed class SubscriptionRunner(
 
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
-            var now = clock.GetUtcNow().UtcDateTime;
-            var left = await db.SubscriptionRuns.Where(run => run.Status == SubscriptionRunStatus.Running).ToListAsync(ct).ConfigureAwait(false);
+            var left = await db.SubscriptionRuns.AsNoTracking().Where(run => run.Status == SubscriptionRunStatus.Running).ToListAsync(ct).ConfigureAwait(false);
             foreach (var run in left)
             {
                 var next = await db.SubscriptionCursors
@@ -893,16 +1010,17 @@ public sealed class SubscriptionRunner(
                     .ConfigureAwait(false);
                 if (next is [{ } line] && line == run.LineId)
                 {
-                    run.RetryAt = null;
+                    await db.SubscriptionRuns
+                        .Where(row => row.Id == run.Id && row.Status == SubscriptionRunStatus.Running)
+                        .ExecuteUpdateAsync(set => set.SetProperty(row => row.RetryAt, (DateTime?)null), ct)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
-                    run.Status = SubscriptionRunStatus.Superseded;
-                    run.EndedAt = now;
+                    await EndLeftAsync(db, scope.ServiceProvider.GetRequiredService<JournalWriter>(), run, ct).ConfigureAwait(false);
                 }
             }
 
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             _settled = true;
         }
         finally
@@ -975,7 +1093,7 @@ public sealed record SubscriptionTurn(string Kind, int Lines, int Skipped, strin
     /// <summary>A handler failed in a way that may pass and waits out its backoff, holding no child.</summary>
     public const string Backoff = "backoff";
 
-    /// <summary>The kind's position moved under the chain, or its record was ended by another writer.</summary>
+    /// <summary>The kind's position moved or went under the chain, or its record was ended by another writer.</summary>
     public const string Superseded = "superseded";
 
     /// <summary>A member of the kind's chain cannot run on this machine: the kind waits at its line.</summary>

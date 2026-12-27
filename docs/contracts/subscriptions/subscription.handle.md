@@ -78,7 +78,8 @@ the attempts — never the envelope or the failure's message — and the runtime
 a failure of the line: the kind waits at that line until a reload makes the plugin available or takes it out of the
 chain.
 
-A line may be handed out again — after the runtime restarts in the middle of a chain — with `attempt` above 1, so a
+A line may be handed out again — after the runtime restarts in the middle of a chain — with `attempt` above 1, though not
+to a handler that had failed for good, whose failure stands until a person rewinds the kind. So a
 handler takes each line **at least once**, and an effect it causes is one it can tell it already caused.
 
 ## The properties
@@ -113,7 +114,8 @@ A plugin that performs this contract:
 - fails with codes of its own under one of the five classes; only `transient` is tried again, by the same handler with
   the envelope as it stood before it, while the handlers after it wait, and every other class is final for that handler
   and that line: the handlers after it are handed the line with the envelope as it stood before the one that failed;
-- takes a line at least once: a line may be handed out again after a restart, with `attempt` above 1, so an effect a
+- takes a line at least once: a line may be handed out again after a restart, with `attempt` above 1, though not to
+  a handler that had failed for good, so an effect a
   handler causes is one it can tell it already caused;
 - reads and writes Jason only through `host.call`, by the families of the Runtime API its grant names; what it writes
   is not handed to another handler as a new line.

@@ -42,7 +42,7 @@ public sealed record SubscriptionRunsRequest(string? Kind, int? Limit, string? C
 /// </summary>
 /// <param name="Handlers">Each invocation of a handler for the line, in order: <c>plugin_id</c>, <c>started_at</c>, and once it ended <c>outcome</c>, <c>code</c> and <c>duration_ms</c>.</param>
 /// <param name="Failure">The first handler that failed for good, and how; null unless one did. <c>handlers</c> holds the others' outcomes.</param>
-/// <param name="Envelope">The envelope the last handler that succeeded returned, whether or not another failed; null while the chain runs, where none succeeded, and where it was superseded.</param>
+/// <param name="Envelope">The envelope the last handler that succeeded returned, whether or not another failed; null while the chain runs, where none succeeded, and where the chain was superseded or cut short before its last handler.</param>
 public sealed record SubscriptionRunDto(
     string Id,
     string Kind,

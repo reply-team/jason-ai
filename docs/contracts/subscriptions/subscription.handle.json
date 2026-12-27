@@ -50,7 +50,7 @@
     "Answers {\"envelope\": {...}} and nothing else: an object, the empty object included, handed as it stands to the next handler; the runtime never reads inside it.",
     "Pins nothing: an answer with external_ids is refused as subscription_answer_invalid.",
     "Fails with codes of its own under one of the five classes; only transient is tried again, by the same handler with the envelope as it stood before it, while the handlers after it wait, and every other class is final for that handler and that line: the handlers after it are handed the line with the envelope as it stood before the one that failed.",
-    "Takes a line at least once: a line may be handed out again after a restart, with attempt above 1, so an effect a handler causes is one it can tell it already caused.",
+    "Takes a line at least once: a line may be handed out again after a restart, with attempt above 1, though not to a handler that had failed for good, so an effect a handler causes is one it can tell it already caused.",
     "Reads and writes Jason only through host.call, by the families of the Runtime API its grant names; what it writes is not handed to another handler as a new line."
   ]
 }

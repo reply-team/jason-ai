@@ -3215,6 +3215,8 @@ public partial class PageClaimsTests
         Assert.Contains("runs without what it is not granted, and nothing else stops. Where one that is granted a journal kind fails on a line for want of a grant, the line goes on to the kind's other subscribers", text, StringComparison.Ordinal);
         Assert.Contains("`jason subscription rewind` hands the kind's lines again, to every subscriber of the kind", text, StringComparison.Ordinal);
         Assert.Contains("keeps the line from nobody: the handlers after it are handed the line", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("A handler that had failed for good is passed over", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("though not to a handler that had failed for good", Flat(Page("docs", "contracts", "subscriptions", "subscription.handle.md")), StringComparison.Ordinal);
         Assert.Contains("keeps the line from nobody: the handlers after it are handed it", Flat(Page("docs", "contracts", "subscriptions", "subscription.handle.md")), StringComparison.Ordinal);
         Assert.Contains("The plugins after it are handed the line all the same", Flat(Page("skills", "runtime", "troubleshooting-jason", "SKILL.md")), StringComparison.Ordinal);
         foreach (var plugin in new[] { "hubspot", "pipedrive", "journal-forwarder", "attio", "notion", "salesforce" })

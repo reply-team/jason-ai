@@ -2395,8 +2395,9 @@ run at once across every kind. Each handler is given the contract's own timeout 
 
 **At least once.** The runtime records each handler's start before the child exists and its outcome after it ends, so a
 runtime stopped in the middle of a chain writes nothing more, and the next start runs the chain for the same line again
-from its first handler, each handler that was handed the line before seeing `attempt` above 1, one that had failed among
-them: what counts is how each handler ends then. An effect a handler
+from its first handler, each handler that was handed the line before seeing `attempt` above 1. A handler that had failed
+for good is passed over: its failure stands, and is said when the chain ends, also where the plugin has left the chain
+meanwhile. Only a rewind hands it the line again. An effect a handler
 causes is one it can tell it already caused. A turn that cannot finish for a reason of the runtime's own is logged, once
 for as long as the same failure repeats, and the kind holds no child and is not offered again, from the same line, until
 a wait has passed: `Subscriptions:RetryBackoffSeconds` after the first such turn, doubled after each one in a row and
@@ -2414,7 +2415,8 @@ as it stood before the one that failed. When the last handler has ended, the run
 for each handler that failed, naming the kind, the line, the plugin, the class, the code and the attempts — never the
 envelope or the failure's message — and the kind moves on to its next line. A chain whose handlers all succeed writes no
 journal line. To hand a line again to the one that failed, a person rewinds the kind, which hands it to every handler
-again.
+again; a chain a rewind overtakes writes nothing. Where a load leaves the kind with no subscriber in the middle of a chain,
+nobody hands the line again, so the failures it had are written.
 
 **A plugin that cannot run.** A member of a chain that loaded `unavailable` keeps its place (§16), and its kind waits at
 the line it reached, logged once for each load, until a reload makes the plugin available or takes it out of the chain.

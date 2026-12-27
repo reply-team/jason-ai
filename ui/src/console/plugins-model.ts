@@ -365,7 +365,8 @@ export function failedAt(run: SubscriptionRun, id: string): string | null {
  * Where a run failed at another plugin of the chain and does not say what this one did, that plugin, its failure's code,
  * and whether this one had handled the line; null for any other run. Such a run is never this plugin's failure. A failure
  * keeps the line from no other plugin and the run keeps what the others said, so this is a run recorded by Jason 0.53 or
- * before, whose chain stopped at the plugin that failed, or one this plugin was not told of.
+ * before, whose chain stopped at the plugin that failed, one cut short when its kind lost its last plugin, or one this
+ * plugin was not told of.
  */
 export function stoppedElsewhere(run: SubscriptionRun, id: string): { by: string; code: string; done: boolean } | null {
     if (run.failure === null || failedAt(run, id) !== null) return null;

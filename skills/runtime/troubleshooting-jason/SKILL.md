@@ -438,7 +438,8 @@ jason journal list --kind subscription_failed --human
   runs --kind <kind>` shows each handler's outcome for the chains of that kind, newest first, a chain being `failed` where any
   handler failed and its `failure` naming the first; those records are kept by
   count for each kind, so an old one may be gone while its `subscription_failed` line stays.
-- **A line handed twice.** Delivery is at least once: after a restart a chain runs again from its first handler, and a
+- **A line handed twice.** Delivery is at least once: after a restart a chain runs again from its first handler,
+  passing over one that had failed for good, and a
   handler that was handed the line before sees `attempt` above 1, as it does after a transient retry (`attempt` counts
   that plugin's own earlier entries for the line in the chain's record, plus one; a rewind opens a new chain, which counts from 1 again). That is the contract, not a fault, and it is the
   subscriber's to tell a repeat by.
