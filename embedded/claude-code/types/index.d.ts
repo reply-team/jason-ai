@@ -89,8 +89,11 @@ export type JasonConnectFacts = {
    * is could not be read.
    */
   readonly account: string | null
-  /** What could not be read: `account`, which Reply account Jason uses; `auth`, that account's sign-in. */
-  readonly notRead: readonly ('account' | 'auth')[]
+  /**
+   * What could not be read: `account`, which Reply account Jason uses; `auth`, that account's sign-in; `time`, anything of
+   * them within the time a row that draws Go too may wait.
+   */
+  readonly notRead: readonly ('account' | 'auth' | 'time')[]
   /** The Reply CLI holds no profile of the account's name (its `usage.profile`): not signed in, and no sign-in here. */
   readonly unheld: boolean
   /**

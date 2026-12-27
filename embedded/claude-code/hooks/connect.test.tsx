@@ -1355,3 +1355,48 @@ test('with no Start card drawn last the strip draws the accounts alone', async (
   expect((await keys(ui)).filter(each => each?.startsWith('card:'))).toEqual([])
   await ui.unmount()
 })
+
+test('under a Start card a slow Reply CLI holds Go back five seconds at most: the accounts are said not read, with Check again', async ($, on) => {
+  let release = (): void => {}
+  let reached = (): void => {}
+  const asked = new Promise<void>(resolve => { reached = resolve })
+  const hold = { args: '--profile default auth status --json', until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() }
+  const setting: Setting = { hold }
+  const { clock, prompts } = setUp(on, { current: signedIn }, setting)
+  await startCard($, on)
+  let said: string | null = null
+  const calling = call($).then(answer => { said = answer })
+  await asked
+  await clock.advance(4_999)
+  expect(said).toBeNull()
+  await clock.advance(1)
+  await calling
+  const LATE = 'The Reply CLI did not answer within five seconds, so its accounts were not read: Check again reads them.'
+  expect(said).toContain(LATE)
+  expect(said).toContain('Go, Refresh are under this call too')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await keys(ui)).toEqual(['card:go-create', 'card:refresh-start', 'connect:check'])
+  expect(await texts(ui)).toContain(LATE)
+  // The late answer changes nothing by itself; Check again reads the accounts whole, with no such bound.
+  delete setting.hold
+  release()
+  await ui.press({ key: 'connect:check' })
+  expect((await keys(ui)).slice(0, 3)).toEqual(['card:go-create', 'card:refresh-start', 'connect:add-gmail'])
+  expect(prompts).toHaveLength(1)
+  await ui.unmount()
+})
+
+test('with no Start card drawn last the read of the accounts has no such bound: nothing waits for it', async ($, on) => {
+  let release = (): void => {}
+  let reached = (): void => {}
+  const asked = new Promise<void>(resolve => { reached = resolve })
+  const { clock } = setUp(on, { current: signedIn }, { hold: { args: '--profile default auth status --json', until: new Promise<void>(resolve => { release = resolve }), reached: () => reached() } })
+  let said: string | null = null
+  const calling = call($).then(answer => { said = answer })
+  await asked
+  await clock.advance(20_000)
+  expect(said).toBeNull()
+  release()
+  await calling
+  expect(said).toContain('are under this call in Claude Code\'s desktop app.')
+})

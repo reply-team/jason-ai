@@ -300,6 +300,9 @@ async function accountOf(tools: Tools, launch: Extract<Launch, { kind: 'found' }
   return currentProfileOf(await ran(tools, launch, ['profile', 'list', '--json'], replyActLimitMs))
 }
 
+/** The facts of a read not done in time: nothing is known of the accounts, and Check again alone is offered. */
+export const outOfTime: Facts = { ...nothing, program: 'current', notRead: ['time'] }
+
 /**
  * One read of the program, as Desktop's Reply card reads it (setup.ts:1036-1124, `#reply`): its version; for a current
  * program, which Reply account Jason uses and its sign-in; and for one signed in, each channel and its connections
@@ -504,8 +507,14 @@ export const ACCOUNT_UNREAD = 'Which Reply account is the default could not be r
 export const ACCOUNT_NAME_REFUSED = 'The Reply account Jason uses has a name that is blank or holds a control character or a line break, which cannot be shown here, so nothing is run for it. Sign it in and connect its mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
 const ACCOUNT_NAME_REFUSED_TOLD = 'The Reply account Jason uses has a name that is blank or holds a control character or a line break, which cannot be shown here, so nothing is run for it. The person signs it in and connects its mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
 
+/** How long the read of the accounts may hold back a row that draws Go too, all its runs together. */
+export const startReadLimitMs = 5_000
+
+/** What the strip says where that read was not done in time; the model is told the same. */
+export const OUT_OF_TIME = 'The Reply CLI did not answer within five seconds, so its accounts were not read: Check again reads them.'
+
 /** The line for facts that name no account: its name refused, or which it is not read; `told`, as the model is told it. */
-const noAccount = (facts: Facts, told: boolean): string => (!facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)
+const noAccount = (facts: Facts, told: boolean): string => (facts.notRead.includes('time') ? OUT_OF_TIME : !facts.nameRefused ? ACCOUNT_UNREAD : told ? ACCOUNT_NAME_REFUSED_TOLD : ACCOUNT_NAME_REFUSED)
 
 /** What the strip says under a Reply account the Reply CLI does not hold; `told`, what the model is told. */
 export const UNHELD = 'Sign it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.'

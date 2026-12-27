@@ -5,11 +5,11 @@ import type { JasonConnectCall } from '../types'
 import {
   actsFrom, actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
   NO_BUTTONS_HERE, NO_CALL, NOT_READ, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
-  readFacts, sentences, shownLine, stateLine, unlistedLines,
+  outOfTime, readFacts, sentences, shownLine, startReadLimitMs, stateLine, unlistedLines,
 } from './connect-core'
-import type { Act, Press, Tools } from './connect-core'
+import type { Act, Facts, Press, Tools } from './connect-core'
 import type { RowWatch } from './agents-core'
-import { cardGroupDrawn, cardGroupFixed } from './card'
+import { cardGroupDrawn, cardGroupFixed, cardGroupStands } from './card'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
@@ -114,6 +114,25 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
   }
 }
 
+/**
+ * The read of the accounts at the model's call. The row is drawn once the call ends, and under a Start card it draws Go too,
+ * so there (`bounded`) the read is given `startReadLimitMs` in all: past it the accounts are said not read, with Check again,
+ * and what the program still answers is let go. Null where the read failed whole.
+ */
+async function factsFor($: EngineInterface, platform: Platform | undefined, bounded: boolean): Promise<Facts | null> {
+  const reading = toolsOn($, platform).then(readFacts).catch(() => null)
+  if (!bounded) return reading
+  const ended = typeof AbortController === 'function' ? new AbortController() : null
+  // A clock that cannot wait bounds nothing: the read's own limits then stand alone.
+  const late = $.clock.sleep(startReadLimitMs, ended === null ? undefined : { signal: ended.signal })
+    .then(() => outOfTime, () => new Promise<never>(() => {}))
+  try {
+    return await Promise.race([reading, late])
+  } finally {
+    ended?.abort()
+  }
+}
+
 /** The tool as register.ts registers it at the session's start. */
 export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false } as const
 
@@ -141,7 +160,7 @@ export const registerConnect = (on: On, rows: RowWatch): void => {
     const [{ platform }, here] = await Promise.all([$.session.info(), onThisMachine($)])
     const installation = await installationIn($, platform as Platform | undefined)
     let unset = installation.ok ? null : installation.sentence
-    const facts = unset === null ? await toolsOn($, platform as Platform | undefined).then(readFacts).catch(() => null) : null
+    const facts = unset === null ? await factsFor($, platform as Platform | undefined, await cardGroupStands($, e.tool_use_id)) : null
     if (unset === null && facts === null) unset = NOT_READ
     const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)

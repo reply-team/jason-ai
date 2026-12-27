@@ -319,7 +319,9 @@ In another strip's row the buttons are a group (`cardGroupFixed` at that strip's
 `hooks/card.tsx`), drawn by the same code, on the same press record and under the same one Go, and only where the last card
 drawn is the one that strip belongs to. The two groups do not hang on each other: the group is kept before the strip reads
 anything of its own, so a missing Reply CLI, an installation that cannot be found or a read that fails leaves Go and Refresh
-standing, and a group that cannot be read leaves the strip. A press in the group does nothing for a second after the other
+standing, and a group that cannot be read leaves the strip. A row is drawn once its call ends, so under a Start card the
+read of the accounts has five seconds in all (`startReadLimitMs` in `hooks/connect-core.ts`): past them the strip says the
+accounts were not read and offers Check again, which reads them with no such bound, and Go and Refresh stand. A press in the group does nothing for a second after the other
 strip's last press or act, since that may have moved the row. Under Start the group stands above the accounts, so a sign-in,
 which redraws what is below it, never moves Go; elsewhere it stands below the strip's own buttons.
 

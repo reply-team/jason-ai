@@ -163,6 +163,11 @@ export async function cardGroupFixed($: EngineInterface, requestId: string, card
   }
 }
 
+/** Whether a group was kept for the call `requestId`: its row then draws the card's own buttons too. */
+export async function cardGroupStands($: EngineInterface, requestId: string): Promise<boolean> {
+  return drawable(await read($, memberOf(calls, { requestId })).catch(() => null)).length > 0
+}
+
 /** The group to draw in that strip's row, or null where there is none; `besides` is the moment of that strip's last press. */
 export async function cardGroupDrawn($: EngineInterface, e: Site, rows: RowWatch, besides: Moment) {
   try {
