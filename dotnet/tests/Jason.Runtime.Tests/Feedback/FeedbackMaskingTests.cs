@@ -131,7 +131,8 @@ public sealed class FeedbackMaskingTests
     /// because of how an address or JSON writes them: a number's groups parted otherwise than by a space, a hyphen or a
     /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, an apostrophe, an
     /// ampersand or a backtick in an address, as it stands or as JSON writes it, JSON inside JSON among them, a
-    /// contact's address then losing its own mark, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
+    /// contact's address then losing its own mark, a number right after an escape JSON writes, a line break's, a tab's
+    /// or one in four digits, JSON inside JSON's too, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
     /// Recruiter, a company's page, or its short address; two addresses that touch leaving one of them out; and a quote
     /// round an address, JSON inside JSON among them, taken into its mark.
     /// </summary>
@@ -168,6 +169,27 @@ public sealed class FeedbackMaskingTests
         {
             Assert.Equal("call [phone] today", MaskedAndClean(masking, $"call {number} today"));
         }
+
+        // Right after an escape JSON writes, a line break's, a tab's or a character's in four digits, a number begins as
+        // after a space, and JSON inside JSON's too, whose escape before it and whose plus sign each hold two backslashes;
+        // a letter glued to it still makes it a word.
+        foreach (var escape in new[] { "\\n", "\\t", "\\u003E", "\\u003e", "\\\\n" })
+        {
+            foreach (var number in new[] { "+44 20 7946 0958", "415-555-0101" })
+            {
+                Assert.Equal($"{{\"body\":\"Thanks{escape}[phone]\"}}", MaskedAndClean(masking, $"{{\"body\":\"Thanks{escape}{number}\"}}"));
+            }
+        }
+
+        Assert.Equal(JsonSerializer.Serialize(new { body = "Thanks\n[phone]" }), MaskedAndClean(masking, JsonSerializer.Serialize(new { body = "Thanks\n+44 20 7946 0958" })));
+        Assert.Equal(
+            JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Thanks\n[phone]" }) }),
+            MaskedAndClean(masking, JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { body = "Thanks\n+44 20 7946 0958" }) })));
+        foreach (var glued in new[] { "Thanksn+44 20 7946 0958", "Thanksxn415-555-0101" })
+        {
+            Assert.Equal(glued, Mask(masking, glued));
+        }
+
         Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(masking, "mail bob%40acme.example or ines%40brightline.example"));
         var plus = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jdoe+crm@example.com")]));
         Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(plus, "mail bob\\u002Bx@acme.example or jdoe\\u002bcrm@example.com"));

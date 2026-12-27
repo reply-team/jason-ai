@@ -268,18 +268,22 @@ internal static partial class ContactShapes
     /// <summary>
     /// An international number, or a North American one with its area code in brackets, in the digits a contact's number
     /// is found in and its groups parted as a contact's number's are (<see cref="PhoneRun"/>): <c>+44 20 7946–0958</c>,
-    /// <c>+49 30/1234567</c>. Its plus sign may be written <c>\u002B</c>, as JSON's default encoder writes it; after the
-    /// brackets, white space of any kind, a tab or a line break too, a dot, a slash or a dash parts the groups.
+    /// <c>+49 30/1234567</c>. Its plus sign may be written <c>\u002B</c>, as JSON's default encoder writes it, with its
+    /// backslash doubled in JSON inside JSON; after the brackets, white space of any kind, a tab or a line break too, a
+    /// dot, a slash or a dash parts the groups. It begins where no letter, digit, underscore or plus sign touches it, or
+    /// right after an escape JSON writes, as a name does (<see cref="TermBounds"/>): the <c>n</c> of <c>\n</c>, the last
+    /// digit of <c>\u003E</c>.
     /// </summary>
-    [GeneratedRegex(@"(?<![\w+])(?:\+|\\u002[Bb])\d[\d \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]{6,}\d(?!\w)|\(\d{3}\)[\s./\u2010-\u2015\u2212\uFF0D-]?\d{3}[\s./\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![\w+])|(?<=\\[nrtbf]|\\u[0-9A-Fa-f]{4}))(?:\+|\\{1,8}u002[Bb])\d[\d \u00A0\u202F\u3000()./\u2010-\u2015\u2212\uFF0D-]{6,}\d(?!\w)|\(\d{3}\)[\s./\u2010-\u2015\u2212\uFF0D-]?\d{3}[\s./\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex Phone();
 
     /// <summary>
     /// A North American number written plainly, its groups parted by any separator of a contact's number but a bracket or
     /// a slash: <c>415-555-0101</c>, <c>415 555 0101</c>, <c>415–555–0101</c>. Without a plus sign or brackets, three, three
-    /// and four digits parted by slashes are a path or sizes more often than a number.
+    /// and four digits parted by slashes are a path or sizes more often than a number. It begins where a word does, or
+    /// right after an escape JSON writes, as <see cref="Phone"/> does.
     /// </summary>
-    [GeneratedRegex(@"\b\d{3}[ \u00A0\u202F\u3000.\u2010-\u2015\u2212\uFF0D-]\d{3}[ \u00A0\u202F\u3000.\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\b|(?<=\\[nrtbf]|\\u[0-9A-Fa-f]{4}))\d{3}[ \u00A0\u202F\u3000.\u2010-\u2015\u2212\uFF0D-]\d{3}[ \u00A0\u202F\u3000.\u2010-\u2015\u2212\uFF0D-]\d{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex PlainPhone();
 
     /// <summary>
