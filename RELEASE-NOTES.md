@@ -37,40 +37,39 @@ writes can now go with an item. It holds everything 0.53.3 does, which
 - **Your home folder, Jason's own folders and your account's name are found as a log's JSON writes them,** where they
   hold a letter outside plain English, which JSON writes as an escape, `\u00EB` for ë. Such a folder or name went as
   written.
-- **A number or an address is found in more of the ways it is written,** in a log's JSON too: a contact's number with
-  a slash, another kind of dash or another script's digits; anybody else's number in international or North American
-  form with another kind of dash or another script's digits, and right after a line break in a log's JSON; and an
-  email address with an apostrophe, an ampersand or a backtick in it, or a plus sign as JSON writes it, masked whole
-  where part of it went as written.
+- **A phone number or an email address is found in more of the ways it is written,** in a log's JSON too: a number with
+  a slash, another kind of dash or another script's digits, and an address with an apostrophe or a plus sign in it,
+  masked whole where part of it went as written.
 - **A contact's name, company, handle or site that holds your account's, machine's or domain's name is masked
   whole.** Only that name was masked, and the rest went as written: with the account `sam`, a contact's handle
   `@sam_doe_acme` went as `@<user>_doe_acme`. 0.53.1 did the same for an email or LinkedIn address.
-- **The Runtime API's page says what masking finds, and that it is best effort, not a guarantee:** the preview shows
-  the item exactly as it would go, so read it before you send it.
+- **The Runtime API's page now says exactly what masking finds, and that it is best effort, not a guarantee:** the
+  preview shows the item exactly as it would go, so read it before you send it.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 
 **Feedback from Jason Desktop's chat**
 
 - **The file `jason doctor` writes can go with an item from Jason Desktop's chat.** Plain `jason doctor` writes it in
-  Jason's data folder, which the chat's agent cannot read, so the file it proposed for a problem could be neither read
-  nor attached there. Where the chat's mode runs commands, your agent now has `jason doctor` write it in the chat's own
-  folder, once the dry run has listed that file and you have said yes, and attaches it from there. It still goes as it
-  is, unmasked.
+  Jason's data folder, which the chat's agent cannot read, so the file your agent proposed for a problem could be
+  neither read nor attached there. Where the chat's mode runs commands, your agent now has `jason doctor` write it in
+  the chat's own folder, once the dry run has listed that file and you have said yes, and attaches it from there. It
+  still goes as it is, unmasked.
   [The skill](https://github.com/reply-team/jason-ai/blob/v{{version}}/skills/runtime/feedback-on-jason/SKILL.md).
 
 **The login's name on Windows**
 
-- **On Windows, your agent sets the feedback level under your login's name,** the one Jason's command line writes your
-  other acts under. It read the name with `whoami`, which on Windows prints the machine's or the domain's name before
-  it, so a level set on Windows was recorded under a second name.
+- **On Windows, when you tell your agent to stop offering feedback, or that it may offer again, it records that under
+  your login's name,** the one Jason's command line writes your other acts under. Outside PowerShell it read the name
+  with `whoami`, and Windows' own `whoami` prints the machine's or the domain's name before it, so what you told it
+  could be recorded under a second name.
 
 **The Reply plugin package 0.22.1**
 
-- **Reply's answer that it made no request is taken as such only at 500, the status Reply sends it with.** The Reply
-  plugin package took it so at any status, and the item was handed to you to post in public, even where the request may
-  have been made. At any other status of 500 or above, the send now says that the request may have been made, and the
-  item is not sent again: if it went, Reply's email says so. At 400 it says that Reply refused a field of the item, and
-  that nothing was made.
+- **Where Reply's answer leaves open whether the request was made, the send says so, rather than handing you the item to
+  post in public.** Reply's answer that it made no request is now taken as such only at 500, the status Reply sends it
+  with; the Reply plugin package took it so at any status. At any other status of 500 or above the item is not sent
+  again: if it went, Reply's email says so. At 400 the send says that Reply refused a field of the item, and that
+  nothing was made.
   [The Reply plugin package's changes](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/reply/CHANGELOG.md).
 
 **The pages**
