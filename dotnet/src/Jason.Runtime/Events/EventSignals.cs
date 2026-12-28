@@ -26,8 +26,9 @@ public static class EventSignals
 
     /// <summary>
     /// The source a call of the account that succeeded says to read again, as a query of one row or none: the account's, where
-    /// its last read was refused as <see cref="EventReader.Unauthorized"/> — the provider takes the credential now — and no read
-    /// is asked for already as soon as this one would be. Any other failure says nothing a call can answer.
+    /// its last read was refused as <see cref="EventReader.Unauthorized"/> — the provider most likely takes the credential
+    /// now, though a call may succeed without it — and no read is asked for already as soon as this one would be. Any other
+    /// failure says nothing a call can answer.
     /// </summary>
     public static IQueryable<EventSource> Refused(JasonDbContext db, string pluginId, string bindingIdentity, DateTime now, int cadenceSeconds)
     {

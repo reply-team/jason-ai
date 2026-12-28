@@ -296,7 +296,7 @@
         "id": "reply",
         "state": "not_installed",
         "released": {
-          "version": "0.22.1",
+          "version": "0.22.2",
           "digest": "sha256:recorded-14"
         },
         "installed": null

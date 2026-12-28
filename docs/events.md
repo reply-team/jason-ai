@@ -284,12 +284,14 @@ runtime's log, with the plugin's id and a code, and the account is read when its
 
 **Sooner, once a call of the account succeeded.** An attempt of any provider operation that succeeds signals the account
 it ran on, the same plugin and binding identity, where that account's last read failed `events_unauthorized`: the
-provider takes the credential again, whatever mended it. No other end of an attempt says so, and no other failure of a
+provider most likely takes the credential again, whatever mended it, though a success does not prove it: an operation
+may succeed without the credential having been accepted. No other end of an attempt says so, and no other failure of a
 read is answered by one. A key that may send and not read is refused again however often it sends, so this asks for one
 read a cadence at most: the read is wanted from a cadence after the last one started, or from now where that has passed,
-and `signaled_at` is then that moment, which may still be ahead. A success inside the cadence is kept until then, since
-it may be the only one. A signal that asks for an earlier read stands. The signal is saved with the attempt's own end;
-one that cannot be written is a warning in the runtime's log, and the success stands.
+and `signaled_at` is then that moment, which may still be ahead. Each such read, while it is refused, writes its
+`events_read` line. A success inside the cadence is kept until then, since it may be the only one. A signal that asks
+for an earlier read stands. The signal is saved with the attempt's own end; one that cannot be written is a warning in
+the runtime's log, and the success stands.
 
 **From where.**
 

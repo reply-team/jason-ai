@@ -20,7 +20,7 @@ namespace Jason.Runtime.Tests.Events;
 
 /// <summary>
 /// An account whose events were last refused on its credential is read again once a call of the same account succeeded: the
-/// provider takes the credential now. At most one such read a cadence, and no success that asks for one is lost, on a held
+/// provider most likely takes the credential now. At most one such read a cadence, and no success that asks for one is lost, on a held
 /// clock through the attempt's own end and the scan's own step.
 /// </summary>
 public sealed class ReadAgainAfterASuccessTests

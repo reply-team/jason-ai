@@ -271,7 +271,7 @@ public static class AttemptHandler
 
     /// <summary>
     /// Saves a provider operation's success and, where the events of the account it ran on were last refused on the account's
-    /// credential, has the account read again, in one transaction: the provider takes the credential now. On any other account
+    /// credential, has the account read again, in one transaction: the provider most likely takes it now. On any other account
     /// the success is saved as every end is, for the price of one look at the account's row. A signal is worth no success, so
     /// one that cannot be written is logged and the success stands.
     /// </summary>
