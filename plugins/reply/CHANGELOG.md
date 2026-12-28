@@ -3,6 +3,13 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.22.1
+
+- Reply's code `jasonFeedback.unknown` says that no request was made only at 500, the status Reply answers it with. At
+  any other status the answer is read by its status, as one with no code is: at 500 or above the request may have been
+  made (`feedback_outcome_unknown`). The call that adds a file already read the code only at 500. Nothing else the
+  package does changes.
+
 ## 0.22.0
 
 - Sends a person's feedback on Jason. The manifest declares the feedback contract, `contracts.feedback: [1]`, and the

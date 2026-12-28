@@ -21,10 +21,10 @@ replaces the title and the body together.
 
 # Jason 0.54.0-rc.4
 
-Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.3 does, which
-[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
+Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.4 does, which
+[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.4/RELEASE-NOTES.md) tell.
 
-## What is new since 0.53.3
+## What is new since 0.53.4
 
 - **A Hunter plugin finds the people for a campaign.** You give the web domains of the companies, and
   [Hunter](https://hunter.io) gives the people it knows there with their work email addresses, by department, seniority, job
@@ -99,7 +99,7 @@ Jason 0.54.0 brings eight new plugins, from finding people to writing from your 
 - **The journal forwarder's README shows how to start an n8n workflow and fill a Google Sheet.** A Webhook node takes each line Jason writes
   of the kinds you grant; a row in a sheet comes through n8n or through a script in the sheet.
 
-## Upgrading from 0.53.3
+## Upgrading from 0.53.4
 
 - **The database does not change.**
 - **Lines an earlier Jason kept from a plugin do not come by themselves.** Where a plugin before it had failed, hand them

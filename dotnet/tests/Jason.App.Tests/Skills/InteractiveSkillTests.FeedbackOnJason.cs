@@ -60,15 +60,21 @@ public partial class InteractiveSkillTests
         // an interactive session's auto mode, Claude Code's classifier refused a command holding $(...) as undermining
         // oversight.
         Assert.Contains(
-            "The level is the person's own word, set under the person of this login, the name Jason writes this person's other acts under. Read the login's name with `whoami` first, then set the level with the name it printed in place of `<login>`:",
+            "The level is the person's own word, set under the person of this login, the name Jason writes this person's other acts under. Read the login's name first, then set the level with the name it printed in place of `<login>`. On Linux and macOS, read it with `whoami`:",
             skill,
             StringComparison.Ordinal);
         // Run by `claude -p` with an allow rule for jason alone, every here-document that carried JSON was refused by Claude
         // Code's own check before it reached Jason ("Contains brace with quote character"), and in its manual mode one asks
         // every time; the value is piped in from printf.
         Assert.Contains("printf '%s\\n' '{\"level\":\"off\"}' | jason preference set feedback.level --actor human:<login> --value-file -", skill, StringComparison.Ordinal);
-        // In PowerShell, `whoami` is whoami.exe, which prints the machine's name before the login's.
-        Assert.Contains("In PowerShell, read it with `[Environment]::UserName`:", skill, StringComparison.Ordinal);
+        // Windows' own whoami, the one cmd and PowerShell run, prints the machine's or the domain's name and a backslash
+        // before the login's, and a level set under it is journaled under a second name. So on Windows the name is read as
+        // the command line reads it for its default, Environment.UserName, which PowerShell answers from Git Bash too. The
+        // skill has lines that set the level for sh and for PowerShell alone, so no other shell is named.
+        Assert.Contains(
+            "On Windows, read it as Jason does, with `[Environment]::UserName`, since `whoami` there prints the machine's or the domain's name too. From Git Bash that is `powershell -NoProfile -Command \"[Environment]::UserName\"`; in PowerShell:",
+            skill,
+            StringComparison.Ordinal);
         // A name with a space is split by the shell, and the level's command refuses the second word; Jason Desktop gives
         // such a name in single quotes. A read that prints nothing leaves no name to set the level under.
         Assert.Contains("A name with a space goes in single quotes on the line, as `--actor 'human:Ada Lovelace'`; where the read prints nothing, say in one sentence that the level was not set and why.", skill, StringComparison.Ordinal);
@@ -85,9 +91,9 @@ public partial class InteractiveSkillTests
         // sends the team a sentence the person never said, under their name.
         Assert.Contains("Never reword `words`, not to fix spelling, grammar or tone", skill, StringComparison.Ordinal);
 
-        // The masking finds a contact's name as the contact list spells it and without its accents, never by a nickname or a
-        // misspelling, and no list of patterns finds every number, address or key. Told to write contacts as they are and
-        // leave the rest to the masking, real sessions showed a contact's name the masking did not find whole and sent it.
+        // The masking finds no contact's name by a nickname or a misspelling, and no list of patterns finds every number,
+        // address or key. Told to write contacts as they are and leave the rest to the masking, real sessions showed a
+        // contact's name the masking did not find whole and sent it.
         // The session knows what it wrote: it reads the masked text before it shows the item, and what is still there goes
         // in other words, before the person reads anything.
         Assert.Contains("A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
@@ -256,6 +262,16 @@ public partial class InteractiveSkillTests
             StringComparison.Ordinal);
         Assert.Contains(
             "The level is set on their word as below, its value handed by `--value-file -` as rule 8 hands content, with `--actor human:<account>` as Jason's first paragraph names them, before its redirection.",
+            chat,
+            StringComparison.Ordinal);
+        // The chat reads nothing of the data directory outside its own folder, in every mode, and refuses a command that
+        // names such a path; plain jason doctor writes its file under the logs directory there, so in the chat the file
+        // the skill proposes could be neither read nor attached. It is written into the chat's own folder instead. A plain
+        // dry run lists a file in the logs directory, so the person would approve one file and another be written, and
+        // would meet a name already taken only after their yes: the dry run takes the same --output. The refusal of a
+        // name taken offers leaving out --output, which in the chat leads back to the logs directory.
+        Assert.Contains(
+            "In those modes the file `jason doctor` writes goes into the chat's own folder, the one you work in: plain `jason doctor` writes it in Jason's data directory, and the chat reads nothing of that directory outside its own folder. So both steps \"Files\" gives take the same `--output`: run the dry run as `jason doctor --dry-run --output <the chat's folder>/jason-doctor.json`, with that folder's absolute path in place of `<the chat's folder>`, so that what it lists is the file to be written; where it says a file of that name is there already, use a name of its own, such as `jason-doctor-2.json`. On the person's yes, run the same line without `--dry-run`, then read the file and attach it from there.",
             chat,
             StringComparison.Ordinal);
         Assert.DoesNotContain("<<'EOF'", skill, StringComparison.Ordinal);
