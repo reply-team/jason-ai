@@ -5,9 +5,9 @@ absorbed by a release of this package alone.
 
 ## 0.22.2
 
-- Words only. The README says when the runtime asks again for the events of an account Reply refused
-  (`events_unauthorized`), as Jason does from 0.54.0: once a call of the account succeeded, at most once a cadence, and
-  after a day otherwise. Nothing the package does changes.
+- Words only. The README and the failure's own message say when the runtime asks again for the events of an account Reply
+  refused (`events_unauthorized`), as Jason does from 0.54.0: once a call of the account succeeded, at most once a
+  cadence, and after a day otherwise. Nothing else the package does changes.
 
 ## 0.22.1
 

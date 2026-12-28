@@ -163,7 +163,7 @@ public partial class PageClaimsTests
         ("journal-forwarder", "1.12.4 sha256:ea7aef86801ecd5cfd6d5a1802280756fb6176c6da590d4e38d22dfd6dd25783"),
         ("hubspot", "1.1.7 sha256:7c3c572091b7b122cd2d8e5a97ca0cb97d96dd3650460191789ffd498655ed08"),
         ("pipedrive", "1.1.7 sha256:0761c2479734fe2931be3067e428f4975a580f5e10f7d59e6590c0370ad23613"),
-        ("reply", "0.22.2 sha256:9ee3ad1a35343b07e3bf4e9884bb609fdb28edffead64d4c464afc9730f30014"),
+        ("reply", "0.22.2 sha256:d6f84aa2b405ef82805124f08b189378b9da5a1376379e2edb474fdb2004f5d2"),
     ];
 
     /// <summary>

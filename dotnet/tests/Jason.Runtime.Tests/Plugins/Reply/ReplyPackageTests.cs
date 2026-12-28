@@ -1719,7 +1719,7 @@ public class ReplyPackageTests
 
     /// <summary>
     /// The changelog opens with 0.22.2, words only: when the runtime asks again for the events of an account Reply refused,
-    /// which the README's row says too; the rows of an account with no feed still say a day.
+    /// which the README's row and the failure's own message say too; the rows of an account with no feed still say a day.
     /// </summary>
     [Fact]
     public void The_changelog_opens_with_0_22_2_when_a_refused_account_s_events_are_asked_for_again()
@@ -1728,7 +1728,7 @@ public class ReplyPackageTests
 
         Assert.StartsWith(" ## 0.22.2 ", section, StringComparison.Ordinal);
         Assert.All(
-            new[] { "Words only", "`events_unauthorized`", "once a call of the account succeeded, at most once a cadence, and after a day otherwise", "Nothing the package does changes" },
+            new[] { "Words only", "`events_unauthorized`", "once a call of the account succeeded, at most once a cadence, and after a day otherwise", "the failure's own message", "Nothing else the package does changes" },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
         Assert.StartsWith(" ## 0.22.1 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
 
@@ -1736,6 +1736,10 @@ public class ReplyPackageTests
         Assert.Contains(
             "The runtime asks again once a call of the account succeeded, at most once a cadence (`Dispatcher:EventsCadenceSeconds`), and after a day otherwise.",
             Assert.Single(rows, row => row.Contains("| `events_unauthorized` |", StringComparison.Ordinal)),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "the runtime reads again soon after a call of this account succeeds, and after a day otherwise.",
+            File.ReadAllText(ReplyPlugins.ErrorTableModule),
             StringComparison.Ordinal);
     }
 
