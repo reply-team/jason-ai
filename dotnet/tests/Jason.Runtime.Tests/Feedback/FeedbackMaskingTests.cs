@@ -239,7 +239,8 @@ public sealed class FeedbackMaskingTests
 
         // An address in angle brackets, as the runtime's own JSON writes one, or in quotes, as JSON inside JSON writes
         // a value, begins after the bracket's or the quote's escape, which stays whole, a contact's as the contact's;
-        // such an escape directly before the at sign stays in the mark, which leaves no address without it.
+        // such an escape directly before the at sign stays in the mark, which leaves no address without it, and so does
+        // a quote of the text's own between the escape and the address.
         var jane = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jane@example.com")]));
         foreach (var (address, contact) in new[] { (masking, "[email]"), (jane, "[Contact-1 email]") })
         {
@@ -255,6 +256,7 @@ public sealed class FeedbackMaskingTests
         }
 
         Assert.Equal("mail \\[email]", MaskedAndClean(masking, "mail \\u0022@example.com"));
+        Assert.Equal("mail \\u0022[email]'", MaskedAndClean(masking, "mail \\u0022'jane@example.com'"));
         foreach (var page in new[]
         {
             "https://www.linkedin.com/sales/lead/ACwAAA1b2C3d4E5,NAME_SEARCH,x9Yz",
