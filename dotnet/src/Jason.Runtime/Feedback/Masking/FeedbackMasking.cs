@@ -58,8 +58,9 @@ public enum MaskKind
 /// an ampersand and a backtick. A contact's name, company or other way to be reached that holds or crosses a name or a
 /// directory of the machine goes the same way, whole by the contact's or the company's mark. The machine's names then, so a
 /// home directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address or runs
-/// into a contact's name; then contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
-/// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
+/// into a contact's name; then contacts' numbers by their digits, each grown as an address is, so a number or a handle
+/// that a contact's number is read from inside goes into its mark whole; other numbers by shape, and last the contacts'
+/// names and companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
 /// <para>
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
@@ -296,7 +297,7 @@ public sealed partial class FeedbackMasking
         pieces.Replace(piece => OverMachineNames(piece, LinkedIns(piece)));
         pieces.Replace(ContactsOverMachineNames);
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
-        pieces.Replace(ContactPhones);
+        pieces.Replace(piece => OverMachineNames(piece, ContactPhones(piece).Select(found => (found.Item1, found.Item1 + found.Item2, found.Item3)), Values));
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
         pieces.Replace(piece => ContactShapes.PlainPhone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
         if (!_joined.IsEmpty)
@@ -388,8 +389,10 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// Where a contact's name, company or other value, a contact's number or anybody's number stands in a piece, as the
-    /// steps after the addresses find it, for an address to grow over: the walk back from an at sign crosses an
-    /// apostrophe, an ampersand and a backtick, so it may take the end of one written right before the address.
+    /// steps after the addresses find it, for an address or a contact's number to grow over: the walk back from an at
+    /// sign crosses an apostrophe, an ampersand and a backtick, so it may take the end of one written right before the
+    /// address, and a run of digits joins two values a slash, a dash or a space parts, so a contact's number may be read
+    /// from a digit inside the one before it.
     /// </summary>
     private IEnumerable<(int Start, int End)> Values(string piece) =>
         _terms.Find(piece).Select(found => (found.Start, found.Start + found.Length))
