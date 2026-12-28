@@ -115,6 +115,14 @@ jason events signal --source <evs_id>
 
 Starting the runtime anew, with `jason runtime stop` and `jason runtime start`, does the same.
 
+Letters held since Gmail refused the password wait on a block: Jason tries one of them every 15 minutes, unless you set it otherwise, and lets the
+others go once it goes through, or you clear the block yourself, by the `blk_...` id the first command shows:
+
+```sh
+jason block list --plugin gmail --human
+jason block clear <blk_id> --actor human:<Your name>
+```
+
 ## When it fails
 
 | Code | What it means |
