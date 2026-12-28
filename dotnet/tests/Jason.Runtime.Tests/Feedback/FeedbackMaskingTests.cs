@@ -237,6 +237,25 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("mail [Contact-1 email]", MaskedAndClean(apostrophe, "mail jane.o'neil@example.com"));
         Assert.Equal("{\"to\":\"[Contact-1 email]\"}", MaskedAndClean(apostrophe, JsonSerializer.Serialize(new { to = "jane.o'neil@example.com" })));
 
+        // Right after a value, with only an inner character between them, an address the walk back takes from inside that
+        // value takes the whole value into its mark: a contact's name, a contact's number or anybody's, and a value that
+        // stands against the one it takes, as a contact's Skype name against a number.
+        var jose = Masking(new MaskedContact("José", "García", null, [new("phone", "+49 30 1234567"), new("email", "jane@example.com")]));
+        var skype = Masking(Channel("skype", "live:doe.415"));
+        foreach (var (contact, text, masked) in new[]
+        {
+            (jose, "ask José García&jane@example.com", "ask [email]"),
+            (jose, "José García'jane@example.com'", "[email]'"),
+            (jose, "García-jane.o`neil@example.com", "[email]"),
+            (jose, "030 1234567&jane@example.com", "[email]"),
+            (jose, "030/1234567&jane@example.com", "[email]"),
+            (jose, "call (415) 555-0101'bob@acme.example'", "call [email]'"),
+            (skype, "live:doe.415 555 0101&bob@acme.example", "[email]"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(contact, text));
+        }
+
         // An address in angle brackets, as the runtime's own JSON writes one, or in quotes, as JSON inside JSON writes
         // a value, begins after the bracket's or the quote's escape, which stays whole, a contact's as the contact's;
         // such an escape directly before the at sign stays in the mark, which leaves no address without it, and so does

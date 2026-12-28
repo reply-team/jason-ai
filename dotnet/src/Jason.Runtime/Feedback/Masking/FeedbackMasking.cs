@@ -53,7 +53,9 @@ public enum MaskKind
 /// beside it. Email addresses and LinkedIn addresses next, each whole by an address's mark, and a name or a directory of the
 /// machine that an address holds or crosses goes into that mark whole, as it goes into a secret's: a name's mark inside an
 /// address would cut it and the rest of the address would be sent, and an address's mark that stopped inside a name
-/// would send the rest of the name. A contact's name, company or other way to be reached that holds or crosses a name or a
+/// would send the rest of the name. An email address grows the same way over a contact's name, company or other value, a
+/// contact's number and anybody's number that it cuts into, since the walk back from its at sign crosses an apostrophe,
+/// an ampersand and a backtick. A contact's name, company or other way to be reached that holds or crosses a name or a
 /// directory of the machine goes the same way, whole by the contact's or the company's mark. The machine's names then, so a
 /// home directory reads <c>~</c> even where a contact shares the account's name, unless the home holds an address or runs
 /// into a contact's name; then contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
@@ -290,7 +292,7 @@ public sealed partial class FeedbackMasking
         }
 
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
-        pieces.Replace(piece => OverMachineNames(piece, ContactShapes.Emails(piece).Select(span => (span.Start, span.End, EmailMark(piece[span.Start..span.End])))));
+        pieces.Replace(piece => OverMachineNames(piece, ContactShapes.Emails(piece).Select(span => (span.Start, span.End, EmailMark(piece[span.Start..span.End]))), Values));
         pieces.Replace(piece => OverMachineNames(piece, LinkedIns(piece)));
         pieces.Replace(ContactsOverMachineNames);
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
@@ -340,11 +342,12 @@ public sealed partial class FeedbackMasking
         OverMachineNames(piece, spans.Select(span => (span.Start, span.End, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
 
     /// <summary>
-    /// What a step found in a piece, each span grown over every name or directory of the machine it overlaps, and the
-    /// spans that then overlap or touch made one, written as the first one's mark. A name that crosses a span's edge goes
-    /// into its mark whole, since the rest of it, left beside the mark, is no longer the name the machine's step finds.
+    /// What a step found in a piece, each span grown over every name or directory of the machine it overlaps, and over
+    /// every value it overlaps of those given, again until it overlaps none it does not hold, and the spans that then
+    /// overlap or touch made one, written as the first one's mark. A name that crosses a span's edge goes into its mark
+    /// whole, since the rest of it, left beside the mark, is no longer the name the machine's step finds.
     /// </summary>
-    private IEnumerable<(int, int, Mark)> OverMachineNames(string piece, IEnumerable<(int Start, int End, Mark Mark)> spans)
+    private IEnumerable<(int, int, Mark)> OverMachineNames(string piece, IEnumerable<(int Start, int End, Mark Mark)> spans, Func<string, IEnumerable<(int Start, int End)>>? values = null)
     {
         var found = spans.OrderBy(span => span.Start).ToList();
         if (found.Count == 0)
@@ -352,16 +355,21 @@ public sealed partial class FeedbackMasking
             return [];
         }
 
-        var names = _machine.Find(piece).Select(name => (Start: name.Start, End: name.Start + name.Length)).ToList();
+        var names = _machine.Find(piece).Select(name => (Start: name.Start, End: name.Start + name.Length)).Concat(values?.Invoke(piece) ?? []).ToList();
         var grown = new List<(int Start, int End, Mark Mark)>();
         foreach (var (start, end, mark) in found)
         {
             var (from, to) = (start, end);
-            foreach (var name in names)
+            for (var grew = true; grew;)
             {
-                if (name.Start < to && name.End > from)
+                grew = false;
+                foreach (var name in names)
                 {
-                    (from, to) = (Math.Min(from, name.Start), Math.Max(to, name.End));
+                    if (name.Start < to && name.End > from && (name.Start < from || name.End > to))
+                    {
+                        (from, to) = (Math.Min(from, name.Start), Math.Max(to, name.End));
+                        grew = true;
+                    }
                 }
             }
 
@@ -377,6 +385,16 @@ public sealed partial class FeedbackMasking
 
         return grown.Select(span => (span.Start, span.End - span.Start, span.Mark));
     }
+
+    /// <summary>
+    /// Where a contact's name, company or other value, a contact's number or anybody's number stands in a piece, as the
+    /// steps after the addresses find it, for an address to grow over: the walk back from an at sign crosses an
+    /// apostrophe, an ampersand and a backtick, so it may take the end of one written right before the address.
+    /// </summary>
+    private IEnumerable<(int Start, int End)> Values(string piece) =>
+        _terms.Find(piece).Select(found => (found.Start, found.Start + found.Length))
+            .Concat(ContactPhones(piece).Select(found => (found.Item1, found.Item1 + found.Item2)))
+            .Concat(ContactShapes.Phone().Matches(piece).Concat(ContactShapes.PlainPhone().Matches(piece)).Select(match => (match.Index, match.Index + match.Length)));
 
     /// <summary>
     /// A contact's name, company or other way to be reached, as the contacts' terms find it, that a name or a directory
