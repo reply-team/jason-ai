@@ -10,8 +10,11 @@ namespace Jason.Runtime.Feedback.Masking;
 /// are spelled; a space in a term stands for any run of white space in the text, so <c>Mateo Ruiz</c> is found across a
 /// line break. A set that reads escapes reads one in the text as the character it stands for (<see cref="JsonEscape"/>):
 /// a name quoted in a log line of JSON is the name. A term is given as the walk reads it, a listed value read once where
-/// it enters the masking. A walk is bounded by the longest term, so the cost is the text's length times that, however
-/// many terms there are: thousands of contacts' names are one set, not one pattern each.
+/// it enters the masking. A walk takes a step into the set for each letter it reads, so it is bounded by the longest
+/// term and the cost is the text's length times that, however many terms there are: thousands of contacts' names are
+/// one set, not one pattern each. An accent that folds to nothing moves a walk on without a step, so a long run of them
+/// in which a term may begin at each place, after an escape or beside an enclosing mark, is read again from each place,
+/// at a cost of its length squared.
 /// </summary>
 /// <typeparam name="T">What a term stands for.</typeparam>
 internal sealed class TermTrie<T>
