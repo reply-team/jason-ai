@@ -104,8 +104,10 @@ jason route set --campaign <cmp_id> --operation conversation.list --plugin gmail
 jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmail --actor human:<Your name>
 ```
 
-**After you set or replace the address or the app password later**, Jason looks for answers by itself within about a minute, also where the
-last look had failed on the settings.
+**To see that it works**, run `jason events sources --human`: the line of `gmail` says `yes` under HEALTHY once Jason has looked for answers.
+
+**After you set or replace the address or the app password later, or grant `curl`**, Jason looks for answers by itself within about a minute,
+also where the last look had failed.
 
 **After you mend something outside Jason**, such as showing All Mail in IMAP or installing another `curl`, have Jason look at once.
 Otherwise the next look comes a day after the one that failed. The first command shows the mailbox's id, `evs_...`, on the line of `gmail`; the
@@ -142,6 +144,7 @@ jason block clear <blk_id> --actor human:<Your name>
 | `contact_not_linked` | the plugin has written nothing to that person |
 | `thread_contact_mismatch` | the plugin wrote to somebody else, or to another address, in that conversation; nothing was sent |
 | `events_unsupported` | All Mail is not shown in IMAP, or `curl` has no mail protocols; the message says which. Mend it, and have Jason look at once, as above |
+| `result_invalid`, in `jason events sources` | Jason could not take what its look for answers gave. Without step 3 it is this code: grant `curl`, and Jason looks again by itself |
 | `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password: set them as in step 2, and Jason looks for answers again by itself |
 | `sender_mismatch` | the approved letter names another address than the mailbox set now |
 | `invalid_channel_value` | the person's address is not one plain ASCII address |

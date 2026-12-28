@@ -159,7 +159,7 @@ public partial class PageClaimsTests
         ("matrix", "1.0.0 sha256:c76bcc3893cd0d1c46b4bbafa31f17a9badf0c1d0fa9b1d5936a777a376dff93"),
         ("salesforce", "1.0.0 sha256:89b5cdb1d65f4cbaaeed6742d2d8eb6c58ff3a0f7beed44b2e9f2fb1ccbc55e9"),
         ("apollo", "1.0.0 sha256:6381bfc1f70fe5c28544d433f2b460fa4f0ff6da57a4e759cd81d9c2a3055901"),
-        ("gmail", "1.0.0 sha256:d1487cb691a5ca13eea035e6a58fa536fafc6fd5a3b6eb6f66bb790df5b37856"),
+        ("gmail", "1.0.0 sha256:8fd04667d17ca5f96009109e36e64237376b210e721d5a8079e2f5df12c8a447"),
         ("journal-forwarder", "1.12.4 sha256:ea7aef86801ecd5cfd6d5a1802280756fb6176c6da590d4e38d22dfd6dd25783"),
         ("hubspot", "1.1.7 sha256:7c3c572091b7b122cd2d8e5a97ca0cb97d96dd3650460191789ffd498655ed08"),
         ("pipedrive", "1.1.7 sha256:0761c2479734fe2931be3067e428f4975a580f5e10f7d59e6590c0370ad23613"),
