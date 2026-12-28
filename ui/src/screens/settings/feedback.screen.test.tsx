@@ -101,13 +101,15 @@ describe('Feedback in Settings', () => {
         expect(within(section()).queryByRole('switch')).toBeNull();
     });
 
-    // Catches a read or a switch in the Demo, which has no installation's preferences to show.
-    it('in the Demo says where it is set, draws no switch, and asks the runtime nothing', async () => {
+    // Catches a Feedback section in the Demo, which has no installation's preferences to show or set, and a read of them.
+    it('is not in the Demo, whose Settings ask the runtime nothing for it', async () => {
         mode.value = 'demo';
         const fake = new FakeApi();
-        await settings(fake);
-        expect(words(section())).toContain(en['feedback.settings.demo']);
-        expect(within(section()).queryByRole('switch')).toBeNull();
+        renderApp(fake);
+        route.value = { screen: 'settings' };
+        await screen.findByRole('heading', { name: 'Settings', level: 1 });
+        expect(screen.queryByRole('heading', { name: 'Feedback', level: 2 })).toBeNull();
+        expect(document.querySelector('[data-section="feedback"]')).toBeNull();
         expect(fake.calls.map((call) => call.operation)).toEqual(['system.info']);
     });
 });

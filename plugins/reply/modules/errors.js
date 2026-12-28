@@ -227,7 +227,9 @@ export const COMMANDS = {
 // `status:<n>` is an answer of Reply's that the raw call printed at status n, read for `feedback.send` alone, after Reply's
 // own code: `reply api` passes every answer through as Reply's status and body, `{code, data}`, so no code of the CLI's
 // names it. An answer at 500 or above that neither key names is the lost answer on a write, and one below it a refusal
-// this version has no word for (`answerRowOf`).
+// this version has no word for (`answerRowOf`). A key `reply_code:<code>:<n>` is Reply's code read so only at status n,
+// before the code's own key: `jasonFeedback.unknown` says no request was made only at the 500 it comes with, and at any
+// other status the status's own key decides.
 //
 // `inbox.category_not_found` under `conversation.classify` is kept as a defence and is not reached against a live
 // account: Reply answers a filing under a category it does not hold, on a thread it does, as a missing thread. The
@@ -492,7 +494,7 @@ export const CODES = {
       "reply_code:jasonFeedback.dailyLimitReached": "limit_reached",
       "reply_code:jasonFeedback.throttled": "throttled",
       "reply_code:jasonFeedback.unavailable": "not_confirmed",
-      "reply_code:jasonFeedback.unknown": "request_not_made",
+      "reply_code:jasonFeedback.unknown:500": "request_not_made",
       "status:400": "item_refused",
       "status:401": "unauthorized",
       "status:404": "route_not_served",
@@ -2376,10 +2378,14 @@ export function rowOf(operation, error, variant, repeat) {
 }
 
 // The row of an answer of Reply's that the CLI's raw call printed at a status of 300 or above, for this operation: by
-// Reply's own code first, then by the status, and otherwise, at 500 or above, the lost answer on a write, since Reply may
-// have acted before it failed, and below it a refusal this version has no word for.
+// Reply's own code first, at this status and then at any, then by the status, and otherwise, at 500 or above, the lost
+// answer on a write, since Reply may have acted before it failed, and below it a refusal this version has no word for.
 export function answerRowOf(operation, status, replyCode) {
   const own = has(CODES.per_operation, operation) ? CODES.per_operation[operation] : {};
+  if (typeof replyCode === "string" && has(own, "reply_code:" + replyCode + ":" + status)) {
+    return own["reply_code:" + replyCode + ":" + status];
+  }
+
   if (typeof replyCode === "string" && has(own, "reply_code:" + replyCode)) {
     return own["reply_code:" + replyCode];
   }

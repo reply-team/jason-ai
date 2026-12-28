@@ -50,10 +50,13 @@ public sealed record MachineNames(
 /// taken, so a data directory inside home reads as its own mark, and home's default one, <c>~/.jason</c>, as <c>~</c> and
 /// a path. The executable's directory inside home reads as a path in home. A directory is also found as an address writes
 /// it, each part percent-encoded, the drive's colon as it is or encoded, and its escapes in either case:
-/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and the account's name percent-encoded is
-/// a name of its own, <c>?user=Ada%20Quist</c>. Paths and names are compared composed, as the text is. A name is found as
-/// a whole token in any case; one under three characters, or one that is a word Jason's own output needs, is found only
-/// inside a path, so an account called <c>jason</c> does not erase every command.
+/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and as either of the ways JSON reaches an
+/// item writes it (<see cref="FeedbackMasking.JsonWriters"/>), an escape's digits in either case, a part that begins with
+/// one too: <c>C:\\Users\\Zo\u00EB</c>, <c>C:\\Users\\\u00C9mile</c>. The account's name percent-encoded is a name of
+/// its own, <c>?user=Ada%20Quist</c>. Paths and names are compared composed, as the text is. A name is found as a whole
+/// token in any case and, as a contact's name is, as JSON writes it, the walk reading an escape as the character it stands
+/// for: <c>"user":"ZO\u00CB"</c> for an account Zoë. One under three characters, or one that is a word Jason's own output
+/// needs, is found only inside a path, so an account called <c>jason</c> does not erase every command.
 /// </summary>
 internal sealed class MachineNameFinder
 {
@@ -149,18 +152,21 @@ internal sealed class MachineNameFinder
         foreach (var (parts, rooted, mark, encoded) in _paths)
         {
             var at = start;
-            if (rooted && !Separators(text, ref at))
-            {
-                continue;
-            }
-
             var matched = true;
             for (var index = 0; index < parts.Length && matched; index++)
             {
-                if (index > 0 && !Separators(text, ref at))
+                var separated = at;
+                if ((index > 0 || rooted) && !Separators(text, ref at))
                 {
                     matched = false;
                     break;
+                }
+
+                // JSON writes a part that begins outside ASCII with an escape, \u00C9mile, whose backslash the separators
+                // before it took: a part that begins with one takes it back.
+                if (parts[index][0] == '\\' && at - separated >= 2 && text[at - 1] == '\\')
+                {
+                    at--;
                 }
 
                 if (at + parts[index].Length > text.Length || !text.AsSpan(at, parts[index].Length).Equals(parts[index], encoded ? StringComparison.OrdinalIgnoreCase : _pathCase))
@@ -204,10 +210,12 @@ internal sealed class MachineNameFinder
         _paths.Add((parts, rooted, mark, false));
 
         // Encoded, a part compares in any case: an escape's hexadecimal digits are written either way. A directory the
-        // system named decomposed is encoded as it was given too, since an address of it keeps its bytes.
-        var spellings = new[] { parts, Parts(path) }
+        // system named decomposed is encoded as it was given too, since an address of it, and JSON of it, keep its bytes.
+        var forms = new[] { parts, Parts(path) };
+        var spellings = forms
             .Select(form => form.Select(Uri.EscapeDataString).ToArray())
-            .SelectMany(encoded => new[] { encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal)).ToArray(), encoded });
+            .SelectMany(encoded => new[] { encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal)).ToArray(), encoded })
+            .Concat(forms.SelectMany(form => FeedbackMasking.JsonWriters.Select(write => form.Select(write).ToArray())));
         foreach (var spelling in spellings.DistinctBy(spelling => string.Join('/', spelling)))
         {
             if (!spelling.SequenceEqual(parts, StringComparer.Ordinal))
@@ -224,7 +232,15 @@ internal sealed class MachineNameFinder
             return;
         }
 
-        _names.AddAnyCase(FeedbackMasking.Composed(name), mark);
+        var composed = FeedbackMasking.Composed(name);
+        _names.AddAnyCase(composed, mark);
+
+        // A text is composed before it is read, but not what its escapes stand for: a name the system gave decomposed is
+        // found as JSON writes it, zoe\u0308, by its own spelling.
+        if (composed != name)
+        {
+            _names.AddAnyCase(name, mark);
+        }
     }
 
     private bool SamePath(string path, string? other) =>
