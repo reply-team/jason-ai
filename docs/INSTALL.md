@@ -247,10 +247,11 @@ ends non-zero, saying which act failed, when `jason` was not put in the terminal
 `jason`. The command-line archive, `jason-linux-x64.tar.gz`, is still published, for the update of a command-line install
 made before; the script does not install it.
 
-On macOS and Linux alike `install.sh` reads every file over https, with `curl` or `wget`, and follows a redirect only
-to https: an address or a redirect that is not https is refused, and nothing is installed. Once `manifest.json` has
-named the release, `checksums.txt` and the package are read from that release's own download path, so a release
-published while the line runs cannot hand it another release's files.
+On macOS and Linux alike `install.sh` reads a release over https, with `curl` or `wget`, and follows a redirect only to
+https: a redirect that is not https is refused, and nothing is installed. Pointed at a feed of its own with `--feed`, it
+reads the release from a folder, over https, or over http from this machine's own loopback address, and refuses any
+other address. Once `manifest.json` has named the release, `checksums.txt` and the package are read from that release's
+own download path, so a release published while the line runs cannot hand it another release's files.
 
 **On a Linux machine with no desktop** — a server reached over ssh, a container, an account that is root — this is what
 the line and `jason update apply` do today. The line refuses before anything is read when run as root, which a
@@ -308,10 +309,10 @@ The line runs as you. Jason Desktop and everything it sets up are your account's
 in — stop before anything is downloaded, and say to run the line again as yourself. On Linux, where the system's package
 needs an administrator's password once, the line asks for it itself.
 
-`--version` (`-Version` for `install.ps1`) is the one flag taken, from 0.49.0 on macOS and Windows and from 0.49.1 on
-Linux: `--install-dir` and `--no-modify-path` (`-InstallDir`, `-NoModifyPath`) are refused before anything is read or
-written, since the application has its place and every install puts `jason` in the terminal. A release's own script
-before 0.49.1 still takes them on Linux, where it installs the command line:
+Besides `--feed` (`-Feed` for `install.ps1`), `--version` (`-Version`) is the one flag taken, from 0.49.0 on macOS and
+Windows and from 0.49.1 on Linux: `--install-dir` and `--no-modify-path` (`-InstallDir`, `-NoModifyPath`) are refused
+before anything is read or written, since the application has its place and every install puts `jason` in the terminal.
+A release's own script before 0.49.1 still takes them on Linux, where it installs the command line:
 
 - `--version X.Y.Z` installs a particular release instead of the latest. The script checks that the manifest
   it gets back is the release you asked for, rather than trusting the feed to have answered the question you
