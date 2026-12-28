@@ -42,7 +42,7 @@ writes can now go with an item. It holds everything 0.53.3 does, which
   masked whole where part of it went as written.
 - **A contact's name, company, handle or site that holds your account's, machine's or domain's name is masked
   whole.** Only that name was masked, and the rest went as written: with the account `sam`, a contact's handle
-  `@sam_doe_acme` went as `@<user>_doe_acme`. 0.53.1 did the same for an email or LinkedIn address.
+  `@sam_doe_acme` went as `@<user>_doe_acme`. 0.53.1 mended the same for an email or LinkedIn address.
 - **The Runtime API's page now says exactly what masking finds, and that it is best effort, not a guarantee:** the
   preview shows the item exactly as it would go, so read it before you send it.
   [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
