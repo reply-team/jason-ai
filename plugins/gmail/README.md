@@ -70,6 +70,9 @@ may close an account that sends unwanted mail.
 
 ## Setting it up
 
+Keep to this order: Jason first looks for answers when step 4 is done, and a look that fails for want of the settings puts the next one a day
+later.
+
 **1. Install the package.**
 
 ```sh
@@ -102,13 +105,23 @@ jason route set --campaign <cmp_id> --operation conversation.list --plugin gmail
 jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmail --actor human:<Your name>
 ```
 
+**After you set or replace the address or the app password later**, have Jason look for answers at once. Otherwise, where a look has failed on the
+settings, the next one comes a day after it. The first command shows the mailbox's id, `evs_...`, on the line of `gmail`; the second asks for the look, which comes within about a minute:
+
+```sh
+jason events sources --human
+jason events signal --source <evs_id>
+```
+
+Starting the runtime anew, with `jason runtime stop` and `jason runtime start`, does the same.
+
 ## When it fails
 
 | Code | What it means |
 |---|---|
 | `unauthorized` | `address` or `app_password` is not set |
 | `capability_not_granted`, `executable_not_allowed` | step 3 was not done |
-| `provider_blocked`, credential | Gmail does not accept the address and the app password: make a new one |
+| `provider_blocked`, credential | Gmail does not accept the address and the app password: make a new app password, set it as in step 2, and have Jason look for answers at once, as above |
 | `provider_blocked`, limit | the mailbox has sent as much as Gmail lets it for now; it renews by itself |
 | `rate_limited`, `provider_unavailable` | passing; Jason tries again by itself |
 | `provider_answer_lost` | the answer was lost, so the letter may have gone; the next attempt looks for it first |
@@ -118,7 +131,7 @@ jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmai
 | `contact_not_linked` | the plugin has written nothing to that person |
 | `thread_contact_mismatch` | the plugin wrote to somebody else, or to another address, in that conversation; nothing was sent |
 | `events_unsupported` | All Mail is not shown in IMAP, or `curl` has no mail protocols; the message says which |
-| `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password |
+| `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password: set them as in step 2, and have Jason look for answers at once, as above |
 | `sender_mismatch` | the approved letter names another address than the mailbox set now |
 | `invalid_channel_value` | the person's address is not one plain ASCII address |
 | `provider_call_failed` | Gmail refused the letter, or curl could not be used; the message says which, with the server's code |
