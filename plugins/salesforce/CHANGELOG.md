@@ -2,6 +2,14 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+The version number alone. A release candidate of Jason 0.54.0 carried 1.0.1 under the number 1.0.0, so this is the first package after 1.0.0 that names its own version. What the plugin does is unchanged.
+
+## 1.0.1
+
+Words only. The README says that while Jason finds no `sf` it can start, the journal kinds granted to this plugin wait, for the other plugins granted them too, and gives the way out. What the plugin does is unchanged.
+
 ## 1.0.0
 
 First release. A subscriber of six journal kinds - `message_sent_observed`, `provider_send_observed`,

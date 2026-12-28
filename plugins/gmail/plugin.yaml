@@ -1,6 +1,6 @@
 manifest_version: 1
 id: gmail
-version: 1.0.0
+version: 1.0.2
 kind: provider
 name: Gmail
 description: Sends Jason's letters from your own Gmail mailbox, one at a time, each follow-up in the thread of the letter it follows, and notices and reads the answers to them, and no other letter. It signs in with a Google app password and runs curl to do it.

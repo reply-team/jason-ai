@@ -1,6 +1,6 @@
 manifest_version: 1
 id: hunter
-version: 1.0.0
+version: 1.0.2
 kind: provider
 name: Hunter
 description: Finds the people Hunter knows at a list of company domains, with their work email addresses, and lands them as a campaign's audience. It counts an audience for free before anything is spent, and says how many credits are left.
