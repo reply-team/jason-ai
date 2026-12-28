@@ -237,6 +237,25 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("mail [Contact-1 email]", MaskedAndClean(apostrophe, "mail jane.o'neil@example.com"));
         Assert.Equal("{\"to\":\"[Contact-1 email]\"}", MaskedAndClean(apostrophe, JsonSerializer.Serialize(new { to = "jane.o'neil@example.com" })));
 
+        // Right after a value, with only an inner character between them, an address the walk back takes from inside that
+        // value takes the whole value into its mark: a contact's name, a contact's number or anybody's, and a value that
+        // stands against the one it takes, as a contact's Skype name against a number.
+        var jose = Masking(new MaskedContact("José", "García", null, [new("phone", "+49 30 1234567"), new("email", "jane@example.com")]));
+        var skype = Masking(Channel("skype", "live:doe.415"));
+        foreach (var (contact, text, masked) in new[]
+        {
+            (jose, "ask José García&jane@example.com", "ask [email]"),
+            (jose, "José García'jane@example.com'", "[email]'"),
+            (jose, "García-jane.o`neil@example.com", "[email]"),
+            (jose, "030 1234567&jane@example.com", "[email]"),
+            (jose, "030/1234567&jane@example.com", "[email]"),
+            (jose, "call (415) 555-0101'bob@acme.example'", "call [email]'"),
+            (skype, "live:doe.415 555 0101&bob@acme.example", "[email]"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(contact, text));
+        }
+
         // An address in angle brackets, as the runtime's own JSON writes one, or in quotes, as JSON inside JSON writes
         // a value, begins after the bracket's or the quote's escape, which stays whole, a contact's as the contact's;
         // such an escape directly before the at sign stays in the mark, which leaves no address without it, and so does
@@ -803,6 +822,30 @@ public sealed class FeedbackMaskingTests
         {
             Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(Masking(Channel("phone", $"+49 30{separator}1234567")), "call 030 1234567 today"));
             Assert.Equal("call [Contact-1 phone] today", MaskedAndClean(german, $"call 030{separator}1234567 today"));
+        }
+
+        // Beside another number or a handle, a slash, a dash or a space between them, a run of digits joins the two: a
+        // contact's number read from a digit inside the value before it takes that value into its mark whole, as it takes
+        // a number after it that anybody's numbers read as one with it; a handle after it keeps its own mark. A number
+        // written nationally with eight digits after its area code and a slash is the contact's whole.
+        var reached = Masking(new MaskedContact(string.Empty, string.Empty, string.Empty, [new("telegram", "doe_4155"), new("phone", "+1 415 555 0101")]));
+        var american = Masking(Channel("phone", "+1 212 555 0199"));
+        var berlin = Masking(Channel("phone", "+49 30 12345678"));
+        foreach (var (contact, text, masked) in new[]
+        {
+            (german, "tel 415-555-0101 / +49 30 1234567 today", "tel [Contact-1 phone] today"),
+            (german, "tel (415) 555-0101\u2013+49 30 1234567 today", "tel [Contact-1 phone] today"),
+            (american, "tel 415-555-0101 \u2014 212-555-0199 today", "tel [Contact-1 phone] today"),
+            (reached, "reach doe_4155/+1 415 555 0101 now", "reach [Contact-1 phone] now"),
+            (german, "tel 415-555-0101\u3000+49 30 1234567 today", "tel [Contact-1 phone] today"),
+            (german, "tel 415-555-0101 / +49 30/1234567 today", "tel [Contact-1 phone] today"),
+            (reached, "reach doe_4155/+1 415/555/0101 now", "reach [Contact-1 phone] now"),
+            (berlin, "call 030/12345678 today", "call [Contact-1 phone] today"),
+            (german, "tel +49 30 1234567 / 415-555-0101 today", "tel [Contact-1 phone] today"),
+            (reached, "reach +1 415 555 0101\u2013doe_4155 now", "reach [Contact-1 phone]\u2013[Contact-1 telegram] now"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(contact, text));
         }
     }
 
