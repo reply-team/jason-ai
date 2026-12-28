@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-rc.4
+# Jason 0.54.0-rc.5
 
 Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.3 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
@@ -92,6 +92,10 @@ Jason 0.54.0 brings eight new plugins, from finding people to writing from your 
   that agent sends through, and the line above them names it. Asked which agents you have, the Agents card's answer names
   the agent with the most people.
   [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
+- **A mended account is read again by itself.** Where a provider refused an account's password or sign-in, Jason looks for
+  answers there again about a minute after you change a setting or a grant of its plugin, and within the events cadence, ten
+  minutes unless set otherwise, once anything else goes through on that account.
+  [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
 - **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
   facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
   the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the

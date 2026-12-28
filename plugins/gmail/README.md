@@ -70,8 +70,7 @@ may close an account that sends unwanted mail.
 
 ## Setting it up
 
-Keep to this order: Jason first looks for answers when step 4 is done, and a look that fails for want of the settings puts the next one a day
-later.
+Keep to this order, so that Jason's first look for answers, when step 4 is done, finds the settings and `curl`.
 
 **1. Install the package.**
 
@@ -105,8 +104,12 @@ jason route set --campaign <cmp_id> --operation conversation.list --plugin gmail
 jason route set --campaign <cmp_id> --operation conversation.reply --plugin gmail --actor human:<Your name>
 ```
 
-**After you set or replace the address or the app password later**, have Jason look for answers at once. Otherwise, where a look has failed on the
-settings, the next one comes a day after it. The first command shows the mailbox's id, `evs_...`, on the line of `gmail`; the second asks for the look, which comes within about a minute:
+**After you set or replace the address or the app password later**, Jason looks for answers by itself within about a minute, also where the
+last look had failed on the settings.
+
+**After you mend something outside Jason**, such as showing All Mail in IMAP or installing another `curl`, have Jason look at once.
+Otherwise the next look comes a day after the one that failed. The first command shows the mailbox's id, `evs_...`, on the line of `gmail`; the
+second asks for the look, which comes within about a minute:
 
 ```sh
 jason events sources --human
@@ -129,7 +132,7 @@ jason block clear <blk_id> --actor human:<Your name>
 |---|---|
 | `unauthorized` | `address` or `app_password` is not set |
 | `capability_not_granted`, `executable_not_allowed` | step 3 was not done |
-| `provider_blocked`, credential | Gmail does not accept the address and the app password: make a new app password, set it as in step 2, and have Jason look for answers at once, as above |
+| `provider_blocked`, credential | Gmail does not accept the address and the app password: make a new app password and set it as in step 2 |
 | `provider_blocked`, limit | the mailbox has sent as much as Gmail lets it for now; it renews by itself |
 | `rate_limited`, `provider_unavailable` | passing; Jason tries again by itself |
 | `provider_answer_lost` | the answer was lost, so the letter may have gone; the next attempt looks for it first |
@@ -138,8 +141,8 @@ jason block clear <blk_id> --actor human:<Your name>
 | `conversation_not_found` | no letter this plugin sent from this mailbox was answered or followed up in that conversation yet, or it is not there |
 | `contact_not_linked` | the plugin has written nothing to that person |
 | `thread_contact_mismatch` | the plugin wrote to somebody else, or to another address, in that conversation; nothing was sent |
-| `events_unsupported` | All Mail is not shown in IMAP, or `curl` has no mail protocols; the message says which |
-| `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password: set them as in step 2, and have Jason look for answers at once, as above |
+| `events_unsupported` | All Mail is not shown in IMAP, or `curl` has no mail protocols; the message says which. Mend it, and have Jason look at once, as above |
+| `events_unauthorized` | the settings are not complete, or Gmail does not accept the address and the app password: set them as in step 2, and Jason looks for answers again by itself |
 | `sender_mismatch` | the approved letter names another address than the mailbox set now |
 | `invalid_channel_value` | the person's address is not one plain ASCII address |
 | `provider_call_failed` | Gmail refused the letter, or curl could not be used; the message says which, with the server's code |
