@@ -170,10 +170,10 @@ public sealed class FeedbackMaskingTests
             Assert.Equal("call [phone] today", MaskedAndClean(masking, $"call {number} today"));
         }
 
-        // Right after an escape JSON writes, a line break's, a tab's or a character's in four digits, a number begins as
-        // after a space, and JSON inside JSON's too, whose escape before it and whose plus sign each hold two backslashes;
-        // a letter glued to it still makes it a word.
-        foreach (var escape in new[] { "\\n", "\\t", "\\u003E", "\\u003e", "\\\\n" })
+        // Right after an escape JSON writes, a short one, a line break's, a carriage return's, a tab's, a backspace's or a
+        // form feed's, or a character's in four digits, a number begins as after a space, and JSON inside JSON's too,
+        // whose escape before it and whose plus sign each hold two backslashes; a letter glued to it still makes it a word.
+        foreach (var escape in new[] { "\\n", "\\r", "\\t", "\\b", "\\f", "\\u003E", "\\u003e", "\\\\n" })
         {
             foreach (var number in new[] { "+44 20 7946 0958", "415-555-0101" })
             {
