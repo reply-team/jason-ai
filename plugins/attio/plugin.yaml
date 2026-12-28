@@ -1,6 +1,6 @@
 manifest_version: 1
 id: attio
-version: 1.0.0
+version: 1.0.2
 kind: subscriber
 name: Attio
 description: Adds a note to the Attio person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes and deletes nothing in Attio; where you turn it on, it creates a person for a message Jason sent, and adds that person to a list you name.

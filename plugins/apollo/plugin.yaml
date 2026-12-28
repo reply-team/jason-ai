@@ -1,6 +1,6 @@
 manifest_version: 1
 id: apollo
-version: 1.0.0
+version: 1.0.2
 kind: provider
 name: Apollo
 description: Finds people in Apollo's database by job title, seniority, place, company, industry and company size, gets their work email addresses, and lands them as a campaign's audience. Counting an audience is free; each person taken costs one Apollo credit.

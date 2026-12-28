@@ -908,7 +908,7 @@ public sealed class AttioPackageTests
         var plugin = api.Resolve<PluginRegistry>().Snapshot.Find(Id);
 
         Assert.NotNull(plugin);
-        Assert.Equal((PluginStatus.Valid, PluginKind.Subscriber, "1.0.0"), (plugin.Status, plugin.Manifest.Kind, plugin.Manifest.Version));
+        Assert.Equal((PluginStatus.Valid, PluginKind.Subscriber, "1.0.2"), (plugin.Status, plugin.Manifest.Kind, plugin.Manifest.Version));
         Assert.Equal(["api.attio.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);

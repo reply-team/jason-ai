@@ -1,6 +1,6 @@
 manifest_version: 1
 id: people-data-labs
-version: 1.0.0
+version: 1.0.2
 kind: provider
 name: People Data Labs
 description: Finds people in People Data Labs' database by job title, seniority, company, industry, company size and place, and lands them as a campaign's audience. Each person found costs one credit. The free plan gives no email addresses or phone numbers.

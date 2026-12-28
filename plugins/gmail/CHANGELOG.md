@@ -2,6 +2,14 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+Words only. The README says what to do where `curl` was not granted, and how to see that the set-up works. A release candidate of Jason 0.54.0 carried 1.0.1 under the number 1.0.0. What the plugin does is unchanged.
+
+## 1.0.1
+
+Words only. The README says how Jason looks for answers again after the address or the app password is set or replaced, how to have it look at once after another mend, and how to release the letters held meanwhile. What the plugin does is unchanged.
+
 ## 1.0.0
 
 The first version: letters from the person's own Gmail mailbox, signed in with a Google app password and sent by curl, and the answers

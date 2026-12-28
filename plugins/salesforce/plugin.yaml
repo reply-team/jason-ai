@@ -1,6 +1,6 @@
 manifest_version: 1
 id: salesforce
-version: 1.0.0
+version: 1.0.2
 kind: subscriber
 name: Salesforce
 description: Logs a completed task on the Salesforce contact or lead for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a lead only for a message Jason sent, where you turn that on.
