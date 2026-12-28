@@ -38,7 +38,7 @@
           "plugin_digest": { "type": "string", "pattern": "^sha256:", "description": "The content digest of the plugin package the read ran at." },
           "plugin_snapshot_id": { "type": "string", "minLength": 1, "description": "The plugin snapshot the read was pinned to." },
           "routing_snapshot_id": { "type": "string", "minLength": 1, "description": "The routing snapshot the read was pinned to." },
-          "signaled": { "type": "boolean", "description": "Whether a signal brought the read forward." },
+          "signaled": { "type": "boolean", "description": "Whether a signal had come since the account's last read started: a program's, a change of the plugin's, or a later call of the account that succeeded." },
           "backfill": { "type": "string", "pattern": "^evb_", "description": "The span asked for again that the read was of; absent for a read of the account's own cursor." },
           "backfill_status": { "type": "string", "enum": ["pending", "done", "failed"], "description": "Where that span stands after the read." }
         }

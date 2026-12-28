@@ -69,6 +69,9 @@ public sealed class EventReader : BackgroundService
     /// <summary>A page that was read and could not be written: nothing of it was kept.</summary>
     public const string NotStored = "events_not_stored";
 
+    /// <summary>The provider refused the account's credential, or the account may not read its events.</summary>
+    public const string Unauthorized = "events_unauthorized";
+
     /// <summary>The plugin no longer knows the cursor it was handed.</summary>
     public const string CursorUnknown = "events_cursor_unknown";
 

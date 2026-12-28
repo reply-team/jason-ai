@@ -5,6 +5,7 @@ using Jason.Contracts.Operations;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Contacts;
 using Jason.Runtime.Domain;
+using Jason.Runtime.Events;
 using Jason.Runtime.Execution;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Logging;
@@ -52,6 +53,11 @@ public static class AttemptHandler
         LogLevel.Error,
         new EventId(4, nameof(CommandFailed)),
         "The command of attempt {AttemptId} threw instead of reporting an outcome: {Failure}");
+
+    private static readonly Action<ILogger, string, string, Exception?> AccountNotSignalled = LoggerMessage.Define<string, string>(
+        LogLevel.Warning,
+        new EventId(5, nameof(AccountNotSignalled)),
+        "Attempt {AttemptId} succeeded, and its account, whose events were refused, could not be signalled ({Code}); the success stands");
 
     public static async Task RunAsync(IServiceScopeFactory scopes, ClaimedWork work, RunningAttemptRegistry registry, ILogger logger)
     {
@@ -210,9 +216,17 @@ public static class AttemptHandler
 
         try
         {
-            await db.SaveChangesAsync().ConfigureAwait(false);
+            if (decided && attempt.Status == AttemptStatus.Succeeded && outcome is CommandOutcome.Provider && work.Plan is { } ran)
+            {
+                await SaveSuccessAsync(services, db, attempt, ran.Plugin.Manifest.Id, logger).ConfigureAwait(false);
+            }
+            else
+            {
+                await db.SaveChangesAsync().ConfigureAwait(false);
+            }
 
-            // A transaction a recorder step opened before its reads — a search's landing does — commits with the save.
+            // A transaction opened on the way — by a recorder step before its reads, as a search's landing does, or by the
+            // save of a success that signals its account — commits with the save.
             if (db.Database.CurrentTransaction is { } open)
             {
                 await open.CommitAsync().ConfigureAwait(false);
@@ -255,7 +269,49 @@ public static class AttemptHandler
         }
     }
 
-    /// <summary>Gives back a transaction a recorder step opened, before another context is asked to write.</summary>
+    /// <summary>
+    /// Saves a provider operation's success and, where the events of the account it ran on were last refused on the account's
+    /// credential, has the account read again, in one transaction: the provider takes the credential now. On any other account
+    /// the success is saved as every end is, for the price of one look at the account's row. A signal is worth no success, so
+    /// one that cannot be written is logged and the success stands.
+    /// </summary>
+    private static async Task SaveSuccessAsync(IServiceProvider services, JasonDbContext db, Attempt attempt, string pluginId, ILogger logger)
+    {
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var cadence = services.GetRequiredService<LiveSettings<DispatcherOptions>>().Current.EventsCadenceSeconds;
+        var identity = ProviderBlocks.Identity(attempt.Provenance?.BindingIdentity);
+        var refused = false;
+        try
+        {
+            refused = await EventSignals.Refused(db, pluginId, identity, now, cadence).AnyAsync().ConfigureAwait(false);
+            if (refused && db.Database.CurrentTransaction is null)
+            {
+                await db.Database.BeginTransactionAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            refused = false;
+            AccountNotSignalled(logger, attempt.PublicId, EventSignals.Code(ex), null);
+        }
+
+        await db.SaveChangesAsync().ConfigureAwait(false);
+        if (!refused)
+        {
+            return;
+        }
+
+        try
+        {
+            await EventSignals.SucceededAsync(db, pluginId, identity, now, cadence, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AccountNotSignalled(logger, attempt.PublicId, EventSignals.Code(ex), null);
+        }
+    }
+
+    /// <summary>Gives back a transaction opened on the way, before another context is asked to write.</summary>
     private static async Task RollBackAsync(JasonDbContext db)
     {
         if (db.Database.CurrentTransaction is { } open)

@@ -73,7 +73,8 @@ public static class EventSchedule
     /// at once, but behind an account that has been due for longer, so one account's backlog takes turns with the others
     /// rather than holding the reader. Otherwise a cadence after the last read started, doubled for each failure in a row
     /// and never more than a day; a permanent or a validation failure waits the day. A signal since the last read started
-    /// brings it to the moment the signal came, never to within a minute of that start, whatever the wait was.
+    /// brings it to the moment the signal came, or the later one it asks for, never to within a minute of that start,
+    /// whatever the wait was.
     /// </summary>
     public static DateTime DueAt(EventSource source, bool readByThisProcess, int cadenceSeconds)
     {

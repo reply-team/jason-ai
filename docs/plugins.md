@@ -2294,8 +2294,11 @@ reads by date. Any other failure, the host's own codes of §8 included, is answe
 
 **How the runtime reads.** Every account a route binds at a provider that declares the contract is read on the
 installation's cadence, `Dispatcher:EventsCadenceSeconds` — ten minutes unless set otherwise — and at once when the
-runtime starts: up to twenty pages a read, one child each, the first read of an account reaching thirty days back. The
-fixtures under [`contracts/fixtures/events.read/`](contracts/fixtures/events.read/) are what to check a plugin against.
+runtime starts: up to twenty pages a read, one child each, the first read of an account reaching thirty days back. After
+`events_unauthorized` or `events_unsupported` the next read is a day off, and comes sooner once a reload changed your
+plugin's settings, grants, package or status, and after `events_unauthorized` also once an operation of the account
+succeeds ([events](events.md) §5). The fixtures under
+[`contracts/fixtures/events.read/`](contracts/fixtures/events.read/) are what to check a plugin against.
 
 ## 16. Subscriptions: declaration, grant, order
 

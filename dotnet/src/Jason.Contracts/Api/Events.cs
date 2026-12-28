@@ -15,6 +15,7 @@ public sealed record EventsSourcesRequest(int? Limit, string? Cursor);
 /// <param name="Binding">The binding as the active route snapshot holds it, as <c>route.list</c> answers it; null when no route binds the account now, or names no binding.</param>
 /// <param name="Healthy">Whether its last read that succeeded started within the shorter of two cadences and the inbound read's look-back, with no failure since: the inbound read's own question.</param>
 /// <param name="NextReadAt">When its own reading is next due, or now when that is already so; null when no route binds it.</param>
+/// <param name="SignaledAt">The moment its last signal asks for a read from: when it came, or a later one where a call that succeeded on a refused account asks for a read a cadence after the last; null before any.</param>
 /// <param name="Backfills">Its ten newest spans asked for again, the newest first: every one still waiting is among them.</param>
 public sealed record EventSourceDto(
     string Id,

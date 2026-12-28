@@ -24,6 +24,35 @@ public static class EventSignals
             .ExecuteUpdateAsync(set => set.SetProperty(source => source.SignalAt, now), ct);
     }
 
+    /// <summary>
+    /// The source a call of the account that succeeded says to read again, as a query of one row or none: the account's, where
+    /// its last read was refused as <see cref="EventReader.Unauthorized"/> — the provider takes the credential now — and no read
+    /// is asked for already as soon as this one would be. Any other failure says nothing a call can answer.
+    /// </summary>
+    public static IQueryable<EventSource> Refused(JasonDbContext db, string pluginId, string bindingIdentity, DateTime now, int cadenceSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.EventSources.Where(source => source.PluginId == pluginId
+            && source.BindingIdentity == bindingIdentity
+            && source.LastCode == EventReader.Unauthorized
+            && (source.SignalAt == null
+                || source.SignalAt <= source.ReadStartedAt
+                || source.SignalAt > (source.ReadStartedAt!.Value.AddSeconds(cadenceSeconds) > now ? source.ReadStartedAt.Value.AddSeconds(cadenceSeconds) : now)));
+    }
+
+    /// <summary>
+    /// Signals that source for now, or for a cadence after its last read started where that is later: a key that may send and
+    /// not read is refused again after every send, and one read a cadence is what that may cost; and a call that succeeded
+    /// inside the cadence, which may be the only one, is kept until then. One guarded UPDATE of the signal alone, which no read
+    /// of the account writes, so neither undoes the other whichever comes first.
+    /// </summary>
+    public static Task SucceededAsync(JasonDbContext db, string pluginId, string bindingIdentity, DateTime now, int cadenceSeconds, CancellationToken ct) =>
+        Refused(db, pluginId, bindingIdentity, now, cadenceSeconds).ExecuteUpdateAsync(
+            set => set.SetProperty(
+                source => source.SignalAt,
+                source => source.ReadStartedAt!.Value.AddSeconds(cadenceSeconds) > now ? source.ReadStartedAt.Value.AddSeconds(cadenceSeconds) : now),
+            ct);
+
     /// <summary>What a signal that could not be written is logged by: the database's own number, or <c>write_refused</c>; never what the failure says.</summary>
     public static string Code(Exception failure) =>
         failure is SqliteException refused ? string.Create(CultureInfo.InvariantCulture, $"sqlite_{refused.SqliteErrorCode}") : "write_refused";

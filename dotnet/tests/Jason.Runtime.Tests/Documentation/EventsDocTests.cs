@@ -134,6 +134,18 @@ public partial class EventsDocTests
         Assert.Contains("A reload that finds every plugin as it was signals nothing", page, StringComparison.Ordinal);
     }
 
+    /// <summary>The other thing that reads an account sooner: a call of it that succeeded, for the one failure it answers, and no oftener than the cadence.</summary>
+    [Fact]
+    public void The_page_says_which_failure_a_successful_call_answers_and_how_often()
+    {
+        var page = Flattened(Read("events.md"));
+
+        Assert.Contains($"where that account's last read failed `{EventReader.Unauthorized}`", page, StringComparison.Ordinal);
+        Assert.Contains("this asks for one read a cadence at most", page, StringComparison.Ordinal);
+        Assert.Contains("A success inside the cadence is kept until then", page, StringComparison.Ordinal);
+        Assert.Contains(EventsCatalog.Find("events.read")!.FailureCodes, code => code.Code == EventReader.Unauthorized);
+    }
+
     /// <summary>
     /// The sections on a span read again and on the record of the accounts, held to the bounds, the codes, the line and the
     /// numbers the service decides them by: a page that drifted would have a person ask for a span the runtime refuses, or
