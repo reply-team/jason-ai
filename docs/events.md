@@ -271,6 +271,16 @@ signal writes no line of its own: its moment is kept on the source, answered as 
 and in the signal's own receipt with when the next read is due, and the account's next read says `signaled` in its
 line, where it writes one: a signal had come since the last read started.
 
+**Sooner, once its plugin changed.** A reload that is activated signals the accounts of every plugin it changed: one whose
+settings under `Plugins:Config`, grants, package or status are not what they were. Whatever asked for the reload does it:
+`plugin.set_config`, `plugin.unset_config`, `plugin.grant`, `plugin.revoke`, `route.set` or `route.unset` for the global
+routes, or `plugin.reload` itself. So an account refused on a password is read about a minute after the read that was
+refused, or at the next scan where that minute has passed, once the person has set the right one. A read under way during the
+change ran on what was in force before, and the account is read once more after it. A reload that finds every plugin as it was
+signals nothing, and neither do the accounts of the plugins it did not change; an account no route binds is not signalled. The
+signal is written after the new plugins are in force and never undoes them: one that cannot be written is a warning in the
+runtime's log, with the plugin's id and a code, and the account is read when its wait ends.
+
 **From where.**
 
 | The source | The read starts | |
@@ -307,6 +317,8 @@ not linked and has no gap to say; its start moves with every skip, so a campaign
 | `transient`, or `ambiguous` — a timeout, a crash, an answer outside the contract | at the doubled cadence, with the same input |
 | `permanent` or `validation` | a day after the failed read started |
 | `events_cursor_unknown` | at once, by date: the cursor is cleared and when it was stored is kept |
+
+A signal brings the first two forward, whoever or whatever gave it (above).
 
 An answer outside the contract is `result_invalid`: a page the output schema refuses, or one it accepts that the
 runtime cannot read, identifiers beside a result, or a failure whose code the contract does not declare with the class

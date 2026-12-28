@@ -5,6 +5,7 @@ using Jason.Contracts.Json;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Domain;
+using Jason.Runtime.Events;
 using Jason.Runtime.Journal;
 using Jason.Runtime.Notifications;
 using Jason.Runtime.Persistence;
@@ -46,6 +47,11 @@ public sealed class PluginService(
         LogLevel.Information,
         new EventId(2, nameof(Rejected)),
         "Plugin reload rejected with {Problems} problems; the previous snapshot stays active");
+
+    private static readonly Action<ILogger, string, string, Exception?> NotSignalled = LoggerMessage.Define<string, string>(
+        LogLevel.Warning,
+        new EventId(3, nameof(NotSignalled)),
+        "The accounts of the changed plugin {PluginId} could not be signalled ({Code}); the reload stands, and they are read when their wait ends");
 
     public PluginRegistryDto List() =>
         PluginMapper.ToDto(registry.Snapshot, routes.Snapshot.Id, registry.LastReload, registry.LastReload?.Activated ?? true, ChannelBindings(notifications));
@@ -154,10 +160,35 @@ public sealed class PluginService(
         besides?.Invoke(snapshot, candidate.Snapshot);
         await SubscriptionCursors.ReconcileAsync(db, chains.Chains, clock.GetUtcNow().UtcDateTime, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var before = registry.Snapshot;
         registry.Replace(snapshot, load.Report);
         activator.Activate(candidate.Snapshot);
         Activated(logger, snapshot.Id, snapshot.Plugins.Count, null);
+        await SignalChangedAsync(before, snapshot, candidate.Snapshot).ConfigureAwait(false);
         return (PluginMapper.ToDto(snapshot, candidate.Snapshot.Id, load.Report, activated: true, ChannelBindings(notifications)), candidate.Snapshot);
+    }
+
+    /// <summary>
+    /// Has the accounts of every plugin this reload changed read again: a read that failed on a setting, a grant or a package
+    /// waits a day, and what it failed on may just have been mended. After the swap, so that no scan spends the signal on what
+    /// was in force before. The reload has happened by now, so nothing here undoes it: a caller that has gone away does not stop
+    /// the write, and a write that fails is logged by the plugin's id and a code, never by what the failure says.
+    /// </summary>
+    private async Task SignalChangedAsync(PluginSnapshot before, PluginSnapshot after, RouteSnapshot bound)
+    {
+        var changed = PluginChanges.Between(before, after);
+        foreach (var plugin in EventAccounts.Bound(bound, after).GroupBy(account => account.PluginId, StringComparer.Ordinal).Where(plugin => changed.Contains(plugin.Key)))
+        {
+            try
+            {
+                await EventSignals.ChangedAsync(db, plugin.Key, [.. plugin.Select(account => account.BindingIdentity)], clock.GetUtcNow().UtcDateTime, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                NotSignalled(logger, plugin.Key, EventSignals.Code(ex), null);
+            }
+        }
     }
 
     /// <summary>

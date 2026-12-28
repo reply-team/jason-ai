@@ -140,8 +140,8 @@ one moment by two movers are two events, so report each. One the schema refuses 
 stays where it was. A failure is one of the four codes below:
 
 - **`transient`**, and an ambiguous end — a timeout, a crash, an answer outside the contract — is read again later;
-- **`permanent`** is read again only after a day, except `events_cursor_unknown`, after which the runtime reads by date
-  at once.
+- **`permanent`** is read again only after a day, or sooner on a signal ([events](../../events.md) §5), except
+  `events_cursor_unknown`, after which the runtime reads by date at once.
 
 A read changes nothing at a provider, so reading again is always safe.
 

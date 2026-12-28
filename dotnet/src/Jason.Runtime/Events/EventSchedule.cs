@@ -111,7 +111,7 @@ public static class EventSchedule
     }
 
     /// <summary>
-    /// Whether somebody asked for the account to be read sooner since its last read started — a signal that read has not
+    /// Whether the account was asked to be read sooner since its last read started — a signal that read has not
     /// answered yet. The read it brings forward says so in its line.
     /// </summary>
     public static bool Signalled(EventSource source)

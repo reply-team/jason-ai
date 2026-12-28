@@ -21,6 +21,9 @@ public sealed record EventBackfillRef(int Id, string PublicId);
 /// it, the cursor the read holds — the fence the page's cursor replaces — what the read starts from, and the package and
 /// snapshots it runs under. A read of a span asked for again names the span: the cursor it holds is the span's own, and
 /// nothing of the account's own reading is touched by it. A read of the account a signal brought forward says so.
+/// <paramref name="At"/> is a moment before the snapshots it runs under were taken, and the read is dated from it: whatever
+/// changes them signals the account later than that, so no change is taken for one this read has seen. Null dates the read
+/// from when the reader begins it.
 /// </summary>
 public sealed record EventRead(
     int SourceId,
@@ -33,7 +36,8 @@ public sealed record EventRead(
     PinnedPlugin Plugin,
     string RoutingSnapshotId,
     EventBackfillRef? Backfill = null,
-    bool Signalled = false);
+    bool Signalled = false,
+    DateTime? At = null);
 
 /// <summary>
 /// Which accounts are read: every distinct plugin and binding identity a route names — the global routes and every

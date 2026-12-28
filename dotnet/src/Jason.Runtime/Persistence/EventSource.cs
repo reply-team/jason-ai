@@ -65,8 +65,9 @@ public sealed class EventSource
     public bool More { get; set; }
 
     /// <summary>
-    /// When somebody last asked for this account to be read sooner, on the runtime's clock; null before anyone has. A
-    /// signal after the last read started brings the next forward, never to within a minute of that start.
+    /// When this account was last asked to be read sooner, on the runtime's clock; null before it was: by a program or a person
+    /// (<c>events.signal</c>), or by the runtime once a reload changed the account's plugin. A signal after the last read
+    /// started brings the next forward, never to within a minute of that start.
     /// </summary>
     public DateTime? SignalAt { get; set; }
 }

@@ -204,7 +204,7 @@ public sealed class EventReader : BackgroundService
     {
         ArgumentNullException.ThrowIfNull(read);
         var readId = PublicId.New("evr");
-        var started = _clock.GetUtcNow().UtcDateTime;
+        var started = read.At ?? _clock.GetUtcNow().UtcDateTime;
         if (read.Backfill is { } backfill)
         {
             // A span asked for again is not the account's own reading: what says when the account is read next, and

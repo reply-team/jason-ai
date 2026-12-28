@@ -73,7 +73,8 @@ internal static class ReviewedLogProperties
         // code, which the outcome validator holds to a snake_case token of at most 64 characters before anything logs it
         // (Code: Claimer, PluginInvoker, NotificationSender, UpdateChecker, SubscriptionRunner, which writes "none" for a
         // handler that succeeded, and Responder, BounceStep and HeldSendCancels, whose codes are their own skip codes, the
-        // code of a domain error that refused a line or a take-back, and write_refused). Verdict is "succeeded", "unknown", or "failed" or "protocol_failure" followed
+        // code of a domain error that refused a line or a take-back, and write_refused, and PluginService, whose codes are
+        // write_refused and sqlite_ with the database's own number). Verdict is "succeeded", "unknown", or "failed" or "protocol_failure" followed
         // by a closed failure class and such a code (PluginInvoker).
         "Code", "Codes", "Class", "Verdict", "Source", "Console", "Section", "Channel", "Activated", "Operation",
         "EnvName", "SourceContext", "EventId", "@l",
