@@ -179,7 +179,7 @@
         "id": "apollo",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-1"
         },
         "installed": null
@@ -188,7 +188,7 @@
         "id": "attio",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-2"
         },
         "installed": null
@@ -206,7 +206,7 @@
         "id": "gmail",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-4"
         },
         "installed": null
@@ -224,7 +224,7 @@
         "id": "hunter",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-6"
         },
         "installed": null
@@ -251,7 +251,7 @@
         "id": "notion",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-9"
         },
         "installed": null
@@ -269,7 +269,7 @@
         "id": "people-data-labs",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-11"
         },
         "installed": null
@@ -314,7 +314,7 @@
         "id": "salesforce",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.2",
           "digest": "sha256:recorded-16"
         },
         "installed": null
