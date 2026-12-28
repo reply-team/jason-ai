@@ -269,7 +269,29 @@ carried. The account's next read is then due at the next scan, never sooner than
 started, whatever it was waiting for; that read answers every signal before it, so a burst of webhooks is one read. A
 signal writes no line of its own: its moment is kept on the source, answered as `signaled_at` in the record (section 7)
 and in the signal's own receipt with when the next read is due, and the account's next read says `signaled` in its
-line, where it writes one: a signal had come since the last read started.
+line, where it writes one: a signal had come since the last read started. The runtime gives an account the same signal
+itself in two cases, below, and `signaled_at` and `signaled` do not tell the three apart.
+
+**Sooner, once its plugin changed.** A reload that is activated signals the accounts of every plugin it changed: one whose
+settings under `Plugins:Config`, grants, package or status are not what they were. Whatever asked for the reload does it:
+`plugin.set_config`, `plugin.unset_config`, `plugin.grant`, `plugin.revoke`, `route.set` or `route.unset` for the global
+routes, or `plugin.reload` itself. So an account refused on a password is read about a minute after the read that was
+refused, or at the next scan where that minute has passed, once the person has set the right one. A read under way during the
+change ran on what was in force before, and the account is read once more after it. A reload that finds every plugin as it was
+signals nothing, and neither do the accounts of the plugins it did not change; an account no route binds is not signalled. The
+signal is written after the new plugins are in force and never undoes them: one that cannot be written is a warning in the
+runtime's log, with the plugin's id and a code, and the account is read when its wait ends.
+
+**Sooner, once a call of the account succeeded.** An attempt of any provider operation that succeeds signals the account
+it ran on, the same plugin and binding identity, where that account's last read failed `events_unauthorized`: the
+provider most likely takes the credential again, whatever mended it, though a success does not prove it: an operation
+may succeed without the credential having been accepted. No other end of an attempt says so, and no other failure of a
+read is answered by one. A key that may send and not read is refused again however often it sends, so this asks for one
+read a cadence at most: the read is wanted from a cadence after the last one started, or from now where that has passed,
+and `signaled_at` is then that moment, which may still be ahead. Each such read, while it is refused, writes its
+`events_read` line. A success inside the cadence is kept until then, since it may be the only one. A signal that asks
+for an earlier read stands. The signal is saved with the attempt's own end; one that cannot be written is a warning in
+the runtime's log, and the success stands.
 
 **From where.**
 
@@ -307,6 +329,8 @@ not linked and has no gap to say; its start moves with every skip, so a campaign
 | `transient`, or `ambiguous` — a timeout, a crash, an answer outside the contract | at the doubled cadence, with the same input |
 | `permanent` or `validation` | a day after the failed read started |
 | `events_cursor_unknown` | at once, by date: the cursor is cleared and when it was stored is kept |
+
+A signal brings the first two forward, whoever or whatever gave it (above).
 
 An answer outside the contract is `result_invalid`: a page the output schema refuses, or one it accepts that the
 runtime cannot read, identifiers beside a result, or a failure whose code the contract does not declare with the class
@@ -374,9 +398,9 @@ writes its `events_read` line, with `mode` `backfill`, the span's id and where i
 time in the order each was first bound: its plugin, its binding identity and the binding as the active route snapshot
 holds it, whether a route binds it now, whether it holds a cursor and when that was stored — never the cursor — when its
 last read started and ended and when the last one that succeeded started, how many reads in a row failed and how the last
-one did, whether it is healthy by the inbound read's own question (section 5), when its own reading is next due and when
-it was last signalled, the latest span its own reading skipped — it stays there once a span asked for again has read
-it — and its ten newest spans asked for again with where each stands.
+one did, whether it is healthy by the inbound read's own question (section 5), when its own reading is next due and the
+moment its last signal asks for a read from (`signaled_at`), the latest span its own reading skipped — it stays there
+once a span asked for again has read it — and its ten newest spans asked for again with where each stands.
 
 ## 8. Not here yet
 

@@ -35,6 +35,9 @@ public sealed class EventScan(
     public async Task<int> ScanAsync(JasonDbContext db, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
+
+        // The clock before the snapshots: a read is dated from here, so a change of what it runs under is always after it.
+        var now = clock.GetUtcNow().UtcDateTime;
         var routeSnapshot = routes.Snapshot;
         var pluginSnapshot = plugins.Snapshot;
         var bound = EventAccounts.Bound(routeSnapshot, pluginSnapshot);
@@ -43,7 +46,6 @@ public sealed class EventScan(
             return 0;
         }
 
-        var now = clock.GetUtcNow().UtcDateTime;
         var sources = await SourcesAsync(db, bound, now, ct).ConfigureAwait(false);
         if (status.State != DispatcherState.Running || !reader.Idle)
         {
@@ -84,7 +86,8 @@ public sealed class EventScan(
                 plan,
                 new PinnedPlugin(pluginSnapshot.Find(source.PluginId)!, pluginSnapshot.Id),
                 routeSnapshot.Id,
-                backfill);
+                backfill,
+                At: now);
         }
     }
 

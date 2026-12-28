@@ -1933,7 +1933,7 @@ export const ROWS = {
         "when": "The CLI refused for want of a working credential (`auth.*`, exit 2), or answered `access.denied` or `access.feature_unavailable`.",
         "code": "events_unauthorized",
         "class": "permanent",
-        "note": "The profile this route names is not signed in, or its key may not read the account's inbox. Sign in with `reply auth login` for that profile, or issue a key with the scope; the runtime tries again after a day."
+        "note": "The profile this route names is not signed in, or its key may not read the account's inbox. Sign in with `reply auth login` for that profile, or issue a key with the scope; the runtime reads again soon after a call of this account succeeds, and after a day otherwise."
       },
       "refusal_this_version_has_no_word_for": {
         "when": "The CLI answered `reply.refused`, `reply.invalid_request` naming no cursor, or a code this version does not know.",

@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.54.0-rc.4
+# Jason 0.54.0-rc.5
 
 Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.4 does, which
 [that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.4/RELEASE-NOTES.md) tell.
@@ -92,6 +92,10 @@ Jason 0.54.0 brings eight new plugins, from finding people to writing from your 
   that agent sends through, and the line above them names it. Asked which agents you have, the Agents card's answer names
   the agent with the most people.
   [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
+- **A mended account is read again by itself.** Where a provider refused an account's password or sign-in, Jason looks for
+  answers there again about a minute after you change a setting or a grant of its plugin, and within the events cadence, ten
+  minutes unless set otherwise, once anything else goes through on that account.
+  [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
 - **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
   facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
   the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
@@ -102,6 +106,10 @@ Jason 0.54.0 brings eight new plugins, from finding people to writing from your 
 ## Upgrading from 0.53.4
 
 - **The database does not change.**
+- **The Reply plugin package moves to 0.22.2,** in place of 0.22.1. Jason Desktop's first start of 0.54.0 places it,
+  however that version came, and so does `jason update apply`; where neither has run, `jason plugin update` does. A
+  Reply package edited on this machine is left as it is, until `jason plugin install reply --replace` puts 0.22.2 in its
+  place and drops your edit.
 - **Lines an earlier Jason kept from a plugin do not come by themselves.** Where a plugin before it had failed, hand them
   again with `jason subscription rewind --kind <kind> --line <jrn_id> --actor human:<Your name>`; every plugin told that
   kind gets them again. A subscriber you wrote that reads what an earlier plugin put in the envelope has to allow for it

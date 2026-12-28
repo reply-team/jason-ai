@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Jason.Contracts.Api;
 using Jason.Contracts.Events;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Events;
@@ -115,6 +116,34 @@ public partial class EventsDocTests
         Assert.Contains("started within the shorter of two `Dispatcher:EventsCadenceSeconds` and `Inbound:LookbackSeconds`", inbound, StringComparison.Ordinal);
         Assert.Contains("a look-back of 0 never leaves one at all", inbound, StringComparison.Ordinal);
         Assert.DoesNotContain("two cadences are well inside the look-back", inbound, StringComparison.Ordinal);
+    }
+
+    /// <summary>What reads an account sooner than its wait: a signal, and a reload that changed its plugin, by each operation that makes one.</summary>
+    [Fact]
+    public void The_page_says_which_changes_of_a_plugin_have_its_accounts_read_again()
+    {
+        var page = Flattened(Read("events.md"));
+
+        Assert.Contains($"never sooner than {EventSchedule.SignalFloorSeconds} seconds after its last read started", page, StringComparison.Ordinal);
+        Assert.Contains("one whose settings under `Plugins:Config`, grants, package or status are not what they were", page, StringComparison.Ordinal);
+        foreach (var operation in new[] { Operations.PluginSetConfig, Operations.PluginUnsetConfig, Operations.PluginGrant, Operations.PluginRevoke, Operations.RouteSet, Operations.RouteUnset, Operations.PluginReload })
+        {
+            Assert.Contains($"`{operation}`", page, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("A reload that finds every plugin as it was signals nothing", page, StringComparison.Ordinal);
+    }
+
+    /// <summary>The other thing that reads an account sooner: a call of it that succeeded, for the one failure it answers, and no oftener than the cadence.</summary>
+    [Fact]
+    public void The_page_says_which_failure_a_successful_call_answers_and_how_often()
+    {
+        var page = Flattened(Read("events.md"));
+
+        Assert.Contains($"where that account's last read failed `{EventReader.Unauthorized}`", page, StringComparison.Ordinal);
+        Assert.Contains("this asks for one read a cadence at most", page, StringComparison.Ordinal);
+        Assert.Contains("A success inside the cadence is kept until then", page, StringComparison.Ordinal);
+        Assert.Contains(EventsCatalog.Find("events.read")!.FailureCodes, code => code.Code == EventReader.Unauthorized);
     }
 
     /// <summary>
