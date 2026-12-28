@@ -131,10 +131,12 @@ public sealed class FeedbackMaskingTests
     /// because of how an address or JSON writes them: a number's groups parted otherwise than by a space, a hyphen or a
     /// dot, or its digits of another script, a plus sign as <c>\u002B</c>, in a number or an address, an apostrophe, an
     /// ampersand or a backtick in an address, as it stands or as JSON writes it, JSON inside JSON among them, a
-    /// contact's address then losing its own mark, a number right after an escape JSON writes, a line break's, a tab's
-    /// or one in four digits, JSON inside JSON's too, an at sign as <c>%40</c>, a page of LinkedIn's Sales Navigator or
-    /// Recruiter, a company's page, or its short address; two addresses that touch leaving one of them out; and a quote
-    /// round an address, JSON inside JSON among them, taken into its mark.
+    /// contact's address then losing its own mark, a number right after an escape JSON writes, a short one or one in
+    /// four digits, JSON inside JSON's too, an address right after an angle bracket's or a quote's escape taking the
+    /// escape's end into its mark and leaving a backslash, a contact's then losing its own mark, an at sign as
+    /// <c>%40</c>, a page of LinkedIn's Sales Navigator or Recruiter, a company's page, or its short address; two
+    /// addresses that touch leaving one of them out; and a quote round an address, JSON inside JSON among them, taken
+    /// into its mark.
     /// </summary>
     [Fact]
     public void Anybody_else_s_address_number_and_linkedin_page_and_a_key_go_by_their_shape()
@@ -234,6 +236,25 @@ public sealed class FeedbackMaskingTests
         var apostrophe = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jane.o'neil@example.com")]));
         Assert.Equal("mail [Contact-1 email]", MaskedAndClean(apostrophe, "mail jane.o'neil@example.com"));
         Assert.Equal("{\"to\":\"[Contact-1 email]\"}", MaskedAndClean(apostrophe, JsonSerializer.Serialize(new { to = "jane.o'neil@example.com" })));
+
+        // An address in angle brackets, as the runtime's own JSON writes one, or in quotes, as JSON inside JSON writes
+        // a value, begins after the bracket's or the quote's escape, which stays whole, a contact's as the contact's;
+        // such an escape directly before the at sign stays in the mark, which leaves no address without it.
+        var jane = Masking(new MaskedContact("Juno", "Dale", null, [new("email", "jane@example.com")]));
+        foreach (var (address, contact) in new[] { (masking, "[email]"), (jane, "[Contact-1 email]") })
+        {
+            foreach (var (text, masked) in new[]
+            {
+                (JsonSerializer.Serialize(new { to = "<jane@example.com>" }), $"{{\"to\":\"\\u003C{contact}\\u003E\"}}"),
+                ("{\"to\":\"\\u003cjane@example.com\\u003e\"}", $"{{\"to\":\"\\u003c{contact}\\u003e\"}}"),
+                (JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { to = "jane@example.com" }) }), JsonSerializer.Serialize(new { log = JsonSerializer.Serialize(new { to = contact }) })),
+            })
+            {
+                Assert.Equal(masked, MaskedAndClean(address, text));
+            }
+        }
+
+        Assert.Equal("mail \\[email]", MaskedAndClean(masking, "mail \\u0022@example.com"));
         foreach (var page in new[]
         {
             "https://www.linkedin.com/sales/lead/ACwAAA1b2C3d4E5,NAME_SEARCH,x9Yz",

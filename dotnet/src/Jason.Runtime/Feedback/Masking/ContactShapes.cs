@@ -27,6 +27,12 @@ internal static partial class ContactShapes
     /// <summary>The inner characters as JSON's default encoder writes them, each standing for the one of <see cref="InnerCharacters"/> at its place.</summary>
     private static readonly string[] InnerEscapes = [@"\u0027", @"\u0026", @"\u0060"];
 
+    /// <summary>
+    /// A quote and an opening angle bracket as JSON's default encoder writes them: what JSON inside JSON writes before
+    /// a value, and what the runtime's own JSON writes before an address in angle brackets.
+    /// </summary>
+    private static readonly string[] OpeningEscapes = [@"\u0022", @"\u003C"];
+
     /// <summary>An escape's length: a backslash, <c>u</c> and four digits.</summary>
     private const int EscapeLength = 6;
 
@@ -42,10 +48,12 @@ internal static partial class ContactShapes
     /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it, and a plus sign in the local part
     /// written <c>\u002B</c>, as JSON's default encoder writes it. An apostrophe, an ampersand or a backtick, as it
     /// stands or as that encoder writes it, JSON inside JSON too, is part of a local part after its first character:
-    /// <c>jane.o'neil@example.com</c> is one address, and <c>'jane@example.com'</c> a quoted one. An address pasted
-    /// with characters nobody sees reads as the address, so it is found with them (<see cref="HiddenText"/>). The text
-    /// is read as it stands too, since such a character may be all that parts two addresses, which run into one without
-    /// it; what the two readings find over one another is one stretch, so neither leaves a part of an address behind.
+    /// <c>jane.o'neil@example.com</c> is one address, and <c>'jane@example.com'</c> a quoted one; one that JSON writes
+    /// after a quote or an opening angle bracket (<see cref="OpeningEscapes"/>) begins after that escape. An address
+    /// pasted with characters nobody sees reads as the address, so it is found with them (<see cref="HiddenText"/>).
+    /// The text is read as it stands too, since such a character may be all that parts two addresses, which run into
+    /// one without it; what the two readings find over one another is one stretch, so neither leaves a part of an
+    /// address behind.
     /// </summary>
     public static IReadOnlyList<(int Start, int End)> Emails(string text)
     {
@@ -102,6 +110,13 @@ internal static partial class ContactShapes
             while (Inner(text, start) is var inner and > 0 && start + inner < at)
             {
                 start += inner;
+            }
+
+            // The walk stops at the backslash of an opening escape and takes the rest of it, letters and digits, into
+            // the local part; the address begins after it, unless that leaves none.
+            if (start > floor && start + EscapeLength - 1 < at && OpeningEscapes.Any(escape => Spells(text, start - 1, escape)))
+            {
+                start += EscapeLength - 1;
             }
 
             var end = DomainEnd(text, at + width);
