@@ -24,6 +24,7 @@ import {
     searchWords,
     shownOf,
     standingOf,
+    failedAt,
     stoppedElsewhere,
     waitingOnPerson,
     type Asked,
@@ -534,8 +535,9 @@ describe('a subscriber whose last run of a kind failed', () => {
         expect(of([other]).state).toBe('working');
     });
 
-    // The chain told both, the forwarder first or HubSpot first: a run the other one failed never ends HubSpot's own
-    // failure, since a failed run answers no envelope, so nothing says whether HubSpot wrote or only skipped the line.
+    // The chain told both, the forwarder first or HubSpot first, recorded by a Jason whose chain stopped at the failure and
+    // kept no envelope: a run the other one failed never ends HubSpot's own failure, since nothing says whether HubSpot
+    // wrote or only skipped the line.
     const byForwarder = (id: string, handlers: SubscriptionRun['handlers']) =>
         run({
             id,
@@ -586,6 +588,53 @@ describe('a subscriber whose last run of a kind failed', () => {
         expect(of([notReached, written]).stopped).toBeNull();
         expect(of([refused, reached]).stopped).toBeNull();
         expect(of([]).stopped).toBeNull();
+    });
+});
+
+describe('a run in which one plugin failed and the others were still told', () => {
+    const hubspot = plugin({ id: 'hubspot', kind: 'subscriber' });
+    const told = kind({ kind: 'suppression_added', chain: ['forwarder', 'hubspot', 'pipedrive'] });
+    const run = (hubspotEnded: [string, string?], envelope: Readonly<Record<string, unknown>>): SubscriptionRun => ({
+        id: 'sbr_1',
+        kind: 'suppression_added',
+        line: 'jrn_1',
+        status: 'failed',
+        started_at: '2026-10-16T09:00:00.000Z',
+        ended_at: '2026-10-16T09:00:01.000Z',
+        handlers: [
+            { plugin_id: 'forwarder', started_at: 'a', outcome: 'permanent', code: 'forwarder_refused' },
+            { plugin_id: 'hubspot', started_at: 'a', outcome: hubspotEnded[0], code: hubspotEnded[1] ?? null },
+            { plugin_id: 'pipedrive', started_at: 'a', outcome: 'succeeded' },
+        ],
+        failure: { plugin_id: 'forwarder', class: 'permanent', code: 'forwarder_refused' },
+        envelope,
+    });
+    const wrote = run(['succeeded'], { hubspot: { outcome: 'written' }, pipedrive: { outcome: 'written' } });
+    const skipped = run(['succeeded'], { hubspot: { outcome: 'skipped' }, pipedrive: { outcome: 'written' } });
+    const failedToo = run(['permanent', 'hubspot_unauthorized'], { pipedrive: { outcome: 'written' } });
+    const of = (runs: SubscriptionRun[]) =>
+        standingOf(facts({ plugin: hubspot, kinds: [told], runs: { suppression_added: runs } }));
+
+    it('is this plugin’s own failure where its handler failed too, though the run names the first alone', () => {
+        expect(failedAt(failedToo, 'hubspot')).toBe('hubspot_unauthorized');
+        expect(failedAt(failedToo, 'forwarder')).toBe('forwarder_refused');
+        expect(failedAt(failedToo, 'pipedrive')).toBeNull();
+        expect(stoppedElsewhere(failedToo, 'hubspot')).toBeNull();
+        expect(of([failedToo])).toMatchObject({
+            state: 'cannot_deliver',
+            undelivered: { what: 'run_failed', kind: 'suppression_added', reason: 'hubspot_unauthorized' },
+        });
+    });
+
+    it('is work done where this plugin wrote the line, and ends an earlier failure of its own', () => {
+        expect(stoppedElsewhere(wrote, 'hubspot')).toBeNull();
+        expect(of([wrote, failedToo])).toMatchObject({ state: 'working', undelivered: null, stopped: null });
+        expect(knownEnough([wrote], told.chain)).toBe(true);
+    });
+
+    it('decides nothing where this plugin skipped the line', () => {
+        expect(of([skipped, failedToo]).state).toBe('cannot_deliver');
+        expect(knownEnough([skipped], told.chain)).toBe(false);
     });
 });
 

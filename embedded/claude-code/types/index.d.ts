@@ -90,10 +90,13 @@ export type JasonConnectFacts = {
    */
   readonly account: string | null
   /**
-   * What could not be read: `account`, which Reply account Jason uses; `auth`, that account's sign-in; `time`, anything of
+   * What could not be read: `account`, which Reply account Jason uses; `sending`, which one the card's agent
+   * sends through; `auth`, that account's sign-in; `time`, anything of
    * them within the time a row that draws Go too may wait.
    */
-  readonly notRead: readonly ('account' | 'auth' | 'time')[]
+  readonly notRead: readonly ('account' | 'sending' | 'auth' | 'time')[]
+  /** The account the card's agent sends LinkedIn through, where it is another than `account`; null otherwise. */
+  readonly linkedInAccount: string | null
   /** The Reply CLI holds no profile of the account's name (its `usage.profile`): not signed in, and no sign-in here. */
   readonly unheld: boolean
   /**
@@ -126,6 +129,8 @@ export type JasonConnectCall = {
   readonly line: string | null
   /** The LinkedIn account's name field is open. */
   readonly naming: boolean
+  /** The agent of the Start card the strip was called under, by its id: every read and act is of the account it sends through. */
+  readonly campaign: string | null
   /** The session ran on the computer in front of the person at the call, as far as its facts could say. */
   readonly here: boolean
 }

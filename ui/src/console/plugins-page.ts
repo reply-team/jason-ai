@@ -53,6 +53,7 @@ import {
     searchWords,
     shownOf,
     standingOf,
+    failedAt,
     stoppedElsewhere,
     type Asked,
     type Capability,
@@ -2389,20 +2390,21 @@ function runsView(runs: SubscriptionRun[] | null, id: string, now: Date): Html {
 }
 
 /**
- * How a run ended, in the page's word: failed, with the code, only where this plugin's handler is the one that failed, and
- * else stopped at the plugin whose handler did, with whether this one had done its part; and for one that succeeded what
- * this plugin's own part of the envelope says it did — written, already written, or skipped and why — never written where
+ * How a run ended for this plugin, in the page's word: failed, with the code, only where its own handler failed; stopped at
+ * another plugin where that one failed and the run does not say what this one did; and for one it handled, whether or not
+ * another failed, what this plugin's own part of the envelope says it did — written, already written, or skipped and why — never written where
  * it says otherwise; its word as it came where the page has none for it.
  */
 function runWords(run: SubscriptionRun, id: string): string {
+    const failed = failedAt(run, id);
+    if (failed !== null) return `${t('plugins.runs.failed')} · ${failed}`;
     const elsewhere = stoppedElsewhere(run, id);
     if (elsewhere !== null)
         return t(elsewhere.done ? 'plugins.runs.stoppedAfter' : 'plugins.runs.stoppedBefore', {
             name: nameOfId(elsewhere.by),
             code: elsewhere.code,
         });
-    if (run.failure !== null) return `${t(runKey(run.status))} · ${run.failure.code}`;
-    if (run.status !== 'succeeded') return t(runKey(run.status));
+    if (run.status !== 'succeeded' && run.status !== 'failed') return t(runKey(run.status));
     const own = run.envelope?.[id];
     const said = typeof own === 'object' && own !== null ? (own as { outcome?: unknown; reason?: unknown }) : {};
     if (typeof said.outcome !== 'string' || said.outcome === 'written') return t('plugins.runs.succeeded');

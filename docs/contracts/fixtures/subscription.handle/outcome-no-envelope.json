@@ -1,7 +1,7 @@
 {
   "operation": "subscription.handle",
   "version": 1,
-  "case": "an answer without an envelope: the runtime records it against the handler, and the chain ends there",
+  "case": "an answer without an envelope: the runtime records it against the handler, and the handlers after it are handed the line with the envelope as it stood before this one",
   "outcome": {
     "protocol_version": 1,
     "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",

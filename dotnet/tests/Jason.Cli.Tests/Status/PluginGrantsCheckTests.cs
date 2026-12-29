@@ -6,7 +6,8 @@ namespace Jason.Cli.Tests.Status;
 /// <summary>
 /// jason status names each plugin that asks for a capability and is granted nothing of it, by its id and the
 /// capability's key under Plugins:Grants, from the same plugin.list answer the availability check reads. Optional, and
-/// never deciding readiness: such a plugin runs without what it is not granted, and nothing else stops.
+/// never deciding readiness: such a plugin runs without what it is not granted. Where it is granted a journal kind too, a
+/// line it fails on still goes to the other subscribers, so nothing else stops, and the fact says how the lines come to it again.
 /// </summary>
 public class PluginGrantsCheckTests
 {
@@ -14,6 +15,15 @@ public class PluginGrantsCheckTests
 
     private const string Tail =
         " Such a plugin runs without what it is not granted, and nothing else stops, so this check never decides readiness."
+        + " `jason plugin list --human` says what each asks for and the `jason plugin grant` command that grants it,"
+        + " in force at once.";
+
+    /// <summary>The same, where such a plugin is handed journal lines: what becomes of one it fails on, and how it comes to it again.</summary>
+    private const string LinesTail =
+        " Such a plugin runs without what it is not granted, and nothing else stops, so this check never decides readiness."
+        + " A line of a journal kind that a plugin fails on for want of a grant goes on to the kind's other subscribers. Once it is granted,"
+        + " `jason subscription rewind --kind <kind> --since <moment> --actor human:<Name>` hands the kind's lines"
+        + " from that moment on again, to every subscriber of the kind."
         + " `jason plugin list --human` says what each asks for and the `jason plugin grant` command that grants it,"
         + " in force at once.";
 
@@ -74,6 +84,39 @@ public class PluginGrantsCheckTests
 
         Assert.Equal(CheckState.Failed, check.State);
         Assert.Equal("reply is granted nothing it asks for under Exec." + Tail, check.Fact);
+    }
+
+    /// <summary>
+    /// A subscriber that lacks a grant keeps a line it fails on from nobody: the fact says that nothing else stops, that the
+    /// line goes on to the others, and how the lines come to the plugin again. It is said once, however many there are.
+    /// </summary>
+    [Fact]
+    public async Task A_subscriber_that_lacks_a_grant_stops_nothing_else_and_the_fact_gives_the_rewind()
+    {
+        var one = await CheckAsync(Registry(Subscriber("crm", lacks: true), Subscriber("forwarder")));
+        var two = await CheckAsync(Registry(Subscriber("crm", lacks: true), Subscriber("relay", lacks: true)));
+
+        Assert.Equal(CheckState.Failed, one.State);
+        Assert.Equal("crm is granted nothing it asks for under Http." + LinesTail, one.Fact);
+        Assert.Equal("crm is granted nothing it asks for under Http. relay is granted nothing it asks for under Http." + LinesTail, two.Fact);
+    }
+
+    /// <summary>
+    /// A plugin granted no kind is handed no line, and an unavailable one fails none, since its kinds wait for it as the
+    /// availability check says: neither fact speaks of lines.
+    /// </summary>
+    [Theory]
+    [InlineData("granted no kind")]
+    [InlineData("unavailable")]
+    public async Task A_plugin_that_fails_no_line_says_nothing_of_lines(string shape)
+    {
+        var crm = shape == "unavailable"
+            ? Subscriber("crm", lacks: true) with { Status = PluginStatus.Unavailable }
+            : Plugin("crm", http: ["api.example.com"]);
+
+        var check = await CheckAsync(Registry(crm, Subscriber("forwarder")));
+
+        Assert.Equal("crm is granted nothing it asks for under Http." + Tail, check.Fact);
     }
 
     /// <summary>
@@ -195,10 +238,20 @@ public class PluginGrantsCheckTests
             "The grants check names each plugin that asks for a capability and is granted nothing of it, by its id and the capability's key under Plugins:Grants",
             text,
             StringComparison.Ordinal);
+        Assert.Contains("Such a plugin runs without what it is not granted, and nothing else stops. Where one that is granted a journal kind fails on a line for want of a grant, the line goes on to the kind's other subscribers.", text, StringComparison.Ordinal);
+        Assert.Contains("'jason subscription rewind' hands the kind's lines again, to every subscriber of the kind", text, StringComparison.Ordinal);
         Assert.Contains(
             "A variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the plugin reads the setting first.",
             text,
             StringComparison.Ordinal);
+    }
+
+    /// <summary>A plugin granted two journal kinds, which asks for a host and is granted none where it <paramref name="lacks"/> one.</summary>
+    private static PluginDto Subscriber(string id, bool lacks = false)
+    {
+        var plugin = Plugin(id, http: lacks ? ["api.example.com"] : null);
+        string[] kinds = ["suppression_added", "workitem_failed"];
+        return plugin with { Capabilities = plugin.Capabilities with { Subscriptions = new ListCapabilityDto(kinds, kinds) } };
     }
 
     private static async Task<StatusCheck> CheckAsync(PluginRegistryDto registry)

@@ -2498,12 +2498,12 @@ describe('two subscribers told one kind', () => {
         await waitFor(() => expect(within(row('Journal forwarder')).getByText('Cannot deliver')).toBeTruthy());
         expect(within(row('HubSpot')).getByText('Working')).toBeTruthy();
         await open('HubSpot');
-        const stopped = 'handled here, then stopped at Journal forwarder · forwarder_refused';
-        await waitFor(() => expect(cells()[3]).toBe(stopped));
+        await waitFor(() => expect(cells()[3]).toBe('written'));
         fireEvent.click(within(told()).getByRole('button', { name: 'History' }));
         await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
-        expect(words(within(section('What it writes')).getByRole('listitem'))).toContain(stopped);
+        expect(words(within(section('What it writes')).getByRole('listitem'))).toContain('written');
         expect(words(section('What it writes'))).not.toContain('failed');
+        expect(words(section('What it writes'))).not.toContain('stopped');
         await open('Journal forwarder');
         await waitFor(() => expect(cells()[3]).toBe('failed · forwarder_refused'));
     });
@@ -2836,11 +2836,12 @@ describe('two subscribers told one kind', () => {
         });
     }, 40_000);
 
-    it('says on the row of a plugin that did its part where the line was then stopped, until a later run succeeded', async () => {
+    it('says nothing of another plugin’s failure on the row of a plugin that did its part, before or after a later run', async () => {
         await onTheClock('-failed', async ({ stream, stage }) => {
             await listShows('HubSpot');
+            await waitFor(() => expect(chip('Journal forwarder')).toBe('Cannot deliver'));
             await waitFor(() =>
-                expect(lineAt('HubSpot')).toBe(`Handled here, then stopped at Journal forwarder: “${fact}”.`),
+                expect(lineAt('HubSpot')).toMatch(/^Writes \d+ kinds? of facts\. Nothing is waiting\.$/),
             );
             expect(row('HubSpot').querySelector<HTMLElement>('.pl-line')!.title).toBe(lineAt('HubSpot'));
             expect(chip('HubSpot')).toBe('Working');

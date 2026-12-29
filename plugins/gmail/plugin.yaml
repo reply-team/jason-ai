@@ -1,0 +1,47 @@
+manifest_version: 1
+id: gmail
+version: 1.0.2
+kind: provider
+name: Gmail
+description: Sends Jason's letters from your own Gmail mailbox, one at a time, each follow-up in the thread of the letter it follows, and notices and reads the answers to them, and no other letter. It signs in with a Google app password and runs curl to do it.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/gmail
+contracts:
+  protocol: [1]
+  operations: [1]
+  events: [1]
+operations: [message.send, conversation.get, conversation.list, conversation.reply, sender.list]
+# A letter that follows an earlier one goes into its thread.
+arguments:
+  message.send:
+    follows: [email]
+# Every attempt of a send carries the same Message-ID, made from the work item's key, and a repeat looks for it in the mailbox
+# before it sends.
+settles_by_key: [message.send]
+entry:
+  module: main.js
+  function: invoke
+capabilities:
+  exec:
+    # curl speaks SMTP and IMAP to Gmail. Its command line is always the same three words; the password, the addresses and the
+    # letter go to it on standard input. curl can reach any host, and no list of hosts limits it.
+    executables:
+      - name: curl
+        min_version: 7.56.0
+        version_command: ["--version"]
+# The host counts what a run allocates and not what it holds. The largest page of a conversation, measured against the test
+# stand-in, takes 135 MiB; the rest is for headers as large as somebody can make them.
+limits:
+  memory_mb: 256
+config:
+  - key: address
+    label: Gmail address
+    help: The address of the mailbox letters go from, such as you@gmail.com.
+    required: true
+  - key: app_password
+    label: App password
+    help: A Google app password of 16 characters, never the password you sign in with. The account needs 2-Step Verification.
+    secret: true
+    required: true
+  - key: name
+    label: Your name
+    help: The name people see beside the address. Without it they see the address alone.

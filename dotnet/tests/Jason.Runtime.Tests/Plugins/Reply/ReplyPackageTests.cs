@@ -39,7 +39,7 @@ public class ReplyPackageTests
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Empty(plugin.Problems);
         Assert.Equal(PluginKind.Provider, plugin.Kind);
-        Assert.Equal("0.22.1", plugin.Version);
+        Assert.Equal("0.22.2", plugin.Version);
         Assert.StartsWith("sha256:", plugin.Digest, StringComparison.Ordinal);
         Assert.Equal(
             ["audience.availability", "audience.filter_values", "audience.preview", "audience.search", "audience.search_cancel", "audience.search_status", "campaign.activate", "campaign.create", "campaign.enroll", "campaign.get", "campaign.pause", "contact.delete", "contact.update", "conversation.classify", "conversation.close", "conversation.get", "conversation.list", "conversation.reopen", "conversation.reply", "engagement.summarize", "enrollment.list", "enrollment.stop", "list_membership.add", "message.cancel", "message.send", "message.status", "optout.record", "schedule.list", "sender.list", "social_invitation.send"],
@@ -347,7 +347,7 @@ public class ReplyPackageTests
         Assert.Equal(FailureClass.Permanent, failed.Error.Class);
         Assert.Equal("campaign_not_found", failed.Error.Code);
         Assert.Equal(ReplyPlugins.PluginId, result.Provenance.PluginId);
-        Assert.Equal("0.22.1", result.Provenance.Version);
+        Assert.Equal("0.22.2", result.Provenance.Version);
     }
 
     /// <summary>
@@ -1718,13 +1718,39 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.22.1: Reply's code for a request it never made is read so only at 500, the status it
+    /// The changelog opens with 0.22.2, words only: when the runtime asks again for the events of an account Reply refused,
+    /// which the README's row and the failure's own message say too; the rows of an account with no feed still say a day.
+    /// </summary>
+    [Fact]
+    public void The_changelog_opens_with_0_22_2_when_a_refused_account_s_events_are_asked_for_again()
+    {
+        var section = Flat(ChangelogSectionFromTop(0));
+
+        Assert.StartsWith(" ## 0.22.2 ", section, StringComparison.Ordinal);
+        Assert.All(
+            new[] { "Words only", "`events_unauthorized`", "once a call of the account succeeded, at most once a cadence, and after a day otherwise", "the failure's own message", "Nothing else the package does changes" },
+            word => Assert.Contains(word, section, StringComparison.Ordinal));
+        Assert.StartsWith(" ## 0.22.1 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+
+        var rows = File.ReadAllLines(Path.Combine(ReplyPlugins.PackageSource, "README.md"));
+        Assert.Contains(
+            "The runtime asks again once a call of the account succeeded, at most once a cadence (`Dispatcher:EventsCadenceSeconds`), and after a day otherwise.",
+            Assert.Single(rows, row => row.Contains("| `events_unauthorized` |", StringComparison.Ordinal)),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "the runtime reads again soon after a call of this account succeeds, and after a day otherwise.",
+            File.ReadAllText(ReplyPlugins.ErrorTableModule),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The changelog keeps 0.22.1: Reply's code for a request it never made is read so only at 500, the status it
     /// comes with, and at any other status the status decides, as the call that adds a file already read it.
     /// </summary>
     [Fact]
-    public void The_changelog_opens_with_0_22_1_reply_s_code_for_no_request_read_so_only_at_500()
+    public void The_changelog_keeps_0_22_1_reply_s_code_for_no_request_read_so_only_at_500()
     {
-        var section = Flat(ChangelogSectionFromTop(0));
+        var section = Flat(ChangelogSectionFromTop(1));
 
         Assert.StartsWith(" ## 0.22.1 ", section, StringComparison.Ordinal);
         Assert.All(
@@ -1735,7 +1761,7 @@ public class ReplyPackageTests
                 "Nothing else the package does changes",
             },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
-        Assert.StartsWith(" ## 0.22.0 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+        Assert.StartsWith(" ## 0.22.0 ", Flat(ChangelogSectionFromTop(2)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1748,7 +1774,7 @@ public class ReplyPackageTests
     [Fact]
     public void The_changelog_keeps_0_22_0_a_request_that_may_have_been_made_and_what_the_runtime_keeps_from_going_again()
     {
-        var section = Flat(ChangelogSectionFromTop(1));
+        var section = Flat(ChangelogSectionFromTop(2));
 
         Assert.StartsWith(" ## 0.22.0 ", section, StringComparison.Ordinal);
         Assert.All(
@@ -1762,7 +1788,7 @@ public class ReplyPackageTests
                 "where `reply api --help` lists `--form`",
             },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
-        Assert.StartsWith(" ## 0.21.1 ", Flat(ChangelogSectionFromTop(2)), StringComparison.Ordinal);
+        Assert.StartsWith(" ## 0.21.1 ", Flat(ChangelogSectionFromTop(3)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1777,7 +1803,7 @@ public class ReplyPackageTests
     [Fact]
     public void The_changelog_keeps_0_22_0_feedback_sent_by_the_raw_call_with_its_files_and_key_and_the_jason_it_needs()
     {
-        var section = Flat(ChangelogSectionFromTop(1));
+        var section = Flat(ChangelogSectionFromTop(2));
 
         Assert.StartsWith(" ## 0.22.0 ", section, StringComparison.Ordinal);
         Assert.All(
@@ -1802,13 +1828,13 @@ public class ReplyPackageTests
     [Fact]
     public void The_changelog_keeps_0_21_1_the_words_only_version()
     {
-        var section = Flat(ChangelogSectionFromTop(2));
+        var section = Flat(ChangelogSectionFromTop(3));
 
         Assert.StartsWith(" ## 0.21.1 ", section, StringComparison.Ordinal);
         Assert.All(
             new[] { "Words only", "`jason plugin grant reply --exec reply`", "`jason route set --global`", "never pasted in place of the file", "Nothing the package does changes" },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
-        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(3)), StringComparison.Ordinal);
+        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(4)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1942,7 +1968,7 @@ public class ReplyPackageTests
     /// The sections newer than 0.21.0, the one the positions of <see cref="ChangelogSection"/> count from: the changelog's
     /// older sections are held by their place after it, and a version that only words changed is held by name where it is.
     /// </summary>
-    private const int SectionsNewerThan0210 = 3;
+    private const int SectionsNewerThan0210 = 4;
 
     /// <summary>The changelog's section at this position, counted from 0.21.0 and going back, from its heading up to the next one.</summary>
     private static string ChangelogSection(int position) => ChangelogSectionFromTop(position + SectionsNewerThan0210);

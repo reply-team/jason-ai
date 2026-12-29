@@ -3,6 +3,12 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.22.2
+
+- Words only. The README and the failure's own message say when the runtime asks again for the events of an account Reply
+  refused (`events_unauthorized`), as Jason does from 0.54.0: once a call of the account succeeded, at most once a
+  cadence, and after a day otherwise. Nothing else the package does changes.
+
 ## 0.22.1
 
 - Reply's code `jasonFeedback.unknown` says that no request was made only at 500, the status Reply answers it with. At

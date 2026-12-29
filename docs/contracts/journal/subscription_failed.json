@@ -2,7 +2,7 @@
   "kind": "subscription_failed",
   "version": 1,
   "since": "0.29.0",
-  "summary": "A subscriber's handler ended in a final class for one line, so the chain of the line's kind ended there for that line and the kind moved on.",
+  "summary": "A subscriber's handler failed for good on one line of a kind; the subscribers after it were handed the line all the same, each that failed too is said by a line of its own, and the kind moved on.",
   "subscribable": false,
   "entities": {
     "plugin": {
@@ -23,7 +23,7 @@
       "key": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]{0,63}$",
-        "description": "The kind whose chain ended, the same as new.kind."
+        "description": "The kind of the line the handler failed on, the same as new.kind."
       },
       "old": {
         "type": "null"
@@ -43,7 +43,7 @@
           "kind": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{0,63}$",
-            "description": "The kind whose chain ended."
+            "description": "The kind of the line the handler failed on."
           },
           "line": {
             "type": "string",
@@ -53,7 +53,7 @@
           "plugin_id": {
             "type": "string",
             "minLength": 1,
-            "description": "The subscriber whose handler ended the chain."
+            "description": "The subscriber whose handler failed."
           },
           "class": {
             "enum": [

@@ -70,7 +70,13 @@
           "class": "permanent",
           "code": "forwarder_refused"
         },
-        "envelope": null
+        "envelope": {
+          "hubspot": {
+            "outcome": "written",
+            "contact": "501",
+            "note": "503"
+          }
+        }
       }
     ],
     "next_cursor": null

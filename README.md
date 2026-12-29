@@ -181,7 +181,7 @@ to.
 |---|---|---|
 | **Architecture** | A durable runtime on your machine holds campaigns, per-person plans, approvals, questions and an append-only history. Work items are claimed under a lease, with one live attempt at a time, and survive crashes and restarts. Nine specialist roles. A documented local API. The runtime is C#. | [Architecture](https://github.com/reply-team/jason-ai/blob/main/docs/architecture.md) · [Runtime API](https://github.com/reply-team/jason-ai/blob/main/docs/runtime-api.md) |
 | **Languages** | **Plugins are plain JavaScript**, run by the engine the runtime embeds: no Node, no build step, one package for every platform. The runtime is C#, fully open, so you, Claude Code and other agents can read exactly how the plugin system works. Jason Desktop is TypeScript. | [Which language to use](#plugins-are-javascript) · [Plugin guide](https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md) |
-| **Channels** | Every provider is a plugin, and you can add your own; a plugin reaches any channel a person has an address on. Connect Reply once and email and LinkedIn work right away (messages, InMail, voice messages, connection requests), with SMS and call steps inside Reply sequences. Gmail, Microsoft 365 and SMTP mailboxes connect through Reply with no code. Any other provider or channel connects through a plugin you or your agent writes: Reply's is the one that ships ready today. | [Channels](#channels) · [Plugin guide](https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md) |
+| **Channels** | Every provider is a plugin, and you can add your own; a plugin reaches any channel a person has an address on. Connect Reply once and email and LinkedIn work right away (messages, InMail, voice messages, connection requests), with SMS and call steps inside Reply sequences. Gmail, Microsoft 365 and SMTP mailboxes connect through Reply with no code. A Gmail mailbox also connects by itself, with the Gmail plugin and no Reply account. Any other provider or channel connects through a plugin you or your agent writes. | [Channels](#channels) · [Plugin guide](https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md) |
 | **AI / LLM** | Runs on your subscription, with no API key and nothing to connect. Any agent with a shell can run your session through Jason's CLI and skills. Six hosts can run the nine background roles: Claude Code, measured on real runs; Codex, which works on macOS, Linux and Windows 11 with its update of August 2026 or a later one ([what was measured](https://github.com/reply-team/jason-ai/blob/main/docs/execution-profiles.md#codex-cli)), and not yet run on an account; Cursor CLI, GitHub Copilot CLI, Gemini CLI and Antigravity CLI, built from each host's documentation and not yet run on an account. Jason ships no model and holds no model credentials. | [Which agent does what](#runs-on-the-plan-you-already-pay-for) · [Execution profiles](https://github.com/reply-team/jason-ai/blob/main/docs/execution-profiles.md) |
 | **Search and personalization** | Find leads through Reply's Live Data API (1B+ B2B contacts, with a preview of the audience size before you spend credits), or through your own tools: anything your agent can reach, a CSV, your CRM. A Researcher and a Personalizer role work per person. Jason has no contact database of its own. | [Finding leads](#finding-leads) |
 | **Deliverability and warm-up** | Deliverability modules ship with Jason: sending and LinkedIn guardrail skills (authentication, warm-up, pacing, bounces, recovery) and a Deliverability role that reads bounces, opt-outs and failures and can pause a campaign at once. Warm-up itself runs in the provider you connect: Reply, or TrulyInbox, Lemwarm, Warmy and others. Jason has no warm-up engine of its own. | [Deliverability](#deliverability-and-warm-up) |
@@ -190,7 +190,7 @@ to.
 | **Installation** | One prompt pasted into your agent, or one line in a shell. One installation on macOS, Windows and Linux, Jason Desktop and the `jason` it carries. No admin rights on macOS and Windows: on a Mac the application goes to `/Applications` where your account may write there, else `~/Applications`, and the rest is your account's own; on Windows all of it is. On Linux the deb asks for your password once and then updates with the system; the AppImage is your account's own. No Docker, Python or Node for Jason itself. | [Quick start](#quick-start) · [Install guide](https://github.com/reply-team/jason-ai/blob/main/docs/INSTALL.md) |
 | **Documentation** | 23 guides, 30 operation contracts in Markdown and JSON with 1077 test fixtures, a catalogue of 325 SDR operations, a page per skill, release notes, a self-check and a troubleshooting skill. | [Documentation](#documentation) |
 | **Extensibility** | Skills and roles are plain Markdown you can edit. Plugins are small JavaScript packages against published contracts, with no private path: Reply's uses the same door as yours. You can register new roles and build on the Runtime API. A plugin can also subscribe to the runtime's journal: it is handed the lines of the kinds you granted it, after they are written, and acts back through the Runtime API only as far as you granted. | [Make it yours](#make-it-yours) |
-| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1408 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 11 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
+| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1429 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 11 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
 | **Security and compliance** | No telemetry. Campaign data stays on your machine, apart from what the plugins you install send to their services. Install scripts verify the download's SHA-256 before unpacking. Plugins run in their own short-lived process, only with the programs and hosts you granted, and are digest-checked. The provider's CLI holds the credential, so Jason never sees it. The do-not-contact list never relaxes. Staying within the law where you send stays your job. | [Local first, no telemetry](#under-the-hood) · [Responsible use](https://github.com/reply-team/jason-ai/blob/main/docs/responsible-use.md) |
 
 ---
@@ -422,11 +422,12 @@ are three ways to connect one:
 | Way | What you do | What you get |
 |---|---|---|
 | **Reply, in one step** | Sign in once with the Reply CLI. Your agent wires up the rest | Email and LinkedIn right away: messages, InMail, voice messages and connection requests. SMS and call steps inside Reply sequences. One unified inbox for email and LinkedIn. Your mailboxes connect into Reply: Gmail, Microsoft 365 or any SMTP/IMAP account, or buy a domain with mailboxes there |
-| **Any provider, through a plugin** | Ask your agent to write a plugin, or write it yourself | Your own Gmail, Microsoft or SMTP sending, Instantly, HeyReach, a WhatsApp or Telegram tool, an in-house system. A plugin is a small JavaScript package, and it implements only the operations you need. Routes choose the plugin per campaign, or even per operation |
+| **Any provider, through a plugin** | Ask your agent to write a plugin, or write it yourself | Your own Gmail, with the plugin that ships ready. Microsoft or SMTP sending, Instantly, HeyReach, a WhatsApp or Telegram tool, an in-house system. A plugin is a small JavaScript package, and it implements only the operations you need. Routes choose the plugin per campaign, or even per operation |
 | **Any tool, through your agent** | Connect it to your agent as an MCP server, CLI or API | Your agent acts with it and records what happened in Jason with `jason report submit`, so the history stays true. Jason's approval gate covers plugin operations only, so this path relies on your agent asking you first |
 
-**What ships ready today:** the Reply plugin, the journal forwarder, HubSpot and Pipedrive for notes on your contacts, and ntfy,
-Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email for notifications, each one `jason plugin install` away. A direct Gmail, Microsoft or SMTP connection
+**What ships ready today:** the Reply plugin, a Gmail plugin for your own mailbox, the journal forwarder, HubSpot, Pipedrive and Attio for notes on your contacts, Salesforce for tasks on them, Notion for a page per positive reply, Hunter to find
+people at the companies you name, People Data Labs and Apollo to find people by title, industry and place, and ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix for notifications, each one `jason plugin install` away. The [Gmail plugin](https://github.com/reply-team/jason-ai/blob/main/plugins/gmail/README.md) sends from your
+own mailbox, and reads and answers what comes back, with a Google app password and no other account. A direct Microsoft or SMTP connection
 without Reply is a plugin to write, not a switch to flip: the [author's guide](https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md) and the
 [contracts](https://github.com/reply-team/jason-ai/blob/main/docs/contracts/README.md) are public, one document per operation, and your agent can work from them.
 Channel names are open: a provider's campaign can run on any channel a person has an address on. One-off direct messages
@@ -537,12 +538,12 @@ contracts, with no private path. One provider per campaign, or a different one p
 | | Pipedrive | ~$14 per seat/mo | 14-day trial | MCP · API |
 
 <sub>Entry prices as listed on each vendor's site, 31 October 2026, billed annually where that's the headline. They change
-often, so check before you buy. Data and research tools reach Jason through your agent; another sending provider needs
-a Jason plugin.</sub>
+often, so check before you buy. Data and research tools reach Jason through your agent, and Hunter, People Data Labs and Apollo through plugins of their own too; your own
+Gmail mailbox sends through one, and another sending provider needs a Jason plugin.</sub>
 
 </details>
 
-**Also works with:** desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email each one `jason plugin install` away · HubSpot and Pipedrive, each one `jason plugin install` away · approvals in Jason
+**Also works with:** your own Gmail mailbox, by the Gmail plugin · desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix each one `jason plugin install` away · HubSpot, Pipedrive, Attio, Salesforce, Notion, Hunter, People Data Labs and Apollo, each one `jason plugin install` away · approvals in Jason
 Desktop · macOS (Apple silicon), Linux x64 and Windows x64.
 
 ---
@@ -758,12 +759,13 @@ format.
 
 **Do I need Reply?**
 No. You need a provider for anything to reach a person. Reply's plugin ships ready, with data, mailboxes, email, LinkedIn
-and the inbox in one account. Any other provider connects through a plugin, and data tools work through your agent.
+and the inbox in one account. The Gmail plugin sends from your own mailbox. Any other provider connects through a plugin, and data tools work through your agent.
 Without a provider, Jason can still plan and keep records; it just sends nothing.
 
 **Can I send from Gmail, Microsoft 365 or SMTP?**
-Yes. Connect them to Reply and they work with no code. To send through them without Reply, you or your agent writes a
-small plugin against the published contracts; no ready-made one ships today.
+Yes. Connect them to Reply and they work with no code. To send from Gmail without Reply, install the
+[Gmail plugin](https://github.com/reply-team/jason-ai/blob/main/plugins/gmail/README.md); it needs a Google app password. For
+Microsoft 365 or SMTP without Reply, you or your agent writes a small plugin against the published contracts.
 
 **Can I add my own channel?**
 Yes, any of them. Providers are plugins, and channel names are open. Ask your agent to write the plugin from the

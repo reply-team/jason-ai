@@ -64,7 +64,7 @@ public partial class PageClaimsTests
     /// manifest declares under <c>config</c>, then a words-only version of seven of them (Telegram, Pushover, Discord,
     /// Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive), for what is asked of a variable that stands in for
     /// a setting, and for the two CRM plugins the read family and the chain they share, then the forwarder's 1.12.0, for
-    /// <c>plugin_config_updated</c>, then its 1.12.1, for the chain it shares with the CRM plugins, then a words-only version of every one of the eleven (Slack and ntfy 1.1.1, the journal forwarder 1.12.2, Reply 0.21.1 and the other seven 1.1.2), for the commands the READMEs give before a settings block, the words that the block holds keys to add, and when the first notification comes, then a words-only 1.1.3 of five of them (Discord, Pushover, the Resend email plugin, HubSpot and Pipedrive), for README openings that say what the real service or a real account has proven, then a words-only 1.1.4 of the two CRM plugins, for a setting's help and a README that say a message of any channel creates the record at the person's email address, and a step 2 that gives the token by the Plugins page or set-config first, then a words-only 1.1.5 of the same two, for READMEs that say when a message Jason sent gets its note, then Reply's 0.22.0, which the release after 0.52.5 places for a person's feedback on Jason, and last Reply's 0.22.1, which reads Reply's code for a feedback request never made so only at the status it comes with. A package a later release placed is data in the data directory that no
+    /// <c>plugin_config_updated</c>, then its 1.12.1, for the chain it shares with the CRM plugins, then a words-only version of every one of the eleven (Slack and ntfy 1.1.1, the journal forwarder 1.12.2, Reply 0.21.1 and the other seven 1.1.2), for the commands the READMEs give before a settings block, the words that the block holds keys to add, and when the first notification comes, then a words-only 1.1.3 of five of them (Discord, Pushover, the Resend email plugin, HubSpot and Pipedrive), for README openings that say what the real service or a real account has proven, then a words-only 1.1.4 of the two CRM plugins, for a setting's help and a README that say a message of any channel creates the record at the person's email address, and a step 2 that gives the token by the Plugins page or set-config first, then a words-only 1.1.5 of the same two, for READMEs that say when a message Jason sent gets its note, then Reply's 0.22.0, which the release after 0.52.5 places for a person's feedback on Jason, then Reply's 0.22.1, which reads Reply's code for a feedback request never made so only at the status it comes with, and last the 1.0.0 of Hunter, of Attio, of Notion, of People Data Labs, of Matrix, of Salesforce, of Apollo and of Gmail, which 0.54.0 first publishes. Then the journal forwarder's 1.12.3, for its n8n and Google Sheets recipes, with a words-only 1.1.6 of the two CRM plugins, for the order of a shared chain, and then a words-only 1.12.4 of the one and 1.1.7 of the other two, for a line that one plugin's failure no longer keeps from the others, and then a words-only 0.22.2 of Reply's, for when an account whose events were refused is asked for them again. A package a later release placed is data in the data directory that no
     /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
     /// release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -149,6 +149,35 @@ public partial class PageClaimsTests
         ("pipedrive", "1.1.5 sha256:e7cc2a2821ca14cfe84880efe5d34c555c9385a746a129687d7d5a4e04ccbf4b"),
         ("reply", "0.22.0 sha256:adb0614ccb78bb3b6c1033bf28ef1a2985de2e91f81312ef360327d128e6c741"),
         ("reply", "0.22.1 sha256:118ff91cf566d148cc9aff9507c4aed5776a4bc3fce9104ee1b52d0709a5ae9e"),
+        ("hunter", "1.0.0 sha256:cc4ab371d671f5b115259eab8863b5800dddd94e29ff118b92ad915415cb9b64"),
+        ("attio", "1.0.0 sha256:7ae0e18066f0d1efe6b4b81257858f4050d79aceafe64afd41fcb20dd809f907"),
+        ("journal-forwarder", "1.12.3 sha256:417927b145ce66e56b6d3d2c129256ea7c0fa5b7bfaeff0ac27b71cf9af0d370"),
+        ("hubspot", "1.1.6 sha256:400f3996ca78d86acbc7b1bef6522d30b16fc15593257cae010fc00248a805c7"),
+        ("pipedrive", "1.1.6 sha256:0f5828563721d528e39685765ee97cfff31513546b104c9745dc7e5b8da0f892"),
+        ("notion", "1.0.0 sha256:8ce614138098681fe786e14e3243caaaf8973480e54cafaeddd8bf8bc80fb7ef"),
+        ("people-data-labs", "1.0.0 sha256:efa7014b8aaa8e20b72fb7c72a8420ec5fa723f3d4c10d5cdbe903dc8d5d8637"),
+        ("matrix", "1.0.0 sha256:c76bcc3893cd0d1c46b4bbafa31f17a9badf0c1d0fa9b1d5936a777a376dff93"),
+        ("salesforce", "1.0.0 sha256:180664c5328d75bef31012891ba0b84c7b8ea072c8ba3fed7d913f5c40d68ed8"),
+        ("apollo", "1.0.0 sha256:d4ea13d44375715c75aefd439cd0afc12e538e9075afd1f03aa533e4811f7485"),
+        ("gmail", "1.0.0 sha256:3081790692d90fe7d6612d7a10893161917adea218607ef51fa8bfd4bd7aff6a"),
+        ("journal-forwarder", "1.12.4 sha256:ea7aef86801ecd5cfd6d5a1802280756fb6176c6da590d4e38d22dfd6dd25783"),
+        ("hubspot", "1.1.7 sha256:7c3c572091b7b122cd2d8e5a97ca0cb97d96dd3650460191789ffd498655ed08"),
+        ("pipedrive", "1.1.7 sha256:0761c2479734fe2931be3067e428f4975a580f5e10f7d59e6590c0370ad23613"),
+        ("reply", "0.22.2 sha256:d6f84aa2b405ef82805124f08b189378b9da5a1376379e2edb474fdb2004f5d2"),
+        ("hunter", "1.0.1 sha256:f26febaa1c5faa01a86750045ee79c51c92970c667b753213af1f05c3bfedbbb"),
+        ("attio", "1.0.1 sha256:baf43a4e0920985af2bc7262429a9e87e5ebbc7a4719e070c9e2f84baa049b38"),
+        ("notion", "1.0.1 sha256:ff346b29af6b180e71fe0e1107dfb896e30835b7c59fa369a1a2146e683dc1f5"),
+        ("people-data-labs", "1.0.1 sha256:e619026b736e1dfcc442406719384419f89d4e9e4cf92691508e3e4e1a933c9e"),
+        ("salesforce", "1.0.1 sha256:89b5cdb1d65f4cbaaeed6742d2d8eb6c58ff3a0f7beed44b2e9f2fb1ccbc55e9"),
+        ("apollo", "1.0.1 sha256:6381bfc1f70fe5c28544d433f2b460fa4f0ff6da57a4e759cd81d9c2a3055901"),
+        ("gmail", "1.0.1 sha256:d1487cb691a5ca13eea035e6a58fa536fafc6fd5a3b6eb6f66bb790df5b37856"),
+        ("hunter", "1.0.2 sha256:89cc0fc29d404aed5740b97608b48a1de1cce4e10ad871c3d67af6602c42c4cd"),
+        ("attio", "1.0.2 sha256:a26005bdd55562286e00709cb38fc5aaa529d060d0efe4cb5817912a78d6eb7e"),
+        ("notion", "1.0.2 sha256:15f196b78ba4b9311d68806cbf7a135d44b32f25ec8545815d8086ab52ef46ea"),
+        ("people-data-labs", "1.0.2 sha256:2374c959d277fd8c44afe32515f10df943df4b63f9624f91ec5dc978493785fb"),
+        ("salesforce", "1.0.2 sha256:66238c5b8311a37dbc855944a4a4d2cb733f7fc00c3214d67e0046411111c2a5"),
+        ("apollo", "1.0.2 sha256:17f74f68f7e0f60ac4ff2aedc0cc31a4ed1ac8e3ace99fd58aa85020d9c96292"),
+        ("gmail", "1.0.2 sha256:4e2b5acc76b386993c17dd51cb41edae43a3ba0decf23f1cf8a884be0c5cfd6f"),
     ];
 
     /// <summary>

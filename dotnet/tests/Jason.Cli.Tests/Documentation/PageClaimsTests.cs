@@ -898,6 +898,14 @@ public partial class PageClaimsTests
     [InlineData("docs/release-and-update.md", "| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at the tag, at the archive's root |")]
     [InlineData("docs/release-and-update.md", "| `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at the tag, at the archive's root |")]
     [InlineData("docs/release-and-update.md", "| `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-hunter.zip` | the Hunter plugin's package: the files of `plugins/hunter` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-attio.zip` | the Attio plugin's package: the files of `plugins/attio` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-notion.zip` | the Notion plugin's package: the files of `plugins/notion` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-people-data-labs.zip` | the People Data Labs plugin's package: the files of `plugins/people-data-labs` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-matrix.zip` | the Matrix plugin's package: the files of `plugins/matrix` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-salesforce.zip` | the Salesforce plugin's package: the files of `plugins/salesforce` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-apollo.zip` | the Apollo plugin's package: the files of `plugins/apollo` at the tag, at the archive's root |")]
+    [InlineData("docs/release-and-update.md", "| `jason-plugin-gmail.zip` | the Gmail plugin's package: the files of `plugins/gmail` at the tag, at the archive's root |")]
     [InlineData("docs/release-and-update.md", "| `checksums.txt` | one `sha256sum` line per archive, and one for each package |")]
     [InlineData("docs/release-and-update.md", "Installing it is `jason plugin install reply`, which unpacks it into `~/.jason/plugins/reply` once it matches its line — `docs/golden-path.md` step 3 runs it — and what is unpacked has the content digest of the package at the tag (DEC-INSTALL-002).")]
     [InlineData("docs/release-and-update.md", "listed in `checksums.txt`, and named in the manifest's `plugins` (§3) rather than its artifacts, which are platforms.")]
@@ -913,6 +921,14 @@ public partial class PageClaimsTests
     [InlineData(".github/release-notes-template.md", "| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at `v{{version}}`, which `jason plugin install teams` places in `~/.jason/plugins/teams` |")]
     [InlineData(".github/release-notes-template.md", "| `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at `v{{version}}`, which `jason plugin install resend-email` places in `~/.jason/plugins/resend-email` |")]
     [InlineData(".github/release-notes-template.md", "| `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at `v{{version}}`, which `jason plugin install pipedrive` places in `~/.jason/plugins/pipedrive` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-hunter.zip` | the Hunter plugin's package: the files of `plugins/hunter` at `v{{version}}`, which `jason plugin install hunter` places in `~/.jason/plugins/hunter` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-attio.zip` | the Attio plugin's package: the files of `plugins/attio` at `v{{version}}`, which `jason plugin install attio` places in `~/.jason/plugins/attio` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-notion.zip` | the Notion plugin's package: the files of `plugins/notion` at `v{{version}}`, which `jason plugin install notion` places in `~/.jason/plugins/notion` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-people-data-labs.zip` | the People Data Labs plugin's package: the files of `plugins/people-data-labs` at `v{{version}}`, which `jason plugin install people-data-labs` places in `~/.jason/plugins/people-data-labs` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-matrix.zip` | the Matrix plugin's package: the files of `plugins/matrix` at `v{{version}}`, which `jason plugin install matrix` places in `~/.jason/plugins/matrix` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-salesforce.zip` | the Salesforce plugin's package: the files of `plugins/salesforce` at `v{{version}}`, which `jason plugin install salesforce` places in `~/.jason/plugins/salesforce` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-apollo.zip` | the Apollo plugin's package: the files of `plugins/apollo` at `v{{version}}`, which `jason plugin install apollo` places in `~/.jason/plugins/apollo` |")]
+    [InlineData(".github/release-notes-template.md", "| `jason-plugin-gmail.zip` | the Gmail plugin's package: the files of `plugins/gmail` at `v{{version}}`, which `jason plugin install gmail` places in `~/.jason/plugins/gmail` |")]
     [InlineData(".github/release-notes-template.md", "| `checksums.txt` | the SHA-256 of each archive and of each package, in `sha256sum` format |")]
     [InlineData(".github/release-notes-template.md", "| `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |")]
     [InlineData(".github/release-notes-template.md", "The Reply plugin's package is installed by `jason plugin install reply`, which places it in `~/.jason/plugins/reply` once it matches its line in `checksums.txt` and the manifest's content digest; step 3 of `docs/golden-path.md` runs it.")]
@@ -920,16 +936,23 @@ public partial class PageClaimsTests
     [InlineData("docs/release-and-update.md", "The Reply plugin is published beside the archives instead, from 0.11.0 on, as a package of its own:")]
     [InlineData("docs/handbook.md", "signs in with it, places the package from the release with `jason plugin install reply`, grants it that one program")]
     [InlineData("docs/release-and-update.md", "The journal forwarder is published the same way from 0.30.0 on, as `jason-plugin-journal-forwarder.zip`, the files of `plugins/journal-forwarder` at the tag, and `jason plugin install journal-forwarder` places it in `~/.jason/plugins/journal-forwarder`;")]
-    [InlineData("docs/release-and-update.md", "ntfy, Slack and Telegram are published the same way from 0.32.0 on, as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on, as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, placed the same way.")]
+    [InlineData("docs/release-and-update.md", "ntfy, Slack and Telegram are published the same way from 0.32.0 on, as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on, as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, and Hunter, Attio, Notion, People Data Labs, Matrix, Salesforce, Apollo and Gmail from 0.54.0 on, as `jason-plugin-hunter.zip`, `jason-plugin-attio.zip`, `jason-plugin-notion.zip`, `jason-plugin-people-data-labs.zip`, `jason-plugin-matrix.zip`, `jason-plugin-salesforce.zip`, `jason-plugin-apollo.zip` and `jason-plugin-gmail.zip`, placed the same way.")]
     [InlineData(".github/release-notes-template.md", "The journal forwarder's package is installed the same way, by `jason plugin install journal-forwarder`, into `~/.jason/plugins/journal-forwarder`;")]
-    [InlineData(".github/release-notes-template.md", "The packages of ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email are installed the same way, each by `jason plugin install <id>`, into `~/.jason/plugins/<id>`;")]
+    [InlineData(".github/release-notes-template.md", "The packages of ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix are installed the same way, each by `jason plugin install <id>`, into `~/.jason/plugins/<id>`;")]
     [InlineData(".github/release-notes-template.md", "The HubSpot plugin's package is installed the same way, by `jason plugin install hubspot`, into `~/.jason/plugins/hubspot`;")]
     [InlineData(".github/release-notes-template.md", "The Pipedrive plugin's package is installed the same way, by `jason plugin install pipedrive`, into `~/.jason/plugins/pipedrive`;")]
-    [InlineData("docs/plugins.md", "the journal forwarder from 0.30.0 on as `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, laid out the same way,")]
-    [InlineData("docs/INSTALL.md", "today the Reply plugin's, the journal forwarder's, ntfy's, Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's")]
-    [InlineData("plugins/README.md", "Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's, Slack's and Telegram's from 0.32.0, and Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's from 0.52.5, as `jason-plugin-<id>.zip`, and `jason plugin install <id>` places it.")]
-    [InlineData("README.md", "the Reply plugin, the journal forwarder, HubSpot and Pipedrive for notes on your contacts, and ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email for notifications, each one `jason plugin install` away.")]
-    [InlineData("README.md", "desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email each one `jason plugin install` away")]
+    [InlineData(".github/release-notes-template.md", "The Hunter plugin's package is installed the same way, by `jason plugin install hunter`, into `~/.jason/plugins/hunter`;")]
+    [InlineData(".github/release-notes-template.md", "The Attio plugin's package is installed the same way, by `jason plugin install attio`, into `~/.jason/plugins/attio`;")]
+    [InlineData(".github/release-notes-template.md", "The Notion plugin's package is installed the same way, by `jason plugin install notion`, into `~/.jason/plugins/notion`;")]
+    [InlineData(".github/release-notes-template.md", "The Salesforce plugin's package is installed the same way, by `jason plugin install salesforce`, into `~/.jason/plugins/salesforce`; its README says how you sign in with the Salesforce CLI, and how its settings and its grants are given.")]
+    [InlineData(".github/release-notes-template.md", "The Apollo plugin's package is installed the same way, by `jason plugin install apollo`, into `~/.jason/plugins/apollo`; its README says what a search costs and how its key, its grant and the route that sends searches to it are given.")]
+    [InlineData(".github/release-notes-template.md", "The Gmail plugin's package is installed the same way, by `jason plugin install gmail`, into `~/.jason/plugins/gmail`; its README says which mailbox and which `curl` it needs, what it reads, and how its app password, its grant and its routes are given.")]
+    [InlineData(".github/release-notes-template.md", "The People Data Labs plugin's package is installed the same way, by `jason plugin install people-data-labs`, into `~/.jason/plugins/people-data-labs`;")]
+    [InlineData("docs/plugins.md", "the journal forwarder from 0.30.0 on as `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`, `jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, and Hunter, Attio, Notion, People Data Labs, Matrix, Salesforce, Apollo and Gmail from 0.54.0 on as `jason-plugin-hunter.zip`, `jason-plugin-attio.zip`, `jason-plugin-notion.zip`, `jason-plugin-people-data-labs.zip`, `jason-plugin-matrix.zip`, `jason-plugin-salesforce.zip`, `jason-plugin-apollo.zip` and `jason-plugin-gmail.zip`, laid out the same way,")]
+    [InlineData("docs/INSTALL.md", "today the Reply plugin's, the journal forwarder's, ntfy's, Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's, Pipedrive's, Hunter's, Attio's, Notion's, People Data Labs', Matrix's, Salesforce's, Apollo's and Gmail's")]
+    [InlineData("plugins/README.md", "Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's, Slack's and Telegram's from 0.32.0, and Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's from 0.52.5, and Hunter's, Attio's, Notion's, People Data Labs', Matrix's, Salesforce's, Apollo's and Gmail's from 0.54.0, as `jason-plugin-<id>.zip`, and `jason plugin install <id>` places it.")]
+    [InlineData("README.md", "the Reply plugin, a Gmail plugin for your own mailbox, the journal forwarder, HubSpot, Pipedrive and Attio for notes on your contacts, Salesforce for tasks on them, Notion for a page per positive reply, Hunter to find people at the companies you name, People Data Labs and Apollo to find people by title, industry and place, and ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix for notifications, each one `jason plugin install` away.")]
+    [InlineData("README.md", "desktop notifications, and phone pushes, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and Matrix each one `jason plugin install` away")]
     public void The_pages_say_how_the_plugin_s_package_is_published_and_installed(string page, string said)
     {
         var text = Flat(Page(page.Split('/')));
@@ -3164,6 +3187,49 @@ public partial class PageClaimsTests
     [InlineData("skills/runtime/troubleshooting-jason/SKILL.md", "plugin_availability")]
     public void The_pages_name_what_is_reported_about_plugins_as_the_code_writes_it(string page, string name) =>
         Assert.Contains($"`{name}`", Page(page.Split('/')), StringComparison.Ordinal);
+
+    /// <summary>
+    /// The pages that say what an unavailable plugin stops say that a journal kind granted to it waits, for the other plugins
+    /// granted it too, as the check does and as the plugin guide says; none says that nothing else stops.
+    /// </summary>
+    [Theory]
+    [InlineData("docs/INSTALL.md")]
+    [InlineData("skills/runtime/operating-the-installation/SKILL.md")]
+    [InlineData("skills/runtime/troubleshooting-jason/SKILL.md")]
+    public void The_pages_say_that_a_kind_granted_to_an_unavailable_plugin_waits(string page)
+    {
+        var text = Flat(Page(page.Split('/')));
+
+        Assert.Contains("waits at the line it reached, and every other plugin granted that kind waits with it", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("a notification plugin delivers nothing; nothing else stops", text, StringComparison.Ordinal);
+        Assert.Contains("its kind waits at the line it reached", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The install page says of a subscriber that lacks a grant what the plugin guide says of a handler that fails: the
+    /// handlers after it are handed the line all the same, and a rewind hands it again. No page that tells of a failed line
+    /// says that it is kept from the others.
+    /// </summary>
+    [Fact]
+    public void The_pages_say_that_a_line_a_subscriber_failed_goes_on_to_the_others()
+    {
+        var text = Flat(Page("docs", "INSTALL.md"));
+
+        Assert.Contains("runs without what it is not granted, and nothing else stops. Where one that is granted a journal kind fails on a line for want of a grant, the line goes on to the kind's other subscribers", text, StringComparison.Ordinal);
+        Assert.Contains("`jason subscription rewind` hands the kind's lines again, to every subscriber of the kind", text, StringComparison.Ordinal);
+        Assert.Contains("keeps the line from nobody: the handlers after it are handed the line", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("A handler that had failed for good is passed over", Flat(Page("docs", "plugins.md")), StringComparison.Ordinal);
+        Assert.Contains("though not to a handler that had failed for good", Flat(Page("docs", "contracts", "subscriptions", "subscription.handle.md")), StringComparison.Ordinal);
+        Assert.Contains("keeps the line from nobody: the handlers after it are handed it", Flat(Page("docs", "contracts", "subscriptions", "subscription.handle.md")), StringComparison.Ordinal);
+        Assert.Contains("The plugins after it are handed the line all the same", Flat(Page("skills", "runtime", "troubleshooting-jason", "SKILL.md")), StringComparison.Ordinal);
+        foreach (var plugin in new[] { "hubspot", "pipedrive", "journal-forwarder", "attio", "notion", "salesforce" })
+        {
+            var readme = Flat(Page("plugins", plugin, "README.md"));
+            Assert.DoesNotContain("ends the chain", readme, StringComparison.Ordinal);
+            Assert.DoesNotContain("withheld from", readme, StringComparison.Ordinal);
+            Assert.DoesNotContain("withholds that line", readme, StringComparison.Ordinal);
+        }
+    }
 
     /// <summary>
     /// The golden path says the check names a plugin's problem codes, as the check does and as the install page says: the

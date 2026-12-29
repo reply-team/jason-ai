@@ -83,7 +83,8 @@ export interface Standing {
     shared: { kind: string; at: string | null; by: string | null } | null;
     /**
      * A kind whose last run that ended this plugin handled, and `by`, a plugin after it in the chain, then failed for
-     * good: never counted against this one, and ended by a later run that succeeded.
+     * good, in a record that does not say what this one did (`stoppedElsewhere`): never counted against this one, and ended
+     * by a later run.
      */
     stopped: { kind: string; by: string } | null;
     /** Whether Jason's notifications are turned off as a whole, which makes a notification plugin Off. */
@@ -333,29 +334,48 @@ export function standingOf(facts: PluginFacts): Standing {
 function runFailedOf(facts: PluginFacts): Undelivered | null {
     for (const kind of facts.kinds) {
         const decided = facts.runs?.[kind.kind]?.find((each) => decides(each, facts.plugin.id));
-        if (decided?.status === 'failed' && decided.failure?.plugin_id === facts.plugin.id)
-            return { what: 'run_failed', kind: kind.kind, reason: decided.failure.code, at: decided.ended_at };
+        const reason = decided === undefined ? null : failedAt(decided, facts.plugin.id);
+        if (decided !== undefined && reason !== null)
+            return { what: 'run_failed', kind: kind.kind, reason, at: decided.ended_at };
     }
     return null;
 }
 
+/** How a plugin's handler ended the last time it was handed a run's line. */
+const lastOf = (run: SubscriptionRun, id: string) => run.handlers.filter((each) => each.plugin_id === id).at(-1);
+
 /**
  * Whether a plugin's handler was done with a run's line: the last time it was handed it, it succeeded, having written or
- * skipped it, which only the envelope tells apart, and a failed run answers none.
+ * skipped it, which only the envelope tells apart.
  */
-const handled = (run: SubscriptionRun, id: string): boolean =>
-    run.handlers.filter((each) => each.plugin_id === id).at(-1)?.outcome === 'succeeded';
+const handled = (run: SubscriptionRun, id: string): boolean => lastOf(run, id)?.outcome === 'succeeded';
 
 /**
- * Where a run failed at another plugin of the chain, that plugin, its failure's code, and whether this one had handled
- * the line before; null for any other run. Such a run is never this plugin's failure.
+ * The code a run failed with at this plugin's own handler; null where it did not. A run names the first plugin that
+ * failed alone, and each other's failure stands with its handler.
  */
-export function stoppedElsewhere(run: SubscriptionRun, id: string): { by: string; code: string; done: boolean } | null {
-    if (run.failure === null || run.failure.plugin_id === id) return null;
-    return { by: run.failure.plugin_id, code: run.failure.code, done: handled(run, id) };
+export function failedAt(run: SubscriptionRun, id: string): string | null {
+    if (run.status !== 'failed') return null;
+    if (run.failure?.plugin_id === id) return run.failure.code;
+    const last = lastOf(run, id);
+    return last?.outcome === undefined || last.outcome === 'succeeded' ? null : (last.code ?? last.outcome);
 }
 
-/** The first kind it is told about whose last run that ended, it handled and another plugin of the chain then failed. */
+/**
+ * Where a run failed at another plugin of the chain and does not say what this one did, that plugin, its failure's code,
+ * and whether this one had handled the line; null for any other run. Such a run is never this plugin's failure. A failure
+ * keeps the line from no other plugin and the run keeps what the others said, so this is a run recorded by Jason 0.53 or
+ * before, whose chain stopped at the plugin that failed, one cut short when its kind lost its last plugin, or one this
+ * plugin was not told of.
+ */
+export function stoppedElsewhere(run: SubscriptionRun, id: string): { by: string; code: string; done: boolean } | null {
+    if (run.failure === null || failedAt(run, id) !== null) return null;
+    const done = handled(run, id);
+    if (done && run.envelope != null) return null;
+    return { by: run.failure.plugin_id, code: run.failure.code, done };
+}
+
+/** The first kind it is told about whose last run that ended stopped at another plugin once this one had handled it. */
 function stoppedOf(facts: PluginFacts): Standing['stopped'] {
     for (const kind of facts.kinds) {
         const ended = facts.runs?.[kind.kind]?.find((each) => each.status === 'failed' || each.status === 'succeeded');
@@ -366,13 +386,14 @@ function stoppedOf(facts: PluginFacts): Standing['stopped'] {
 }
 
 /**
- * Whether a run decides a plugin's state: one that failed at it, never one that failed at another plugin, since nothing
- * says there whether this one wrote the line or skipped it; or one that succeeded where the plugin's own part of the
- * envelope says it wrote, or had already written; a part that says no word is read as written, as the page reads it.
+ * Whether a run decides a plugin's state: one that failed at it; or one it handled, whether or not another plugin failed,
+ * where the plugin's own part of the envelope says it wrote, or had already written; a part that says no word is read as
+ * written, as the page reads it. A run that failed at another plugin and keeps no envelope decides nothing, since it does
+ * not say whether this one wrote the line or skipped it.
  */
 function decides(run: SubscriptionRun, id: string): boolean {
-    if (run.status === 'failed') return run.failure?.plugin_id === id;
-    if (run.status !== 'succeeded') return false;
+    if (failedAt(run, id) !== null) return true;
+    if (run.status === 'failed' ? !handled(run, id) || run.envelope == null : run.status !== 'succeeded') return false;
     const own = run.envelope?.[id];
     const outcome = typeof own === 'object' && own !== null ? (own as { outcome?: unknown }).outcome : undefined;
     return typeof outcome !== 'string' || outcome === 'written' || outcome === 'already_written';

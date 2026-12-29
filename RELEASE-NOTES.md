@@ -19,78 +19,98 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.53.4
+# Jason 0.54.0
 
-Jason 0.53.4 is a short release about the feedback you send on Jason. Masking finds more of what should not leave your
-machine, such as a contact's name with or without its accents, and in Jason Desktop's chat the file `jason doctor`
-writes can now go with an item. It holds everything 0.53.3 does, which
-[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.3/RELEASE-NOTES.md) tell.
+Jason 0.54.0 brings eight new plugins, from finding people to writing from your own Gmail mailbox. It holds everything 0.53.4 does, which
+[that release's notes](https://github.com/reply-team/jason-ai/blob/v0.53.4/RELEASE-NOTES.md) tell.
 
-## Fixed since 0.53.3
+## What is new since 0.53.4
 
-**What masking finds in feedback**
+- **A Hunter plugin finds the people for a campaign.** You give the web domains of the companies, and
+  [Hunter](https://hunter.io) gives the people it knows there with their work email addresses, by department, seniority, job
+  title or how sure the address is. A preview counts them for free, and Jason asks you before a search spends anything,
+  unless you gave that audience an allowance. A search spends your own Hunter credits: 1 credit for every 10 addresses returned, rounded up for each company, so
+  one person at each of 50 companies costs up to 50; from January 12, 2027 Hunter charges 1 credit an address for a search
+  filtered by seniority, job title or verification status. `jason plugin install hunter` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hunter/README.md) gives the key, the grant
+  and the route, which is set on the command line.
+- **An Attio plugin writes down what Jason did on the person in your CRM.** For each message Jason sent, each reply and
+  the verdict on it, each bounce and each opt-out, it adds one note to the person in [Attio](https://attio.com), found by
+  email address: facts and the verdict, never a reply's text. It changes and deletes nothing there. Two settings are off
+  until you turn them on, and act only for a message Jason sent: `create_persons` creates a person Attio does not hold, and
+  `list` adds the person to a list you name. When a person is created, Attio by itself makes or matches a company from the
+  address's domain.
+  `jason plugin install attio` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/attio/README.md) gives the token, its
+  scopes and the grants.
+- **A Notion plugin keeps a database of the people who answered well.** A positive reply or a booked meeting makes one page
+  for the person in a [Notion](https://www.notion.com) database you name, found by email address, and each verdict on their
+  replies and an opt-out is a comment on that page: facts and the verdict, never a reply's text. It edits nothing, so after a
+  page is made only its comments grow: the name, the address, the company and the job title on it stay as they were, and no
+  column says where the conversation stands. `jason plugin install notion` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/notion/README.md) gives the one property the
+  database needs, the connection's capabilities, its token and the grants.
+- **A People Data Labs plugin finds people by who they are.** You give job titles, seniority, companies, industries, company
+  sizes or places, and [People Data Labs](https://www.peopledatalabs.com) gives the people who match, to land as a campaign's
+  audience once you approve the search. A search spends your own credits, one for each person it returns and never more than
+  the count you approved; people over the limit for one company are paid for and left out. There is no preview, since People
+  Data Labs charges for a count. Its free plan gives no email addresses: an ordinary search on it stops after one credit and
+  says so. `jason plugin install people-data-labs` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/people-data-labs/README.md) gives the key,
+  the grant and the route, which is set on the command line.
+- **A Matrix plugin posts Jason's notifications to a room.** It posts the same short pointer the other channels get, how many
+  things wait for you and where to look, to one [Matrix](https://matrix.org) room, on matrix.org or on a homeserver you
+  grant. The room must be unencrypted: the plugin asks before each message and posts nothing to an encrypted one. It works
+  with a homeserver that runs Synapse or Dendrite, and not with one that runs Tuwunel or Continuwuity. When the homeserver's
+  answer is lost, the same pointer may show twice. `jason plugin install matrix` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/matrix/README.md) gives the account, the
+  access token, the room's id and the grant.
+- **A Salesforce plugin logs what Jason did as tasks in your CRM.** Each message Jason sent, each reply and the verdict on it,
+  each bounce and each opt-out becomes one completed task on the person's contact in
+  [Salesforce](https://www.salesforce.com), or on their open lead: facts only, never a reply's text. It changes no field you
+  set, deletes nothing, and creates a missing lead only where you turn that on. The sign-in stays in the Salesforce CLI,
+  `sf` 2.136.8 or later, which on Windows is installed with npm; your org's edition must allow the API.
+  `jason plugin install salesforce` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/salesforce/README.md) gives the sign-in, what
+  granting `sf` allows, the settings and the grants.
+- **An Apollo plugin finds people and their work email addresses.** You give job titles, seniority, places, companies,
+  industries or company sizes, and [Apollo](https://www.apollo.io) gives the people who match, to land as a campaign's
+  audience once you approve the search. Counting them first is free. A search spends your own Apollo credits, one for each
+  person whose details it gets and never for more people than the count you approved. Every Apollo plan includes the API; a
+  free account has to be registered with a work email address. One search takes about 500 people at most, about 200 on a
+  free plan, and it takes no phone numbers. `jason plugin install apollo` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/apollo/README.md) gives the key, the grant
+  and the route, which is set on the command line.
+- **A Gmail plugin sends from your own mailbox.** Jason's letters go one at a time from your Gmail or Google Workspace mailbox,
+  each on your approval, and a follow-up goes into the thread of the letter it follows. Jason notices the answers to them by
+  itself, reads them and can answer them, and reads no letter outside these conversations. It needs a Google app password, which takes 2-Step
+  Verification and stands as plain text in Jason's settings, and a `curl` with SMTP and IMAP. A letter that could not be
+  delivered and an answer in Spam are not noticed. `jason plugin install gmail` installs it, and
+  [its README](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/gmail/README.md) gives the settings, the grant
+  and the routes.
+- **The cards answer for the agent in front of you.** Under a Start card the sign-in and account buttons use the Reply account
+  that agent sends through, and the line above them names it. Asked which agents you have, the Agents card's answer names
+  the agent with the most people.
+  [Jason's cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
+- **A mended account is read again by itself.** Where a provider refused an account's password or sign-in, Jason looks for
+  answers there again about a minute after you change a setting or a grant of its plugin, and within the events cadence, ten
+  minutes unless set otherwise, once anything else goes through on that account.
+  [Events](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/events.md).
+- **One plugin's failure no longer keeps a journal line from the others.** Where several plugins are told the same kind of
+  facts, say HubSpot and the journal forwarder, a line one of them fails on for good still goes to the ones after it, and
+  the journal says each failure in a `subscription_failed` line of its own. While Jason tries a passing failure again, the
+  plugins after it still wait.
+- **The journal forwarder's README shows how to start an n8n workflow and fill a Google Sheet.** A Webhook node takes each line Jason writes
+  of the kinds you grant; a row in a sheet comes through n8n or through a script in the sheet.
 
-- **A contact's name is found with or without its accents,** whichever way your contact list and the item write it, in
-  a log's JSON too: `José García` beside a contact listed as Jose Garcia, `STRAUSS` beside Strauß, and a Greek name in
-  capitals. So is a company's name. It went as written where the item had accents the list did not, or where one wrote
-  ß, ł, ø or æ and the other ss, l, o or ae.
-- **Your home folder, Jason's own folders and your account's name are found as a log's JSON writes them,** where they
-  hold a letter outside plain English, which JSON writes as an escape, `\u00EB` for ë. Such a folder or name went as
-  written.
-- **A phone number or an email address is found in more of the ways it is written,** in a log's JSON too: a number with
-  a slash, another kind of dash or another script's digits, and an address with an apostrophe or a plus sign in it,
-  masked whole where part of it went as written.
-- **A contact's name, company, handle or site that holds your account's, machine's or domain's name is masked
-  whole.** Only that name was masked, and the rest went as written: with the account `sam`, a contact's handle
-  `@sam_doe_acme` went as `@<user>_doe_acme`. 0.53.1 mended the same for an email or LinkedIn address.
-- **The Runtime API's page now says exactly what masking finds, and that it is best effort, not a guarantee:** the
-  preview shows the item exactly as it would go, so read it before you send it.
-  [The Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
-
-**Feedback from Jason Desktop's chat**
-
-- **The file `jason doctor` writes can go with an item from Jason Desktop's chat.** Plain `jason doctor` writes it in
-  Jason's data folder, which the chat's agent cannot read, so the file your agent proposed for a problem could be
-  neither read nor attached there. Where the chat's mode runs commands, your agent now has `jason doctor` write it in
-  the chat's own folder, once the dry run has listed that file and you have said yes, and attaches it from there. It
-  still goes as it is, unmasked.
-  [The skill](https://github.com/reply-team/jason-ai/blob/v{{version}}/skills/runtime/feedback-on-jason/SKILL.md).
-
-**The login's name on Windows**
-
-- **On Windows, when you tell your agent to stop offering feedback, or that it may offer again, it records that under
-  your login's name,** the one Jason's command line writes your other acts under. Outside PowerShell it read the name
-  with `whoami`, and Windows' own `whoami` prints the machine's or the domain's name before it, so what you told it
-  could be recorded under a second name.
-
-**The Reply plugin package 0.22.1**
-
-- **Where Reply's answer leaves open whether the request was made, the send says so, rather than handing you the item to
-  post in public.** Reply's answer that it made no request is now taken as such only at 500, the status Reply sends it
-  with; the Reply plugin package took it so at any status. At any other status of 500 or above the item is not sent
-  again: if it went, Reply's email says so. At 400 the send says that Reply refused a field of the item, and that
-  nothing was made.
-  [The Reply plugin package's changes](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/reply/CHANGELOG.md).
-
-**The pages**
-
-- **The install guide names `--feed` (`-Feed` on Windows) beside `--version`,** and says that a feed of your own may be
-  a folder, an https address or http on this machine's own loopback address. It said that `--version` was the one flag
-  taken, and that any address that is not https is refused.
-  [Installing](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/INSTALL.md).
-
-## Upgrading from 0.53.3
+## Upgrading from 0.53.4
 
 - **The database does not change.**
-- **The Reply plugin package moves to 0.22.1,** in place of 0.22.0. Jason Desktop's first start of 0.53.4 places it,
+- **The Reply plugin package moves to 0.22.2,** in place of 0.22.1. Jason Desktop's first start of 0.54.0 places it,
   however that version came, and so does `jason update apply`; where neither has run, `jason plugin update` does. A
-  Reply package edited on this machine is left as it is, until `jason plugin install reply --replace` puts 0.22.1 in its
+  Reply package edited on this machine is left as it is, until `jason plugin install reply --replace` puts 0.22.2 in its
   place and drops your edit.
-- **Restart Jason where the update did not:** `jason runtime restart`. Masking is the runtime's, so until the runtime
-  runs 0.53.4 an item is masked as 0.53.3 masks it.
-
-## Known issues
-
-- **In Jason Desktop's chat, a diagnostic file your agent collects to find out why work stopped is written in Jason's
-  data folder,** which the chat's agent cannot read. It is there for you to open, at the path `jason doctor` prints;
-  for an item of feedback, your agent writes one in the chat's own folder.
+- **Lines an earlier Jason kept from a plugin do not come by themselves.** Where a plugin before it had failed, hand them
+  again with `jason subscription rewind --kind <kind> --line <jrn_id> --actor human:<Your name>`; every plugin told that
+  kind gets them again. A subscriber you wrote that reads what an earlier plugin put in the envelope has to allow for it
+  missing: that plugin may have failed.
